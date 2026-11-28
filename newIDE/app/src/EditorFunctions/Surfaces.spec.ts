@@ -147,22 +147,25 @@ describe('finding surfaces with the in-game editor', () => {
   // The editor waits for the in-game editor: let the time pass.
   const runLettingTimePass = async <T>(run: () => Promise<T>): Promise<T> => {
     jest.useFakeTimers();
-    let isDone = false;
-    const promise = run();
-    promise.then(
-      () => {
-        isDone = true;
-      },
-      () => {
-        isDone = true;
+    try {
+      let isDone = false;
+      const promise = run();
+      promise.then(
+        () => {
+          isDone = true;
+        },
+        () => {
+          isDone = true;
+        }
+      );
+      while (!isDone) {
+        jest.advanceTimersByTime(1000);
+        for (let index = 0; index < 20; index++) await Promise.resolve();
       }
-    );
-    while (!isDone) {
-      jest.advanceTimersByTime(1000);
-      for (let index = 0; index < 20; index++) await Promise.resolve();
+      return promise;
+    } finally {
+      jest.useRealTimers();
     }
-    jest.useRealTimers();
-    return promise;
   };
 
   describe('put_3d_instances with drop_to_surface', () => {

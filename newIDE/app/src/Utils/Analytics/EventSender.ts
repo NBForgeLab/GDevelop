@@ -27,6 +27,7 @@ const electron = optionalRequire('electron');
 
 const isElectronApp = !!electron;
 const isDev = Window.isDev();
+const isAnalyticsDisabled = isDev || process.env.NODE_ENV === 'test';
 
 // Flag helpful to know if posthog is ready to send events.
 let posthogLoaded = false;
@@ -182,7 +183,7 @@ const recordEvent = (
     [key: string]: any;
   } = getAppMetadata()
 ) => {
-  if (isDev) {
+  if (isAnalyticsDisabled) {
     // Uncomment to inspect analytics in development.
     // console.log(`Should have sent analytics event "${name}"`, metadata);
     return;
@@ -257,8 +258,8 @@ const recordDailyAggregatedEvent = (
  * Used once at the beginning of the app to initialize the analytics.
  */
 export const installAnalyticsEvents = () => {
-  if (isDev) {
-    console.info('Development build - Analytics disabled');
+  if (isAnalyticsDisabled) {
+    if (isDev) console.info('Development build - Analytics disabled');
     return;
   }
 
@@ -300,8 +301,8 @@ export const installAnalyticsEvents = () => {
 export const identifyUserForAnalytics = (
   authenticatedUser: AuthenticatedUser
 ) => {
-  if (isDev) {
-    console.info('Development build - Analytics disabled');
+  if (isAnalyticsDisabled) {
+    if (isDev) console.info('Development build - Analytics disabled');
     return;
   }
 
@@ -379,8 +380,8 @@ export const identifyUserForAnalytics = (
 export const aliasUserForAnalyticsAfterSignUp = (
   firebaseUser: FirebaseUser
 ) => {
-  if (isDev) {
-    console.info('Development build - Analytics disabled');
+  if (isAnalyticsDisabled) {
+    if (isDev) console.info('Development build - Analytics disabled');
     return;
   }
 
@@ -400,8 +401,8 @@ export const aliasUserForAnalyticsAfterSignUp = (
 };
 
 export const onUserLogoutForAnalytics = () => {
-  if (isDev) {
-    console.info('Development build - Analytics disabled');
+  if (isAnalyticsDisabled) {
+    if (isDev) console.info('Development build - Analytics disabled');
     return;
   }
 

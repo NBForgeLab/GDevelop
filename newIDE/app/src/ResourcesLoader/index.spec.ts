@@ -1,7 +1,14 @@
+import path from 'path';
 import ResourcesLoader from '.';
 const gd: libGDevelop = global.gd;
 
 jest.mock('../Utils/OptionalRequire');
+
+const expectedAssetsDirUrl =
+  'file://' + path.resolve('/home/user/My Project/assets').replace(/\\/g, '/');
+
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 describe('ResourcesLoader', () => {
   let project: gdProject;
@@ -27,13 +34,17 @@ describe('ResourcesLoader', () => {
       ResourcesLoader.getResourceFullUrl(project, 'Sprite #1', {
         disableCacheBurst: true,
       })
-    ).toBe('file:///home/user/My Project/assets/Sprite %231 (100%25).png');
+    ).toBe(`${expectedAssetsDirUrl}/Sprite %231 (100%25).png`);
   });
 
   it('keeps adding a cache bursting parameter to local file URLs', () => {
     const url = ResourcesLoader.getResourceFullUrl(project, 'Sprite #1', {});
     expect(url).toMatch(
-      /^file:\/\/\/home\/user\/My Project\/assets\/Sprite %231 \(100%25\)\.png\?cache=\d+$/
+      new RegExp(
+        `^${escapeRegExp(
+          `${expectedAssetsDirUrl}/Sprite %231 (100%25).png`
+        )}\\?cache=\\d+$`
+      )
     );
     // The same URL is given until the cache is burst.
     expect(ResourcesLoader.getResourceFullUrl(project, 'Sprite #1', {})).toBe(

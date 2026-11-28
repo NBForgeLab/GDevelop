@@ -1,19 +1,10 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
-
-const setupTestsPath = fs.existsSync(
-  path.join(__dirname, 'src', 'setupTests.ts')
-)
-  ? '<rootDir>/src/setupTests.ts'
-  : '<rootDir>/src/setupTests.js';
-
 module.exports = {
   roots: ['<rootDir>/src'],
   collectCoverageFrom: ['src/**/*.{js,jsx,ts,tsx}', '!src/**/*.d.ts'],
   setupFiles: ['react-app-polyfill/jsdom'],
-  setupFilesAfterEnv: [setupTestsPath],
+  setupFilesAfterEnv: ['<rootDir>/src/setupTests.ts'],
   testMatch: [
     '<rootDir>/src/**/__tests__/**/*.{js,jsx,ts,tsx}',
     '<rootDir>/src/**/*.{spec,test}.{js,jsx,ts,tsx}',
@@ -38,6 +29,8 @@ module.exports = {
   moduleFileExtensions: [
     'web.js',
     'js',
+    'mjs',
+    'cjs',
     'web.ts',
     'ts',
     'web.tsx',

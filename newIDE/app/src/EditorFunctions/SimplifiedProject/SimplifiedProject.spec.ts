@@ -64,1270 +64,1270 @@ describe('SimplifiedProject', () => {
     ).getSimplifiedProject(project, {});
 
     expect(simplifiedJson).toMatchInlineSnapshot(`
-{
-  "extensions": [
-    {
-      "description": "My description",
-      "extensionName": "My name",
-      "freeFunctions": [
-        {
-          "eventsCount": 1,
-          "functionName": "MyTestFunction",
-          "functionType": "Action",
-          "parameters": [
-            {
-              "label": "The first object to be used",
-              "name": "MyObjectWithoutType",
-              "type": "objectList",
-            },
-            {
-              "label": "Some number",
-              "name": "MyNumber",
-              "type": "expression",
-            },
-            {
-              "label": "Some string",
-              "name": "MyString",
-              "type": "string",
-            },
-            {
-              "label": "The second object to be used, a sprite",
-              "name": "MySpriteObject",
-              "type": "objectList",
-            },
-          ],
-        },
-        {
-          "eventsCount": 0,
-          "functionName": "MyTestFunction2",
-          "functionType": "Action",
-          "parameters": [],
-        },
-        {
-          "eventsCount": 0,
-          "functionName": "MyPrivateTestFunction3",
-          "functionType": "Action",
-          "isPrivate": true,
-          "parameters": [],
-        },
-      ],
-      "fullName": "My descriptive name",
-      "shortDescription": "",
-      "version": "1.1",
-    },
-    {
-      "extensionName": "SomeAlreadyInstalledExtension",
-      "fullName": "Some fake already installed extension",
-      "shortDescription": "",
-      "version": "1.2.3",
-    },
-    {
-      "customObjects": [
-        {
-          "area": {
-            "maxX": 64,
-            "maxY": 64,
-            "maxZ": 64,
-            "minX": 0,
-            "minY": 0,
-            "minZ": 0,
-          },
-          "childObjects": [
-            {
-              "objectName": "Button",
-              "objectType": "Button::PanelSpriteButton",
-            },
-          ],
-          "functions": [],
-          "hasNoChildInstance": true,
-          "instancesDescription": "There are no instances of child objects placed in this variant of the custom object - it is empty.",
-          "layers": [
-            {
-              "isBaseLayer": true,
-              "layerName": "",
-              "position": 0,
-            },
-          ],
-          "objectName": "ComposedEventBasedObject",
-          "properties": [],
-        },
-        {
-          "area": {
-            "maxX": 64,
-            "maxY": 64,
-            "maxZ": 64,
-            "minX": 0,
-            "minY": 0,
-            "minZ": 0,
-          },
-          "childObjects": [
-            {
-              "behaviors": [
-                {
-                  "behaviorName": "Effect",
-                  "behaviorType": "EffectCapability::EffectBehavior",
-                },
-                {
-                  "behaviorName": "Opacity",
-                  "behaviorType": "OpacityCapability::OpacityBehavior",
-                },
-                {
-                  "behaviorName": "Scale",
-                  "behaviorType": "ScalableCapability::ScalableBehavior",
-                },
-                {
-                  "behaviorName": "Text",
-                  "behaviorType": "TextContainerCapability::TextContainerBehavior",
-                },
-              ],
-              "objectName": "Label",
-              "objectType": "TextObject::Text",
-            },
-            {
-              "behaviors": [
-                {
-                  "behaviorName": "Effect",
-                  "behaviorType": "EffectCapability::EffectBehavior",
-                },
-                {
-                  "behaviorName": "Opacity",
-                  "behaviorType": "OpacityCapability::OpacityBehavior",
-                },
-                {
-                  "behaviorName": "Resizable",
-                  "behaviorType": "ResizableCapability::ResizableBehavior",
-                },
-              ],
-              "objectName": "Idle",
-              "objectType": "PanelSpriteObject::PanelSprite",
-            },
-            {
-              "behaviors": [
-                {
-                  "behaviorName": "Effect",
-                  "behaviorType": "EffectCapability::EffectBehavior",
-                },
-                {
-                  "behaviorName": "Opacity",
-                  "behaviorType": "OpacityCapability::OpacityBehavior",
-                },
-                {
-                  "behaviorName": "Resizable",
-                  "behaviorType": "ResizableCapability::ResizableBehavior",
-                },
-              ],
-              "objectName": "Hovered",
-              "objectType": "PanelSpriteObject::PanelSprite",
-            },
-            {
-              "behaviors": [
-                {
-                  "behaviorName": "Effect",
-                  "behaviorType": "EffectCapability::EffectBehavior",
-                },
-                {
-                  "behaviorName": "Opacity",
-                  "behaviorType": "OpacityCapability::OpacityBehavior",
-                },
-                {
-                  "behaviorName": "Resizable",
-                  "behaviorType": "ResizableCapability::ResizableBehavior",
-                },
-              ],
-              "objectName": "Pressed",
-              "objectType": "PanelSpriteObject::PanelSprite",
-            },
-          ],
-          "functions": [
-            {
-              "eventsCount": 1,
-              "functionName": "MyTestFunction",
-              "functionType": "Action",
-              "parameters": [],
-            },
-          ],
-          "hasNoChildInstance": true,
-          "instancesDescription": "There are no instances of child objects placed in this variant of the custom object - it is empty.",
-          "layers": [
-            {
-              "isBaseLayer": true,
-              "layerName": "",
-              "position": 0,
-            },
-          ],
-          "objectName": "PanelSpriteButton",
-          "properties": [
-            {
-              "label": "Label offset on Y axis when pressed",
-              "propertyName": "PressedLabelOffsetY",
-              "type": "number",
-            },
-            {
-              "description": "The left padding of the button",
-              "group": "Padding",
-              "label": "Left padding",
-              "measurementUnit": "Pixel",
-              "propertyName": "LeftPadding",
-              "type": "number",
-            },
-            {
-              "group": "Padding",
-              "label": "Right padding",
-              "propertyName": "RightPadding",
-              "type": "number",
-            },
-            {
-              "group": "Padding",
-              "label": "Top padding",
-              "propertyName": "TopPadding",
-              "type": "number",
-            },
-            {
-              "group": "Padding",
-              "label": "Down padding",
-              "propertyName": "DownPadding",
-              "type": "number",
-            },
-          ],
-        },
-      ],
-      "extensionName": "Button",
-      "fullName": "",
-      "shortDescription": "",
-      "version": "1.0.0",
-    },
-  ],
-  "externalEvents": [
-    {
-      "associatedSceneName": "",
-      "eventsCount": 0,
-      "externalEventsName": "TestExternalEvents1",
-    },
-    {
-      "associatedSceneName": "",
-      "eventsCount": 0,
-      "externalEventsName": "TestExternalEvents2",
-    },
-  ],
-  "externalLayouts": [],
-  "globalObjectGroups": [],
-  "globalObjects": [
-    {
-      "behaviors": [
-        {
-          "behaviorName": "Effect",
-          "behaviorType": "EffectCapability::EffectBehavior",
-        },
-        {
-          "behaviorName": "Opacity",
-          "behaviorType": "OpacityCapability::OpacityBehavior",
-        },
-        {
-          "behaviorName": "Resizable",
-          "behaviorType": "ResizableCapability::ResizableBehavior",
-        },
-      ],
-      "objectName": "GlobalTiledSpriteObject",
-      "objectType": "TiledSpriteObject::TiledSprite",
-    },
-    {
-      "behaviors": [
-        {
-          "behaviorName": "Effect",
-          "behaviorType": "EffectCapability::EffectBehavior",
-        },
-        {
-          "behaviorName": "Opacity",
-          "behaviorType": "OpacityCapability::OpacityBehavior",
-        },
-        {
-          "behaviorName": "Scale",
-          "behaviorType": "ScalableCapability::ScalableBehavior",
-        },
-        {
-          "behaviorName": "Text",
-          "behaviorType": "TextContainerCapability::TextContainerBehavior",
-        },
-      ],
-      "objectName": "GlobalTextObject",
-      "objectType": "TextObject::Text",
-    },
-  ],
-  "globalVariables": [],
-  "properties": {
-    "firstLayout": "",
-    "gameResolutionHeight": 600,
-    "gameResolutionWidth": 800,
-    "name": "Project",
-    "orientation": "landscape",
-    "scaleMode": "linear",
-  },
-  "resources": [
-    {
-      "file": "fake-image1.png",
-      "metadata": undefined,
-      "name": "fake-image1.png",
-      "type": "image",
-    },
-    {
-      "file": "fake-image2.png",
-      "metadata": undefined,
-      "name": "fake-image2.png",
-      "type": "image",
-    },
-    {
-      "file": "res/icon128.png",
-      "metadata": undefined,
-      "name": "icon128.png",
-      "type": "image",
-    },
-    {
-      "file": "res/powered-pixijs.png",
-      "metadata": undefined,
-      "name": "pixi",
-      "type": "image",
-    },
-    {
-      "file": "fake-audio1.mp3",
-      "metadata": undefined,
-      "name": "fake-audio1.mp3",
-      "type": "audio",
-    },
-    {
-      "file": "fake-video1.mp4",
-      "metadata": undefined,
-      "name": "fake-video1.mp4",
-      "type": "video",
-    },
-    {
-      "file": "fake-video2.mp4",
-      "metadata": undefined,
-      "name": "fake-video2.mp4",
-      "type": "video",
-    },
-    {
-      "file": "font.ttf",
-      "metadata": undefined,
-      "name": "font.ttf",
-      "type": "font",
-    },
-    {
-      "file": "bmfont.xml",
-      "metadata": undefined,
-      "name": "bmfont.xml",
-      "type": "bitmapFont",
-    },
-    {
-      "file": "super-font.fnt",
-      "metadata": undefined,
-      "name": "super-font.fnt",
-      "type": "bitmapFont",
-    },
-    {
-      "file": "levelData.json",
-      "metadata": undefined,
-      "name": "levelData.json",
-      "type": "json",
-    },
-    {
-      "file": "InventoryData.json",
-      "metadata": undefined,
-      "name": "InventoryData.json",
-      "type": "json",
-    },
-    {
-      "file": "text-data.json",
-      "metadata": undefined,
-      "name": "text-data.json",
-      "type": "json",
-    },
-  ],
-  "scenes": [
-    {
-      "instancesOnSceneDescription": "On the scene, there are:
-- on layer "GUI":
-  - Nothing (no instances)
-- on layer "OtherLayer":
-  - Nothing (no instances)
-- on base layer:
-  - 1 CubeObject
-  - 1 TextInputObject
-  - 1 MySpriteObject
+     {
+       "extensions": [
+         {
+           "description": "My description",
+           "extensionName": "My name",
+           "freeFunctions": [
+             {
+               "eventsCount": 1,
+               "functionName": "MyTestFunction",
+               "functionType": "Action",
+               "parameters": [
+                 {
+                   "label": "The first object to be used",
+                   "name": "MyObjectWithoutType",
+                   "type": "objectList",
+                 },
+                 {
+                   "label": "Some number",
+                   "name": "MyNumber",
+                   "type": "expression",
+                 },
+                 {
+                   "label": "Some string",
+                   "name": "MyString",
+                   "type": "string",
+                 },
+                 {
+                   "label": "The second object to be used, a sprite",
+                   "name": "MySpriteObject",
+                   "type": "objectList",
+                 },
+               ],
+             },
+             {
+               "eventsCount": 0,
+               "functionName": "MyTestFunction2",
+               "functionType": "Action",
+               "parameters": [],
+             },
+             {
+               "eventsCount": 0,
+               "functionName": "MyPrivateTestFunction3",
+               "functionType": "Action",
+               "isPrivate": true,
+               "parameters": [],
+             },
+           ],
+           "fullName": "My descriptive name",
+           "shortDescription": "",
+           "version": "1.1",
+         },
+         {
+           "extensionName": "SomeAlreadyInstalledExtension",
+           "fullName": "Some fake already installed extension",
+           "shortDescription": "",
+           "version": "1.2.3",
+         },
+         {
+           "customObjects": [
+             {
+               "area": {
+                 "maxX": 64,
+                 "maxY": 64,
+                 "maxZ": 64,
+                 "minX": 0,
+                 "minY": 0,
+                 "minZ": 0,
+               },
+               "childObjects": [
+                 {
+                   "objectName": "Button",
+                   "objectType": "Button::PanelSpriteButton",
+                 },
+               ],
+               "functions": [],
+               "hasNoChildInstance": true,
+               "instancesDescription": "There are no instances of child objects placed in this variant of the custom object - it is empty.",
+               "layers": [
+                 {
+                   "isBaseLayer": true,
+                   "layerName": "",
+                   "position": 0,
+                 },
+               ],
+               "objectName": "ComposedEventBasedObject",
+               "properties": [],
+             },
+             {
+               "area": {
+                 "maxX": 64,
+                 "maxY": 64,
+                 "maxZ": 64,
+                 "minX": 0,
+                 "minY": 0,
+                 "minZ": 0,
+               },
+               "childObjects": [
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Scale",
+                       "behaviorType": "ScalableCapability::ScalableBehavior",
+                     },
+                     {
+                       "behaviorName": "Text",
+                       "behaviorType": "TextContainerCapability::TextContainerBehavior",
+                     },
+                   ],
+                   "objectName": "Label",
+                   "objectType": "TextObject::Text",
+                 },
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Resizable",
+                       "behaviorType": "ResizableCapability::ResizableBehavior",
+                     },
+                   ],
+                   "objectName": "Idle",
+                   "objectType": "PanelSpriteObject::PanelSprite",
+                 },
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Resizable",
+                       "behaviorType": "ResizableCapability::ResizableBehavior",
+                     },
+                   ],
+                   "objectName": "Hovered",
+                   "objectType": "PanelSpriteObject::PanelSprite",
+                 },
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Resizable",
+                       "behaviorType": "ResizableCapability::ResizableBehavior",
+                     },
+                   ],
+                   "objectName": "Pressed",
+                   "objectType": "PanelSpriteObject::PanelSprite",
+                 },
+               ],
+               "functions": [
+                 {
+                   "eventsCount": 1,
+                   "functionName": "MyTestFunction",
+                   "functionType": "Action",
+                   "parameters": [],
+                 },
+               ],
+               "hasNoChildInstance": true,
+               "instancesDescription": "There are no instances of child objects placed in this variant of the custom object - it is empty.",
+               "layers": [
+                 {
+                   "isBaseLayer": true,
+                   "layerName": "",
+                   "position": 0,
+                 },
+               ],
+               "objectName": "PanelSpriteButton",
+               "properties": [
+                 {
+                   "label": "Label offset on Y axis when pressed",
+                   "propertyName": "PressedLabelOffsetY",
+                   "type": "number",
+                 },
+                 {
+                   "description": "The left padding of the button",
+                   "group": "Padding",
+                   "label": "Left padding",
+                   "measurementUnit": "Pixel",
+                   "propertyName": "LeftPadding",
+                   "type": "number",
+                 },
+                 {
+                   "group": "Padding",
+                   "label": "Right padding",
+                   "propertyName": "RightPadding",
+                   "type": "number",
+                 },
+                 {
+                   "group": "Padding",
+                   "label": "Top padding",
+                   "propertyName": "TopPadding",
+                   "type": "number",
+                 },
+                 {
+                   "group": "Padding",
+                   "label": "Down padding",
+                   "propertyName": "DownPadding",
+                   "type": "number",
+                 },
+               ],
+             },
+           ],
+           "extensionName": "Button",
+           "fullName": "",
+           "shortDescription": "",
+           "version": "1.0.0",
+         },
+       ],
+       "externalEvents": [
+         {
+           "associatedSceneName": "",
+           "eventsCount": 0,
+           "externalEventsName": "TestExternalEvents1",
+         },
+         {
+           "associatedSceneName": "",
+           "eventsCount": 0,
+           "externalEventsName": "TestExternalEvents2",
+         },
+       ],
+       "externalLayouts": [],
+       "globalObjectGroups": [],
+       "globalObjects": [
+         {
+           "behaviors": [
+             {
+               "behaviorName": "Effect",
+               "behaviorType": "EffectCapability::EffectBehavior",
+             },
+             {
+               "behaviorName": "Opacity",
+               "behaviorType": "OpacityCapability::OpacityBehavior",
+             },
+             {
+               "behaviorName": "Resizable",
+               "behaviorType": "ResizableCapability::ResizableBehavior",
+             },
+           ],
+           "objectName": "GlobalTiledSpriteObject",
+           "objectType": "TiledSpriteObject::TiledSprite",
+         },
+         {
+           "behaviors": [
+             {
+               "behaviorName": "Effect",
+               "behaviorType": "EffectCapability::EffectBehavior",
+             },
+             {
+               "behaviorName": "Opacity",
+               "behaviorType": "OpacityCapability::OpacityBehavior",
+             },
+             {
+               "behaviorName": "Scale",
+               "behaviorType": "ScalableCapability::ScalableBehavior",
+             },
+             {
+               "behaviorName": "Text",
+               "behaviorType": "TextContainerCapability::TextContainerBehavior",
+             },
+           ],
+           "objectName": "GlobalTextObject",
+           "objectType": "TextObject::Text",
+         },
+       ],
+       "globalVariables": [],
+       "properties": {
+         "firstLayout": "",
+         "gameResolutionHeight": 600,
+         "gameResolutionWidth": 800,
+         "name": "Project",
+         "orientation": "landscape",
+         "scaleMode": "linear",
+       },
+       "resources": [
+         {
+           "file": "fake-image1.png",
+           "metadata": undefined,
+           "name": "fake-image1.png",
+           "type": "image",
+         },
+         {
+           "file": "fake-image2.png",
+           "metadata": undefined,
+           "name": "fake-image2.png",
+           "type": "image",
+         },
+         {
+           "file": "res/icon128.png",
+           "metadata": undefined,
+           "name": "icon128.png",
+           "type": "image",
+         },
+         {
+           "file": "res/powered-pixijs.png",
+           "metadata": undefined,
+           "name": "pixi",
+           "type": "image",
+         },
+         {
+           "file": "fake-audio1.mp3",
+           "metadata": undefined,
+           "name": "fake-audio1.mp3",
+           "type": "audio",
+         },
+         {
+           "file": "fake-video1.mp4",
+           "metadata": undefined,
+           "name": "fake-video1.mp4",
+           "type": "video",
+         },
+         {
+           "file": "fake-video2.mp4",
+           "metadata": undefined,
+           "name": "fake-video2.mp4",
+           "type": "video",
+         },
+         {
+           "file": "font.ttf",
+           "metadata": undefined,
+           "name": "font.ttf",
+           "type": "font",
+         },
+         {
+           "file": "bmfont.xml",
+           "metadata": undefined,
+           "name": "bmfont.xml",
+           "type": "bitmapFont",
+         },
+         {
+           "file": "super-font.fnt",
+           "metadata": undefined,
+           "name": "super-font.fnt",
+           "type": "bitmapFont",
+         },
+         {
+           "file": "levelData.json",
+           "metadata": undefined,
+           "name": "levelData.json",
+           "type": "json",
+         },
+         {
+           "file": "InventoryData.json",
+           "metadata": undefined,
+           "name": "InventoryData.json",
+           "type": "json",
+         },
+         {
+           "file": "text-data.json",
+           "metadata": undefined,
+           "name": "text-data.json",
+           "type": "json",
+         },
+       ],
+       "scenes": [
+         {
+           "instancesOnSceneDescription": "On the scene, there are:
+     - on layer "GUI":
+       - Nothing (no instances)
+     - on layer "OtherLayer":
+       - Nothing (no instances)
+     - on base layer:
+       - 1 CubeObject
+       - 1 TextInputObject
+       - 1 MySpriteObject
 
-Inspect instances on the scene to get more details if needed.",
-      "layers": [
-        {
-          "isBaseLayer": undefined,
-          "layerName": "GUI",
-          "position": 0,
-        },
-        {
-          "isBaseLayer": undefined,
-          "layerName": "OtherLayer",
-          "position": 1,
-        },
-        {
-          "isBaseLayer": true,
-          "layerName": "",
-          "position": 2,
-        },
-      ],
-      "objectGroups": [
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectGroupName": "GroupOfSprites",
-          "objectGroupType": "Sprite",
-          "objectNames": [
-            "MySpriteObject",
-          ],
-          "variables": [
-            {
-              "type": "String",
-              "value": "A multiline
-str value",
-              "variableName": "ObjectVariable",
-            },
-            {
-              "type": "Structure",
-              "variableChildren": [
-                {
-                  "type": "Number",
-                  "value": "564",
-                  "variableName": "ObjectChild1",
-                },
-                {
-                  "type": "String",
-                  "value": "Guttentag",
-                  "variableName": "ObjectChild2",
-                },
-                {
-                  "type": "Boolean",
-                  "value": "True",
-                  "variableName": "ObjectChild3",
-                },
-                {
-                  "type": "Array",
-                  "variableChildren": [
-                    {
-                      "type": "Number",
-                      "value": "856.5",
-                      "variableName": "0",
-                    },
-                  ],
-                  "variableName": "ObjectChild4",
-                },
-              ],
-              "variableName": "OtherObjectVariable",
-            },
-          ],
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectGroupName": "GroupOfObjects",
-          "objectGroupType": "",
-          "objectNames": [
-            "MySpriteObject",
-            "MyTextObject",
-          ],
-          "variables": undefined,
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Anchor",
-              "behaviorType": "AnchorBehavior::AnchorBehavior",
-            },
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Draggable",
-              "behaviorType": "DraggableBehavior::Draggable",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "PlatformerObject",
-              "behaviorType": "PlatformBehavior::PlatformerObjectBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectGroupName": "GroupOfSpriteObjectsWithBehaviors",
-          "objectGroupType": "Sprite",
-          "objectNames": [
-            "MySpriteObjectWithBehaviors",
-          ],
-          "variables": undefined,
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectGroupName": "MyGroupWithObjectsHavingLongName",
-          "objectGroupType": "Sprite",
-          "objectNames": [
-            "MySpriteObject",
-            "MySpriteObject_With_A_Veeeerrryyyyyyyyy_Looooooooooooong_Name",
-            "MySpriteObjectWithoutBehaviors",
-          ],
-          "variables": undefined,
-        },
-        {
-          "behaviors": undefined,
-          "objectGroupName": "EmptyGroup",
-          "objectGroupType": "",
-          "objectNames": [],
-          "variables": undefined,
-        },
-      ],
-      "objects": [
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MySpriteObjectWithEffects",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MySpriteObjectWithoutEffect",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MySpriteObjectWithoutBehaviors",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Anchor",
-              "behaviorType": "AnchorBehavior::AnchorBehavior",
-            },
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Draggable",
-              "behaviorType": "DraggableBehavior::Draggable",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "PlatformerObject",
-              "behaviorType": "PlatformBehavior::PlatformerObjectBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MySpriteObjectWithBehaviors",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MyEmptySpriteObject",
-          "objectType": "Sprite",
-        },
-        {
-          "animationNames": "My animation, My other animation, (animation without name, animation index is: 2)",
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MySpriteObject",
-          "objectType": "Sprite",
-          "objectVariables": [
-            {
-              "type": "String",
-              "value": "A multiline
-str value",
-              "variableName": "ObjectVariable",
-            },
-            {
-              "type": "Structure",
-              "variableChildren": [
-                {
-                  "type": "Number",
-                  "value": "564",
-                  "variableName": "ObjectChild1",
-                },
-                {
-                  "type": "String",
-                  "value": "Guttentag",
-                  "variableName": "ObjectChild2",
-                },
-                {
-                  "type": "Boolean",
-                  "value": "True",
-                  "variableName": "ObjectChild3",
-                },
-                {
-                  "type": "Array",
-                  "variableChildren": [
-                    {
-                      "type": "Number",
-                      "value": "856.5",
-                      "variableName": "0",
-                    },
-                  ],
-                  "variableName": "ObjectChild4",
-                },
-              ],
-              "variableName": "OtherObjectVariable",
-            },
-          ],
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-          ],
-          "objectName": "MyPanelSpriteObject",
-          "objectType": "PanelSpriteObject::PanelSprite",
-        },
-        {
-          "objectName": "TextInputObject",
-          "objectType": "FakeTextInput::TextInput",
-        },
-        {
-          "objectName": "CubeObject",
-          "objectType": "FakeScene3D::Cube3DObject",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-          ],
-          "objectName": "MyTiledSpriteObject",
-          "objectType": "TiledSpriteObject::TiledSprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-          ],
-          "objectName": "MyParticleEmitter",
-          "objectType": "ParticleSystem::ParticleEmitter",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-            {
-              "behaviorName": "Text",
-              "behaviorType": "TextContainerCapability::TextContainerBehavior",
-            },
-          ],
-          "objectName": "MyTextObject",
-          "objectType": "TextObject::Text",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MyShapePainterObject",
-          "objectType": "PrimitiveDrawing::Drawer",
-        },
-        {
-          "objectName": "MyButton",
-          "objectType": "Button::PanelSpriteButton",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "MySpriteObject_With_A_Veeeerrryyyyyyyyy_Looooooooooooong_Name",
-          "objectType": "Sprite",
-        },
-        {
-          "objectName": "MyFakeObjectWithUnsupportedCapability",
-          "objectType": "FakeObjectWithUnsupportedCapability::FakeObjectWithUnsupportedCapability",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "VirtualControls",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "VirtualControls1",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "VirtualControls2",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "VirtualControls3",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "VirtualControls4",
-          "objectType": "Sprite",
-        },
-        {
-          "behaviors": [
-            {
-              "behaviorName": "Animation",
-              "behaviorType": "AnimatableCapability::AnimatableBehavior",
-            },
-            {
-              "behaviorName": "Effect",
-              "behaviorType": "EffectCapability::EffectBehavior",
-            },
-            {
-              "behaviorName": "Flippable",
-              "behaviorType": "FlippableCapability::FlippableBehavior",
-            },
-            {
-              "behaviorName": "Opacity",
-              "behaviorType": "OpacityCapability::OpacityBehavior",
-            },
-            {
-              "behaviorName": "Resizable",
-              "behaviorType": "ResizableCapability::ResizableBehavior",
-            },
-            {
-              "behaviorName": "Scale",
-              "behaviorType": "ScalableCapability::ScalableBehavior",
-            },
-          ],
-          "objectName": "VirtualControls5",
-          "objectType": "Sprite",
-        },
-      ],
-      "sceneName": "TestLayout",
-      "sceneVariables": [
-        {
-          "type": "String",
-          "value": "A multiline
-str value",
-          "variableName": "Variable1",
-        },
-        {
-          "type": "String",
-          "value": "123456",
-          "variableName": "Variable2",
-        },
-        {
-          "type": "Structure",
-          "variableChildren": [
-            {
-              "type": "String",
-              "value": "Child1 str value",
-              "variableName": "Child1",
-            },
-            {
-              "type": "String",
-              "value": "7891011",
-              "variableName": "Child2",
-            },
-            {
-              "type": "Structure",
-              "variableChildren": [
-                {
-                  "type": "String",
-                  "value": "Hello
-Multiline
-World",
-                  "variableName": "SubChild1",
-                },
-              ],
-              "variableName": "FoldedChild",
-            },
-          ],
-          "variableName": "Variable3",
-        },
-        {
-          "type": "Array",
-          "variableChildren": [
-            {
-              "type": "String",
-              "value": "String value
-with Multiline",
-              "variableName": "0",
-            },
-            {
-              "type": "Number",
-              "value": "4539.42",
-              "variableName": "1",
-            },
-            {
-              "type": "Boolean",
-              "value": "True",
-              "variableName": "2",
-            },
-          ],
-          "variableName": "FoldedArray",
-        },
-        {
-          "type": "Array",
-          "variableChildren": [
-            {
-              "type": "String",
-              "value": "PlayerName",
-              "variableName": "0",
-            },
-            {
-              "type": "Number",
-              "value": "25",
-              "variableName": "1",
-            },
-            {
-              "type": "Boolean",
-              "value": "False",
-              "variableName": "2",
-            },
-          ],
-          "variableName": "OtherArray",
-        },
-      ],
-    },
-    {
-      "instancesOnSceneDescription": "There are no instances of objects placed on the scene - the scene is empty.",
-      "layers": [
-        {
-          "isBaseLayer": true,
-          "layerName": "",
-          "position": 0,
-        },
-      ],
-      "objectGroups": [],
-      "objects": [],
-      "sceneName": "EmptyLayout",
-      "sceneVariables": [],
-    },
-    {
-      "instancesOnSceneDescription": "There are no instances of objects placed on the scene - the scene is empty.",
-      "layers": [
-        {
-          "isBaseLayer": true,
-          "layerName": "",
-          "position": 0,
-        },
-      ],
-      "objectGroups": [],
-      "objects": [],
-      "sceneName": "Layout with a very looooooooong naaaaame to test in the project manager",
-      "sceneVariables": [],
-    },
-  ],
-}
-`);
+     Inspect instances on the scene to get more details if needed.",
+           "layers": [
+             {
+               "isBaseLayer": undefined,
+               "layerName": "GUI",
+               "position": 0,
+             },
+             {
+               "isBaseLayer": undefined,
+               "layerName": "OtherLayer",
+               "position": 1,
+             },
+             {
+               "isBaseLayer": true,
+               "layerName": "",
+               "position": 2,
+             },
+           ],
+           "objectGroups": [
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectGroupName": "GroupOfSprites",
+               "objectGroupType": "Sprite",
+               "objectNames": [
+                 "MySpriteObject",
+               ],
+               "variables": [
+                 {
+                   "type": "String",
+                   "value": "A multiline
+     str value",
+                   "variableName": "ObjectVariable",
+                 },
+                 {
+                   "type": "Structure",
+                   "variableChildren": [
+                     {
+                       "type": "Number",
+                       "value": "564",
+                       "variableName": "ObjectChild1",
+                     },
+                     {
+                       "type": "String",
+                       "value": "Guttentag",
+                       "variableName": "ObjectChild2",
+                     },
+                     {
+                       "type": "Boolean",
+                       "value": "True",
+                       "variableName": "ObjectChild3",
+                     },
+                     {
+                       "type": "Array",
+                       "variableChildren": [
+                         {
+                           "type": "Number",
+                           "value": "856.5",
+                           "variableName": "0",
+                         },
+                       ],
+                       "variableName": "ObjectChild4",
+                     },
+                   ],
+                   "variableName": "OtherObjectVariable",
+                 },
+               ],
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectGroupName": "GroupOfObjects",
+               "objectGroupType": "",
+               "objectNames": [
+                 "MySpriteObject",
+                 "MyTextObject",
+               ],
+               "variables": undefined,
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Anchor",
+                   "behaviorType": "AnchorBehavior::AnchorBehavior",
+                 },
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Draggable",
+                   "behaviorType": "DraggableBehavior::Draggable",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "PlatformerObject",
+                   "behaviorType": "PlatformBehavior::PlatformerObjectBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectGroupName": "GroupOfSpriteObjectsWithBehaviors",
+               "objectGroupType": "Sprite",
+               "objectNames": [
+                 "MySpriteObjectWithBehaviors",
+               ],
+               "variables": undefined,
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectGroupName": "MyGroupWithObjectsHavingLongName",
+               "objectGroupType": "Sprite",
+               "objectNames": [
+                 "MySpriteObject",
+                 "MySpriteObject_With_A_Veeeerrryyyyyyyyy_Looooooooooooong_Name",
+                 "MySpriteObjectWithoutBehaviors",
+               ],
+               "variables": undefined,
+             },
+             {
+               "behaviors": undefined,
+               "objectGroupName": "EmptyGroup",
+               "objectGroupType": "",
+               "objectNames": [],
+               "variables": undefined,
+             },
+           ],
+           "objects": [
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MySpriteObjectWithEffects",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MySpriteObjectWithoutEffect",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MySpriteObjectWithoutBehaviors",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Anchor",
+                   "behaviorType": "AnchorBehavior::AnchorBehavior",
+                 },
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Draggable",
+                   "behaviorType": "DraggableBehavior::Draggable",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "PlatformerObject",
+                   "behaviorType": "PlatformBehavior::PlatformerObjectBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MySpriteObjectWithBehaviors",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MyEmptySpriteObject",
+               "objectType": "Sprite",
+             },
+             {
+               "animationNames": "My animation, My other animation, (animation without name, animation index is: 2)",
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MySpriteObject",
+               "objectType": "Sprite",
+               "objectVariables": [
+                 {
+                   "type": "String",
+                   "value": "A multiline
+     str value",
+                   "variableName": "ObjectVariable",
+                 },
+                 {
+                   "type": "Structure",
+                   "variableChildren": [
+                     {
+                       "type": "Number",
+                       "value": "564",
+                       "variableName": "ObjectChild1",
+                     },
+                     {
+                       "type": "String",
+                       "value": "Guttentag",
+                       "variableName": "ObjectChild2",
+                     },
+                     {
+                       "type": "Boolean",
+                       "value": "True",
+                       "variableName": "ObjectChild3",
+                     },
+                     {
+                       "type": "Array",
+                       "variableChildren": [
+                         {
+                           "type": "Number",
+                           "value": "856.5",
+                           "variableName": "0",
+                         },
+                       ],
+                       "variableName": "ObjectChild4",
+                     },
+                   ],
+                   "variableName": "OtherObjectVariable",
+                 },
+               ],
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+               ],
+               "objectName": "MyPanelSpriteObject",
+               "objectType": "PanelSpriteObject::PanelSprite",
+             },
+             {
+               "objectName": "TextInputObject",
+               "objectType": "FakeTextInput::TextInput",
+             },
+             {
+               "objectName": "CubeObject",
+               "objectType": "FakeScene3D::Cube3DObject",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+               ],
+               "objectName": "MyTiledSpriteObject",
+               "objectType": "TiledSpriteObject::TiledSprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+               ],
+               "objectName": "MyParticleEmitter",
+               "objectType": "ParticleSystem::ParticleEmitter",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+                 {
+                   "behaviorName": "Text",
+                   "behaviorType": "TextContainerCapability::TextContainerBehavior",
+                 },
+               ],
+               "objectName": "MyTextObject",
+               "objectType": "TextObject::Text",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MyShapePainterObject",
+               "objectType": "PrimitiveDrawing::Drawer",
+             },
+             {
+               "objectName": "MyButton",
+               "objectType": "Button::PanelSpriteButton",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "MySpriteObject_With_A_Veeeerrryyyyyyyyy_Looooooooooooong_Name",
+               "objectType": "Sprite",
+             },
+             {
+               "objectName": "MyFakeObjectWithUnsupportedCapability",
+               "objectType": "FakeObjectWithUnsupportedCapability::FakeObjectWithUnsupportedCapability",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "VirtualControls",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "VirtualControls1",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "VirtualControls2",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "VirtualControls3",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "VirtualControls4",
+               "objectType": "Sprite",
+             },
+             {
+               "behaviors": [
+                 {
+                   "behaviorName": "Animation",
+                   "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                 },
+                 {
+                   "behaviorName": "Effect",
+                   "behaviorType": "EffectCapability::EffectBehavior",
+                 },
+                 {
+                   "behaviorName": "Flippable",
+                   "behaviorType": "FlippableCapability::FlippableBehavior",
+                 },
+                 {
+                   "behaviorName": "Opacity",
+                   "behaviorType": "OpacityCapability::OpacityBehavior",
+                 },
+                 {
+                   "behaviorName": "Resizable",
+                   "behaviorType": "ResizableCapability::ResizableBehavior",
+                 },
+                 {
+                   "behaviorName": "Scale",
+                   "behaviorType": "ScalableCapability::ScalableBehavior",
+                 },
+               ],
+               "objectName": "VirtualControls5",
+               "objectType": "Sprite",
+             },
+           ],
+           "sceneName": "TestLayout",
+           "sceneVariables": [
+             {
+               "type": "String",
+               "value": "A multiline
+     str value",
+               "variableName": "Variable1",
+             },
+             {
+               "type": "String",
+               "value": "123456",
+               "variableName": "Variable2",
+             },
+             {
+               "type": "Structure",
+               "variableChildren": [
+                 {
+                   "type": "String",
+                   "value": "Child1 str value",
+                   "variableName": "Child1",
+                 },
+                 {
+                   "type": "String",
+                   "value": "7891011",
+                   "variableName": "Child2",
+                 },
+                 {
+                   "type": "Structure",
+                   "variableChildren": [
+                     {
+                       "type": "String",
+                       "value": "Hello
+     Multiline
+     World",
+                       "variableName": "SubChild1",
+                     },
+                   ],
+                   "variableName": "FoldedChild",
+                 },
+               ],
+               "variableName": "Variable3",
+             },
+             {
+               "type": "Array",
+               "variableChildren": [
+                 {
+                   "type": "String",
+                   "value": "String value
+     with Multiline",
+                   "variableName": "0",
+                 },
+                 {
+                   "type": "Number",
+                   "value": "4539.42",
+                   "variableName": "1",
+                 },
+                 {
+                   "type": "Boolean",
+                   "value": "True",
+                   "variableName": "2",
+                 },
+               ],
+               "variableName": "FoldedArray",
+             },
+             {
+               "type": "Array",
+               "variableChildren": [
+                 {
+                   "type": "String",
+                   "value": "PlayerName",
+                   "variableName": "0",
+                 },
+                 {
+                   "type": "Number",
+                   "value": "25",
+                   "variableName": "1",
+                 },
+                 {
+                   "type": "Boolean",
+                   "value": "False",
+                   "variableName": "2",
+                 },
+               ],
+               "variableName": "OtherArray",
+             },
+           ],
+         },
+         {
+           "instancesOnSceneDescription": "There are no instances of objects placed on the scene - the scene is empty.",
+           "layers": [
+             {
+               "isBaseLayer": true,
+               "layerName": "",
+               "position": 0,
+             },
+           ],
+           "objectGroups": [],
+           "objects": [],
+           "sceneName": "EmptyLayout",
+           "sceneVariables": [],
+         },
+         {
+           "instancesOnSceneDescription": "There are no instances of objects placed on the scene - the scene is empty.",
+           "layers": [
+             {
+               "isBaseLayer": true,
+               "layerName": "",
+               "position": 0,
+             },
+           ],
+           "objectGroups": [],
+           "objects": [],
+           "sceneName": "Layout with a very looooooooong naaaaame to test in the project manager",
+           "sceneVariables": [],
+         },
+       ],
+     }
+    `);
   });
 
   it('lists the external events of the scene it is scoped to, and those of no scene', () => {
@@ -1371,68 +1371,68 @@ with Multiline",
       );
 
     expect(projectSpecificExtensionsSummary).toMatchInlineSnapshot(`
-{
-  "extensionSummaries": [
-    {
-      "behaviors": {
-        "FakeBehavior::FakeBehavior": {
-          "actions": [],
-          "conditions": [],
-          "description": "A fake behavior with two properties.",
-          "expressions": [
-            {
-              "description": "Some expression returning a number",
-              "parameters": [
-                {
-                  "description": "First parameter (number)",
-                  "type": "number",
-                },
-              ],
-              "type": "SomethingReturningNumberWith1NumberParam",
-            },
-            {
-              "description": "Some expression returning a string",
-              "parameters": [
-                {
-                  "description": "First parameter (number)",
-                  "type": "number",
-                },
-              ],
-              "type": "SomethingReturningStringWith1NumberParam",
-            },
-          ],
-          "fullName": "Fake behavior with two properties",
-          "name": "FakeBehavior::FakeBehavior",
-          "properties": [
-            {
-              "description": "",
-              "label": "Property 1",
-              "name": "property1",
-              "type": "",
-            },
-            {
-              "description": "A description for property 2",
-              "name": "property2",
-              "type": "Boolean",
-            },
-          ],
-          "sharedProperties": [],
-        },
-      },
-      "description": "A fake extension with a fake behavior containing 2 properties.",
-      "dimension": "",
-      "effects": {},
-      "extensionFullName": "Fake extension with a fake behavior",
-      "extensionName": "FakeBehavior",
-      "freeActions": [],
-      "freeConditions": [],
-      "freeExpressions": [],
-      "objects": {},
-      "shortDescription": "Fake behavior with two properties",
-    },
-  ],
-}
-`);
+     {
+       "extensionSummaries": [
+         {
+           "behaviors": {
+             "FakeBehavior::FakeBehavior": {
+               "actions": [],
+               "conditions": [],
+               "description": "A fake behavior with two properties.",
+               "expressions": [
+                 {
+                   "description": "Some expression returning a number",
+                   "parameters": [
+                     {
+                       "description": "First parameter (number)",
+                       "type": "number",
+                     },
+                   ],
+                   "type": "SomethingReturningNumberWith1NumberParam",
+                 },
+                 {
+                   "description": "Some expression returning a string",
+                   "parameters": [
+                     {
+                       "description": "First parameter (number)",
+                       "type": "number",
+                     },
+                   ],
+                   "type": "SomethingReturningStringWith1NumberParam",
+                 },
+               ],
+               "fullName": "Fake behavior with two properties",
+               "name": "FakeBehavior::FakeBehavior",
+               "properties": [
+                 {
+                   "description": "",
+                   "label": "Property 1",
+                   "name": "property1",
+                   "type": "",
+                 },
+                 {
+                   "description": "A description for property 2",
+                   "name": "property2",
+                   "type": "Boolean",
+                 },
+               ],
+               "sharedProperties": [],
+             },
+           },
+           "description": "A fake extension with a fake behavior containing 2 properties.",
+           "dimension": "",
+           "effects": {},
+           "extensionFullName": "Fake extension with a fake behavior",
+           "extensionName": "FakeBehavior",
+           "freeActions": [],
+           "freeConditions": [],
+           "freeExpressions": [],
+           "objects": {},
+           "shortDescription": "Fake behavior with two properties",
+         },
+       ],
+     }
+    `);
 
     project.delete();
   });
@@ -1453,68 +1453,68 @@ with Multiline",
       );
 
     expect(buttonExtensionSummary).toMatchInlineSnapshot(`
-{
-  "behaviors": {},
-  "description": "Fake event-based object (long description)",
-  "dimension": "2D",
-  "effects": {},
-  "extensionFullName": "Fake event-based object",
-  "extensionName": "Button",
-  "freeActions": [],
-  "freeConditions": [],
-  "freeExpressions": [],
-  "objects": {
-    "Button::PanelSpriteButton": {
-      "actions": [],
-      "conditions": [],
-      "description": "A fake button made with a panel sprite and events.",
-      "expressions": [],
-      "fullName": "PanelSpriteButton",
-      "name": "Button::PanelSpriteButton",
-      "properties": [
-        {
-          "description": "",
-          "label": "Label offset on Y axis when pressed",
-          "name": "PressedLabelOffsetY",
-          "type": "number",
-        },
-        {
-          "description": "The left padding of the button",
-          "group": "Padding",
-          "label": "Left padding",
-          "measurementUnit": {
-            "name": "Pixel",
-          },
-          "name": "LeftPadding",
-          "type": "number",
-        },
-        {
-          "description": "",
-          "group": "Padding",
-          "label": "Right padding",
-          "name": "RightPadding",
-          "type": "number",
-        },
-        {
-          "description": "",
-          "group": "Padding",
-          "label": "Top padding",
-          "name": "TopPadding",
-          "type": "number",
-        },
-        {
-          "description": "",
-          "group": "Padding",
-          "label": "Down padding",
-          "name": "DownPadding",
-          "type": "number",
-        },
-      ],
-    },
-  },
-  "shortDescription": "Fake event-based object",
-}
-`);
+     {
+       "behaviors": {},
+       "description": "Fake event-based object (long description)",
+       "dimension": "2D",
+       "effects": {},
+       "extensionFullName": "Fake event-based object",
+       "extensionName": "Button",
+       "freeActions": [],
+       "freeConditions": [],
+       "freeExpressions": [],
+       "objects": {
+         "Button::PanelSpriteButton": {
+           "actions": [],
+           "conditions": [],
+           "description": "A fake button made with a panel sprite and events.",
+           "expressions": [],
+           "fullName": "PanelSpriteButton",
+           "name": "Button::PanelSpriteButton",
+           "properties": [
+             {
+               "description": "",
+               "label": "Label offset on Y axis when pressed",
+               "name": "PressedLabelOffsetY",
+               "type": "number",
+             },
+             {
+               "description": "The left padding of the button",
+               "group": "Padding",
+               "label": "Left padding",
+               "measurementUnit": {
+                 "name": "Pixel",
+               },
+               "name": "LeftPadding",
+               "type": "number",
+             },
+             {
+               "description": "",
+               "group": "Padding",
+               "label": "Right padding",
+               "name": "RightPadding",
+               "type": "number",
+             },
+             {
+               "description": "",
+               "group": "Padding",
+               "label": "Top padding",
+               "name": "TopPadding",
+               "type": "number",
+             },
+             {
+               "description": "",
+               "group": "Padding",
+               "label": "Down padding",
+               "name": "DownPadding",
+               "type": "number",
+             },
+           ],
+         },
+       },
+       "shortDescription": "Fake event-based object",
+     }
+    `);
 
     project.delete();
   });
@@ -2019,437 +2019,437 @@ with Multiline",
       ).getSimplifiedProject(project, {});
 
       expect(extensions).toMatchInlineSnapshot(`
-[
-  {
-    "author": "Me",
-    "category": "Game mechanic",
-    "customBehaviors": [
-      {
-        "behaviorName": "Patrol",
-        "description": "Moves between points.",
-        "fullName": "Patrol",
-        "functions": [
-          {
-            "eventsCount": 0,
-            "functionName": "doStepPreEvents",
-            "functionType": "Action",
-            "isLifecycle": true,
-            "parameters": [
-              {
-                "isImplicit": true,
-                "label": "Object",
-                "name": "Object",
-                "type": "object",
-              },
-              {
-                "extraInfo": "Combat::Patrol",
-                "isImplicit": true,
-                "label": "Behavior",
-                "name": "Behavior",
-                "type": "behavior",
-              },
-            ],
-          },
-          {
-            "eventsCount": 0,
-            "fullName": "Go to a point",
-            "functionName": "GoTo",
-            "functionType": "Action",
-            "parameters": [
-              {
-                "isImplicit": true,
-                "label": "Object",
-                "name": "Object",
-                "type": "object",
-              },
-              {
-                "extraInfo": "Combat::Patrol",
-                "isImplicit": true,
-                "label": "Behavior",
-                "name": "Behavior",
-                "type": "behavior",
-              },
-              {
-                "label": "Target X",
-                "name": "TargetX",
-                "type": "expression",
-              },
-              {
-                "label": "Target Y",
-                "name": "TargetY",
-                "optional": true,
-                "type": "expression",
-              },
-            ],
-            "sentence": "Move _PARAM0_ to _PARAM2_;_PARAM3_",
-          },
-        ],
-        "properties": [
-          {
-            "defaultValue": "100",
-            "description": "Pixels per second",
-            "label": "Speed",
-            "propertyName": "Speed",
-            "type": "Number",
-          },
-          {
-            "choices": [
-              {
-                "label": "Loop",
-                "value": "Loop",
-              },
-              {
-                "label": "Once",
-                "value": "Once",
-              },
-            ],
-            "defaultValue": "Loop",
-            "propertyName": "Mode",
-            "type": "Choice",
-          },
-        ],
-        "sharedProperties": [
-          {
-            "label": "Debug layer",
-            "propertyName": "DebugLayer",
-            "type": "Layer",
-          },
-        ],
-      },
-    ],
-    "customObjects": [
-      {
-        "area": {
-          "maxX": 200,
-          "maxY": 20,
-          "maxZ": 64,
-          "minX": 0,
-          "minY": 0,
-          "minZ": 0,
-        },
-        "childObjects": [
-          {
-            "behaviors": [
-              {
-                "behaviorName": "Animation",
-                "behaviorType": "AnimatableCapability::AnimatableBehavior",
-              },
-              {
-                "behaviorName": "Effect",
-                "behaviorType": "EffectCapability::EffectBehavior",
-              },
-              {
-                "behaviorName": "Flippable",
-                "behaviorType": "FlippableCapability::FlippableBehavior",
-              },
-              {
-                "behaviorName": "Opacity",
-                "behaviorType": "OpacityCapability::OpacityBehavior",
-              },
-              {
-                "behaviorName": "Resizable",
-                "behaviorType": "ResizableCapability::ResizableBehavior",
-              },
-              {
-                "behaviorName": "Scale",
-                "behaviorType": "ScalableCapability::ScalableBehavior",
-              },
-            ],
-            "objectName": "Background",
-            "objectType": "Sprite",
-          },
-          {
-            "behaviors": [
-              {
-                "behaviorName": "Animation",
-                "behaviorType": "AnimatableCapability::AnimatableBehavior",
-              },
-              {
-                "behaviorName": "Effect",
-                "behaviorType": "EffectCapability::EffectBehavior",
-              },
-              {
-                "behaviorName": "Flippable",
-                "behaviorType": "FlippableCapability::FlippableBehavior",
-              },
-              {
-                "behaviorName": "Opacity",
-                "behaviorType": "OpacityCapability::OpacityBehavior",
-              },
-              {
-                "behaviorName": "Resizable",
-                "behaviorType": "ResizableCapability::ResizableBehavior",
-              },
-              {
-                "behaviorName": "Scale",
-                "behaviorType": "ScalableCapability::ScalableBehavior",
-              },
-            ],
-            "objectName": "Fill",
-            "objectType": "Sprite",
-            "objectVariables": [
-              {
-                "type": "Number",
-                "value": "1",
-                "variableName": "Ratio",
-              },
-            ],
-          },
-        ],
-        "defaultName": "HealthBar",
-        "fullName": "Health bar",
-        "functions": [
-          {
-            "eventsCount": 0,
-            "functionName": "onCreated",
-            "functionType": "Action",
-            "isLifecycle": true,
-            "parameters": [
-              {
-                "extraInfo": "Combat::HealthBar",
-                "isImplicit": true,
-                "label": "Object",
-                "name": "Object",
-                "type": "object",
-              },
-            ],
-          },
-          {
-            "eventsCount": 0,
-            "expressionType": "number",
-            "functionName": "Value",
-            "functionType": "ExpressionAndCondition",
-            "parameters": [
-              {
-                "extraInfo": "Combat::HealthBar",
-                "isImplicit": true,
-                "label": "Object",
-                "name": "Object",
-                "type": "object",
-              },
-            ],
-          },
-        ],
-        "instancesDescription": "In this variant of the custom object, there are:
-- on base layer:
-  - 1 Background
+       [
+         {
+           "author": "Me",
+           "category": "Game mechanic",
+           "customBehaviors": [
+             {
+               "behaviorName": "Patrol",
+               "description": "Moves between points.",
+               "fullName": "Patrol",
+               "functions": [
+                 {
+                   "eventsCount": 0,
+                   "functionName": "doStepPreEvents",
+                   "functionType": "Action",
+                   "isLifecycle": true,
+                   "parameters": [
+                     {
+                       "isImplicit": true,
+                       "label": "Object",
+                       "name": "Object",
+                       "type": "object",
+                     },
+                     {
+                       "extraInfo": "Combat::Patrol",
+                       "isImplicit": true,
+                       "label": "Behavior",
+                       "name": "Behavior",
+                       "type": "behavior",
+                     },
+                   ],
+                 },
+                 {
+                   "eventsCount": 0,
+                   "fullName": "Go to a point",
+                   "functionName": "GoTo",
+                   "functionType": "Action",
+                   "parameters": [
+                     {
+                       "isImplicit": true,
+                       "label": "Object",
+                       "name": "Object",
+                       "type": "object",
+                     },
+                     {
+                       "extraInfo": "Combat::Patrol",
+                       "isImplicit": true,
+                       "label": "Behavior",
+                       "name": "Behavior",
+                       "type": "behavior",
+                     },
+                     {
+                       "label": "Target X",
+                       "name": "TargetX",
+                       "type": "expression",
+                     },
+                     {
+                       "label": "Target Y",
+                       "name": "TargetY",
+                       "optional": true,
+                       "type": "expression",
+                     },
+                   ],
+                   "sentence": "Move _PARAM0_ to _PARAM2_;_PARAM3_",
+                 },
+               ],
+               "properties": [
+                 {
+                   "defaultValue": "100",
+                   "description": "Pixels per second",
+                   "label": "Speed",
+                   "propertyName": "Speed",
+                   "type": "Number",
+                 },
+                 {
+                   "choices": [
+                     {
+                       "label": "Loop",
+                       "value": "Loop",
+                     },
+                     {
+                       "label": "Once",
+                       "value": "Once",
+                     },
+                   ],
+                   "defaultValue": "Loop",
+                   "propertyName": "Mode",
+                   "type": "Choice",
+                 },
+               ],
+               "sharedProperties": [
+                 {
+                   "label": "Debug layer",
+                   "propertyName": "DebugLayer",
+                   "type": "Layer",
+                 },
+               ],
+             },
+           ],
+           "customObjects": [
+             {
+               "area": {
+                 "maxX": 200,
+                 "maxY": 20,
+                 "maxZ": 64,
+                 "minX": 0,
+                 "minY": 0,
+                 "minZ": 0,
+               },
+               "childObjects": [
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Animation",
+                       "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                     },
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Flippable",
+                       "behaviorType": "FlippableCapability::FlippableBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Resizable",
+                       "behaviorType": "ResizableCapability::ResizableBehavior",
+                     },
+                     {
+                       "behaviorName": "Scale",
+                       "behaviorType": "ScalableCapability::ScalableBehavior",
+                     },
+                   ],
+                   "objectName": "Background",
+                   "objectType": "Sprite",
+                 },
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Animation",
+                       "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                     },
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Flippable",
+                       "behaviorType": "FlippableCapability::FlippableBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Resizable",
+                       "behaviorType": "ResizableCapability::ResizableBehavior",
+                     },
+                     {
+                       "behaviorName": "Scale",
+                       "behaviorType": "ScalableCapability::ScalableBehavior",
+                     },
+                   ],
+                   "objectName": "Fill",
+                   "objectType": "Sprite",
+                   "objectVariables": [
+                     {
+                       "type": "Number",
+                       "value": "1",
+                       "variableName": "Ratio",
+                     },
+                   ],
+                 },
+               ],
+               "defaultName": "HealthBar",
+               "fullName": "Health bar",
+               "functions": [
+                 {
+                   "eventsCount": 0,
+                   "functionName": "onCreated",
+                   "functionType": "Action",
+                   "isLifecycle": true,
+                   "parameters": [
+                     {
+                       "extraInfo": "Combat::HealthBar",
+                       "isImplicit": true,
+                       "label": "Object",
+                       "name": "Object",
+                       "type": "object",
+                     },
+                   ],
+                 },
+                 {
+                   "eventsCount": 0,
+                   "expressionType": "number",
+                   "functionName": "Value",
+                   "functionType": "ExpressionAndCondition",
+                   "parameters": [
+                     {
+                       "extraInfo": "Combat::HealthBar",
+                       "isImplicit": true,
+                       "label": "Object",
+                       "name": "Object",
+                       "type": "object",
+                     },
+                   ],
+                 },
+               ],
+               "instancesDescription": "In this variant of the custom object, there are:
+       - on base layer:
+         - 1 Background
 
-Inspect instances of this variant to get more details if needed.",
-        "layers": [
-          {
-            "isBaseLayer": true,
-            "layerName": "",
-            "position": 0,
-          },
-        ],
-        "objectGroups": [
-          {
-            "behaviors": [
-              {
-                "behaviorName": "Animation",
-                "behaviorType": "AnimatableCapability::AnimatableBehavior",
-              },
-              {
-                "behaviorName": "Effect",
-                "behaviorType": "EffectCapability::EffectBehavior",
-              },
-              {
-                "behaviorName": "Flippable",
-                "behaviorType": "FlippableCapability::FlippableBehavior",
-              },
-              {
-                "behaviorName": "Opacity",
-                "behaviorType": "OpacityCapability::OpacityBehavior",
-              },
-              {
-                "behaviorName": "Resizable",
-                "behaviorType": "ResizableCapability::ResizableBehavior",
-              },
-              {
-                "behaviorName": "Scale",
-                "behaviorType": "ScalableCapability::ScalableBehavior",
-              },
-            ],
-            "objectGroupName": "Parts",
-            "objectGroupType": "Sprite",
-            "objectNames": [
-              "Background",
-              "Fill",
-            ],
-            "variables": undefined,
-          },
-        ],
-        "objectName": "HealthBar",
-        "properties": [
-          {
-            "defaultValue": "100",
-            "label": "Maximum value",
-            "propertyName": "MaxValue",
-            "type": "Number",
-          },
-        ],
-        "variants": [
-          {
-            "area": {
-              "maxX": 400,
-              "maxY": 40,
-              "maxZ": 64,
-              "minX": 0,
-              "minY": 0,
-              "minZ": 0,
-            },
-            "assetStoreAssetId": "asset-id-1",
-            "childObjects": [
-              {
-                "behaviors": [
-                  {
-                    "behaviorName": "Animation",
-                    "behaviorType": "AnimatableCapability::AnimatableBehavior",
-                  },
-                  {
-                    "behaviorName": "Effect",
-                    "behaviorType": "EffectCapability::EffectBehavior",
-                  },
-                  {
-                    "behaviorName": "Flippable",
-                    "behaviorType": "FlippableCapability::FlippableBehavior",
-                  },
-                  {
-                    "behaviorName": "Opacity",
-                    "behaviorType": "OpacityCapability::OpacityBehavior",
-                  },
-                  {
-                    "behaviorName": "Resizable",
-                    "behaviorType": "ResizableCapability::ResizableBehavior",
-                  },
-                  {
-                    "behaviorName": "Scale",
-                    "behaviorType": "ScalableCapability::ScalableBehavior",
-                  },
-                ],
-                "objectName": "Background",
-                "objectType": "Sprite",
-              },
-              {
-                "behaviors": [
-                  {
-                    "behaviorName": "Animation",
-                    "behaviorType": "AnimatableCapability::AnimatableBehavior",
-                  },
-                  {
-                    "behaviorName": "Effect",
-                    "behaviorType": "EffectCapability::EffectBehavior",
-                  },
-                  {
-                    "behaviorName": "Flippable",
-                    "behaviorType": "FlippableCapability::FlippableBehavior",
-                  },
-                  {
-                    "behaviorName": "Opacity",
-                    "behaviorType": "OpacityCapability::OpacityBehavior",
-                  },
-                  {
-                    "behaviorName": "Resizable",
-                    "behaviorType": "ResizableCapability::ResizableBehavior",
-                  },
-                  {
-                    "behaviorName": "Scale",
-                    "behaviorType": "ScalableCapability::ScalableBehavior",
-                  },
-                ],
-                "objectName": "Fill",
-                "objectType": "Sprite",
-                "objectVariables": [
-                  {
-                    "type": "Number",
-                    "value": "1",
-                    "variableName": "Ratio",
-                  },
-                ],
-              },
-            ],
-            "hasNoChildInstance": true,
-            "instancesDescription": "There are no instances of child objects placed in this variant of the custom object - it is empty.",
-            "layers": [
-              {
-                "isBaseLayer": true,
-                "layerName": "",
-                "position": 0,
-              },
-            ],
-            "variantName": "Large",
-          },
-        ],
-      },
-    ],
-    "dependencies": [
-      {
-        "dependencyName": "SomeNpmPackage",
-        "exportName": "some-npm-package",
-        "type": "npm",
-        "version": "2.0.0",
-      },
-    ],
-    "description": "Behaviors and objects for combat.",
-    "extensionName": "Combat",
-    "freeFunctions": [
-      {
-        "eventsCount": 0,
-        "expressionType": "number",
-        "functionName": "ComputeDamage",
-        "functionType": "Expression",
-        "isPrivate": true,
-        "parameters": [
-          {
-            "name": "BaseDamage",
-            "type": "expression",
-          },
-        ],
-      },
-      {
-        "eventsCount": 0,
-        "functionName": "WaitForWave",
-        "functionType": "Action",
-        "isAsync": true,
-        "isDeprecated": true,
-        "parameters": [],
-      },
-      {
-        "eventsCount": 0,
-        "functionName": "onSceneLoaded",
-        "functionType": "Action",
-        "isLifecycle": true,
-        "parameters": [],
-      },
-    ],
-    "fullName": "Combat",
-    "globalVariables": [
-      {
-        "type": "Number",
-        "value": "0",
-        "variableName": "KillCount",
-      },
-    ],
-    "sceneVariables": [
-      {
-        "type": "Number",
-        "value": "1",
-        "variableName": "WaveIndex",
-      },
-    ],
-    "shortDescription": "Combat helpers",
-    "tags": "combat, health",
-    "tests": [
-      {
-        "description": "A test",
-        "testName": "Health bar fills",
-        "type": "gameplay",
-      },
-    ],
-    "version": "1.0.0",
-  },
-]
-`);
+       Inspect instances of this variant to get more details if needed.",
+               "layers": [
+                 {
+                   "isBaseLayer": true,
+                   "layerName": "",
+                   "position": 0,
+                 },
+               ],
+               "objectGroups": [
+                 {
+                   "behaviors": [
+                     {
+                       "behaviorName": "Animation",
+                       "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                     },
+                     {
+                       "behaviorName": "Effect",
+                       "behaviorType": "EffectCapability::EffectBehavior",
+                     },
+                     {
+                       "behaviorName": "Flippable",
+                       "behaviorType": "FlippableCapability::FlippableBehavior",
+                     },
+                     {
+                       "behaviorName": "Opacity",
+                       "behaviorType": "OpacityCapability::OpacityBehavior",
+                     },
+                     {
+                       "behaviorName": "Resizable",
+                       "behaviorType": "ResizableCapability::ResizableBehavior",
+                     },
+                     {
+                       "behaviorName": "Scale",
+                       "behaviorType": "ScalableCapability::ScalableBehavior",
+                     },
+                   ],
+                   "objectGroupName": "Parts",
+                   "objectGroupType": "Sprite",
+                   "objectNames": [
+                     "Background",
+                     "Fill",
+                   ],
+                   "variables": undefined,
+                 },
+               ],
+               "objectName": "HealthBar",
+               "properties": [
+                 {
+                   "defaultValue": "100",
+                   "label": "Maximum value",
+                   "propertyName": "MaxValue",
+                   "type": "Number",
+                 },
+               ],
+               "variants": [
+                 {
+                   "area": {
+                     "maxX": 400,
+                     "maxY": 40,
+                     "maxZ": 64,
+                     "minX": 0,
+                     "minY": 0,
+                     "minZ": 0,
+                   },
+                   "assetStoreAssetId": "asset-id-1",
+                   "childObjects": [
+                     {
+                       "behaviors": [
+                         {
+                           "behaviorName": "Animation",
+                           "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                         },
+                         {
+                           "behaviorName": "Effect",
+                           "behaviorType": "EffectCapability::EffectBehavior",
+                         },
+                         {
+                           "behaviorName": "Flippable",
+                           "behaviorType": "FlippableCapability::FlippableBehavior",
+                         },
+                         {
+                           "behaviorName": "Opacity",
+                           "behaviorType": "OpacityCapability::OpacityBehavior",
+                         },
+                         {
+                           "behaviorName": "Resizable",
+                           "behaviorType": "ResizableCapability::ResizableBehavior",
+                         },
+                         {
+                           "behaviorName": "Scale",
+                           "behaviorType": "ScalableCapability::ScalableBehavior",
+                         },
+                       ],
+                       "objectName": "Background",
+                       "objectType": "Sprite",
+                     },
+                     {
+                       "behaviors": [
+                         {
+                           "behaviorName": "Animation",
+                           "behaviorType": "AnimatableCapability::AnimatableBehavior",
+                         },
+                         {
+                           "behaviorName": "Effect",
+                           "behaviorType": "EffectCapability::EffectBehavior",
+                         },
+                         {
+                           "behaviorName": "Flippable",
+                           "behaviorType": "FlippableCapability::FlippableBehavior",
+                         },
+                         {
+                           "behaviorName": "Opacity",
+                           "behaviorType": "OpacityCapability::OpacityBehavior",
+                         },
+                         {
+                           "behaviorName": "Resizable",
+                           "behaviorType": "ResizableCapability::ResizableBehavior",
+                         },
+                         {
+                           "behaviorName": "Scale",
+                           "behaviorType": "ScalableCapability::ScalableBehavior",
+                         },
+                       ],
+                       "objectName": "Fill",
+                       "objectType": "Sprite",
+                       "objectVariables": [
+                         {
+                           "type": "Number",
+                           "value": "1",
+                           "variableName": "Ratio",
+                         },
+                       ],
+                     },
+                   ],
+                   "hasNoChildInstance": true,
+                   "instancesDescription": "There are no instances of child objects placed in this variant of the custom object - it is empty.",
+                   "layers": [
+                     {
+                       "isBaseLayer": true,
+                       "layerName": "",
+                       "position": 0,
+                     },
+                   ],
+                   "variantName": "Large",
+                 },
+               ],
+             },
+           ],
+           "dependencies": [
+             {
+               "dependencyName": "SomeNpmPackage",
+               "exportName": "some-npm-package",
+               "type": "npm",
+               "version": "2.0.0",
+             },
+           ],
+           "description": "Behaviors and objects for combat.",
+           "extensionName": "Combat",
+           "freeFunctions": [
+             {
+               "eventsCount": 0,
+               "expressionType": "number",
+               "functionName": "ComputeDamage",
+               "functionType": "Expression",
+               "isPrivate": true,
+               "parameters": [
+                 {
+                   "name": "BaseDamage",
+                   "type": "expression",
+                 },
+               ],
+             },
+             {
+               "eventsCount": 0,
+               "functionName": "WaitForWave",
+               "functionType": "Action",
+               "isAsync": true,
+               "isDeprecated": true,
+               "parameters": [],
+             },
+             {
+               "eventsCount": 0,
+               "functionName": "onSceneLoaded",
+               "functionType": "Action",
+               "isLifecycle": true,
+               "parameters": [],
+             },
+           ],
+           "fullName": "Combat",
+           "globalVariables": [
+             {
+               "type": "Number",
+               "value": "0",
+               "variableName": "KillCount",
+             },
+           ],
+           "sceneVariables": [
+             {
+               "type": "Number",
+               "value": "1",
+               "variableName": "WaveIndex",
+             },
+           ],
+           "shortDescription": "Combat helpers",
+           "tags": "combat, health",
+           "tests": [
+             {
+               "description": "A test",
+               "testName": "Health bar fills",
+               "type": "gameplay",
+             },
+           ],
+           "version": "1.0.0",
+         },
+       ]
+      `);
 
       project.delete();
     });

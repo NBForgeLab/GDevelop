@@ -46,6 +46,10 @@ describe('useLongTouch', () => {
     jest.useFakeTimers();
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('calls the callback and prevents the synthesized click after a long touch', () => {
     const callback: () => void = jest.fn();
     const propsRef = renderLongTouchTester(callback);

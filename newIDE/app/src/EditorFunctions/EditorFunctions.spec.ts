@@ -820,9 +820,9 @@ describe('editorFunctions', () => {
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Set "font" on "MyTextObject" = "font2.ttf"."
-`);
+       "Done.
+       Set "font" on "MyTextObject" = "font2.ttf"."
+      `);
 
       // Verify the property was actually changed
       const textObject = testScene.getObjects().getObject('MyTextObject');
@@ -872,10 +872,10 @@ Set "font" on "MyTextObject" = "font2.ttf"."
       });
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Installed font resource "non-existing-font.ttf" from the free library.
-Set "font" on "MyTextObject" = "non-existing-font.ttf"."
-`);
+       "Done.
+       Installed font resource "non-existing-font.ttf" from the free library.
+       Set "font" on "MyTextObject" = "non-existing-font.ttf"."
+      `);
       expect(result.newlyAddedResources).toEqual([
         {
           resourceName: 'non-existing-font.ttf',
@@ -923,9 +923,9 @@ Set "font" on "MyTextObject" = "non-existing-font.ttf"."
 
       expect(result.success).toBe(false);
       expect(result.message).toMatchInlineSnapshot(`
-"Nothing changed. Issues:
-No font matching "non-existing-font.ttf" found in the free library — the property was NOT changed. An empty "font" value is valid (the default font is used). Retry with a more descriptive name if needed."
-`);
+       "Nothing changed. Issues:
+       No font matching "non-existing-font.ttf" found in the free library — the property was NOT changed. An empty "font" value is valid (the default font is used). Retry with a more descriptive name if needed."
+      `);
 
       // Verify the property was NOT changed (still the original value)
       const textObject = testScene.getObjects().getObject('MyTextObject');
@@ -958,9 +958,9 @@ No font matching "non-existing-font.ttf" found in the free library — the prope
       expect(searchAndInstallResources).not.toHaveBeenCalled();
       expect(result.success).toBe(false);
       expect(result.message).toMatchInlineSnapshot(`
-"Nothing changed. Issues:
-"font" on "MyTextObject" -> "assets/font2.ttf": resource "assets/font2.ttf" does not exist. Did you mean: "font2.ttf"? To install a new font from the free library instead, retry with a more specific name."
-`);
+       "Nothing changed. Issues:
+       "font" on "MyTextObject" -> "assets/font2.ttf": resource "assets/font2.ttf" does not exist. Did you mean: "font2.ttf"? To install a new font from the free library instead, retry with a more specific name."
+      `);
     });
 
     it('fails when changing a resource property to one with a different type', async () => {
@@ -981,9 +981,9 @@ No font matching "non-existing-font.ttf" found in the free library — the prope
 
       expect(result.success).toBe(false);
       expect(result.message).toMatchInlineSnapshot(`
-"Nothing changed. Issues:
-"font" on "MyTextObject" -> "audio1.aac": resource "audio1.aac" has kind "audio" but expected "font"."
-`);
+       "Nothing changed. Issues:
+       "font" on "MyTextObject" -> "audio1.aac": resource "audio1.aac" has kind "audio" but expected "font"."
+      `);
 
       // Verify the property was NOT changed (still the original value)
       const textObject = testScene.getObjects().getObject('MyTextObject');
@@ -1086,22 +1086,22 @@ No font matching "non-existing-font.ttf" found in the free library — the prope
       // The operation should succeed overall (some changes were made)
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done with warnings.
-Set "characterSize" on "MyTextObject" = "56".
-Set "verticalTextAlignment" on "MyTextObject" = "bottom".
-Set "bold" on "MyTextObject" = "true".
-Set "isShadowEnabled" on "MyTextObject" = "true".
-Set "italic" on "MyTextObject" = "false".
-Set "shadowAngle" on "MyTextObject" = "20".
-Set "shadowDistance" on "MyTextObject" = "0".
-Set "shadowBlurRadius" on "MyTextObject" = "20.41".
-Warnings:
-Could not set "textAlignment" on "MyTextObject": invalid value or type.
-Property "nonExistingProperty" not found on object "MyTextObject". Available properties: bold, characterSize, color, font, isOutlineEnabled, isShadowEnabled, italic, lineHeight, outlineColor, outlineThickness, shadowAngle, shadowBlurRadius, shadowColor, shadowDistance, shadowOpacity, text, textAlignment, verticalTextAlignment.
-"shadowAngle" on "MyTextObject" = "20", but requested "20,40 , 50" looks multi-dimensional; only a single number is allowed.
-"shadowDistance" on "MyTextObject" = "0", but requested "20X   40 X 50" looks multi-dimensional; only a single number is allowed.
-"shadowBlurRadius" on "MyTextObject" = "20.41", but requested "20.41 × 50" looks multi-dimensional; only a single number is allowed."
-`);
+       "Done with warnings.
+       Set "characterSize" on "MyTextObject" = "56".
+       Set "verticalTextAlignment" on "MyTextObject" = "bottom".
+       Set "bold" on "MyTextObject" = "true".
+       Set "isShadowEnabled" on "MyTextObject" = "true".
+       Set "italic" on "MyTextObject" = "false".
+       Set "shadowAngle" on "MyTextObject" = "20".
+       Set "shadowDistance" on "MyTextObject" = "0".
+       Set "shadowBlurRadius" on "MyTextObject" = "20.41".
+       Warnings:
+       Could not set "textAlignment" on "MyTextObject": invalid value or type.
+       Property "nonExistingProperty" not found on object "MyTextObject". Available properties: bold, characterSize, color, font, isOutlineEnabled, isShadowEnabled, italic, lineHeight, outlineColor, outlineThickness, shadowAngle, shadowBlurRadius, shadowColor, shadowDistance, shadowOpacity, text, textAlignment, verticalTextAlignment.
+       "shadowAngle" on "MyTextObject" = "20", but requested "20,40 , 50" looks multi-dimensional; only a single number is allowed.
+       "shadowDistance" on "MyTextObject" = "0", but requested "20X   40 X 50" looks multi-dimensional; only a single number is allowed.
+       "shadowBlurRadius" on "MyTextObject" = "20.41", but requested "20.41 × 50" looks multi-dimensional; only a single number is allowed."
+      `);
 
       // Verify the properties were actually changed
       const textObject = testScene.getObjects().getObject('MyTextObject');
@@ -1164,9 +1164,9 @@ Property "nonExistingProperty" not found on object "MyTextObject". Available pro
       expect(result.success).toBe(true);
       // Final name reported is "Foo2", not the requested "Foo".
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Renamed object "MyTextObject" to "Foo2" (events and references updated)."
-`);
+       "Done.
+       Renamed object "MyTextObject" to "Foo2" (events and references updated)."
+      `);
       // Original "Foo" still exists; the renamed one is "Foo2".
       expect(testScene.getObjects().hasObjectNamed('Foo')).toBe(true);
       expect(testScene.getObjects().hasObjectNamed('Foo2')).toBe(true);
@@ -1594,16 +1594,16 @@ Renamed object "MyTextObject" to "Foo2" (events and references updated)."
       // The operation should succeed overall (some changes were made)
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done with warnings.
-Set "Gravity" on behavior "PlatformerObject" = "1500".
-Set "JumpSpeed" on behavior "PlatformerObject" = "800".
-Set "MaxSpeed" on behavior "PlatformerObject" = "300".
-Set "CanGrabPlatforms" on behavior "PlatformerObject" = "true".
-Set "IgnoreDefaultControls" on behavior "PlatformerObject" = "false".
-Warnings:
-"MaxSpeed" on behavior "PlatformerObject" = "300", but requested "300 x 20" looks multi-dimensional; only a single number is allowed.
-Property "nonExistingProperty" not on behavior "PlatformerObject" of "MySprite". Available properties: Acceleration, CanGoDownFromJumpthru, CanGrabPlatforms, CanGrabWithoutMoving, Deceleration, Gravity, IgnoreDefaultControls, JumpSpeed, JumpSustainTime, LadderClimbingSpeed, MaxFallingSpeed, MaxSpeed, SlopeMaxAngle, XGrabTolerance, YGrabOffset."
-`);
+       "Done with warnings.
+       Set "Gravity" on behavior "PlatformerObject" = "1500".
+       Set "JumpSpeed" on behavior "PlatformerObject" = "800".
+       Set "MaxSpeed" on behavior "PlatformerObject" = "300".
+       Set "CanGrabPlatforms" on behavior "PlatformerObject" = "true".
+       Set "IgnoreDefaultControls" on behavior "PlatformerObject" = "false".
+       Warnings:
+       "MaxSpeed" on behavior "PlatformerObject" = "300", but requested "300 x 20" looks multi-dimensional; only a single number is allowed.
+       Property "nonExistingProperty" not on behavior "PlatformerObject" of "MySprite". Available properties: Acceleration, CanGoDownFromJumpthru, CanGrabPlatforms, CanGrabWithoutMoving, Deceleration, Gravity, IgnoreDefaultControls, JumpSpeed, JumpSustainTime, LadderClimbingSpeed, MaxFallingSpeed, MaxSpeed, SlopeMaxAngle, XGrabTolerance, YGrabOffset."
+      `);
 
       // Verify the behavior properties were actually changed
       const spriteObject = testScene.getObjects().getObject('MySprite');
@@ -1759,24 +1759,24 @@ Property "nonExistingProperty" not on behavior "PlatformerObject" of "MySprite".
       });
 
       expect(result).toMatchInlineSnapshot(`
-{
-  "aiGeneratedEventId": "test-ai-event-id",
-  "message": "Successfully added explosion events.",
-  "newlyAddedResources": [
-    {
-      "resourceKind": "image",
-      "resourceName": "explosion.png",
-      "status": "resource-installed",
-    },
-    {
-      "resourceKind": "audio",
-      "resourceName": "explosion.wav",
-      "status": "resource-installed",
-    },
-  ],
-  "success": true,
-}
-`);
+       {
+         "aiGeneratedEventId": "test-ai-event-id",
+         "message": "Successfully added explosion events.",
+         "newlyAddedResources": [
+           {
+             "resourceKind": "image",
+             "resourceName": "explosion.png",
+             "status": "resource-installed",
+           },
+           {
+             "resourceKind": "audio",
+             "resourceName": "explosion.wav",
+             "status": "resource-installed",
+           },
+         ],
+         "success": true,
+       }
+      `);
 
       expect(onSceneEventsModifiedOutsideEditor).toHaveBeenCalledWith({
         scene: testScene,
@@ -1864,10 +1864,10 @@ Property "nonExistingProperty" not on behavior "PlatformerObject" of "MySprite".
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Successfully added sound events.
+       "Successfully added sound events.
 
-Warning: no resource matching "epic-boss-theme.mp3" found in the free library. The action(s) referencing them will do nothing (e.g. no sound will play). Rework the event(s) with a different descriptive file name if needed."
-`);
+       Warning: no resource matching "epic-boss-theme.mp3" found in the free library. The action(s) referencing them will do nothing (e.g. no sound will play). Rework the event(s) with a different descriptive file name if needed."
+      `);
       expect(result.newlyAddedResources).toEqual([
         {
           resourceName: 'explosion.wav',
@@ -3952,15 +3952,15 @@ Warning: no resource matching "epic-boss-theme.mp3" found in the free library. T
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Set scene background color to #ff0080.
-Set game resolution width to 1920.
-Set game resolution height to 1080.
-Set stopSoundsOnStartup to true.
-Set game orientation to landscape.
-Set game scale mode to nearest.
-Set game name to "My Game"."
-`);
+       "Done.
+       Set scene background color to #ff0080.
+       Set game resolution width to 1920.
+       Set game resolution height to 1080.
+       Set stopSoundsOnStartup to true.
+       Set game orientation to landscape.
+       Set game scale mode to nearest.
+       Set game name to "My Game"."
+      `);
 
       // The properties are also actually applied to the project.
       expect(project.getGameResolutionWidth()).toBe(1920);
@@ -4127,9 +4127,9 @@ Set game name to "My Game"."
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Layer "UI" did not exist in scene "TestScene": created it at position 1. Layers are now: "", "UI". If you meant to modify an existing layer, check its exact name."
-`);
+       "Done.
+       Layer "UI" did not exist in scene "TestScene": created it at position 1. Layers are now: "", "UI". If you meant to modify an existing layer, check its exact name."
+      `);
       expect(testScene.hasLayerNamed('UI')).toBe(true);
     });
 
@@ -4173,9 +4173,9 @@ Layer "UI" did not exist in scene "TestScene": created it at position 1. Layers 
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Renamed layer "UI" to "Interface" for scene "TestScene" (events and instances updated)."
-`);
+       "Done.
+       Renamed layer "UI" to "Interface" for scene "TestScene" (events and instances updated)."
+      `);
       expect(testScene.hasLayerNamed('UI')).toBe(false);
       expect(testScene.hasLayerNamed('Interface')).toBe(true);
     });
@@ -4203,10 +4203,10 @@ Renamed layer "UI" to "Interface" for scene "TestScene" (events and instances up
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Renamed layer "UI" to "Interface" for scene "TestScene" (events and instances updated).
-Moved layer "Interface" to position 2 for scene "TestScene"."
-`);
+       "Done.
+       Renamed layer "UI" to "Interface" for scene "TestScene" (events and instances updated).
+       Moved layer "Interface" to position 2 for scene "TestScene"."
+      `);
       expect(testScene.getLayers().getLayerPosition('Interface')).toBe(2);
     });
 
@@ -4226,9 +4226,9 @@ Moved layer "Interface" to position 2 for scene "TestScene"."
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Layer "UI" is already at position 1 for scene "TestScene"."
-`);
+       "Done.
+       Layer "UI" is already at position 1 for scene "TestScene"."
+      `);
       expect(testScene.getLayers().getLayerPosition('UI')).toBe(1);
     });
 
@@ -4277,9 +4277,9 @@ Layer "UI" is already at position 1 for scene "TestScene"."
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Layer "HUD" did not exist in scene "TestScene": created it at position 1. Layers are now: "", "HUD". If you meant to modify an existing layer, check its exact name."
-`);
+       "Done.
+       Layer "HUD" did not exist in scene "TestScene": created it at position 1. Layers are now: "", "HUD". If you meant to modify an existing layer, check its exact name."
+      `);
       expect(testScene.hasLayerNamed('HUD')).toBe(true);
     });
 
@@ -4322,9 +4322,9 @@ Layer "HUD" did not exist in scene "TestScene": created it at position 1. Layers
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Set layer "MobileControls" initial visibility to hidden for scene "TestScene"."
-`);
+       "Done.
+       Set layer "MobileControls" initial visibility to hidden for scene "TestScene"."
+      `);
       expect(
         testScene.getLayers().getLayer('MobileControls').getVisibility()
       ).toBe(false);
@@ -4346,9 +4346,9 @@ Set layer "MobileControls" initial visibility to hidden for scene "TestScene"."
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Layer "ShopLayer" did not exist in scene "TestScene": created it at position 1 (initial visibility: hidden). Layers are now: "", "ShopLayer". If you meant to modify an existing layer, check its exact name."
-`);
+       "Done.
+       Layer "ShopLayer" did not exist in scene "TestScene": created it at position 1 (initial visibility: hidden). Layers are now: "", "ShopLayer". If you meant to modify an existing layer, check its exact name."
+      `);
       expect(testScene.getLayers().getLayer('ShopLayer').getVisibility()).toBe(
         false
       );
@@ -4787,10 +4787,10 @@ Layer "ShopLayer" did not exist in scene "TestScene": created it at position 1 (
       // The change message explains which behaviors and variables the newly
       // added object inherited from the group, with their names and types.
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Group "Enemies" in scene "TestScene" now contains 3 object(s): Enemy1, Enemy2, Enemy3.
-Object(s) "Enemy3" newly added to group "Enemies" now have the behavior(s) "PlatformerObject" (PlatformBehavior::PlatformerObjectBehavior) and variable(s) "groupHealth" (Number) that the rest of the group has in common (a group is the "intersection" of its objects), added to them if they did not already have them."
-`);
+       "Done.
+       Group "Enemies" in scene "TestScene" now contains 3 object(s): Enemy1, Enemy2, Enemy3.
+       Object(s) "Enemy3" newly added to group "Enemies" now have the behavior(s) "PlatformerObject" (PlatformBehavior::PlatformerObjectBehavior) and variable(s) "groupHealth" (Number) that the rest of the group has in common (a group is the "intersection" of its objects), added to them if they did not already have them."
+      `);
     });
 
     it('sets a variable on every object of a global group (no scene_name)', async () => {
@@ -5361,10 +5361,10 @@ Object(s) "Enemy3" newly added to group "Enemies" now have the behavior(s) "Plat
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Created group "MobileControls" in scene "TestScene".
-Group "MobileControls" in scene "TestScene" now contains 0 object(s): (none)."
-`);
+       "Done.
+       Created group "MobileControls" in scene "TestScene".
+       Group "MobileControls" in scene "TestScene" now contains 0 object(s): (none)."
+      `);
       const groups = testScene.getObjects().getObjectGroups();
       expect(groups.has('MobileControls')).toBe(true);
       expect(groups.get('MobileControls').getAllObjectsNames().size()).toBe(0);
@@ -5385,9 +5385,9 @@ Group "MobileControls" in scene "TestScene" now contains 0 object(s): (none)."
 
       expect(result.success).toBe(true);
       expect(result.message).toMatchInlineSnapshot(`
-"Done.
-Created group "Interactables" in scene "TestScene"."
-`);
+       "Done.
+       Created group "Interactables" in scene "TestScene"."
+      `);
       const groups = testScene.getObjects().getObjectGroups();
       expect(groups.has('Interactables')).toBe(true);
       expect(groups.get('Interactables').getAllObjectsNames().size()).toBe(0);

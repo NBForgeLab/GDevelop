@@ -204,11 +204,11 @@ describe('ResourceUtils', () => {
       updateResourceJsonMetadata(resource, { other: 'thing' });
       expect(parseLocalFilePathOrExtensionFromMetadata(resource))
         .toMatchInlineSnapshot(`
-{
-  "extension": null,
-  "localFilePath": null,
-}
-`);
+       {
+         "extension": null,
+         "localFilePath": null,
+       }
+      `);
 
       // Just an extension found.
       updateResourceJsonMetadata(resource, {
@@ -217,11 +217,11 @@ describe('ResourceUtils', () => {
       });
       expect(parseLocalFilePathOrExtensionFromMetadata(resource))
         .toMatchInlineSnapshot(`
-{
-  "extension": ".png",
-  "localFilePath": null,
-}
-`);
+       {
+         "extension": ".png",
+         "localFilePath": null,
+       }
+      `);
 
       // Both found.
       updateResourceJsonMetadata(resource, {
@@ -231,11 +231,11 @@ describe('ResourceUtils', () => {
       });
       expect(parseLocalFilePathOrExtensionFromMetadata(resource))
         .toMatchInlineSnapshot(`
-{
-  "extension": ".png",
-  "localFilePath": "test",
-}
-`);
+       {
+         "extension": ".png",
+         "localFilePath": "test",
+       }
+      `);
 
       // Both found but not the proper type.
       updateResourceJsonMetadata(resource, {
@@ -245,11 +245,11 @@ describe('ResourceUtils', () => {
       });
       expect(parseLocalFilePathOrExtensionFromMetadata(resource))
         .toMatchInlineSnapshot(`
-{
-  "extension": null,
-  "localFilePath": null,
-}
-`);
+       {
+         "extension": null,
+         "localFilePath": null,
+       }
+      `);
     });
   });
 

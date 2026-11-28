@@ -19,29 +19,29 @@ describe('HighlightSearchText', () => {
           }
         )
       ).toMatchInlineSnapshot(`
-[
-  {
-    "endIndex": 7,
-    "key": "ipsum-0",
-    "props": {},
-    "startIndex": 0,
-  },
-  {
-    "endIndex": 12,
-    "key": "ipsum-1",
-    "props": {
-      "className": "Highlighted",
-    },
-    "startIndex": 7,
-  },
-  {
-    "endIndex": 32,
-    "key": "ipsum-2",
-    "props": {},
-    "startIndex": 12,
-  },
-]
-`);
+       [
+         {
+           "endIndex": 7,
+           "key": "ipsum-0",
+           "props": {},
+           "startIndex": 0,
+         },
+         {
+           "endIndex": 12,
+           "key": "ipsum-1",
+           "props": {
+             "className": "Highlighted",
+           },
+           "startIndex": 7,
+         },
+         {
+           "endIndex": 32,
+           "key": "ipsum-2",
+           "props": {},
+           "startIndex": 12,
+         },
+       ]
+      `);
     });
   });
 
@@ -62,33 +62,33 @@ describe('HighlightSearchText', () => {
           rootNode,
         })
       ).toMatchInlineSnapshot(`
-[
-  {
-    "endIndex": 13,
-    "key": "color-part-0",
-    "props": {
-      "className": "instruction-parameter string",
-    },
-    "startIndex": 0,
-  },
-  {
-    "endIndex": 16,
-    "key": "color-part-1",
-    "props": {
-      "className": "instruction-parameter operator",
-    },
-    "startIndex": 13,
-  },
-  {
-    "endIndex": 32,
-    "key": "color-part-2",
-    "props": {
-      "className": "instruction-parameter string",
-    },
-    "startIndex": 16,
-  },
-]
-`);
+       [
+         {
+           "endIndex": 13,
+           "key": "color-part-0",
+           "props": {
+             "className": "instruction-parameter string",
+           },
+           "startIndex": 0,
+         },
+         {
+           "endIndex": 16,
+           "key": "color-part-1",
+           "props": {
+             "className": "instruction-parameter operator",
+           },
+           "startIndex": 13,
+         },
+         {
+           "endIndex": 32,
+           "key": "color-part-2",
+           "props": {
+             "className": "instruction-parameter string",
+           },
+           "startIndex": 16,
+         },
+       ]
+      `);
       parser.delete();
     });
   });
@@ -119,75 +119,75 @@ describe('HighlightSearchText', () => {
           })
         )
       ).toMatchInlineSnapshot(`
-[
-  {
-    "children": [
-      {
-        "endIndex": 7,
-        "key": "color-part-0",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 0,
-      },
-    ],
-    "endIndex": 7,
-    "key": "ipsum-0",
-    "props": {},
-    "startIndex": 0,
-  },
-  {
-    "children": [
-      {
-        "endIndex": 12,
-        "key": "color-part-0",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 7,
-      },
-    ],
-    "endIndex": 12,
-    "key": "ipsum-1",
-    "props": {
-      "className": "Highlighted",
-    },
-    "startIndex": 7,
-  },
-  {
-    "children": [
-      {
-        "endIndex": 13,
-        "key": "color-part-0",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 12,
-      },
-      {
-        "endIndex": 16,
-        "key": "color-part-1",
-        "props": {
-          "className": "instruction-parameter operator",
-        },
-        "startIndex": 13,
-      },
-      {
-        "endIndex": 32,
-        "key": "color-part-2",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 16,
-      },
-    ],
-    "endIndex": 32,
-    "key": "ipsum-2",
-    "props": {},
-    "startIndex": 12,
-  },
-]
-`);
+       [
+         {
+           "children": [
+             {
+               "endIndex": 7,
+               "key": "color-part-0",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 0,
+             },
+           ],
+           "endIndex": 7,
+           "key": "ipsum-0",
+           "props": {},
+           "startIndex": 0,
+         },
+         {
+           "children": [
+             {
+               "endIndex": 12,
+               "key": "color-part-0",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 7,
+             },
+           ],
+           "endIndex": 12,
+           "key": "ipsum-1",
+           "props": {
+             "className": "Highlighted",
+           },
+           "startIndex": 7,
+         },
+         {
+           "children": [
+             {
+               "endIndex": 13,
+               "key": "color-part-0",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 12,
+             },
+             {
+               "endIndex": 16,
+               "key": "color-part-1",
+               "props": {
+                 "className": "instruction-parameter operator",
+               },
+               "startIndex": 13,
+             },
+             {
+               "endIndex": 32,
+               "key": "color-part-2",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 16,
+             },
+           ],
+           "endIndex": 32,
+           "key": "ipsum-2",
+           "props": {},
+           "startIndex": 12,
+         },
+       ]
+      `);
       parser.delete();
     });
     it('can merge syntax coloring and search highlight with highlight over several colors', () => {
@@ -215,75 +215,75 @@ describe('HighlightSearchText', () => {
           })
         )
       ).toMatchInlineSnapshot(`
-[
-  {
-    "children": [
-      {
-        "endIndex": 7,
-        "key": "color-part-0",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 0,
-      },
-    ],
-    "endIndex": 7,
-    "key": "ipsum" + "dolor-0",
-    "props": {},
-    "startIndex": 0,
-  },
-  {
-    "children": [
-      {
-        "endIndex": 13,
-        "key": "color-part-0",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 7,
-      },
-      {
-        "endIndex": 16,
-        "key": "color-part-1",
-        "props": {
-          "className": "instruction-parameter operator",
-        },
-        "startIndex": 13,
-      },
-      {
-        "endIndex": 22,
-        "key": "color-part-2",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 16,
-      },
-    ],
-    "endIndex": 22,
-    "key": "ipsum" + "dolor-1",
-    "props": {
-      "className": "Highlighted",
-    },
-    "startIndex": 7,
-  },
-  {
-    "children": [
-      {
-        "endIndex": 32,
-        "key": "color-part-2",
-        "props": {
-          "className": "instruction-parameter string",
-        },
-        "startIndex": 22,
-      },
-    ],
-    "endIndex": 32,
-    "key": "ipsum" + "dolor-2",
-    "props": {},
-    "startIndex": 22,
-  },
-]
-`);
+       [
+         {
+           "children": [
+             {
+               "endIndex": 7,
+               "key": "color-part-0",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 0,
+             },
+           ],
+           "endIndex": 7,
+           "key": "ipsum" + "dolor-0",
+           "props": {},
+           "startIndex": 0,
+         },
+         {
+           "children": [
+             {
+               "endIndex": 13,
+               "key": "color-part-0",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 7,
+             },
+             {
+               "endIndex": 16,
+               "key": "color-part-1",
+               "props": {
+                 "className": "instruction-parameter operator",
+               },
+               "startIndex": 13,
+             },
+             {
+               "endIndex": 22,
+               "key": "color-part-2",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 16,
+             },
+           ],
+           "endIndex": 22,
+           "key": "ipsum" + "dolor-1",
+           "props": {
+             "className": "Highlighted",
+           },
+           "startIndex": 7,
+         },
+         {
+           "children": [
+             {
+               "endIndex": 32,
+               "key": "color-part-2",
+               "props": {
+                 "className": "instruction-parameter string",
+               },
+               "startIndex": 22,
+             },
+           ],
+           "endIndex": 32,
+           "key": "ipsum" + "dolor-2",
+           "props": {},
+           "startIndex": 22,
+         },
+       ]
+      `);
       parser.delete();
     });
   });

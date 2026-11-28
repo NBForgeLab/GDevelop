@@ -30,9 +30,9 @@ jest.mock('../Utils/GDevelopServices/Generation', () => ({
     typeof import('../Utils/GDevelopServices/Generation')
   >('../Utils/GDevelopServices/Generation'),
   // A pure helper: the summary of a request is built for real.
-  getAiRequestSummary: jest.requireActual<any>(
-    '../Utils/GDevelopServices/Generation'
-  ).getAiRequestSummary,
+  getAiRequestSummary: jest.requireActual<
+    typeof import('../Utils/GDevelopServices/Generation')
+  >('../Utils/GDevelopServices/Generation').getAiRequestSummary,
 }));
 
 const mockFn = (fn: any): jest.Mock<any, any> => fn;

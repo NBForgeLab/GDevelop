@@ -468,62 +468,62 @@ describe('applyVariableChange', () => {
       const variable = variablesContainer.get('testString');
       expect(variable.getType()).toBe(gd.Variable.Structure);
       expect(serializeToJSObject(variable)).toMatchInlineSnapshot(`
-{
-  "children": [
-    {
-      "name": "a",
-      "type": "number",
-      "value": 1,
-    },
-    {
-      "name": "b",
-      "type": "string",
-      "value": "2",
-    },
-    {
-      "children": [
-        {
-          "type": "number",
-          "value": 3,
-        },
-        {
-          "type": "number",
-          "value": 4,
-        },
-      ],
-      "name": "c",
-      "type": "array",
-    },
-    {
-      "children": [
-        {
-          "name": "e",
-          "type": "number",
-          "value": 5,
-        },
-        {
-          "name": "f",
-          "type": "string",
-          "value": "null",
-        },
-        {
-          "name": "g",
-          "type": "boolean",
-          "value": true,
-        },
-        {
-          "name": "h",
-          "type": "boolean",
-          "value": false,
-        },
-      ],
-      "name": "d",
-      "type": "structure",
-    },
-  ],
-  "type": "structure",
-}
-`);
+       {
+         "children": [
+           {
+             "name": "a",
+             "type": "number",
+             "value": 1,
+           },
+           {
+             "name": "b",
+             "type": "string",
+             "value": "2",
+           },
+           {
+             "children": [
+               {
+                 "type": "number",
+                 "value": 3,
+               },
+               {
+                 "type": "number",
+                 "value": 4,
+               },
+             ],
+             "name": "c",
+             "type": "array",
+           },
+           {
+             "children": [
+               {
+                 "name": "e",
+                 "type": "number",
+                 "value": 5,
+               },
+               {
+                 "name": "f",
+                 "type": "string",
+                 "value": "null",
+               },
+               {
+                 "name": "g",
+                 "type": "boolean",
+                 "value": true,
+               },
+               {
+                 "name": "h",
+                 "type": "boolean",
+                 "value": false,
+               },
+             ],
+             "name": "d",
+             "type": "structure",
+           },
+         ],
+         "type": "structure",
+       }
+      `);
     });
 
     it('should recognize JSON and parse it (object => structure)', () => {
@@ -538,58 +538,58 @@ describe('applyVariableChange', () => {
       const variable = variablesContainer.get('testString');
       expect(variable.getType()).toBe(gd.Variable.Array);
       expect(serializeToJSObject(variable)).toMatchInlineSnapshot(`
-{
-  "children": [
-    {
-      "type": "number",
-      "value": 1,
-    },
-    {
-      "type": "string",
-      "value": "2",
-    },
-    {
-      "children": [
-        {
-          "type": "number",
-          "value": 3,
-        },
-        {
-          "type": "number",
-          "value": 4,
-        },
-      ],
-      "type": "array",
-    },
-    {
-      "children": [
-        {
-          "name": "e",
-          "type": "number",
-          "value": 5,
-        },
-        {
-          "name": "f",
-          "type": "string",
-          "value": "null",
-        },
-        {
-          "name": "g",
-          "type": "boolean",
-          "value": true,
-        },
-        {
-          "name": "h",
-          "type": "boolean",
-          "value": false,
-        },
-      ],
-      "type": "structure",
-    },
-  ],
-  "type": "array",
-}
-`);
+       {
+         "children": [
+           {
+             "type": "number",
+             "value": 1,
+           },
+           {
+             "type": "string",
+             "value": "2",
+           },
+           {
+             "children": [
+               {
+                 "type": "number",
+                 "value": 3,
+               },
+               {
+                 "type": "number",
+                 "value": 4,
+               },
+             ],
+             "type": "array",
+           },
+           {
+             "children": [
+               {
+                 "name": "e",
+                 "type": "number",
+                 "value": 5,
+               },
+               {
+                 "name": "f",
+                 "type": "string",
+                 "value": "null",
+               },
+               {
+                 "name": "g",
+                 "type": "boolean",
+                 "value": true,
+               },
+               {
+                 "name": "h",
+                 "type": "boolean",
+                 "value": false,
+               },
+             ],
+             "type": "structure",
+           },
+         ],
+         "type": "array",
+       }
+      `);
     });
   });
 
