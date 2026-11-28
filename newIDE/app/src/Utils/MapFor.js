@@ -47,10 +47,8 @@ const mapVector = (cppVector, func) => {
 };
 
 /** @type {typeof import('./MapFor')} */
-const MapForExports = {
+module.exports = {
   mapFor,
   mapReverseFor,
   mapVector,
 };
-
-module.exports = MapForExports;

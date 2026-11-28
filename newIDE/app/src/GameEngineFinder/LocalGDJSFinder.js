@@ -65,8 +65,6 @@ const findGDJS = () => {
 };
 
 /** @type {typeof import('./LocalGDJSFinder')} */
-const LocalGDJSFinder = {
+module.exports = {
   findGDJS,
 };
-
-module.exports = LocalGDJSFinder;

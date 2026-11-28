@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, transformWithOxc } from 'vite';
+import { build, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import babel, { defineRolldownBabelPreset } from '@rolldown/plugin-babel';
 import commonjs from 'vite-plugin-commonjs';
 import {
   init as initCjsLexer,
@@ -18,11 +18,13 @@ const ensureCjsLexer = () => {
   return cjsLexerInitPromise;
 };
 
-const require = createRequire(import.meta.url);
-let sucraseTransform = null;
-try {
-  ({ transform: sucraseTransform } = require('sucrase'));
-} catch (_) {}
+const BROWSER_TARGET = [
+  'chrome111',
+  'edge111',
+  'firefox114',
+  'safari16.4',
+  'ios16.4',
+];
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appDir, '..', '..');
@@ -78,9 +80,10 @@ const REACT_VIRTUALIZED_ON_SCROLL_RE =
   /react-virtualized[\\/]dist[\\/]es[\\/]WindowScroller[\\/]utils[\\/]onScroll\.js$/;
 const REACT_VIRTUALIZED_BAD_IMPORT =
   "import { bpfrpt_proptype_WindowScroller } from '../WindowScroller.js';";
+const MONACO_FIND_WIDGET_CSS_RE =
+  /[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]editor[\\/]contrib[\\/]find[\\/]findWidget\.css$/;
 const COMMONJS_SOURCE_PATTERNS = [
   LOCALES_PATH_RE,
-  /[\\/]node_modules[\\/]GDJS-for-web-app-only[\\/]/,
   /[\\/]src[\\/]GameEngineFinder[\\/]LocalGDJSFinder\.(js|ts|tsx)$/,
   /[\\/]src[\\/]JsExtensionsLoader[\\/](LocalJsExtensionsFinder|LocalJsExtensionsLoader|BrowserJsExtensionsLoader|index)\.(js|ts|tsx)$/,
   /[\\/]src[\\/]Utils[\\/](MapFor|OptionalRequire)\.(js|ts|tsx)$/,
@@ -211,20 +214,31 @@ const createWorkerRedirectPlugin = ({ command }) => ({
         return;
       }
 
+      if (!fs.existsSync(absWorkerPath)) {
+        res.statusCode = 404;
+        res.end('Not Found');
+        return;
+      }
+
       try {
-        const source = fs.readFileSync(absWorkerPath, 'utf8');
-        const isTypeScript =
-          absWorkerPath.endsWith('.ts') || absWorkerPath.endsWith('.tsx');
-        let transformedCode = source;
-        if (isTypeScript) {
-          // Compile classic workers as scripts so they never emit ESM syntax (`export {}`).
-          const transformed = await transformWithOxc(source, absWorkerPath, {
-            lang: absWorkerPath.endsWith('.tsx') ? 'tsx' : 'ts',
-            sourceType: 'script',
-            target: 'es2024',
-          });
-          transformedCode = transformed.code;
-        }
+        const bundleResult = await build({
+          configFile: false,
+          root: appDir,
+          logLevel: 'silent',
+          build: {
+            write: false,
+            minify: false,
+            target: BROWSER_TARGET,
+            rolldownOptions: {
+              input: absWorkerPath,
+              output: { format: 'iife' },
+            },
+          },
+        });
+        const firstOutput = Array.isArray(bundleResult)
+          ? bundleResult[0].output[0]
+          : bundleResult.output[0];
+        const transformedCode = firstOutput.code;
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.end(transformedCode);
@@ -291,108 +305,39 @@ const createReactVirtualizedFixPlugin = () => ({
   },
 });
 
-/**
- * Strips TypeScript types and compiles classic JSX with Sucrase on non-macro
- * source files before `@vitejs/plugin-react` runs, letting Babel skip files that
- * do not need `@lingui/macro` or Fast Refresh instrumentation.
- */
-const createFastTsJsxPlugin = ({ macroFileIds, sucraseHandledIds }) => ({
-  name: 'gdevelop-fast-ts-jsx',
+const createMonacoFindWidgetCssFixPlugin = () => ({
+  name: 'gdevelop-monaco-find-widget-css-fix',
   enforce: 'pre',
   transform(code, id) {
-    const cleanId = id.split('?')[0];
-    sucraseHandledIds.delete(cleanId);
-    macroFileIds.delete(cleanId);
-    if (
-      !cleanId ||
-      cleanId.startsWith('\0') ||
-      cleanId.includes('node_modules') ||
-      LOCALES_PATH_RE.test(cleanId) ||
-      !SOURCE_CODE_RE.test(cleanId)
-    ) {
-      return null;
-    }
-
-    if (code.includes('@lingui/macro')) {
-      macroFileIds.add(cleanId);
-      return null;
-    }
-
-    if (!sucraseTransform) {
-      return null;
-    }
-
-    const isTypeScript = cleanId.endsWith('.ts') || cleanId.endsWith('.tsx');
-    const isJsx = cleanId.endsWith('.jsx');
-    if (!isTypeScript && !isJsx) {
-      return null;
-    }
-
-    try {
-      const transforms = isTypeScript
-        ? cleanId.endsWith('.tsx')
-          ? ['typescript', 'jsx']
-          : ['typescript']
-        : ['jsx'];
-      const transformed = sucraseTransform(code, {
-        transforms,
-        jsxRuntime: 'classic',
-        disableESTransforms: true,
-        filePath: cleanId,
-        sourceMapOptions: {
-          compiledFilename: cleanId,
-        },
-      });
-      sucraseHandledIds.add(cleanId);
-      return {
-        code: transformed.code,
-        map: transformed.sourceMap
-          ? { ...transformed.sourceMap, sourcesContent: [code] }
-          : null,
-      };
-    } catch (_) {
-      // Fall back to Babel if Sucrase cannot transform the file.
-      return null;
+    if (MONACO_FIND_WIDGET_CSS_RE.test(id.split('?')[0])) {
+      return code.replaceAll(':hover:before + .label', ':hover + .label');
     }
   },
 });
 
-const createBabelReactPlugins = ({ macroFileIds, sucraseHandledIds }) =>
-  react({
-    include: /\.[tj]sx?$/,
-    exclude: [/node_modules/, LOCALES_PATH_RE],
-    jsxRuntime: 'classic',
-    babel: (id) => {
-      const cleanId = id.split('?')[0];
-      if (sucraseHandledIds.has(cleanId)) {
-        return {
-          babelrc: false,
-          configFile: false,
-          presets: [],
-          plugins: [],
-        };
-      }
-      const isTypeScript = cleanId.endsWith('.ts') || cleanId.endsWith('.tsx');
-      return {
-        babelrc: false,
-        configFile: false,
-        presets: [
-          ['@babel/preset-react', { runtime: 'classic' }],
-          ...(isTypeScript ? ['@babel/preset-typescript'] : []),
-        ],
-        plugins: macroFileIds.has(cleanId) ? ['babel-plugin-macros'] : [],
-      };
+const linguiMacroPreset = defineRolldownBabelPreset({
+  preset: () => ({ plugins: ['babel-plugin-macros'] }),
+  rolldown: {
+    filter: {
+      id: {
+        include: [/\.[jt]sx?$/],
+        exclude: [/node_modules/, LOCALES_PATH_RE],
+      },
+      code: '@lingui/macro',
     },
-  });
+  },
+});
 
-const createTransformPipelinePlugins = () => {
-  const macroFileIds = new Set();
-  const sucraseHandledIds = new Set();
-  return [
-    createFastTsJsxPlugin({ macroFileIds, sucraseHandledIds }),
-    createBabelReactPlugins({ macroFileIds, sucraseHandledIds }),
-  ];
-};
+const createTransformPipelinePlugins = () => [
+  babel({
+    cwd: appDir,
+    presets: [linguiMacroPreset],
+  }),
+  react({
+    jsxRuntime: 'classic',
+    exclude: [/node_modules/, LOCALES_PATH_RE],
+  }),
+];
 
 const VALID_ESM_IDENTIFIER_RE = /^[A-Za-z_$][\w$]*$/;
 
@@ -458,11 +403,20 @@ const createCommonJsPlugin = () => {
       return isExplicitCommonJsModule(id);
     },
   });
+  const baseConfigResolved = basePlugin.configResolved;
   const baseTransform = basePlugin.transform;
 
   return {
     ...basePlugin,
     apply: 'serve',
+    configResolved(resolvedConfig) {
+      if (baseConfigResolved) {
+        return baseConfigResolved.call(this, {
+          ...resolvedConfig,
+          optimizeDeps: { esbuildOptions: { plugins: [] } },
+        });
+      }
+    },
     async transform(code, id, options) {
       await ensureCjsLexer();
       const result = await baseTransform.call(this, code, id, options);
@@ -472,15 +426,6 @@ const createCommonJsPlugin = () => {
       return appendNamedCommonJsExports(result, code);
     },
   };
-};
-
-const getVendorManualChunk = (id) => {
-  if (id.startsWith('\0')) return undefined;
-  const cleanId = id.split('?')[0];
-  if (VENDOR_THREE_RE.test(cleanId)) return 'vendor-three';
-  if (VENDOR_PIXI_RE.test(cleanId)) return 'vendor-pixi';
-  if (VENDOR_FIREBASE_RE.test(cleanId)) return 'vendor-firebase';
-  return undefined;
 };
 
 const getChunkFileName = (chunkInfo) => {
@@ -540,13 +485,12 @@ export default defineConfig(({ command, mode }) => {
     root: appDir,
     cacheDir: path.join(appDir, 'node_modules', '.cache', 'vite'),
     base: viteBase,
-    // Lower ES2025 explicit resource management syntax (`using`) for older editor browsers.
-    oxc: { target: 'es2024' },
+    oxc: {
+      target: BROWSER_TARGET,
+      jsx: { runtime: 'classic' },
+    },
     publicDir: command === 'serve' ? publicDir : false,
     css: {
-      lightningcss: {
-        errorRecovery: true,
-      },
       postcss: {
         plugins: [],
       },
@@ -584,6 +528,7 @@ export default defineConfig(({ command, mode }) => {
       createRawTextAssetsPlugin(),
       createWorkerRedirectPlugin({ command }),
       createReactVirtualizedFixPlugin(),
+      createMonacoFindWidgetCssFixPlugin(),
       ...createTransformPipelinePlugins(),
       createCommonJsPlugin(),
     ],
@@ -602,7 +547,6 @@ export default defineConfig(({ command, mode }) => {
         resolveSourceFile('src/LocalApp'),
       ],
       rolldownOptions: {
-        moduleTypes: { '.js': 'jsx' },
         plugins: [createDepScanRolldownPlugin()],
       },
     },
@@ -610,13 +554,20 @@ export default defineConfig(({ command, mode }) => {
       outDir,
       emptyOutDir: true,
       copyPublicDir: false,
+      target: BROWSER_TARGET,
       sourcemap: process.env.GENERATE_SOURCEMAP === 'true',
       rolldownOptions: {
         input: virtualHtmlId,
         output: {
           entryFileNames: 'assets/[name]-[hash].js',
           chunkFileNames: getChunkFileName,
-          manualChunks: getVendorManualChunk,
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-three', test: VENDOR_THREE_RE },
+              { name: 'vendor-pixi', test: VENDOR_PIXI_RE },
+              { name: 'vendor-firebase', test: VENDOR_FIREBASE_RE },
+            ],
+          },
         },
       },
     },

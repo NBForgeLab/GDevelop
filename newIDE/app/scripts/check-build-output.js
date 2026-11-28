@@ -22,7 +22,7 @@ const checkBuildOutput = () => {
     const files = fs.existsSync(directoryPath)
       ? fs.readdirSync(directoryPath)
       : [];
-    if (!files.some(file => pattern.test(file))) {
+    if (!files.some((file) => pattern.test(file))) {
       errors.push(
         `Expected a file matching ${pattern} in "${buildFolderName}/${directory}".`
       );
@@ -34,13 +34,14 @@ const checkBuildOutput = () => {
     const directoryPath = path.join(buildPath, directory);
     if (!fs.existsSync(directoryPath)) return;
     const files = fs.readdirSync(directoryPath);
-    const untransformedRequirePattern = /(?:^|[^\w$.'"`])require\((['"])[^'"]+\1\)/g;
+    const untransformedRequirePattern =
+      /(?:^|[^\w$.'"`])require\((['"])[^'"]+\1\)/g;
     for (const file of files) {
-      if (!filePatterns.some(pattern => pattern.test(file))) continue;
+      if (!filePatterns.some((pattern) => pattern.test(file))) continue;
       const content = fs.readFileSync(path.join(directoryPath, file), 'utf8');
       const matches = Array.from(
         content.matchAll(untransformedRequirePattern),
-        match => match[0].trim()
+        (match) => match[0].trim()
       );
       if (matches.length > 0) {
         errors.push(
@@ -60,6 +61,7 @@ const checkBuildOutput = () => {
   checkNoUntransformedRequires('assets', [
     /^index-.*\.js$/,
     /^BrowserApp-.*\.js$/,
+    /^LocalApp-.*\.js$/,
     /^shared-.*\.js$/,
   ]);
 
@@ -67,7 +69,7 @@ const checkBuildOutput = () => {
     console.error(
       '❌ The build folder is incomplete - the build silently failed:'
     );
-    errors.forEach(error => console.error(`  - ${error}`));
+    errors.forEach((error) => console.error(`  - ${error}`));
     process.exit(1);
   }
 

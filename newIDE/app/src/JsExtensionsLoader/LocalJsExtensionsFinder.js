@@ -84,8 +84,6 @@ const findJsExtensionModules = ({ filterExamples, onFindGDJS }) => {
 };
 
 /** @type {typeof import('./LocalJsExtensionsFinder')} */
-const LocalJsExtensionsFinder = {
+module.exports = {
   findJsExtensionModules,
 };
-
-module.exports = LocalJsExtensionsFinder;

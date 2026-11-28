@@ -103,9 +103,7 @@ const loadExtension = (_, gd, platform, jsExtensionModule) => {
 };
 
 /** @type {Pick<typeof import('./index'), 'runExtensionSanityTests' | 'loadExtension'>} */
-const JsExtensionsLoaderHelpers = {
+module.exports = {
   runExtensionSanityTests,
   loadExtension,
 };
-
-module.exports = JsExtensionsLoaderHelpers;
