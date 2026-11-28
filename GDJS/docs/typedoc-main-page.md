@@ -1,4 +1,4 @@
-![GDevelop logo](media/GDevelop%20banner.png "GDevelop logo")
+![GDevelop logo](media/GDevelop-banner.png "GDevelop logo")
 
 # GDevelop JavaScript game engine reference
 
@@ -12,7 +12,7 @@ When you're developing a game with GDevelop, the game is powered by this game en
 
 If you want to use JavaScript in your game, insert a [JavaScript event](https://wiki.gdevelop.io/gdevelop5/events/js-code).
 
-![GDevelop JavaScript events](media/GDevelop%20JavaScript%20events.png "GDevelop JavaScript events")
+![GDevelop JavaScript events](media/GDevelop-JavaScript-events.png "GDevelop JavaScript events")
 
 Then, you'll be interested in using these classes:
 

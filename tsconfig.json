@@ -52,6 +52,7 @@
     "Extensions/Effects/pixi-filters/filter-alpha.js",
     "SharedLibs/TileMapHelper/**/*",
     "Extensions/Spine/spine-pixi-v7/**/*",
+    "Extensions/Physics2Behavior/Box2D_v2.3.1_min.wasm.js",
     "Extensions/P2P/A_peer.js",
     "Extensions/Multiplayer/peer.js"
   ]

@@ -325,7 +325,6 @@ const renderModel = async (
 };
 
 // Handle messages from the main thread
-// eslint-disable-next-line no-restricted-globals
 self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
   const data = event.data;
   const { type, resourceUrl } = data;
@@ -341,7 +340,6 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         } catch (error) {
           console.error("Can't initialize the 3D model renderer:", error);
         }
-        // eslint-disable-next-line no-restricted-globals
         self.postMessage({ type: MESSAGE_TYPES.INIT, success });
         break;
       }
@@ -357,7 +355,6 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
           resourceData,
           basePath
         );
-        // eslint-disable-next-line no-restricted-globals
         self.postMessage({
           type: MESSAGE_TYPES.RENDER_COMPLETE,
           resourceUrl: data.resourceUrl,
@@ -370,7 +367,6 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
         console.warn('Unknown message type:', type);
     }
   } catch (error) {
-    // eslint-disable-next-line no-restricted-globals
     self.postMessage({
       type: MESSAGE_TYPES.RENDER_ERROR,
       resourceUrl,

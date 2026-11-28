@@ -54,15 +54,14 @@ const untransformedPaths = [
   'Extensions/P2P/A_peer.js',
   'Extensions/Multiplayer/peer.js',
   'Extensions/ParticleSystem/pixi-particles-pixi-renderer.min.js',
-  'Extensions/Physics2Behavior/box2d.js',
+  'Extensions/Physics2Behavior/Box2D_v2.3.1_min.wasm.js',
   'Extensions/PhysicsBehavior/box2djs',
   'Extensions/Shopify/shopify-buy.umd.polyfilled.min.js',
   'Extensions/JsExtensionTypes.d.ts',
   'Extensions/TileMap/pako/dist/pako.min.js',
   'Extensions/TileMap/pixi-tilemap/dist/pixi-tilemap.umd.js',
   'Extensions/TileMap/helper/TileMapHelper.js',
-  'Extensions/Spine/spine-pixi-v7/spine-pixi-v7-pre.js',
-  'Extensions/Spine/spine-pixi-v7/spine-pixi-v7.js',
+  'Extensions/Spine/spine-pixi-v7',
 ].map((untransformedPath) => path.resolve(gdevelopRootPath, untransformedPath));
 
 /**

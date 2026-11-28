@@ -330,6 +330,14 @@ export default [
         ...globals.worker,
       },
     },
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...confusingBrowserGlobals.filter(
+          (globalName) => globalName !== 'self'
+        ),
+      ],
+    },
   },
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],

@@ -104,7 +104,6 @@ const unserializeBinarySnapshotToJson = (
   }
 };
 
-// eslint-disable-next-line no-restricted-globals
 self.onmessage = async (
   event: MessageEvent<BackgroundSerializerWorkerInMessage>
 ) => {
@@ -126,7 +125,6 @@ self.onmessage = async (
 
     log(`Request #${requestId} done in ${Date.now() - startTime}ms.`);
 
-    // eslint-disable-next-line no-restricted-globals
     self.postMessage({
       type: 'DONE',
       result,
@@ -134,7 +132,6 @@ self.onmessage = async (
       duration: Date.now() - startTime,
     });
   } catch (error) {
-    // eslint-disable-next-line no-restricted-globals
     self.postMessage({
       type: 'ERROR',
       requestId,
