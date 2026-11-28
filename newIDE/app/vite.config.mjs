@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, transformWithEsbuild } from 'vite';
+import { defineConfig, transformWithOxc } from 'vite';
 import react from '@vitejs/plugin-react';
 import commonjs from 'vite-plugin-commonjs';
 import {
@@ -57,9 +57,9 @@ const WORKER_FACTORY_SUFFIXES = [
     'Resource3DPreviewWorkerFactory'
   ),
 ];
-const isWorkerFactoryPath = filePath =>
+const isWorkerFactoryPath = (filePath) =>
   WORKER_FACTORY_SUFFIXES.some(
-    suffix =>
+    (suffix) =>
       filePath.endsWith(`${suffix}.js`) || filePath.endsWith(`${suffix}.ts`)
   );
 const CLASSIC_WORKER_PREFIX = '/@gdevelop-classic-worker/';
@@ -70,10 +70,12 @@ const LOCALES_PATH_RE = /[\\/]src[\\/]locales[\\/]/;
 const LOCALE_CHUNK_FACADE_RE = /[\\/]src[\\/]locales[\\/]([^\\/]+)[\\/]/;
 const MONACO_CHUNK_RE = /[\\/]node_modules[\\/](?:react-)?monaco-editor[\\/]/;
 const VENDOR_THREE_RE = /[\\/]node_modules[\\/]three[\\/]/;
-const VENDOR_PIXI_RE = /[\\/]node_modules[\\/](?:pixi\.js|pixi\.js-legacy|@pixi|@esotericsoftware[\\/]spine-pixi-v7)[\\/]/;
+const VENDOR_PIXI_RE =
+  /[\\/]node_modules[\\/](?:pixi\.js|pixi\.js-legacy|@pixi|@esotericsoftware[\\/]spine-pixi-v7)[\\/]/;
 const VENDOR_FIREBASE_RE = /[\\/]node_modules[\\/](?:firebase|@firebase)[\\/]/;
 const SOURCE_CODE_RE = /[\\/]newIDE[\\/]app[\\/]src[\\/].*\.(js|jsx|ts|tsx)$/;
-const REACT_VIRTUALIZED_ON_SCROLL_RE = /react-virtualized[\\/]dist[\\/]es[\\/]WindowScroller[\\/]utils[\\/]onScroll\.js$/;
+const REACT_VIRTUALIZED_ON_SCROLL_RE =
+  /react-virtualized[\\/]dist[\\/]es[\\/]WindowScroller[\\/]utils[\\/]onScroll\.js$/;
 const REACT_VIRTUALIZED_BAD_IMPORT =
   "import { bpfrpt_proptype_WindowScroller } from '../WindowScroller.js';";
 const COMMONJS_SOURCE_PATTERNS = [
@@ -84,9 +86,9 @@ const COMMONJS_SOURCE_PATTERNS = [
   /[\\/]src[\\/]Utils[\\/](MapFor|OptionalRequire)\.(js|ts|tsx)$/,
 ];
 
-const isExplicitCommonJsModule = id => {
+const isExplicitCommonJsModule = (id) => {
   const cleanId = id.split('?')[0];
-  return COMMONJS_SOURCE_PATTERNS.some(pattern => pattern.test(cleanId));
+  return COMMONJS_SOURCE_PATTERNS.some((pattern) => pattern.test(cleanId));
 };
 
 const normalizePublicUrl = (rawPublicUrl, command) => {
@@ -167,7 +169,7 @@ const createGdevelopHtmlPlugin = ({ publicUrl, command }) => ({
     fs.cpSync(publicDir, outDir, {
       recursive: true,
       force: true,
-      filter: src => path.resolve(src) !== publicIndexHtmlPath,
+      filter: (src) => path.resolve(src) !== publicIndexHtmlPath,
     });
   },
 });
@@ -215,17 +217,12 @@ const createWorkerRedirectPlugin = ({ command }) => ({
           absWorkerPath.endsWith('.ts') || absWorkerPath.endsWith('.tsx');
         let transformedCode = source;
         if (isTypeScript) {
-          // Use esbuild with IIFE output so classic workers never emit `export {}`
-          // (which Babel's TS preset adds for `import type`) and `using` is lowered.
-          const transformed = await transformWithEsbuild(
-            source,
-            absWorkerPath,
-            {
-              loader: absWorkerPath.endsWith('.tsx') ? 'tsx' : 'ts',
-              format: 'iife',
-              supported: { using: false },
-            }
-          );
+          // Compile classic workers as scripts so they never emit ESM syntax (`export {}`).
+          const transformed = await transformWithOxc(source, absWorkerPath, {
+            lang: absWorkerPath.endsWith('.tsx') ? 'tsx' : 'ts',
+            sourceType: 'script',
+            target: 'es2024',
+          });
           transformedCode = transformed.code;
         }
         res.statusCode = 200;
@@ -270,32 +267,18 @@ const createWorkerRedirectPlugin = ({ command }) => ({
   },
 });
 
-const createEsbuildScannerPlugin = () => ({
-  name: 'gdevelop-esbuild-scanner',
-  setup(build) {
-    build.onLoad({ filter: REACT_VIRTUALIZED_ON_SCROLL_RE }, args => {
-      const source = fs.readFileSync(args.path, 'utf8');
-      return {
-        contents: source.replace(REACT_VIRTUALIZED_BAD_IMPORT, ''),
-        loader: 'js',
-      };
-    });
-    build.onLoad({ filter: SOURCE_CODE_RE }, args => {
-      if (LOCALES_PATH_RE.test(args.path)) {
-        return { contents: '', loader: 'js' };
-      }
-      const isTypeScript = args.path.endsWith('.ts') || args.path.endsWith('.tsx');
-      if (isTypeScript) {
-        return {
-          contents: fs.readFileSync(args.path, 'utf8'),
-          loader: args.path.endsWith('.tsx') ? 'tsx' : 'ts',
-        };
-      }
-      return {
-        contents: fs.readFileSync(args.path, 'utf8'),
-        loader: 'jsx',
-      };
-    });
+const createDepScanRolldownPlugin = () => ({
+  name: 'gdevelop-dep-scan-rolldown',
+  load(id) {
+    const cleanId = id.split('?')[0];
+    if (REACT_VIRTUALIZED_ON_SCROLL_RE.test(cleanId)) {
+      return fs
+        .readFileSync(cleanId, 'utf8')
+        .replace(REACT_VIRTUALIZED_BAD_IMPORT, '');
+    }
+    if (SOURCE_CODE_RE.test(cleanId) && LOCALES_PATH_RE.test(cleanId)) {
+      return { code: '', moduleType: 'js' };
+    }
   },
 });
 
@@ -379,7 +362,7 @@ const createBabelReactPlugins = ({ macroFileIds, sucraseHandledIds }) =>
     include: /\.[tj]sx?$/,
     exclude: [/node_modules/, LOCALES_PATH_RE],
     jsxRuntime: 'classic',
-    babel: id => {
+    babel: (id) => {
       const cleanId = id.split('?')[0];
       if (sucraseHandledIds.has(cleanId)) {
         return {
@@ -437,7 +420,7 @@ const appendNamedCommonJsExports = (transformedResult, sourceCode) => {
   const existingExportText = transformedResult.code.slice(exportBlockStart);
   const existingNames = new Set(
     [...existingExportText.matchAll(/\bas\s+([A-Za-z_$][\w$]*)/g)].map(
-      match => match[1]
+      (match) => match[1]
     )
   );
 
@@ -491,8 +474,7 @@ const createCommonJsPlugin = () => {
   };
 };
 
-const getVendorManualChunk = id => {
-  if (id === '\0commonjsHelpers.js') return 'vendor-commonjs-helpers';
+const getVendorManualChunk = (id) => {
   if (id.startsWith('\0')) return undefined;
   const cleanId = id.split('?')[0];
   if (VENDOR_THREE_RE.test(cleanId)) return 'vendor-three';
@@ -501,18 +483,18 @@ const getVendorManualChunk = id => {
   return undefined;
 };
 
-const getChunkFileName = chunkInfo => {
+const getChunkFileName = (chunkInfo) => {
   const facadeId = chunkInfo.facadeModuleId
     ? chunkInfo.facadeModuleId.split('?')[0]
     : '';
-  const cleanModuleIds = chunkInfo.moduleIds.map(id =>
-    id.replace(/^\0/, '').split('?')[0]
+  const cleanModuleIds = chunkInfo.moduleIds.map(
+    (id) => id.replace(/^\0/, '').split('?')[0]
   );
 
   const localeModuleId =
     facadeId && LOCALE_CHUNK_FACADE_RE.test(facadeId)
       ? facadeId
-      : cleanModuleIds.find(id => LOCALE_CHUNK_FACADE_RE.test(id));
+      : cleanModuleIds.find((id) => LOCALE_CHUNK_FACADE_RE.test(id));
   if (localeModuleId) {
     const localeMatch = localeModuleId.match(LOCALE_CHUNK_FACADE_RE);
     if (localeMatch) {
@@ -524,9 +506,9 @@ const getChunkFileName = chunkInfo => {
     (facadeId && MONACO_CHUNK_RE.test(facadeId)) ||
     (!facadeId &&
       cleanModuleIds.length > 0 &&
-      cleanModuleIds.some(id => MONACO_CHUNK_RE.test(id)) &&
+      cleanModuleIds.some((id) => MONACO_CHUNK_RE.test(id)) &&
       cleanModuleIds.every(
-        id => MONACO_CHUNK_RE.test(id) || id.includes('commonjsHelpers')
+        (id) => MONACO_CHUNK_RE.test(id) || id.includes('rolldown/runtime')
       ))
   ) {
     return 'assets/monaco-[name]-[hash].js';
@@ -558,10 +540,13 @@ export default defineConfig(({ command, mode }) => {
     root: appDir,
     cacheDir: path.join(appDir, 'node_modules', '.cache', 'vite'),
     base: viteBase,
-    // Lower resource management syntax even in dev for older editor browsers.
-    esbuild: { supported: { using: false } },
+    // Lower ES2025 explicit resource management syntax (`using`) for older editor browsers.
+    oxc: { target: 'es2024' },
     publicDir: command === 'serve' ? publicDir : false,
     css: {
+      lightningcss: {
+        errorRecovery: true,
+      },
       postcss: {
         plugins: [],
       },
@@ -577,11 +562,7 @@ export default defineConfig(({ command, mode }) => {
         ],
       },
       watch: {
-        ignored: [
-          '**/build/**',
-          '**/build-storybook/**',
-          '**/coverage/**',
-        ],
+        ignored: ['**/build/**', '**/build-storybook/**', '**/coverage/**'],
       },
       fs: {
         allow: [repoRoot],
@@ -620,9 +601,9 @@ export default defineConfig(({ command, mode }) => {
         resolveSourceFile('src/BrowserApp'),
         resolveSourceFile('src/LocalApp'),
       ],
-      esbuildOptions: {
-        loader: { '.js': 'jsx' },
-        plugins: [createEsbuildScannerPlugin()],
+      rolldownOptions: {
+        moduleTypes: { '.js': 'jsx' },
+        plugins: [createDepScanRolldownPlugin()],
       },
     },
     build: {
@@ -630,12 +611,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: true,
       copyPublicDir: false,
       sourcemap: process.env.GENERATE_SOURCEMAP === 'true',
-      commonjsOptions: {
-        include: [/node_modules/, ...COMMONJS_SOURCE_PATTERNS],
-        extensions: ['.js', '.cjs', '.ts', '.tsx'],
-        transformMixedEsModules: true,
-      },
-      rollupOptions: {
+      rolldownOptions: {
         input: virtualHtmlId,
         output: {
           entryFileNames: 'assets/[name]-[hash].js',
