@@ -95,3 +95,117 @@ describe('background serializer worker resource ownership', () => {
     expect(element.delete).toHaveBeenCalledTimes(1);
   });
 });
+
+async function resolveWorkerAssetUrls({
+  workerLocationHref,
+  baseUrl,
+}: {
+  workerLocationHref: string;
+  baseUrl?: string;
+}): Promise<{ scriptUrl: string; wasmUrl: string }> {
+  let scriptUrl = '';
+  let wasmUrl = '';
+  const self: {
+    location?: { href: string };
+    postMessage: jest.Mock;
+    onmessage?: (event: {
+      data: {
+        type: string;
+        binary: Uint8Array;
+        requestId: number;
+        versionWithHash: string;
+        baseUrl?: string;
+      };
+    }) => Promise<void>;
+  } = {
+    location: { href: workerLocationHref },
+    postMessage: jest.fn(),
+  };
+
+  vm.runInNewContext(workerSource, {
+    self,
+    URL,
+    Uint8Array,
+    importScripts: (url: string) => {
+      scriptUrl = url;
+    },
+    initializeGDevelopJs: async (options?: {
+      locateFile?: (filePath: string, prefix: string) => string;
+    }) => {
+      wasmUrl = options?.locateFile ? options.locateFile('libGD.wasm', '') : '';
+      return {
+        _malloc: () => 4,
+        _free: jest.fn(),
+        HEAPU8: new Uint8Array(8),
+        BinarySerializer: {
+          deserializeBinarySnapshot: () => ({ ptr: 8, delete: jest.fn() }),
+        },
+        Serializer: { toJSON: () => '{}' },
+      };
+    },
+  });
+
+  if (!self.onmessage) {
+    throw new Error('Worker did not register self.onmessage.');
+  }
+
+  await self.onmessage({
+    data: {
+      type: 'SERIALIZE_TO_JSON',
+      binary: Uint8Array.of(1),
+      requestId: 1,
+      versionWithHash: 'v1',
+      baseUrl,
+    },
+  });
+
+  return { scriptUrl, wasmUrl };
+}
+
+describe('background serializer worker asset URL resolution', () => {
+  it('resolves against explicit subpath baseUrl', async () => {
+    const urls = await resolveWorkerAssetUrls({
+      workerLocationHref:
+        'https://example.com/editor/assets/BackgroundSerializer.worker-abc.js',
+      baseUrl: 'https://example.com/editor/',
+    });
+    expect(urls).toEqual({
+      scriptUrl: 'https://example.com/editor/libGD.js?cache-buster=v1',
+      wasmUrl: 'https://example.com/editor/libGD.wasm?cache-buster=v1',
+    });
+  });
+
+  it('resolves against explicit file:// baseUrl', async () => {
+    const urls = await resolveWorkerAssetUrls({
+      workerLocationHref:
+        'file:///app/www/assets/BackgroundSerializer.worker-abc.js',
+      baseUrl: 'file:///app/www/',
+    });
+    expect(urls).toEqual({
+      scriptUrl: 'file:///app/www/libGD.js?cache-buster=v1',
+      wasmUrl: 'file:///app/www/libGD.wasm?cache-buster=v1',
+    });
+  });
+
+  it('falls back cleanly from built /assets/ worker location', async () => {
+    const urls = await resolveWorkerAssetUrls({
+      workerLocationHref:
+        'https://example.com/editor/assets/BackgroundSerializer.worker-abc.js',
+    });
+    expect(urls).toEqual({
+      scriptUrl: 'https://example.com/editor/libGD.js?cache-buster=v1',
+      wasmUrl: 'https://example.com/editor/libGD.wasm?cache-buster=v1',
+    });
+  });
+
+  it('falls back cleanly from Vite dev classic worker location', async () => {
+    const urls = await resolveWorkerAssetUrls({
+      workerLocationHref:
+        'http://127.0.0.1:3000/@gdevelop-classic-worker/src/Utils/BackgroundSerializer.worker.ts',
+    });
+    expect(urls).toEqual({
+      scriptUrl: 'http://127.0.0.1:3000/libGD.js?cache-buster=v1',
+      wasmUrl: 'http://127.0.0.1:3000/libGD.wasm?cache-buster=v1',
+    });
+  });
+});

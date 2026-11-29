@@ -8,6 +8,7 @@ type BackgroundSerializerWorkerInMessage = {
   binary?: Uint8Array | ArrayBuffer;
   requestId?: number;
   versionWithHash?: string;
+  baseUrl?: string;
 };
 
 let modulePromise: Promise<libGDevelop> | null = null;
@@ -31,12 +32,39 @@ const getErrorMessage = (error: unknown): string => {
   return String(error);
 };
 
-const getLibGDevelop = (versionWithHash?: string): Promise<libGDevelop> => {
+const resolveAssetUrl = (assetPath: string, baseUrl?: string): string => {
+  const normalizedPath = assetPath.replace(/^\/+/, '');
+  if (typeof URL === 'function') {
+    if (baseUrl) {
+      return new URL(normalizedPath, baseUrl).href;
+    }
+    const workerHref =
+      typeof self !== 'undefined' && self.location ? self.location.href : '';
+    if (workerHref) {
+      if (workerHref.includes('/@gdevelop-classic-worker/')) {
+        return new URL(`/${normalizedPath}`, workerHref).href;
+      }
+      if (/\/assets\/[^/]+$/.test(workerHref)) {
+        return new URL(`../${normalizedPath}`, workerHref).href;
+      }
+      return new URL(normalizedPath, workerHref).href;
+    }
+  }
+  return `/${normalizedPath}`;
+};
+
+const getLibGDevelop = (
+  versionWithHash?: string,
+  baseUrl?: string
+): Promise<libGDevelop> => {
   if (modulePromise) return modulePromise;
 
   modulePromise = new Promise<libGDevelop>((resolve, reject) => {
     try {
-      const url = `/libGD.js?cache-buster=${versionWithHash}`;
+      const url = resolveAssetUrl(
+        `libGD.js?cache-buster=${versionWithHash}`,
+        baseUrl
+      );
       // Load libGD.js in the worker context.
       importScripts(url);
 
@@ -50,11 +78,11 @@ const getLibGDevelop = (versionWithHash?: string): Promise<libGDevelop> => {
         // to ensure a new version is fetched when the version changes.
         locateFile: (path: string, _prefix: string) => {
           // This function is called by Emscripten to locate the .wasm file only.
-          // As the wasm is at the root of the public folder, we can just return
-          // the path to the file.
-          // Plus, on Electron, the prefix seems to be pointing to the root of the
-          // app.asar archive, which is completely wrong.
-          return path + `?cache-buster=${versionWithHash}`;
+          // Resolve relative to the app root rather than the worker script subdirectory.
+          return resolveAssetUrl(
+            `${path}?cache-buster=${versionWithHash}`,
+            baseUrl
+          );
         },
       })
         .then((module) => {
@@ -65,6 +93,9 @@ const getLibGDevelop = (versionWithHash?: string): Promise<libGDevelop> => {
       reject(error);
       return;
     }
+  }).catch((error) => {
+    modulePromise = null;
+    throw error;
   });
 
   return modulePromise;
@@ -107,7 +138,8 @@ const unserializeBinarySnapshotToJson = (
 self.onmessage = async (
   event: MessageEvent<BackgroundSerializerWorkerInMessage>
 ) => {
-  const { type, binary, requestId, versionWithHash } = event.data || {};
+  const { type, binary, requestId, versionWithHash, baseUrl } =
+    event.data || {};
 
   const startTime = Date.now();
 
@@ -115,7 +147,7 @@ self.onmessage = async (
   if (type !== 'SERIALIZE_TO_JSON' && type !== 'SERIALIZE_TO_JS_OBJECT') return;
 
   try {
-    const gd = await getLibGDevelop(versionWithHash);
+    const gd = await getLibGDevelop(versionWithHash, baseUrl);
     if (!binary) {
       throw new Error('Missing binary payload.');
     }

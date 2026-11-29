@@ -20,6 +20,23 @@ const log = (message: string) => {
   console.log(`[BackgroundSerializer] ${message}`);
 };
 
+const getAppBaseUrl = (): string | undefined => {
+  const rawBase =
+    (typeof document !== 'undefined' && document.baseURI) ||
+    (typeof window !== 'undefined' &&
+      window.location &&
+      window.location.href) ||
+    '';
+  if (!rawBase) {
+    return undefined;
+  }
+  try {
+    return new URL('./', rawBase).href;
+  } catch {
+    return undefined;
+  }
+};
+
 const getOrCreateBackgroundSerializerWorker = (): Worker => {
   if (serializerWorker) {
     return serializerWorker;
@@ -60,6 +77,7 @@ const sendMessageToBackgroundSerializerWorker = (message: {
   type: 'SERIALIZE_TO_JSON' | 'SERIALIZE_TO_JS_OBJECT';
   binary: Uint8Array;
   versionWithHash: string;
+  baseUrl?: string;
 }): Promise<unknown> => {
   const worker = getOrCreateBackgroundSerializerWorker();
 
@@ -111,6 +129,7 @@ export async function serializeInBackground(
     type,
     binary: binaryBuffer,
     versionWithHash: VersionMetadata.versionWithHash,
+    baseUrl: getAppBaseUrl(),
   });
 
   const workerPromiseEndTime = Date.now();
