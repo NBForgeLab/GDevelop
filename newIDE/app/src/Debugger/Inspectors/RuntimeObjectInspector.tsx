@@ -1,15 +1,17 @@
 import { Trans } from '@lingui/macro';
 
 import * as React from 'react';
-import ReactJsonView from 'react-json-view';
+import ReactJsonView, { type InteractionProps } from 'react-json-view';
 import {
   type GameData,
   type EditFunction,
   type CallFunction,
 } from '../GDJSInspectorDescriptions';
+import { type DebuggerJsonValue, isDebuggerJsonObject } from '../DebuggerTypes';
 import VariablesContainerInspector from './VariablesContainerInspector';
+import { isDebuggerVariablesContainer } from './DebuggerVariable';
 import Text from '../../UI/Text';
-import TimersInspector from './TimersInspector';
+import TimersInspector, { isTimersHashtable } from './TimersInspector';
 
 type Props = {
   runtimeObject: GameData;
@@ -18,20 +20,20 @@ type Props = {
 };
 
 type RuntimeObjectData = {
-  'X position': number;
-  'Y position': number;
-  'Z position'?: number;
-  Angle?: number;
-  'Rotation around X axis'?: number;
-  'Rotation around Y axis'?: number;
-  'Rotation around Z axis (Angle)'?: number;
-  Layer: string;
-  'Z order': number;
-  'Is hidden?': boolean;
+  'X position': DebuggerJsonValue | undefined;
+  'Y position': DebuggerJsonValue | undefined;
+  'Z position'?: DebuggerJsonValue | undefined;
+  Angle?: DebuggerJsonValue | undefined;
+  'Rotation around X axis'?: DebuggerJsonValue | undefined;
+  'Rotation around Y axis'?: DebuggerJsonValue | undefined;
+  'Rotation around Z axis (Angle)'?: DebuggerJsonValue | undefined;
+  Layer: DebuggerJsonValue | undefined;
+  'Z order': DebuggerJsonValue | undefined;
+  'Is hidden?': DebuggerJsonValue | undefined;
 };
 
-const transform = (runtimeObject: GameData) => {
-  if (!runtimeObject) return null;
+const transform = (runtimeObject: GameData): RuntimeObjectData | null => {
+  if (!isDebuggerJsonObject(runtimeObject)) return null;
   const runtimeObjectData: RuntimeObjectData = {
     'X position': runtimeObject.x,
     'Y position': runtimeObject.y,
@@ -53,26 +55,26 @@ const transform = (runtimeObject: GameData) => {
   return runtimeObjectData;
 };
 
-const handleEdit = (edit: any, { onCall, onEdit }: Props) => {
+const handleEdit = (edit: InteractionProps, { onCall }: Props): boolean => {
   if (edit.name === 'X position') {
-    onCall(['setX'], [parseFloat(edit.new_value)]);
+    onCall(['setX'], [parseFloat(String(edit.new_value))]);
   } else if (edit.name === 'Y position') {
-    onCall(['setY'], [parseFloat(edit.new_value)]);
+    onCall(['setY'], [parseFloat(String(edit.new_value))]);
   } else if (edit.name === 'Z position') {
-    onCall(['setZ'], [parseFloat(edit.new_value)]);
+    onCall(['setZ'], [parseFloat(String(edit.new_value))]);
   } else if (edit.name === 'Rotation around X axis') {
-    onCall(['setRotationX'], [parseFloat(edit.new_value)]);
+    onCall(['setRotationX'], [parseFloat(String(edit.new_value))]);
   } else if (edit.name === 'Rotation around Y axis') {
-    onCall(['setRotationY'], [parseFloat(edit.new_value)]);
+    onCall(['setRotationY'], [parseFloat(String(edit.new_value))]);
   } else if (
     edit.name === 'Angle' ||
     edit.name === 'Rotation around Z axis (Angle)'
   ) {
-    onCall(['setAngle'], [parseFloat(edit.new_value)]);
+    onCall(['setAngle'], [parseFloat(String(edit.new_value))]);
   } else if (edit.name === 'Layer') {
     onCall(['setLayer'], [edit.new_value]);
   } else if (edit.name === 'Z order') {
-    onCall(['setZOrder'], [parseFloat(edit.new_value)]);
+    onCall(['setZOrder'], [parseFloat(String(edit.new_value))]);
   } else if (edit.name === 'Is hidden?') {
     onCall(['hide'], [!!edit.new_value]);
   } else return false;
@@ -80,43 +82,53 @@ const handleEdit = (edit: any, { onCall, onEdit }: Props) => {
   return true;
 };
 
-const RuntimeObjectInspector = (props: Props): React.ReactNode => (
-  <React.Fragment>
-    <Text>
-      <Trans>General:</Trans>
-    </Text>
-    <ReactJsonView
-      collapsed={false}
-      name={false}
-      src={transform(props.runtimeObject) || {}}
-      enableClipboard={false}
-      displayDataTypes={false}
-      displayObjectSize={false}
-      onEdit={(edit: any) => handleEdit(edit, props)}
-      groupArraysAfterLength={50}
-      theme="monokai"
-    />
-    <Text>
-      <Trans>Instance variables:</Trans>
-    </Text>
-    <VariablesContainerInspector
-      variablesContainer={
-        props.runtimeObject ? props.runtimeObject._variables : null
-      }
-      // TODO: onEdit and onCall could benefit from a "forward" utility function
-      // (can also be applied in DebuggerContent.js)
-      onEdit={(path, newValue) =>
-        props.onEdit(['_variables'].concat(path), newValue)
-      }
-      onCall={(path, args) => props.onCall(['_variables'].concat(path), args)}
-    />
-    <Text>
-      <Trans>Timers:</Trans>
-    </Text>
-    <TimersInspector
-      timers={props.runtimeObject ? props.runtimeObject._timers : null}
-    />
-  </React.Fragment>
-);
+const RuntimeObjectInspector = (props: Props): React.ReactNode => {
+  const runtimeObject = isDebuggerJsonObject(props.runtimeObject)
+    ? props.runtimeObject
+    : null;
+  const variablesContainer =
+    runtimeObject && isDebuggerVariablesContainer(runtimeObject._variables)
+      ? runtimeObject._variables
+      : null;
+  const timers =
+    runtimeObject && isTimersHashtable(runtimeObject._timers)
+      ? runtimeObject._timers
+      : null;
+
+  return (
+    <React.Fragment>
+      <Text>
+        <Trans>General:</Trans>
+      </Text>
+      <ReactJsonView
+        collapsed={false}
+        name={false}
+        src={transform(props.runtimeObject) || {}}
+        enableClipboard={false}
+        displayDataTypes={false}
+        displayObjectSize={false}
+        onEdit={(edit: InteractionProps) => handleEdit(edit, props)}
+        groupArraysAfterLength={50}
+        theme="monokai"
+      />
+      <Text>
+        <Trans>Instance variables:</Trans>
+      </Text>
+      <VariablesContainerInspector
+        variablesContainer={variablesContainer}
+        // TODO: onEdit and onCall could benefit from a "forward" utility function
+        // (can also be applied in DebuggerContent.js)
+        onEdit={(path, newValue) =>
+          props.onEdit(['_variables'].concat(path), newValue)
+        }
+        onCall={(path, args) => props.onCall(['_variables'].concat(path), args)}
+      />
+      <Text>
+        <Trans>Timers:</Trans>
+      </Text>
+      <TimersInspector timers={timers} />
+    </React.Fragment>
+  );
+};
 
 export default RuntimeObjectInspector;

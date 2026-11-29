@@ -1,5 +1,5 @@
 import * as React from 'react';
-import ReactJsonView from 'react-json-view';
+import ReactJsonView, { type InteractionProps } from 'react-json-view';
 import {
   type EditFunction,
   type CallFunction,
@@ -26,7 +26,7 @@ const constructPathToVariable = (
     return { path: null, variable: null };
   }
   const path: Array<string> = ['_variables', 'items', variableInContainerName];
-  let variable: Variable | undefined =
+  let variable: Variable | string | undefined =
     variablesContainer._variables.items[variableInContainerName];
   let skip = false;
 
@@ -37,13 +37,21 @@ const constructPathToVariable = (
     skip = !skip;
     if (skip) continue;
 
-    if (!variable) return { path: null, variable: null };
+    if (!variable || typeof variable === 'string')
+      return { path: null, variable: null };
 
     // Walk down in the children of the collection.
-    if (variable._type === 'structure') {
+    if (
+      variable._type === 'structure' &&
+      typeof variable._children === 'object' &&
+      variable._children !== null
+    ) {
       path.push('_children', variableName);
       variable = variable._children[variableName];
-    } else if (variable._type === 'array') {
+    } else if (
+      variable._type === 'array' &&
+      Array.isArray(variable._childrenArray)
+    ) {
       path.push('_childrenArray', variableName);
       variable = variable._childrenArray[parseInt(variableName, 10)];
     }
@@ -51,18 +59,22 @@ const constructPathToVariable = (
     else return { path: null, variable: null };
   }
 
+  if (!variable || typeof variable === 'string') {
+    return { path: null, variable: null };
+  }
+
   return { path, variable };
 };
 
 const handleEdit = (
-  edit: any,
-  { onCall, onEdit, variablesContainer }: Props
-) => {
-  if (!variablesContainer) return;
+  edit: InteractionProps,
+  { onCall, variablesContainer }: Props
+): boolean => {
+  if (!variablesContainer) return false;
 
   // Reconstruct the variable to edit from the path
   const { path, variable } = constructPathToVariable(
-    edit.namespace,
+    edit.namespace.filter((key): key is string => key !== null),
     variablesContainer
   );
   if (!path) {
@@ -85,37 +97,32 @@ const handleEdit = (
     ) {
       if (edit.new_value !== variable._type) onCall(path, [edit.new_value]);
     } else {
-      console.error('Invalid type name: ' + edit.new_value);
+      console.error('Invalid type name: ' + String(edit.new_value));
       return false;
     }
   } else if (edit.name === 'value') {
+    let newValue = edit.new_value;
     // Validate data type
-    if (variable._type === 'string' && typeof edit.new_value !== 'string')
-      edit.new_value = '' + edit.new_value;
-    else if (
-      variable._type === 'number' &&
-      typeof edit.new_value !== 'number'
-    ) {
-      edit.new_value = parseFloat(edit.new_value);
-      if (isNaN(edit.new_value)) {
+    if (variable._type === 'string' && typeof newValue !== 'string')
+      newValue = '' + newValue;
+    else if (variable._type === 'number' && typeof newValue !== 'number') {
+      newValue = parseFloat(String(newValue));
+      if (isNaN(newValue)) {
         console.error(`Cannot set variable of type number to NaN!`);
         return false;
       }
-    } else if (
-      variable._type === 'boolean' &&
-      typeof edit.new_value !== 'boolean'
-    )
-      edit.new_value =
-        typeof edit.new_value === 'string'
-          ? edit.new_value.toLowerCase() !== 'false' && edit.new_value !== '0'
-          : !!edit.new_value;
+    } else if (variable._type === 'boolean' && typeof newValue !== 'boolean')
+      newValue =
+        typeof newValue === 'string'
+          ? newValue.toLowerCase() !== 'false' && newValue !== '0'
+          : !!newValue;
     else if (variable._type === 'structure' || variable._type === 'array') {
       console.error('Cannot set the value of a collection.');
       return false;
     }
 
     path.push('setValue');
-    onCall(path, [edit.new_value]);
+    onCall(path, [newValue]);
   }
 
   return true;
@@ -139,7 +146,7 @@ const VariablesContainerInspector = (props: Props): React.ReactNode => (
     enableClipboard={false}
     displayDataTypes={false}
     displayObjectSize={false}
-    onEdit={(edit: any) => handleEdit(edit, props)}
+    onEdit={(edit: InteractionProps) => handleEdit(edit, props)}
     groupArraysAfterLength={50}
     theme="monokai"
     validationMessage="Invalid value"

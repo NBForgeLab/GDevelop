@@ -294,7 +294,7 @@ const CustomObjectPropertiesEditor = (props: Props): React.ReactNode => {
   const [justAddedAnimationName, setJustAddedAnimationName] = React.useState<
     string | null
   >(null);
-  const justAddedAnimationElement = React.useRef<any>(null);
+  const justAddedAnimationElement = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (

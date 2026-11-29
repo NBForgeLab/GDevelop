@@ -269,7 +269,7 @@ export const EarnCredits = ({
   onOpenProfile,
   showRandomItem,
   showAllItems,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const { isMobile, windowSize } = useResponsiveWindowSize();
   const isExtraLargeScreen = windowSize === 'xlarge';
 

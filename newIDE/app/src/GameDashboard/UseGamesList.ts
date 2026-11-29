@@ -16,7 +16,7 @@ export type GamesList = {
 
 const useGamesList = (): GamesList => {
   const authenticatedUser = React.useContext(AuthenticatedUserContext);
-  const gamesFetchingPromise = React.useRef<Promise<any> | null>(null);
+  const gamesFetchingPromise = React.useRef<Promise<Array<Game>> | null>(null);
   const { authenticated, firebaseUser, getAuthorizationHeader, loginState } =
     authenticatedUser;
 
@@ -37,7 +37,10 @@ const useGamesList = (): GamesList => {
       setGames([]);
       return;
     }
-    if (gamesFetchingPromise.current) return gamesFetchingPromise.current;
+    if (gamesFetchingPromise.current) {
+      await gamesFetchingPromise.current;
+      return;
+    }
 
     const fetchPromise = getGames(getAuthorizationHeader, firebaseUser.uid);
     try {

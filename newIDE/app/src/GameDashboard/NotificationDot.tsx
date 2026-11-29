@@ -14,7 +14,7 @@ const NotificationDot = ({
 }: {
   size?: number;
   color: 'notification' | 'warning';
-}): React.ReactElement<any> => {
+}): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   return (
     <span

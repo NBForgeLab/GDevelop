@@ -122,7 +122,7 @@ const EventsFunctionConfigurationEditor = React.forwardRef<
       },
     }));
 
-    const _getValidatedObjectOrGroupName = (newName: string): any => {
+    const _getValidatedObjectOrGroupName = (newName: string): string => {
       const objectsContainersList = projectScopedContainersAccessor
         .get()
         .getObjectsContainersList();
@@ -169,7 +169,8 @@ const EventsFunctionConfigurationEditor = React.forwardRef<
       done(true);
     };
 
-    const _chooseTab = (currentTab: TabNames): any => setCurrentTab(currentTab);
+    const _chooseTab = (currentTab: TabNames): void =>
+      setCurrentTab(currentTab);
 
     const hasLegacyFunctionObjectGroups =
       eventsFunction.getObjectGroups().count() > 0;

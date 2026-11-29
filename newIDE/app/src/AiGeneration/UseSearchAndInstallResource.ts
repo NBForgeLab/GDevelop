@@ -16,6 +16,7 @@ import { applyResourceDefaults } from '../ResourcesList/ResourceUtils';
 
 import PromisePool from '@supercharge/promise-pool';
 import { notLoggedInErrorMessage } from './UseGenerateEvents';
+import { toError } from './AiRequestUtils';
 
 type _UseSearchAndInstallResourceReturnType = {
   searchAndInstallResources: (
@@ -116,12 +117,12 @@ export const useSearchAndInstallResource = ({
                   resourceKind: resourceToSearch.resourceKind,
                   status: 'resource-installed',
                 };
-              } catch (error: any) {
+              } catch (error: unknown) {
                 return {
                   resourceName: resourceToSearch.resourceName,
                   resourceKind: resourceToSearch.resourceKind,
                   status: 'error',
-                  error: error.message,
+                  error: toError(error).message,
                 };
               }
             }

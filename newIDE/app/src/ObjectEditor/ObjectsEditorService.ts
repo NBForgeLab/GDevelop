@@ -27,7 +27,7 @@ type EditorConfiguration<
   React.ComponentType<EditorProps>
 >;
 
-const editorConfigurations: Record<string, EditorConfiguration<any>> = {
+const editorConfigurations: Record<string, EditorConfiguration> = {
   Sprite: {
     component: SpriteEditor,
     createNewObject: (): gdSpriteObject => new gd.SpriteObject(),
@@ -146,7 +146,7 @@ const ObjectsEditorService = {
   getEditorConfiguration(
     project: gdProject,
     objectType: string
-  ): EditorConfiguration<any> {
+  ): EditorConfiguration {
     if (editorConfigurations[objectType]) {
       return editorConfigurations[objectType];
     }
@@ -168,7 +168,7 @@ const ObjectsEditorService = {
   },
   registerEditorConfiguration(
     objectType: string,
-    editorConfiguration: EditorConfiguration<any>
+    editorConfiguration: EditorConfiguration
   ) {
     if (!editorConfiguration.component) {
       console.warn(

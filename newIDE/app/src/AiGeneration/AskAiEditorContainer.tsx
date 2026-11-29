@@ -60,6 +60,7 @@ import {
   getFunctionCallOutputsFromEditorFunctionCallResults,
   getFunctionCallsToProcess,
   getLatestActivePlan,
+  toError,
 } from './AiRequestUtils';
 import { type EditorFunctionCallResult } from '../EditorFunctions';
 import { useStableUpToDateRef } from '../Utils/UseStableUpToDateCallback';
@@ -726,9 +727,9 @@ export const AskAiEditor = React.memo(
               mode,
               aiRequestId: aiRequest.id,
             });
-          } catch (error: any) {
+          } catch (error: unknown) {
             console.error('Error starting a new AI request:', error);
-            setLastSendError(null, error);
+            setLastSendError(null, toError(error));
             setIsSendingUserMessage(false);
           }
 
@@ -972,10 +973,10 @@ export const AskAiEditor = React.memo(
                 aiRequestChatRefCurrent.resetUserInput(aiRequestId);
               }
             }
-          } catch (error: any) {
+          } catch (error: unknown) {
             console.error('Error while sending AI request message:', error);
             // TODO: update the label of the button to send again.
-            setLastSendError(aiRequestId, error);
+            setLastSendError(aiRequestId, toError(error));
             setIsSendingUserMessage(false);
           }
 
@@ -1038,9 +1039,9 @@ export const AskAiEditor = React.memo(
             aiRequestId: selectedAiRequestId,
           });
           updateAiRequest(aiRequest.id, () => aiRequest);
-        } catch (error: any) {
+        } catch (error: unknown) {
           console.error('Error while retrying the AI request:', error);
-          setLastSendError(selectedAiRequestId, error);
+          setLastSendError(selectedAiRequestId, toError(error));
         }
       }, [
         selectedAiRequestId,
@@ -1722,7 +1723,7 @@ export const AskAiEditor = React.memo(
             } else {
               setForkingState(null);
             }
-          } catch (error: any) {
+          } catch (error: unknown) {
             console.error(
               'An error occurred while restoring project version:',
               error
@@ -1731,7 +1732,7 @@ export const AskAiEditor = React.memo(
             await showAlert({
               title: t`Error`,
               message: t`An error occurred while restoring the project version: ${
-                error.message
+                toError(error).message
               }`,
             });
           }

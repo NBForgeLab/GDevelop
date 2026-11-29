@@ -39,7 +39,7 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
     project: gdProject,
     resourcesLoader: typeof ResourcesLoader,
     objectConfiguration: gdObjectConfiguration
-  ): any {
+  ): string {
     return 'CppPlatform/Extensions/particleSystemicon.png';
   }
 
@@ -97,19 +97,19 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
     this._pixiObject.endFill();
   }
 
-  getDefaultWidth(): any {
+  getDefaultWidth(): number {
     return 128;
   }
 
-  getDefaultHeight(): any {
+  getDefaultHeight(): number {
     return 128;
   }
 
-  getOriginX(): any {
+  getOriginX(): number {
     return 64;
   }
 
-  getOriginY(): any {
+  getOriginY(): number {
     return 64;
   }
 }

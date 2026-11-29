@@ -3,7 +3,7 @@ import RobotFace from '../UI/CustomSvgIcons/RobotFace';
 import { makeStyles } from '@material-ui/core';
 import RobotFaceSad from '../UI/CustomSvgIcons/RobotFaceSad';
 
-const useClasses = (rotating: any, size: any) =>
+const useClasses = (rotating: boolean | undefined, size: number) =>
   makeStyles((theme) => ({
     container: {
       position: 'relative',
@@ -53,7 +53,7 @@ export default function RobotIcon({
   rotating,
   size,
   sad,
-}: Props): React.ReactElement<any> {
+}: Props): React.ReactElement {
   const sizeOrDefaultSize = size || 34;
 
   const classes = useClasses(rotating, sizeOrDefaultSize);

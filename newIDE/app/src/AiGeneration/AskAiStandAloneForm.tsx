@@ -21,6 +21,7 @@ import { type EditorCallbacks } from '../EditorFunctions';
 import {
   getFunctionCallOutputsFromEditorFunctionCallResults,
   getFunctionCallsToProcess,
+  toError,
 } from './AiRequestUtils';
 import { type EditorFunctionCallResult } from '../EditorFunctions';
 import { useStableUpToDateRef } from '../Utils/UseStableUpToDateCallback';
@@ -375,9 +376,9 @@ export const AskAiStandAloneForm = ({
         if (onCloseDialog) {
           onCloseDialog();
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error starting a new AI request:', error);
-        setLastSendError(null, error);
+        setLastSendError(null, toError(error));
         setIsSendingUserMessage(false);
       }
 
@@ -519,9 +520,9 @@ export const AskAiStandAloneForm = ({
         updateAiRequest(aiRequest.id, () => aiRequest);
         setSendingAiRequest(aiRequest.id, false);
         clearEditorFunctionCallResults(aiRequest.id);
-      } catch (error: any) {
+      } catch (error: unknown) {
         // TODO: update the label of the button to send again.
-        setLastSendError(aiRequestId, error);
+        setLastSendError(aiRequestId, toError(error));
       }
 
       if (aiRequestId === aiRequestIdForForm) {

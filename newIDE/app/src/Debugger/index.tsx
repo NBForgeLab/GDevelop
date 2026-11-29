@@ -16,6 +16,7 @@ import {
   type DebuggerStatus,
 } from '../ExportAndShare/PreviewLauncher';
 import { type Log, LogsManager } from './DebuggerConsole';
+import { type GameData, isDebuggerJsonObject, isRecord } from './DebuggerTypes';
 
 // Mirrors `gdjs.FrameMeasureOutput`: a plain tree (no back-references),
 // as sent by the game's profiler.
@@ -60,6 +61,30 @@ const getInspectableDebuggerIds = (
   debuggerIds: Array<DebuggerId>
 ): Array<DebuggerId> => debuggerIds.filter((id) => !isGameplayTestFrame(id));
 
+const isProfilerMeasuresSection = (
+  value: unknown
+): value is ProfilerMeasuresSection =>
+  isRecord(value) &&
+  typeof value.time === 'number' &&
+  isRecord(value.subsections) &&
+  Object.values(value.subsections).every(isProfilerMeasuresSection);
+
+const isProfilerOutput = (value: unknown): value is ProfilerOutput =>
+  isRecord(value) &&
+  isProfilerMeasuresSection(value.framesAverageMeasures) &&
+  isRecord(value.stats) &&
+  typeof value.stats.framesCount === 'number';
+
+const isLog = (value: unknown): value is Log =>
+  isRecord(value) &&
+  typeof value.message === 'string' &&
+  (value.type === 'info' ||
+    value.type === 'warning' ||
+    value.type === 'error') &&
+  typeof value.group === 'string' &&
+  (value.internal === undefined || typeof value.internal === 'boolean') &&
+  typeof value.timestamp === 'number';
+
 type Props = {
   project: gdProject;
   setToolbar: (node: React.ReactNode) => void;
@@ -68,11 +93,11 @@ type Props = {
 
 type State = {
   debuggerServerState: 'started' | 'starting' | 'stopped';
-  debuggerServerError: any | null | undefined;
+  debuggerServerError: Error | null | undefined;
   debuggerIds: Array<DebuggerId>;
   unregisterDebuggerServerCallbacks: (() => void) | null | undefined;
   debuggerGameData: {
-    [key in DebuggerId]: any;
+    [key in DebuggerId]: GameData;
   };
   profilerOutputs: {
     [key in DebuggerId]: ProfilerOutput;
@@ -93,13 +118,12 @@ type State = {
  * Start the debugger server, listen to commands received and issue commands to it.
  */
 export default class Debugger extends React.Component<Props, State> {
-  state: any = {
-    debuggerServerState: this.props.previewDebuggerServer.getServerState() as
-      'started' | 'starting' | 'stopped',
+  state: State = {
+    debuggerServerState: this.props.previewDebuggerServer.getServerState(),
     debuggerServerError: null,
     debuggerIds: getInspectableDebuggerIds(
       this.props.previewDebuggerServer.getExistingDebuggerIds()
-    ) as Array<DebuggerId>,
+    ),
     unregisterDebuggerServerCallbacks: null,
     debuggerGameData: {},
     profilerOutputs: {},
@@ -276,31 +300,47 @@ export default class Debugger extends React.Component<Props, State> {
     });
   };
 
-  _handleMessage = (id: DebuggerId, data: any) => {
+  _handleMessage = (id: DebuggerId, data: Record<string, unknown>) => {
     if (data.command === 'dump') {
-      this.setState({
-        debuggerGameData: {
-          ...this.state.debuggerGameData,
-          [id]: data.payload,
-        },
-      });
-    } else if (data.command === 'status') {
-      this.setState(
-        (state) => ({
-          debuggerStatus: {
-            ...state.debuggerStatus,
-            [id]: data.payload,
+      if (isDebuggerJsonObject(data.payload) || data.payload === null) {
+        const gameData = data.payload;
+        this.setState((state) => ({
+          debuggerGameData: {
+            ...state.debuggerGameData,
+            [id]: gameData,
           },
-        }),
-        () => this.updateToolbar()
-      );
+        }));
+      }
+    } else if (data.command === 'status') {
+      if (isRecord(data.payload)) {
+        const status: DebuggerStatus = {
+          isPaused: !!data.payload.isPaused,
+          isInGameEdition: !!data.payload.isInGameEdition,
+          sceneName:
+            typeof data.payload.sceneName === 'string'
+              ? data.payload.sceneName
+              : null,
+        };
+        this.setState(
+          (state) => ({
+            debuggerStatus: {
+              ...state.debuggerStatus,
+              [id]: status,
+            },
+          }),
+          () => this.updateToolbar()
+        );
+      }
     } else if (data.command === 'profiler.output') {
-      this.setState({
-        profilerOutputs: {
-          ...this.state.profilerOutputs,
-          [id]: data.payload,
-        },
-      });
+      if (isProfilerOutput(data.payload)) {
+        const profilerOutput = data.payload;
+        this.setState((state) => ({
+          profilerOutputs: {
+            ...state.profilerOutputs,
+            [id]: profilerOutput,
+          },
+        }));
+      }
     } else if (data.command === 'profiler.started') {
       this.setState((state) => ({
         profilingInProgress: { ...state.profilingInProgress, [id]: true },
@@ -314,9 +354,11 @@ export default class Debugger extends React.Component<Props, State> {
     } else if (data.command === 'updateInstances') {
       // Nothing to do.
     } else if (data.command === 'console.log') {
-      // Filter out unavoidable warnings that do not concern non-engine devs.
-      if (isUnavoidableLibraryWarning(data.payload)) return;
-      this._getLogsManager(id).addLog(data.payload);
+      if (isLog(data.payload)) {
+        // Filter out unavoidable warnings that do not concern non-engine devs.
+        if (isUnavoidableLibraryWarning(data.payload)) return;
+        this._getLogsManager(id).addLog(data.payload);
+      }
     } else {
       console.warn(
         'Unknown command received from debugger client:',
@@ -344,7 +386,7 @@ export default class Debugger extends React.Component<Props, State> {
     previewDebuggerServer.sendMessage(id, { command: 'refresh' });
   };
 
-  _edit = (id: DebuggerId, path: Array<string>, newValue: any): any => {
+  _edit = (id: DebuggerId, path: Array<string>, newValue: unknown): boolean => {
     const { previewDebuggerServer } = this.props;
     previewDebuggerServer.sendMessage(id, {
       command: 'set',
@@ -356,7 +398,11 @@ export default class Debugger extends React.Component<Props, State> {
     return true;
   };
 
-  _call = (id: DebuggerId, path: Array<string>, args: Array<any>): any => {
+  _call = (
+    id: DebuggerId,
+    path: Array<string>,
+    args: Array<unknown>
+  ): boolean => {
     const { previewDebuggerServer } = this.props;
     previewDebuggerServer.sendMessage(id, {
       command: 'call',
@@ -378,7 +424,7 @@ export default class Debugger extends React.Component<Props, State> {
     previewDebuggerServer.sendMessage(id, { command: 'profiler.stop' });
   };
 
-  _hasSelectedDebugger = (): any => {
+  _hasSelectedDebugger = (): boolean => {
     const { selectedId, debuggerIds } = this.state;
     if (debuggerIds.indexOf(selectedId) === -1) return false;
 
@@ -388,7 +434,7 @@ export default class Debugger extends React.Component<Props, State> {
     return true;
   };
 
-  render(): any {
+  render(): React.ReactNode {
     const {
       debuggerServerError,
       debuggerServerState,

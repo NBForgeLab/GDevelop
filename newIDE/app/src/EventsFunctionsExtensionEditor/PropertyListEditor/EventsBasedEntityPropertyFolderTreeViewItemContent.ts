@@ -24,6 +24,8 @@ import { type HTMLDataset } from '../../Utils/HTMLDataset';
 import { removeFolderAndSubFolders } from '../../Utils/Folders';
 import { serializeToJSObject } from '../../Utils/Serializer';
 import { type MenuItemTemplate } from '../../UI/Menu/Menu';
+import { type MenuButton } from '../../UI/TreeView';
+import { type ShowConfirmDeleteDialogOptions } from '../../UI/Alert/AlertContext';
 
 export const expandAllSubfolders = (
   propertyFolder: gdPropertyFolderOrProperty,
@@ -126,7 +128,9 @@ export type EventsBasedEntityPropertyFolderTreeViewItemProps = TreeItemProps & {
     propertyFolderOrProperty: gdPropertyFolderOrProperty,
     isSharedProperties: boolean
   ) => void;
-  showDeleteConfirmation: (options: any) => Promise<boolean>;
+  showDeleteConfirmation: (
+    options: ShowConfirmDeleteDialogOptions
+  ) => Promise<boolean>;
   setSelectedPropertyFolderOrProperty: (
     propertyFolderOrProperty: gdPropertyFolderOrProperty | null,
     isSharedProperties: boolean
@@ -226,7 +230,7 @@ export class EventsBasedEntityPropertyFolderTreeViewItemContent implements TreeV
 
   edit(): void {}
 
-  _getPasteLabel(i18n: I18nType): any {
+  _getPasteLabel(i18n: I18nType): string {
     let translation = t`Paste`;
     if (Clipboard.has(PROPERTIES_CLIPBOARD_KIND)) {
       const clipboardContent = Clipboard.get(PROPERTIES_CLIPBOARD_KIND);
@@ -237,7 +241,7 @@ export class EventsBasedEntityPropertyFolderTreeViewItemContent implements TreeV
     return i18n._(translation);
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     const {
       properties,
       isSharedProperties,
@@ -390,7 +394,7 @@ export class EventsBasedEntityPropertyFolderTreeViewItemContent implements TreeV
     this.props.onPropertiesUpdated();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

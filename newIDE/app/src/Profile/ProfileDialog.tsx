@@ -100,7 +100,7 @@ const ProfileDialog = ({ onClose }: Props) => {
         firebaseUser.uid
       );
       Window.openExternalURL(url);
-    } catch (error: any) {
+    } catch (error: unknown) {
       showErrorBox({
         message:
           'Unable to load the portal to manage your subscription. Please contact us on billing@gdevelop.io',

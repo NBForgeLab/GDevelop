@@ -332,7 +332,7 @@ const GameFeedback = ({
           i18n._(t`Unable to mark one of the feedback as read.`) +
           ' ' +
           i18n._(t`Verify your internet connection or try again later.`),
-        rawError: error as Error | Record<string, any>,
+        rawError: error,
         errorId: 'all-feedback-card-set-processed-error',
       });
     } finally {

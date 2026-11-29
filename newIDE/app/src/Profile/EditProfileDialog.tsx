@@ -78,7 +78,7 @@ export type EditProfileDialogProps = {
 
 export const getUsernameErrorText = (
   error: AuthError | null | undefined
-): any | undefined => {
+): React.ReactNode | undefined => {
   if (!error) return undefined;
 
   if (error.code === 'auth/username-used')
@@ -215,7 +215,14 @@ const CommunityLinkLine = ({
 }: {
   id: CommunityLinkType;
   value: string;
-  onChange: (e: any, value: string) => void;
+  onChange: (
+    event: {
+      target: {
+        value: string;
+      };
+    },
+    value: string
+  ) => void;
   disabled: boolean;
   translatableHintText?: MessageDescriptor;
 }) => {

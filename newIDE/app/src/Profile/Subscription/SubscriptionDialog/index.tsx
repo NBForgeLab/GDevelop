@@ -62,7 +62,7 @@ export const getPlanSpecificRequirements = (
 };
 
 type Props = {
-  onClose: (...args: Array<any>) => any;
+  onClose: () => void;
   availableSubscriptionPlansWithPrices:
     SubscriptionPlanWithPricingSystems[] | null | undefined;
   userSubscriptionPlanEvenIfLegacy:

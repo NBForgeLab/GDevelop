@@ -33,10 +33,7 @@ type Props = {
   display: 'column' | 'line';
 };
 
-const GameLinkAndShareIcons = ({
-  url,
-  display,
-}: Props): React.ReactElement<any> => {
+const GameLinkAndShareIcons = ({ url, display }: Props): React.ReactElement => {
   const Layout = display === 'column' ? ColumnContainer : LineContainer;
   return (
     <Layout>

@@ -184,7 +184,7 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
   Props,
   State
 > {
-  state: any = {
+  state: State = {
     selectedEventsFunction: null,
     selectedEventsBasedBehavior: null,
     editedEventsBasedBehavior: null,
@@ -483,14 +483,14 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
   };
 
   _makeRenameEventsFunction =
-    (i18n: I18nType): any =>
+    (i18n: I18nType) =>
     (
       eventsBasedBehavior: gdEventsBasedBehavior | null | undefined,
       eventsBasedObject: gdEventsBasedObject | null | undefined,
       eventsFunction: gdEventsFunction,
       newName: string,
       done: (arg0: boolean) => void
-    ) => {
+    ): void => {
       if (eventsBasedBehavior) {
         this._renameBehaviorEventsFunction(
           i18n,
@@ -635,13 +635,13 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
   };
 
   _makeMoveFreeEventsParameter =
-    (i18n: I18nType): any =>
+    (i18n: I18nType) =>
     (
       eventsFunction: gdEventsFunction,
       oldIndex: number,
       newIndex: number,
       done: (arg0: boolean) => void
-    ) => {
+    ): void => {
       // Don't ask for user confirmation as this change is easy to revert.
 
       const { project, eventsFunctionsExtension } = this.props;
@@ -657,14 +657,14 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
     };
 
   _makeMoveBehaviorEventsParameter =
-    (i18n: I18nType): any =>
+    (i18n: I18nType) =>
     (
       eventsBasedBehavior: gdEventsBasedBehavior,
       eventsFunction: gdEventsFunction,
       oldIndex: number,
       newIndex: number,
       done: (arg0: boolean) => void
-    ) => {
+    ): void => {
       // Don't ask for user confirmation as this change is easy to revert.
 
       const { project, eventsFunctionsExtension } = this.props;
@@ -681,14 +681,14 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
     };
 
   _makeMoveObjectEventsParameter =
-    (i18n: I18nType): any =>
+    (i18n: I18nType) =>
     (
       eventsBasedObject: gdEventsBasedObject,
       eventsFunction: gdEventsFunction,
       oldIndex: number,
       newIndex: number,
       done: (arg0: boolean) => void
-    ) => {
+    ): void => {
       // Don't ask for user confirmation as this change is easy to revert.
 
       const { project, eventsFunctionsExtension } = this.props;
@@ -956,12 +956,12 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
   };
 
   _makeRenameEventsBasedBehavior =
-    (i18n: I18nType): any =>
+    (i18n: I18nType) =>
     (
       eventsBasedBehavior: gdEventsBasedBehavior,
       newName: string,
       done: (arg0: boolean) => void
-    ) => {
+    ): void => {
       const { project, eventsFunctionsExtension } = this.props;
       const safeAndUniqueNewName = newNameGenerator(
         gd.Project.getSafeName(newName),
@@ -990,12 +990,12 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
     };
 
   _makeRenameEventsBasedObject =
-    (i18n: I18nType): any =>
+    (i18n: I18nType) =>
     (
       eventsBasedObject: gdEventsBasedObject,
       newName: string,
       done: (arg0: boolean) => void
-    ) => {
+    ): void => {
       const { project, eventsFunctionsExtension, onRenamedEventsBasedObject } =
         this.props;
       const oldName = eventsBasedObject.getName();
@@ -1697,7 +1697,7 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
     });
   };
 
-  render(): any {
+  render(): React.ReactNode {
     const { project, eventsFunctionsExtension } = this.props;
 
     const {
@@ -1768,8 +1768,8 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
                       this._projectScopedContainersAccessor
                     }
                     eventsFunction={selectedEventsFunction}
-                    eventsBasedBehavior={selectedEventsBasedBehavior}
-                    eventsBasedObject={selectedEventsBasedObject}
+                    eventsBasedBehavior={selectedEventsBasedBehavior || null}
+                    eventsBasedObject={selectedEventsBasedObject || null}
                     eventsFunctionsContainer={
                       (selectedEventsBasedEntity &&
                         selectedEventsBasedEntity.getEventsFunctions()) ||

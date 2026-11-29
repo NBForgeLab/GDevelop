@@ -2,10 +2,15 @@ import * as React from 'react';
 import RuntimeObjectInspector from './Inspectors/RuntimeObjectInspector';
 import VariablesContainerInspector from './Inspectors/VariablesContainerInspector';
 import RuntimeSceneInspector from './Inspectors/RuntimeSceneInspector';
+import {
+  type GameData,
+  type EditFunction,
+  type CallFunction,
+  isDebuggerJsonObject,
+} from './DebuggerTypes';
+import { isDebuggerVariablesContainer } from './Inspectors/DebuggerVariable';
 
-export type GameData = any;
-export type EditFunction = (path: Array<string>, newValue: any) => boolean;
-export type CallFunction = (path: Array<string>, args: Array<any>) => boolean;
+export type { GameData, EditFunction, CallFunction };
 
 export type InspectorDescriptionsGetter = (
   gameData: GameData
@@ -27,7 +32,7 @@ export type InspectorDescription = {
 
 /**
  * Returns the list of inspectors, given the data coming from a GDJS RuntimeGame.
- * @param {*} gdjsRuntimeGame
+ * @param gdjsRuntimeGame
  */
 export const getInspectorDescriptions = (
   gdjsRuntimeGame: GameData
@@ -38,7 +43,9 @@ export const getInspectorDescriptions = (
       key: '_variables',
       renderInspector: (gameData, { onCall, onEdit }) => (
         <VariablesContainerInspector
-          variablesContainer={gameData}
+          variablesContainer={
+            isDebuggerVariablesContainer(gameData) ? gameData : null
+          }
           onCall={onCall}
           onEdit={onEdit}
         />
@@ -49,12 +56,14 @@ export const getInspectorDescriptions = (
       key: ['_sceneStack', '_stack'],
       renderInspector: () => null,
       initiallyOpen: true,
-      getSubInspectors: (gdjsStack: any) => {
-        if (!gdjsStack) return [];
+      getSubInspectors: (gdjsStack: GameData) => {
+        if (!Array.isArray(gdjsStack)) return [];
 
-        return gdjsStack.map(
-          (runtimeScene: any, index: number): InspectorDescription => ({
-            label: runtimeScene._name,
+        return gdjsStack
+          .filter(isDebuggerJsonObject)
+          .map((runtimeScene, index: number): InspectorDescription => ({
+            label:
+              typeof runtimeScene._name === 'string' ? runtimeScene._name : '',
             key: String(index),
             renderInspector: (gameData, { onCall, onEdit }) => (
               <RuntimeSceneInspector
@@ -64,13 +73,15 @@ export const getInspectorDescriptions = (
               />
             ),
             initiallyOpen: true,
-            getSubInspectors: (runtimeScene: any) => [
+            getSubInspectors: (sceneGameData: GameData) => [
               {
                 label: 'Scene variables',
                 key: `_variables`,
                 renderInspector: (gameData, { onCall, onEdit }) => (
                   <VariablesContainerInspector
-                    variablesContainer={gameData}
+                    variablesContainer={
+                      isDebuggerVariablesContainer(gameData) ? gameData : null
+                    }
                     onCall={onCall}
                     onEdit={onEdit}
                   />
@@ -81,36 +92,36 @@ export const getInspectorDescriptions = (
                 key: `_instances`,
                 renderInspector: () => null,
                 initiallyOpen: true,
-                getSubInspectors: (instances: any) => {
-                  if (!instances || !instances.items) return [];
+                getSubInspectors: (instances: GameData) => {
+                  if (
+                    !isDebuggerJsonObject(instances) ||
+                    !isDebuggerJsonObject(instances.items)
+                  )
+                    return [];
 
-                  return Object.keys(instances.items).reduce<
+                  const instancesItems = instances.items;
+                  return Object.keys(instancesItems).reduce<
                     Array<InspectorDescription>
                   >((acc, objectName) => {
-                    if (
-                      !instances.items[objectName] ||
-                      typeof instances.items[objectName].length === 'undefined'
-                    )
-                      return acc;
+                    const objectInstances = instancesItems[objectName];
+                    if (!Array.isArray(objectInstances)) return acc;
 
                     acc.push({
-                      label: `${objectName} (${
-                        instances.items[objectName].length
-                      })`,
+                      label: `${objectName} (${objectInstances.length})`,
                       key: ['items', objectName],
                       renderInspector: () => null,
-                      getSubInspectors: (instancesList: any) =>
-                        instancesList
+                      getSubInspectors: (instancesList: GameData) =>
+                        Array.isArray(instancesList)
                           ? instancesList
-                              .filter((runtimeObject: any) => !!runtimeObject)
+                              .filter(isDebuggerJsonObject)
                               .map(
                                 (
-                                  runtimeObject: any,
-                                  index: number
+                                  runtimeObject,
+                                  objectIndex: number
                                 ): InspectorDescription => {
                                   return {
-                                    label: `#${runtimeObject.id}`,
-                                    key: String(index),
+                                    label: `#${String(runtimeObject.id)}`,
+                                    key: String(objectIndex),
                                     renderInspector: (
                                       gameData,
                                       { onCall, onEdit }
@@ -131,8 +142,7 @@ export const getInspectorDescriptions = (
                 },
               },
             ],
-          })
-        );
+          }));
       },
     },
   ];

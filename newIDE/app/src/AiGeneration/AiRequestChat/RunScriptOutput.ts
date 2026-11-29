@@ -41,7 +41,7 @@ export type ScriptRecordGroup = {
 
 const UNKNOWN_FUNCTION_NAME = '(unknown)';
 
-const stringifyValue = (value: any): string | null => {
+const stringifyValue = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
   if (typeof value === 'string') return value || null;
   try {
@@ -51,7 +51,7 @@ const stringifyValue = (value: any): string | null => {
   }
 };
 
-const summarizeValue = (value: any): string | null => {
+const summarizeValue = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
   if (typeof value === 'string') return value || null;
 
@@ -76,7 +76,7 @@ const summarizeValue = (value: any): string | null => {
   return summary || null;
 };
 
-const parseScriptRecord = (anything: any): ScriptRecord => {
+const parseScriptRecord = (anything: unknown): ScriptRecord => {
   const record = SafeExtractor.extractObject(anything);
   const output = SafeExtractor.extractObjectProperty(anything, 'output');
   return {
@@ -118,7 +118,7 @@ export const parseRunScriptArguments = (
  * Read what a script produced: the calls it made, its console logs, its return
  * value and the error that stopped it (if any).
  */
-export const parseRunScriptOutput = (anything: any): ScriptRun => {
+export const parseRunScriptOutput = (anything: unknown): ScriptRun => {
   const scriptOutput = SafeExtractor.extractObject(anything);
   const records = SafeExtractor.extractArrayProperty(
     anything,

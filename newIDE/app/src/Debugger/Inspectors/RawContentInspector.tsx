@@ -1,13 +1,14 @@
 import { Trans } from '@lingui/macro';
 
 import * as React from 'react';
-import ReactJsonView from 'react-json-view';
-import { type GameData } from '../GDJSInspectorDescriptions';
+import ReactJsonView, { type InteractionProps } from 'react-json-view';
+import { type GameData, type EditFunction } from '../GDJSInspectorDescriptions';
+import { isDebuggerJsonObject } from '../DebuggerTypes';
 import EmptyMessage from '../../UI/EmptyMessage';
 
 type Props = {
   gameData: GameData;
-  onEdit: (path: Array<string>, newValue: any) => boolean;
+  onEdit: EditFunction;
 };
 
 /**
@@ -25,9 +26,17 @@ const RawContentInspector = ({ gameData, onEdit }: Props): React.ReactNode => (
     <ReactJsonView
       collapsed={1}
       name={false}
-      src={gameData}
-      onEdit={(edit: any) => {
-        return onEdit(edit.namespace.concat(edit.name), edit.new_value);
+      src={
+        isDebuggerJsonObject(gameData) || Array.isArray(gameData)
+          ? gameData
+          : {}
+      }
+      onEdit={(edit: InteractionProps) => {
+        if (edit.name === null) return false;
+        const namespace = edit.namespace.filter(
+          (key): key is string => key !== null
+        );
+        return onEdit(namespace.concat(edit.name), edit.new_value);
       }}
       groupArraysAfterLength={50}
       theme="monokai"

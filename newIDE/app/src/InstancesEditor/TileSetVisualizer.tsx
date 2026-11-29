@@ -409,7 +409,7 @@ const TileSetVisualizer = ({
       : null;
 
   const _onAtlasImageLoaded = React.useCallback(
-    (e: any) => {
+    (e: React.SyntheticEvent<HTMLImageElement>) => {
       if (onAtlasImageLoaded) onAtlasImageLoaded(e, atlasResourceName);
     },
     [onAtlasImageLoaded, atlasResourceName]
@@ -704,7 +704,7 @@ const TileSetVisualizer = ({
   }, [tileMapPaintingSelection]);
 
   const onHoverAtlas = React.useCallback(
-    (event: MouseEvent) => {
+    (event: React.MouseEvent<HTMLDivElement> | MouseEvent) => {
       if (!displayedTileSize) return;
 
       const imageCoordinates = getImageCoordinatesFromPointerEvent(event);
@@ -722,7 +722,7 @@ const TileSetVisualizer = ({
   );
 
   const onMouseMove = React.useCallback(
-    (event: any) => {
+    (event: React.MouseEvent<HTMLDivElement>) => {
       if (!displayedTileSize) return;
       onHoverAtlas(event);
       if (tooltipDisplayTimeoutId.current)
@@ -753,7 +753,7 @@ const TileSetVisualizer = ({
     [onHoverAtlas, rowCount, columnCount, displayedTileSize]
   );
   const onMouseEnter = React.useCallback(
-    (event: any) => {
+    (event: React.MouseEvent<HTMLDivElement>) => {
       if (!displayedTileSize) return;
       const imageCoordinates = getImageCoordinatesFromPointerEvent(event);
 

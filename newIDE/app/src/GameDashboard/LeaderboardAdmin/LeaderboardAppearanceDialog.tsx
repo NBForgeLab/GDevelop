@@ -47,8 +47,8 @@ const unitToAbbreviation: Record<LeaderboardScoreFormattingTimeUnit, string> = {
 const typedOrderedTimeUnits =
   orderedTimeUnits as Array<LeaderboardScoreFormattingTimeUnit>;
 
-const isWholeNumber = (value: any): boolean =>
-  !isNaN(value) && Number.isInteger(value);
+const isWholeNumber = (value: number): boolean =>
+  !Number.isNaN(value) && Number.isInteger(value);
 
 const getIdentifierFromUnits = (units: {
   smallestUnit: LeaderboardScoreFormattingTimeUnit;

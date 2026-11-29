@@ -81,7 +81,7 @@ export default class RenderedTextInstance extends RenderedInstance<
     project: gdProject,
     resourcesLoader: typeof ResourcesLoader,
     objectConfiguration: gdObjectConfiguration
-  ): any {
+  ): string {
     return 'CppPlatform/Extensions/texticon24.png';
   }
 

@@ -43,13 +43,19 @@ const getChartsStyleFromTheme = (gdevelopTheme: GDevelopTheme) => ({
   },
 });
 
+type TooltipPayloadItem = {
+  name?: string | number;
+  unit?: React.ReactNode;
+  value?: number | string | Array<number | string>;
+};
+
 const CustomTooltip = ({
   payload,
   label,
   customStyle,
   labelSuffix,
 }: {
-  payload?: Array<any> | null;
+  payload?: Array<TooltipPayloadItem> | null;
   label?: string | number;
   customStyle: React.CSSProperties;
   labelSuffix?: string | null;
@@ -61,24 +67,21 @@ const CustomTooltip = ({
           {label} {labelSuffix ? labelSuffix : ''}
         </Text>
         {payload.length > 0 &&
-          payload.map(
-            (
-              {
-                name,
-                unit,
-                value,
-              }: {
-                name: string;
-                unit: string | null | undefined;
-                value: number;
-              },
-              index
-            ) => (
-              <Text noMargin key={index}>{`${name}: ${
-                Number.isInteger(value) ? value.toString() : value.toFixed(2)
-              }${unit ? ` ${unit}` : ''}`}</Text>
-            )
-          )}
+          payload.map(({ name, unit, value }, index) => {
+            const formattedValue =
+              typeof value === 'number'
+                ? Number.isInteger(value)
+                  ? value.toString()
+                  : value.toFixed(2)
+                : String(value ?? '');
+            const formattedUnit =
+              typeof unit === 'string' && unit ? ` ${unit}` : '';
+            return (
+              <Text noMargin key={index}>{`${
+                name ?? ''
+              }: ${formattedValue}${formattedUnit}`}</Text>
+            );
+          })}
       </ColumnStackLayout>
     </Paper>
   ) : null;

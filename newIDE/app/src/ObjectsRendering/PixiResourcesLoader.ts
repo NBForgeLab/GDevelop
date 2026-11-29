@@ -53,6 +53,23 @@ export type Loaded3DModel = Omit<GLTF, 'parser'> & {
   parser?: GLTF['parser'];
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isDisposableThreeTexture = (
+  value: unknown
+): value is {
+  isTexture: true;
+  dispose: () => void;
+  image?: unknown;
+} =>
+  typeof value === 'object' &&
+  value !== null &&
+  'isTexture' in value &&
+  value.isTexture === true &&
+  'dispose' in value &&
+  typeof value.dispose === 'function';
+
 /**
  * Release the GPU memory of a 3D model, and the decoded images of its
  * textures: they would otherwise stay in memory until garbage collected.
@@ -67,12 +84,10 @@ const dispose3DModel = (model: Loaded3DModel) => {
         ? [mesh.material]
         : [];
     for (const material of materials) {
-      const materialRecord = material as unknown as Record<string, any>;
-      for (const key in materialRecord) {
-        const texture = materialRecord[key];
-        if (!texture || !texture.isTexture) continue;
-        texture.dispose();
-        const image = texture.image;
+      for (const value of Object.values(material)) {
+        if (!isDisposableThreeTexture(value)) continue;
+        value.dispose();
+        const image = value.image;
         if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
           image.close();
       }
@@ -81,7 +96,7 @@ const dispose3DModel = (model: Loaded3DModel) => {
   });
 };
 
-let loadedBitmapFonts: Record<string, { data: any }> = {};
+let loadedBitmapFonts: Record<string, { data: unknown }> = {};
 let loadedFontFamilies: Record<string, string> = {};
 
 type LoadedTexture = {
@@ -240,7 +255,7 @@ const load3DModel = (
         resolve(gltf);
       },
       undefined,
-      (error: any) => {
+      (error: unknown) => {
         reject(error);
       }
     );
@@ -261,7 +276,10 @@ const determineCrossOrigin = (url: string) => {
 const getPixiScaleMode = (imageResource: gdImageResource): number =>
   imageResource.isSmooth() ? PIXI.SCALE_MODES.LINEAR : PIXI.SCALE_MODES.NEAREST;
 
-const applyPixiTextureSettings = (resource: gdResource, texture: any) => {
+const applyPixiTextureSettings = (
+  resource: gdResource,
+  texture: PIXI.Texture
+) => {
   if (resource.getKind() !== 'image') return;
 
   texture.baseTexture.scaleMode = getPixiScaleMode(
@@ -311,18 +329,19 @@ const traverseToRemoveMetalnessFromMeshes = (node: THREE.Object3D) =>
 
 export const readEmbeddedResourcesMapping = (
   resource: gdResource
-): Record<string, any> | null => {
+): Record<string, unknown> | null => {
   const metadataString = resource.getMetadata();
   try {
-    const metadata = JSON.parse(metadataString);
-    if (
-      !metadata.embeddedResourcesMapping ||
-      typeof metadata.embeddedResourcesMapping !== 'object'
-    ) {
+    const metadata: unknown = JSON.parse(metadataString);
+    if (!isRecord(metadata)) {
+      return null;
+    }
+    const embeddedResourcesMapping = metadata.embeddedResourcesMapping;
+    if (!isRecord(embeddedResourcesMapping)) {
       return null;
     }
 
-    return metadata.embeddedResourcesMapping;
+    return embeddedResourcesMapping;
   } catch {
     return null;
   }
@@ -410,7 +429,7 @@ export default class PixiResourcesLoader {
     };
 
     // Several resources can share the same texture (same file): unload it once.
-    const unloadedPixiTextures = new Set<any>();
+    const unloadedPixiTextures = new Set<PIXI.Texture>();
     const pixiTextureUnloadPromises = pixiTextureEntries.map(
       async ({ pixiTexture, loadedFromUrl }) => {
         if (
@@ -1479,7 +1498,7 @@ export default class PixiResourcesLoader {
   static getBitmapFontData(
     project: gdProject,
     resourceName: string
-  ): Promise<any> {
+  ): Promise<unknown> {
     if (loadedBitmapFonts[resourceName]) {
       return Promise.resolve(loadedBitmapFonts[resourceName].data);
     }
@@ -1512,7 +1531,7 @@ export default class PixiResourcesLoader {
     }
 
     return axios
-      .get(fullUrl, {
+      .get<unknown>(fullUrl, {
         withCredentials: checkIfCredentialsRequired(fullUrl),
       })
       .then((response) => {
@@ -1535,7 +1554,7 @@ export default class PixiResourcesLoader {
   static getResourceJsonData(
     project: gdProject,
     resourceName: string
-  ): Promise<any> {
+  ): Promise<unknown> {
     if (
       resourceName.length === 0 ||
       !project.getResourcesManager().hasResource(resourceName)
@@ -1558,7 +1577,7 @@ export default class PixiResourcesLoader {
       isResourceForPixi: true,
     });
     return axios
-      .get(fullUrl, {
+      .get<unknown>(fullUrl, {
         withCredentials: checkIfCredentialsRequired(fullUrl),
       })
       .then((response) => response.data);

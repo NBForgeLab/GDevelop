@@ -431,7 +431,7 @@ const Model3DEditor = ({
   );
 
   const sourceSelectOptions = gltf
-    ? gltf.animations.map((animation: any) => {
+    ? gltf.animations.map((animation: THREE.AnimationClip) => {
         return (
           <SelectOption
             key={animation.name}

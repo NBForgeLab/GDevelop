@@ -19,6 +19,19 @@ export const getUserRequestText = (message: AiRequestUserMessage): string =>
     .map((content) => content.text)
     .join(' ');
 
+export const toError = (error: unknown): Error => {
+  if (error instanceof Error) return error;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return new Error(error.message);
+  }
+  return new Error(String(error));
+};
+
 /**
  * The name of a chat: the title the user gave to it, or its first message
  * otherwise. Empty when the chat has neither.

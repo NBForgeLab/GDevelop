@@ -41,7 +41,7 @@ export default class InspectorsList extends React.Component<Props> {
     gameData: GameData,
     getInspectorDescriptions: InspectorDescriptionsGetter,
     path: Array<string>
-  ): Array<React.ReactElement<any> | null> {
+  ): Array<React.ReactElement<React.ComponentProps<typeof ListItem>> | null> {
     return getInspectorDescriptions(gameData).map((inspectorDescription) => {
       if (!inspectorDescription) return null;
       const fullInspectorPath = path.concat(inspectorDescription.key);
@@ -74,7 +74,7 @@ export default class InspectorsList extends React.Component<Props> {
     });
   }
 
-  render(): any {
+  render(): React.ReactNode {
     return this.props.gameData ? (
       <List style={styles.list}>
         {this._renderInspectorList(

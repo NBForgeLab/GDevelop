@@ -45,8 +45,11 @@ import {
 } from '../Utils/ZoomUtils';
 import Background from './Background';
 import TileMapPaintingPreview, {
+  isEditableTileMapRenderedInstance,
   updateSceneToTileMapTransformation,
 } from './TileMapPaintingPreview';
+import RenderedInstance from '../ObjectsRendering/Renderers/RenderedInstance';
+import Rendered3DInstance from '../ObjectsRendering/Renderers/Rendered3DInstance';
 import {
   getTileIdFromGridCoordinates,
   getGridCoordinatesFromTileId,
@@ -79,7 +82,7 @@ const styles: {
   dropCursor: { cursor: 'copy' },
 };
 
-const DropTarget = makeDropTarget<Record<string, any>>(
+const DropTarget = makeDropTarget<Record<string, unknown>>(
   objectWithContextReactDndType
 );
 
@@ -875,7 +878,7 @@ export default class InstancesEditor extends Component<Props, State> {
     );
   }
 
-  getTileMapTileSelection = (): any => {
+  getTileMapTileSelection = (): TileMapTileSelection | null | undefined => {
     return this.props.tileMapTileSelection;
   };
 
@@ -889,9 +892,10 @@ export default class InstancesEditor extends Component<Props, State> {
     return { color: isLocked ? 0xbc5753 : 0x6868e8, alpha: 1 };
   };
 
-  shouldDisplayClickableHandles = (): any => !this.props.tileMapTileSelection;
+  shouldDisplayClickableHandles = (): boolean =>
+    !this.props.tileMapTileSelection;
 
-  getZoomFactor = (): any => {
+  getZoomFactor = (): number => {
     return this.props.instancesEditorSettings.zoomFactor;
   };
 
@@ -966,9 +970,7 @@ export default class InstancesEditor extends Component<Props, State> {
     const renderedInstance = this.getRendererOfInstance(selectedInstance);
     if (
       object.getType() === 'TileMap::SimpleTileMap' &&
-      renderedInstance &&
-      // We are confident the renderedInstance is an instance of RenderedSimpleTileMapInstance.
-      !!renderedInstance.getEditableTileMap
+      isEditableTileMapRenderedInstance(renderedInstance)
     ) {
       const editableTileMap = renderedInstance.getEditableTileMap();
       if (!editableTileMap) {
@@ -1279,7 +1281,9 @@ export default class InstancesEditor extends Component<Props, State> {
           }
         }
       }
-      renderedInstance.updatePixiTileMap();
+      if (renderedInstance.updatePixiTileMap) {
+        renderedInstance.updatePixiTileMap();
+      }
       selectedInstance.setRawStringProperty(
         'tilemap',
         JSON.stringify(editableTileMap.toJSObject())
@@ -1288,7 +1292,9 @@ export default class InstancesEditor extends Component<Props, State> {
     }
   };
 
-  getRendererOfInstance = (instance: gdInitialInstance): any => {
+  getRendererOfInstance = (
+    instance: gdInitialInstance
+  ): RenderedInstance | Rendered3DInstance | null => {
     return this.instancesRenderer.getRendererOfInstance(
       instance.getLayer(),
       instance
@@ -1744,7 +1750,12 @@ export default class InstancesEditor extends Component<Props, State> {
     }
   }
 
-  getBoundingClientRect(): any {
+  getBoundingClientRect(): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+  } {
     if (!this.canvasArea) return { left: 0, top: 0, right: 0, bottom: 0 };
     return this.canvasArea.getBoundingClientRect();
   }
@@ -1838,7 +1849,7 @@ export default class InstancesEditor extends Component<Props, State> {
     if (offset) this.scrollBy(offset[0], offset[1]);
   };
 
-  getLastContextMenuSceneCoordinates = (): any => {
+  getLastContextMenuSceneCoordinates = (): [number, number] => {
     return this.viewPosition.toSceneCoordinates(
       this.lastContextMenuX,
       this.lastContextMenuY
@@ -1853,7 +1864,10 @@ export default class InstancesEditor extends Component<Props, State> {
     );
   };
 
-  getCoordinatesToRenderTileMapPreview = (): any => {
+  getCoordinatesToRenderTileMapPreview = (): Array<{
+    x: number;
+    y: number;
+  }> => {
     const clickInterceptorPointerPathCoordinates =
       this.clickInterceptor.getPointerPathCoordinates();
     if (clickInterceptorPointerPathCoordinates) {
@@ -1965,7 +1979,7 @@ export default class InstancesEditor extends Component<Props, State> {
       .getUnrotatedInstanceSize(initialInstance);
   };
 
-  render(): any {
+  render(): React.ReactNode {
     if (!this.props.project) return null;
 
     if (this.state.renderingError) {

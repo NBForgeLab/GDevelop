@@ -49,6 +49,7 @@ import ThreeDotsMenu from '../../../UI/CustomSvgIcons/ThreeDotsMenu';
 import ElementWithMenu from '../../../UI/Menu/ElementWithMenu';
 import MountOnFirstVisible from '../../../UI/MountOnFirstVisible';
 import { renameObjectAnimationReferences } from '../../../Utils/ObjectAnimationsRefactoring';
+import { SafeExtractor } from '../../../Utils/SafeExtractor';
 
 const gd: libGDevelop = global.gd;
 
@@ -860,8 +861,12 @@ const AnimationList = React.forwardRef<
           if (animationIndex === 0) {
             adaptCollisionMaskIfNeeded();
           }
-        } catch (error: any) {
-          if (error.name !== 'UserCancellationError') {
+        } catch (error: unknown) {
+          const errorName =
+            error instanceof Error
+              ? error.name
+              : SafeExtractor.extractStringProperty(error, 'name');
+          if (errorName !== 'UserCancellationError') {
             console.error(
               'An exception was thrown when launching or reading resources from the external editor:',
               error

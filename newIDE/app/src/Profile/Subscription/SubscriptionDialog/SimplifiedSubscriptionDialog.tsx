@@ -322,7 +322,7 @@ const ContinueForFreeButton = ({
 };
 
 type Props = {
-  onClose: (...args: Array<any>) => any;
+  onClose: () => void;
   availableSubscriptionPlansWithPrices:
     SubscriptionPlanWithPricingSystems[] | null | undefined;
   featuredPlanId?: string | null;

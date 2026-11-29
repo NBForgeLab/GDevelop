@@ -214,7 +214,7 @@ const CompactEventsFunctionParametersEditor = React.forwardRef<
       objectParameter: gdParameterMetadata | null;
       behaviorParameter: gdParameterMetadata;
     } | null>(null);
-    const justAddedParameterElement = React.useRef<any | null>(null);
+    const justAddedParameterElement = React.useRef<HTMLDivElement | null>(null);
     const parameterNameFieldRefs = React.useRef(
       new Map<string, CompactTextFieldInterface | null>()
     );
@@ -273,7 +273,7 @@ const CompactEventsFunctionParametersEditor = React.forwardRef<
         ? 1
         : 0;
     const isParameterDisabled = React.useCallback(
-      (index: any) => {
+      (index: number) => {
         return (
           eventsFunction.getFunctionType() ===
             gd.EventsFunction.ActionWithOperator ||
@@ -404,7 +404,7 @@ const CompactEventsFunctionParametersEditor = React.forwardRef<
     );
 
     const pasteParameters = React.useCallback(
-      async (propertyInsertionIndex: any) => {
+      async (propertyInsertionIndex: number) => {
         const clipboardContent = Clipboard.get(PARAMETERS_CLIPBOARD_KIND);
         const parameterContents = SafeExtractor.extractArray(clipboardContent);
         if (!parameterContents) return;
@@ -413,11 +413,11 @@ const CompactEventsFunctionParametersEditor = React.forwardRef<
 
         const newNamedParameters: Array<{
           name: string;
-          serializedParameter: Record<string, any>;
+          serializedParameter: Record<string, unknown>;
         }> = [];
         const existingNamedParameters: Array<{
           name: string;
-          serializedParameter: Record<string, any>;
+          serializedParameter: Record<string, unknown>;
         }> = [];
         parameterContents.forEach((parameterContent) => {
           const name = SafeExtractor.extractStringProperty(
@@ -619,7 +619,7 @@ const CompactEventsFunctionParametersEditor = React.forwardRef<
     // so we even hide their description and type to avoid cluttering the interface.
     // Same thing for an object which has mandatory Object parameter.
     const typeShownFirstIndex = firstParameterIndex;
-    const isParameterTypeShown = (index: any) => {
+    const isParameterTypeShown = (index: number) => {
       return index >= typeShownFirstIndex;
     };
     // The first two parameters of a behavior method should not be changed at all,
@@ -632,14 +632,14 @@ const CompactEventsFunctionParametersEditor = React.forwardRef<
         : 0);
 
     const isParameterDescriptionShown = React.useCallback(
-      (index: any) => {
+      (index: number) => {
         return index >= labelShownFirstIndex;
       },
       [labelShownFirstIndex]
     );
 
     const isParameterLongDescriptionShown = React.useCallback(
-      (parameter: any, index: any): boolean => {
+      (parameter: gdParameterMetadata, index: number): boolean => {
         return (
           isParameterDescriptionShown(index) &&
           (!!parameter.getLongDescription() ||

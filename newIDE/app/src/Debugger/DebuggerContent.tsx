@@ -17,6 +17,7 @@ import {
   type InspectorDescription,
   type EditFunction,
   type CallFunction,
+  type GameData,
 } from './GDJSInspectorDescriptions';
 import RawContentInspector from './Inspectors/RawContentInspector';
 import EmptyMessage from '../UI/EmptyMessage';
@@ -32,7 +33,7 @@ import MiniToolbar from '../UI/MiniToolbar';
 import ScrollView from '../UI/ScrollView';
 
 type Props = {
-  gameData: any | null | undefined;
+  gameData: GameData | null | undefined;
   onEdit: EditFunction;
   onCall: CallFunction;
   onPlay: () => void;
@@ -82,14 +83,14 @@ export default class DebuggerContent extends React.Component<Props, State> {
 
   _editors: EditorMosaicInterface | null | undefined = null;
 
-  isProfilerShown = (): any => {
+  isProfilerShown = (): boolean => {
     return (
       !!this._editors &&
       this._editors.getOpenedEditorNames().includes('profiler')
     );
   };
 
-  isConsoleShown = (): any => {
+  isConsoleShown = (): boolean => {
     return (
       !!this._editors &&
       this._editors.getOpenedEditorNames().includes('console')
@@ -104,7 +105,7 @@ export default class DebuggerContent extends React.Component<Props, State> {
     if (this._editors) this._editors.toggleEditor('console', 'bottom');
   };
 
-  render(): any {
+  render(): React.ReactNode {
     const {
       gameData,
       onRefresh,

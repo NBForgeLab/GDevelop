@@ -23,7 +23,7 @@ type Props = {
 };
 
 export class Toolbar extends React.PureComponent<Props> {
-  render(): any {
+  render(): React.ReactNode {
     const {
       onPlay,
       onPause,

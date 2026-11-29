@@ -1,5 +1,6 @@
 import { type AiRequest } from '../Utils/GDevelopServices/Generation';
 import { delay } from '../Utils/Delay';
+import { toError } from './AiRequestUtils';
 
 // Allow an AI request to be run from start to end without a user, by the
 // Ask AI editor itself (so with the very same code as a request made by a
@@ -291,8 +292,8 @@ const runUntilDone = async (
         timeoutMs / 1000
       )}s: it was suspended.`
     );
-  } catch (error: any) {
-    return makeResult('error', error.message || String(error));
+  } catch (error: unknown) {
+    return makeResult('error', toError(error).message || String(error));
   } finally {
     toolsVersionOverride = null;
   }

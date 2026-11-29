@@ -135,7 +135,7 @@ class InstancesList extends Component<Props, State> {
   };
   renderedRows: Array<RenderedRowInfo> = [];
   instanceRowRenderer: gdInitialInstanceJSFunctor | null | undefined;
-  table: any;
+  table: RVTable | null = null;
   _keyboardShortcuts: KeyboardShortcuts = new KeyboardShortcuts({
     isActive: () => false,
     shortcutCallbacks: {},
@@ -337,7 +337,7 @@ class InstancesList extends Component<Props, State> {
           <AutoSizer>
             {({ height, width }: { height: number; width: number }) => (
               <RVTable
-                ref={(table: any) => (this.table = table)}
+                ref={(table: RVTable | null) => (this.table = table)}
                 key={tableKey}
                 headerHeight={30}
                 height={height}

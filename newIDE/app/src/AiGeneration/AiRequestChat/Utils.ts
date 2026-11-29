@@ -38,7 +38,7 @@ export type MessageContentRenderItem = {
       text: string;
       type: 'summary_text';
     };
-    annotations?: Array<Record<string, any>>;
+    annotations?: Array<Record<string, unknown>>;
   };
   isLastMessage: boolean;
   functionCallItems?: Array<FunctionCallItem>;

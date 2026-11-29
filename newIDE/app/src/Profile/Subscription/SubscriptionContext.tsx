@@ -235,7 +235,7 @@ type SubscriptionProviderProps = {
 export const SubscriptionProvider = ({
   children,
   simulateMobileApp,
-}: SubscriptionProviderProps): React.ReactElement<any> => {
+}: SubscriptionProviderProps): React.ReactElement => {
   const [analyticsMetadata, setAnalyticsMetadata] = React.useState<
     SubscriptionAnalyticsMetadata | null | undefined
   >(null);
@@ -335,7 +335,16 @@ export const SubscriptionProvider = ({
   };
 
   const openSubscriptionDialog = React.useCallback(
-    ({ analyticsMetadata: metadata, couponCode: coupon, onOpenStore }: any) => {
+    ({
+      analyticsMetadata: metadata,
+      couponCode: coupon,
+      onOpenStore,
+    }: {
+      analyticsMetadata: SubscriptionAnalyticsMetadata;
+      couponCode?: string;
+      /** Called when the dialog closes itself to open the store, so the caller can close too. */
+      onOpenStore?: () => void;
+    }) => {
       if (isNativeMobileApp() || simulateMobileApp) {
         if (hasValidSubscriptionPlan(authenticatedUser.subscription)) {
           if (

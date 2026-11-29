@@ -180,9 +180,11 @@ const ContributionDetails = ({ userId }: Props): React.ReactNode => {
       try {
         const extensions = await getUserExtensionShortHeaders(userId);
         setExtensions(extensions);
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error while loading extensions:', error);
-        setExtensionError(error);
+        setExtensionError(
+          error instanceof Error ? error : new Error(String(error))
+        );
       }
     })();
   }, [userId]);
@@ -197,9 +199,11 @@ const ContributionDetails = ({ userId }: Props): React.ReactNode => {
       try {
         const examples = await getUserExampleShortHeaders(userId);
         setExamples(examples);
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error while loading examples:', error);
-        setExampleError(error);
+        setExampleError(
+          error instanceof Error ? error : new Error(String(error))
+        );
       }
     })();
   }, [userId]);

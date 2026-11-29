@@ -10,7 +10,7 @@ export const getSentenceErrorText = (
   eventsBasedBehavior: gdEventsBasedBehavior | null | undefined,
   eventsBasedObject: gdEventsBasedObject | null | undefined,
   eventsFunction: gdEventsFunction
-): any | string | undefined => {
+): string | undefined => {
   const sentence = eventsFunction.getSentence();
   if (!sentence)
     return i18n._(

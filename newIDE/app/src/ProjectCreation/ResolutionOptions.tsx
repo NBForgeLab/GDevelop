@@ -204,7 +204,7 @@ const ResolutionOptions = ({
   customHeight: number | null | undefined;
   onCustomWidthChange: (arg0: number | null | undefined) => void;
   onCustomHeightChange: (arg0: number | null | undefined) => void;
-}): React.ReactElement<any> => {
+}): React.ReactElement => {
   return (
     <div style={styles.optionsContainer}>
       {(Object.keys(resolutionOptions) as Array<ResolutionOption>).map(

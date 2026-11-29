@@ -1,3 +1,5 @@
+import RenderedInstance from '../../ObjectsRendering/Renderers/RenderedInstance';
+import Rendered3DInstance from '../../ObjectsRendering/Renderers/Rendered3DInstance';
 import LayerRenderer from './LayerRenderer';
 import ViewPosition from '../ViewPosition';
 import * as PIXI from 'pixi.js-legacy';
@@ -215,11 +217,11 @@ export default class InstancesRenderer {
     };
   }
 
-  getPixiContainer(): any {
+  getPixiContainer(): PIXI.Container {
     return this.pixiContainer;
   }
 
-  getInstanceMeasurer(): any {
+  getInstanceMeasurer(): InstanceMeasurer {
     return this.instanceMeasurer;
   }
 
@@ -413,7 +415,10 @@ export default class InstancesRenderer {
     }
   }
 
-  getRendererOfInstance(layerName: string, instance: gdInitialInstance): any {
+  getRendererOfInstance(
+    layerName: string,
+    instance: gdInitialInstance
+  ): RenderedInstance | Rendered3DInstance | null {
     if (!this.layersRenderers.hasOwnProperty(layerName)) {
       return null;
     }

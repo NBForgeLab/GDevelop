@@ -17,10 +17,55 @@ import {
   type TileSet,
 } from '../Utils/TileMap';
 
+export type EditableTileMap = {
+  getWidth: () => number;
+  getHeight: () => number;
+  getDimensionX: () => number;
+  getDimensionY: () => number;
+  getTileLayer: (id: number) => {
+    getTileId: (x: number, y: number) => number;
+  } | null;
+  getTileDefinition: (tileId: number) => unknown | undefined;
+  isEmpty: () => boolean;
+  setTile: (x: number, y: number, layerId: number, tileId: number) => void;
+  flipTileOnX: (x: number, y: number, layerId: number, flip: boolean) => void;
+  flipTileOnY: (x: number, y: number, layerId: number, flip: boolean) => void;
+  removeTile: (x: number, y: number, layerId: number) => void;
+  increaseDimensions: (
+    columnsToAppend: number,
+    columnsToUnshift: number,
+    rowsToAppend: number,
+    rowsToUnshift: number
+  ) => void;
+  trimEmptyColumnsAndRowToFitLayer: (layerId: number) =>
+    | {
+        poppedRows: number;
+        poppedColumns: number;
+        shiftedRows: number;
+        shiftedColumns: number;
+      }
+    | undefined;
+  toJSObject: () => Record<string, unknown>;
+};
+
+export type EditableTileMapRenderedInstance = (
+  RenderedInstance | Rendered3DInstance
+) & {
+  getEditableTileMap: () => EditableTileMap | null | undefined;
+  updatePixiTileMap?: () => void;
+};
+
+export const isEditableTileMapRenderedInstance = (
+  candidate: RenderedInstance | Rendered3DInstance | null
+): candidate is EditableTileMapRenderedInstance =>
+  !!candidate &&
+  'getEditableTileMap' in candidate &&
+  typeof candidate.getEditableTileMap === 'function';
+
 export const updateSceneToTileMapTransformation = (
   instance: gdInitialInstance,
   renderedInstance: {
-    readonly getEditableTileMap: () => any;
+    readonly getEditableTileMap: () => EditableTileMap | null | undefined;
     readonly getCenterX: () => number;
     readonly getCenterY: () => number;
   },
@@ -202,7 +247,7 @@ class TileMapPaintingPreview {
     flipVertically: boolean;
     angle: number;
     texture: PIXI.Texture;
-  }): any {
+  }): PIXI.TilingSprite {
     const sprite = new PIXI.TilingSprite(texture);
     const workingPoint: [number, number] = [0, 0];
 
@@ -241,20 +286,6 @@ class TileMapPaintingPreview {
     tileMapTileSelection: TileMapTileSelection;
   }): PIXI.Container | null | undefined {
     const renderedInstance = this.getRendererOfInstance(instance);
-    const isEditableTileMapRenderedInstance = (
-      candidate: RenderedInstance | Rendered3DInstance | null
-    ): candidate is (RenderedInstance | Rendered3DInstance) & {
-      getEditableTileMap: () => any;
-    } =>
-      !!candidate &&
-      'getEditableTileMap' in candidate &&
-      Boolean(
-        (
-          candidate as {
-            getEditableTileMap?: () => any;
-          }
-        ).getEditableTileMap
-      );
     if (!isEditableTileMapRenderedInstance(renderedInstance)) {
       console.error(
         `Instance of ${instance.getObjectName()} seems to not be a RenderedSimpleTileMapInstance (method getEditableTileMap does not exist).`

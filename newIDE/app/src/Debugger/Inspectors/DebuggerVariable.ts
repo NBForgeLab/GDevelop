@@ -1,4 +1,5 @@
 import mapValues from 'lodash/mapValues';
+import { isRecord } from '../DebuggerTypes';
 
 // This mirrors the internals of gdjs.Variable.
 export type DebuggerVariable = {
@@ -7,23 +8,29 @@ export type DebuggerVariable = {
   _value: number;
   _bool: boolean;
   _children: {
-    [key: string]: DebuggerVariable;
+    [key: string]: DebuggerVariable | string;
   };
-  _childrenArray: Array<DebuggerVariable>;
+  _childrenArray: Array<DebuggerVariable | string>;
 };
 
 // This mirrors the internals of gdjs.VariablesContainer.
 export type DebuggerVariablesContainer = {
   _variables: {
     items: {
-      [key: string]: DebuggerVariable;
+      [key: string]: DebuggerVariable | string;
     };
   };
 };
 
 type TransformedVariableObject = {
-  type: string;
-  value: any;
+  type: DebuggerVariable['_type'];
+  value:
+    | null
+    | string
+    | number
+    | boolean
+    | { [key: string]: TransformedVariable }
+    | Array<TransformedVariable>;
 };
 
 export type TransformedVariable = null | string | TransformedVariableObject;
@@ -33,8 +40,21 @@ const maxDepthReachedPlaceholder = '[Max depth reached]';
 export const tooDeeplyNestedMessage =
   '[Too deeply nested to be displayed in the debugger]';
 
-const isTruncated = (value: any): boolean =>
+const isTruncated = (value: unknown): value is string =>
   value === maxDepthReachedPlaceholder;
+
+const isDebuggerVariable = (value: unknown): value is DebuggerVariable =>
+  isRecord(value) && typeof value._type === 'string';
+
+export const isDebuggerVariablesContainer = (
+  value: unknown
+): value is DebuggerVariablesContainer =>
+  isRecord(value) &&
+  isRecord(value._variables) &&
+  isRecord(value._variables.items) &&
+  Object.values(value._variables.items).every(
+    (item) => typeof item === 'string' || isDebuggerVariable(item)
+  );
 
 export const transformVariable = (
   variable: DebuggerVariable | string

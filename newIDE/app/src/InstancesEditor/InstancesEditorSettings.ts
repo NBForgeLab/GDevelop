@@ -33,32 +33,54 @@ export const getRecommendedInitialZoomFactor = (
 };
 
 export const prepareInstancesEditorSettings = (
-  object: any,
+  object: Record<string, unknown>,
   projectLargestResolutionSizeInPixels: number
 ): InstancesEditorSettings => {
   return {
-    grid: object.grid || false,
-    gridType: object.gridType || 'rectangular',
-    gridWidth: object.gridWidth || 32,
-    gridHeight: object.gridHeight || 32,
-    gridDepth: object.gridDepth || 32,
-    gridOffsetX: object.gridOffsetX || 0,
-    gridOffsetY: object.gridOffsetY || 0,
-    gridOffsetZ: object.gridOffsetZ || 0,
+    grid: typeof object.grid === 'boolean' ? object.grid : false,
+    gridType:
+      object.gridType === 'isometric' || object.gridType === 'rectangular'
+        ? object.gridType
+        : 'rectangular',
+    gridWidth:
+      typeof object.gridWidth === 'number' && object.gridWidth
+        ? object.gridWidth
+        : 32,
+    gridHeight:
+      typeof object.gridHeight === 'number' && object.gridHeight
+        ? object.gridHeight
+        : 32,
+    gridDepth:
+      typeof object.gridDepth === 'number' && object.gridDepth
+        ? object.gridDepth
+        : 32,
+    gridOffsetX:
+      typeof object.gridOffsetX === 'number' ? object.gridOffsetX : 0,
+    gridOffsetY:
+      typeof object.gridOffsetY === 'number' ? object.gridOffsetY : 0,
+    gridOffsetZ:
+      typeof object.gridOffsetZ === 'number' ? object.gridOffsetZ : 0,
     gridColor:
-      object.gridColor !== undefined
+      typeof object.gridColor === 'number'
         ? object.gridColor
         : rgbToHexNumber(158, 180, 255),
-    gridAlpha: object.gridAlpha !== undefined ? object.gridAlpha : 0.8,
-    snap: object.snap || false,
+    gridAlpha: typeof object.gridAlpha === 'number' ? object.gridAlpha : 0.8,
+    snap: typeof object.snap === 'boolean' ? object.snap : false,
     zoomFactor: Math.max(
-      object.zoomFactor ||
-        getRecommendedInitialZoomFactor(projectLargestResolutionSizeInPixels),
+      typeof object.zoomFactor === 'number' && object.zoomFactor
+        ? object.zoomFactor
+        : getRecommendedInitialZoomFactor(projectLargestResolutionSizeInPixels),
       0.01
     ),
-    windowMask: object.windowMask || false,
-    selectedLayer: object.selectedLayer || '',
-    gameEditorMode: object.gameEditorMode || 'instances-editor',
+    windowMask:
+      typeof object.windowMask === 'boolean' ? object.windowMask : false,
+    selectedLayer:
+      typeof object.selectedLayer === 'string' ? object.selectedLayer : '',
+    gameEditorMode:
+      object.gameEditorMode === 'embedded-game' ||
+      object.gameEditorMode === 'instances-editor'
+        ? object.gameEditorMode
+        : 'instances-editor',
   };
 };
 

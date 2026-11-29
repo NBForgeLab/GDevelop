@@ -122,26 +122,31 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
    * keeps the cache pixel perfect even on the very first frame it's displayed.
    */
   _keepCachedBitmapScaleMode() {
-    const pixiObject = this._pixiObject as
-      (PIXI.Container & Record<string, any>) | null;
+    const pixiObject = this._pixiObject;
     if (!pixiObject) return;
+    const applyCachedSpriteScaleMode = () => {
+      const cachedSprite = pixiObject._cacheData
+        ? pixiObject._cacheData.sprite
+        : null;
+      if (cachedSprite) {
+        cachedSprite.texture.baseTexture.scaleMode =
+          this._centerSprite.texture.baseTexture.scaleMode;
+      }
+    };
+
+    const initCachedDisplayObject = pixiObject._initCachedDisplayObject;
+    pixiObject._initCachedDisplayObject = (renderer: PIXI.Renderer) => {
+      initCachedDisplayObject.call(pixiObject, renderer);
+      applyCachedSpriteScaleMode();
+    };
+
     // The canvas method is used when the renderer falls back to canvas.
-    for (const methodName of [
-      '_initCachedDisplayObject',
-      '_initCachedDisplayObjectCanvas',
-    ]) {
-      const initCachedDisplayObject = pixiObject[methodName];
-      pixiObject[methodName] = (renderer: any) => {
-        initCachedDisplayObject.call(pixiObject, renderer);
-        const cachedSprite = pixiObject._cacheData
-          ? pixiObject._cacheData.sprite
-          : null;
-        if (cachedSprite) {
-          cachedSprite.texture.baseTexture.scaleMode =
-            this._centerSprite.texture.baseTexture.scaleMode;
-        }
-      };
-    }
+    const initCachedDisplayObjectCanvas =
+      pixiObject._initCachedDisplayObjectCanvas;
+    pixiObject._initCachedDisplayObjectCanvas = (renderer: PIXI.IRenderer) => {
+      initCachedDisplayObjectCanvas.call(pixiObject, renderer);
+      applyCachedSpriteScaleMode();
+    };
   }
 
   makeObjectsAndUpdateTextures() {
@@ -350,7 +355,7 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
     }
     const texture = loadedTexture.baseTexture;
 
-    function makeInsideTexture(rect: any) {
+    function makeInsideTexture(rect: PIXI.Rectangle): PIXI.Rectangle {
       if (rect.width < 0) rect.width = 0;
       if (rect.height < 0) rect.height = 0;
       if (rect.x < 0) rect.x = 0;
@@ -523,14 +528,14 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
     this.updatePosition();
   }
 
-  getDefaultWidth(): any {
+  getDefaultWidth(): number {
     const panelSprite = gd.asPanelSpriteConfiguration(
       this._associatedObjectConfiguration
     );
     return panelSprite.getWidth();
   }
 
-  getDefaultHeight(): any {
+  getDefaultHeight(): number {
     const panelSprite = gd.asPanelSpriteConfiguration(
       this._associatedObjectConfiguration
     );
@@ -544,7 +549,7 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
     project: gdProject,
     resourcesLoader: typeof ResourcesLoader,
     objectConfiguration: gdObjectConfiguration
-  ): any {
+  ): string {
     const panelSprite = gd.asPanelSpriteConfiguration(objectConfiguration);
 
     return ResourcesLoader.getResourceFullUrl(

@@ -377,7 +377,7 @@ const NewProjectSetupDialog = ({
   }, [linkedExampleShortHeaders]);
 
   const onCheckOptimizeForPixelArt = React.useCallback(
-    (e: any, checked: any) => {
+    (e: React.ChangeEvent<HTMLInputElement>, checked: boolean) => {
       if (!!linkedNonPixelArtExampleShortHeader && !checked) {
         // If trying to uncheck the optimization for pixel art, on a template
         // which has a non-pixel art version, then update the selected template.
@@ -526,7 +526,7 @@ const NewProjectSetupDialog = ({
   );
 
   const onChangeProjectName = React.useCallback(
-    (event: any, text: any) => {
+    (event: { target: { value: string } }, text: string) => {
       if (projectNameError) setProjectNameError(null);
       setProjectName(text);
     },

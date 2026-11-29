@@ -178,7 +178,9 @@ const getChoicesArray = (
 
 export type EventsBasedBehaviorOrObjectPropertiesEditorInterface = {
   forceUpdate: () => void;
-  getPropertyEditorRef: (propertyName: string) => any;
+  getPropertyEditorRef: (
+    propertyName: string
+  ) => HTMLDivElement | null | undefined;
   focusOnProperty: (propertyName: string) => void;
 };
 
@@ -207,7 +209,7 @@ export const EventsBasedBehaviorOrObjectPropertiesEditor = React.forwardRef<
     ref
   ) => {
     const forceUpdate = useForceUpdate();
-    const propertyRefs = React.useRef(new Map<string, any>());
+    const propertyRefs = React.useRef(new Map<string, HTMLDivElement | null>());
     const propertyNameFieldRefs = React.useRef(
       new Map<string, CompactTextFieldInterface | null>()
     );

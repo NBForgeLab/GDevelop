@@ -31,7 +31,7 @@ type EmptyProjectTileProps = {
   onSelectEmptyProject: () => void;
   disabled?: boolean;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
 };
 
 // The design of this tile copies the ones in ShopTiles.js

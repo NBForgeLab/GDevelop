@@ -83,7 +83,7 @@ export const getProjectDisplayDate = (
 export const getDetailedProjectDisplayDate = (
   i18n: I18nType,
   date: number
-): any =>
+): string =>
   i18n.date(date, {
     dateStyle: 'short',
     timeStyle: 'short',

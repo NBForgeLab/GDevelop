@@ -106,7 +106,7 @@ const objectVariablesHelpLink = getHelpLink(
 
 export type TitleBarButton = {
   id: string;
-  icon: any;
+  icon: React.ComponentType<{ style?: React.CSSProperties }>;
   label?: MessageDescriptor;
   onClick?: () => void;
 };

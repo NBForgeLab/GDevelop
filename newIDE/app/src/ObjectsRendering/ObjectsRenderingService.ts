@@ -40,7 +40,7 @@ const gd: libGDevelop = global.gd;
 // Lighting).
 global.PIXI = PIXI;
 
-const requirableModules: Record<string, any> = {};
+const requirableModules: Record<string, unknown> = {};
 
 /**
  * A service containing functions that are called to render instances
@@ -221,7 +221,7 @@ const ObjectsRenderingService = {
    * Register a module that can be then required using `requireModule`.
    * This is necessary for the web-app, as all files must be bundled.
    */
-  registerModule: function (requirePath: string, module: any) {
+  registerModule: function (requirePath: string, module: unknown) {
     requirableModules[requirePath] = module;
   },
   /**
@@ -231,7 +231,7 @@ const ObjectsRenderingService = {
   requireModule: function (
     requireBasePath: string,
     requirePath: string
-  ): any | null | undefined {
+  ): unknown {
     // On Electron, where modules can be required at runtime from files, require the
     // file, relative to the base path.
     if (electron && path) {
@@ -267,7 +267,7 @@ const ObjectsRenderingService = {
       };
       module._load = function hookedLoader(
         request: string,
-        parent: any,
+        parent: unknown,
         isMain: boolean
       ) {
         const loadedModule = allowedModules[request];

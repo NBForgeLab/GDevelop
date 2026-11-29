@@ -30,6 +30,7 @@ import {
   aiRequestHasWorkInProgress,
   aiRequestPollSawActivity,
   getUserRequestText,
+  toError,
 } from './AiRequestUtils';
 import { type EditApprovalRequest } from './Utils';
 
@@ -291,8 +292,8 @@ export const useAiRequestsStorage = (): AiRequestStorage => {
             ? gamePage.nextPageUri
             : previousState.gameNextPageUri,
         }));
-      } catch (err: any) {
-        setError(err);
+      } catch (err: unknown) {
+        setError(toError(err));
         console.error('Error fetching AI request summaries:', err);
       } finally {
         setIsLoading(false);
@@ -448,11 +449,11 @@ export const useAiRequestsStorage = (): AiRequestStorage => {
         setAiRequestLoadingStates(
           ({ [aiRequestId]: _, ...otherStates }) => otherStates
         );
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error while loading AI request:', error);
         setAiRequestLoadingStates((previousStates) => ({
           ...previousStates,
-          [aiRequestId]: { isLoading: false, error },
+          [aiRequestId]: { isLoading: false, error: toError(error) },
         }));
       }
     },

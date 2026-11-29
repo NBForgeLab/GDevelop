@@ -167,9 +167,11 @@ const PurchasesDialog = ({ onClose }: Props): React.ReactNode => {
         ]);
       setSubscriptionPayments(fetchedSubscriptionPayments);
       setInvoiceablePurchases(fetchedInvoiceablePurchases);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Unable to load invoices:', error);
-      setLoadingError(error);
+      setLoadingError(
+        error instanceof Error ? error : new Error(String(error))
+      );
     }
   }, [getAuthorizationHeader, userId]);
 
@@ -191,7 +193,7 @@ const PurchasesDialog = ({ onClose }: Props): React.ReactNode => {
         openBlobDownloadUrl(invoiceUrl, `GDevelop-invoice-${id}.pdf`);
         // Revoke later so the download has time to start.
         setTimeout(() => URL.revokeObjectURL(invoiceUrl), 60000);
-      } catch (error: any) {
+      } catch (error: unknown) {
         showErrorBox({
           message: i18n._(
             t`Unable to generate this invoice. Please try again later or contact us on billing@gdevelop.io`

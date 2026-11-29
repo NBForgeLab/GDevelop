@@ -74,8 +74,8 @@ export const UsersAutocomplete = ({
         ? userPublicProfiles.filter(({ id }) => id !== profile.id)
         : userPublicProfiles;
       setCompletionUserPublicProfiles(filteredPublicProfiles);
-    } catch (err: any) {
-      setError(err);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err : new Error(String(err)));
       console.error('Could not load the users: ', err);
     } finally {
       setLoading(false);
@@ -118,8 +118,8 @@ export const UsersAutocomplete = ({
           })
           .filter((option): option is AutocompleteOption => Boolean(option))
       );
-    } catch (err: any) {
-      setError(err);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err : new Error(String(err)));
       console.error('Could not load the users: ', err);
     } finally {
       setLoading(false);
@@ -147,7 +147,7 @@ export const UsersAutocomplete = ({
         setUsers(values);
         // call top onChange on user ids
         onChange(
-          values.map((option: any) => ({
+          values.map((option: AutocompleteOption) => ({
             username: option.text,
             userId: option.value,
           }))

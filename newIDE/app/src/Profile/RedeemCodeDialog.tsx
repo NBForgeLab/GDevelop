@@ -116,7 +116,7 @@ export default function RedeemCodeDialog({
       // Redemption was successful, we close the dialog and let the parent know
       // that a redemption happened - so some update should be fetched.
       onClose(/*hasJustRedeemedCode=*/ true);
-    } catch (error: any) {
+    } catch (error: unknown) {
       const extractedStatusAndCode =
         extractGDevelopApiErrorStatusAndCode(error);
       if (
@@ -135,7 +135,7 @@ export default function RedeemCodeDialog({
         // Close this dialog
         onClose(/*hasJustRedeemedCode=*/ false);
       } else {
-        setError(error);
+        setError(error instanceof Error ? error : new Error(String(error)));
       }
     } finally {
       setIsLoading(false);

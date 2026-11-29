@@ -17,7 +17,7 @@ type Props = {
 };
 
 export default class DebuggerSelector extends React.Component<Props> {
-  render(): any {
+  render(): React.ReactNode {
     const debuggerIds = Object.keys(this.props.debuggerStatus);
     const debuggerIdsWithoutInGameEdition = debuggerIds.filter(
       (id) => !this.props.debuggerStatus[id].isInGameEdition

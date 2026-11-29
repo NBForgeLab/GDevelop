@@ -58,7 +58,7 @@ const GameMonetization = ({
                     i18n._(
                       t`Verify your internet connection or try again later.`
                     ),
-                  rawError: error as Error | Record<string, any>,
+                  rawError: error,
                   errorId: 'game-monetization-update-game-error',
                 });
               } finally {

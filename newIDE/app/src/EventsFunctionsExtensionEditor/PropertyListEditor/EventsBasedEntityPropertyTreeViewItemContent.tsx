@@ -21,6 +21,8 @@ import { type HTMLDataset } from '../../Utils/HTMLDataset';
 import VisibilityOffIcon from '../../UI/CustomSvgIcons/VisibilityOff';
 import { ProjectScopedContainersAccessor } from '../../InstructionOrExpression/EventsScope';
 import { buildMoveToMenu } from './EventsBasedEntityPropertyFolderTreeViewItemContent';
+import { type MenuItemTemplate } from '../../UI/Menu/Menu';
+import { type MenuButton } from '../../UI/TreeView';
 
 const gd: libGDevelop = global.gd;
 
@@ -69,11 +71,11 @@ export const pasteProperties = async (
 
   const newNamedProperties: Array<{
     name: string;
-    serializedProperty: Record<string, any>;
+    serializedProperty: Record<string, unknown>;
   }> = [];
   const existingNamedProperties: Array<{
     name: string;
-    serializedProperty: Record<string, any>;
+    serializedProperty: Record<string, unknown>;
   }> = [];
   propertyContents.forEach((propertyContent) => {
     const name = SafeExtractor.extractStringProperty(propertyContent, 'name');
@@ -310,7 +312,7 @@ export class EventsBasedEntityPropertyTreeViewItemContent implements TreeViewIte
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     const {
       properties,
       isSharedProperties,
@@ -489,7 +491,7 @@ export class EventsBasedEntityPropertyTreeViewItemContent implements TreeViewIte
     this.props.onPropertiesUpdated();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

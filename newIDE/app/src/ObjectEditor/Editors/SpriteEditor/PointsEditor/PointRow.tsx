@@ -15,8 +15,8 @@ type Props = {
   pointName: string;
   nameError?: boolean;
   onChangePointName?: (newName: string) => void;
-  onRemove?: ((ev: any) => void) | null;
-  onEdit?: ((ev: any) => void) | null;
+  onRemove?: ((ev: React.MouseEvent<HTMLButtonElement>) => void) | null;
+  onEdit?: ((ev: React.MouseEvent<HTMLButtonElement>) => void) | null;
   onClick: (pointName: string) => void;
   onPointerEnter: (pointName: string | null) => void;
   onPointerLeave: () => void;

@@ -107,6 +107,46 @@ const cleanUserTracesOnDevice = async () => {
   ]);
 };
 
+const authErrorCodes: ReadonlySet<string> = new Set<AuthError['code']>([
+  'auth/invalid-email',
+  'auth/missing-email',
+  'auth/user-disabled',
+  'auth/user-not-found',
+  'auth/wrong-password',
+  'auth/email-already-in-use',
+  'auth/operation-not-allowed',
+  'auth/weak-password',
+  'auth/username-used',
+  'auth/malformed-username',
+  'auth/requires-recent-login',
+  'auth/too-many-requests',
+  'auth/internal-error',
+  'auth/network-request-failed',
+  'auth/account-exists-with-different-credential',
+]);
+
+const isAuthErrorCode = (code: string): code is AuthError['code'] =>
+  authErrorCodes.has(code);
+
+const isUserCancellationError = (error: unknown): boolean =>
+  typeof error === 'object' &&
+  error !== null &&
+  'name' in error &&
+  error.name === userCancellationErrorName;
+
+const toAuthError = (error: unknown): AuthError | null => {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    isAuthErrorCode(error.code)
+  ) {
+    return { code: error.code };
+  }
+  return null;
+};
+
 const TEN_SECONDS = 10 * 1000;
 const ONE_MINUTE = 6 * TEN_SECONDS;
 
@@ -1246,19 +1286,20 @@ export default class AuthenticatedUserProvider extends React.Component<
         this.state.authenticatedUser.claimedProductOptions
       );
       this._showLoginSnackbar(this.state.authenticatedUser);
-    } catch (apiCallError: any) {
-      if (apiCallError.name !== userCancellationErrorName) {
+    } catch (apiCallError: unknown) {
+      if (!isUserCancellationError(apiCallError)) {
         showErrorBox({
           rawError: apiCallError,
           errorId: 'login-with-provider',
           doNotReport: true,
           message: `An error occurred while logging in with provider ${provider}. Please check your internet connection or try again later.`,
         });
+        const authError = toAuthError(apiCallError);
         this.setState(({ authenticatedUser }) => ({
-          apiCallError,
+          apiCallError: authError,
           authenticatedUser: {
             ...authenticatedUser,
-            authenticationError: apiCallError,
+            authenticationError: authError,
           },
         }));
       }
@@ -1304,12 +1345,13 @@ export default class AuthenticatedUserProvider extends React.Component<
         this.state.authenticatedUser.claimedProductOptions
       );
       this._showLoginSnackbar(this.state.authenticatedUser);
-    } catch (apiCallError: any) {
+    } catch (apiCallError: unknown) {
+      const authError = toAuthError(apiCallError);
       this.setState(({ authenticatedUser }) => ({
-        apiCallError,
+        apiCallError: authError,
         authenticatedUser: {
           ...authenticatedUser,
-          authenticationError: apiCallError,
+          authenticationError: authError,
         },
       }));
     }
@@ -1355,8 +1397,8 @@ export default class AuthenticatedUserProvider extends React.Component<
         },
       });
       await this._fetchUserProfileWithoutThrowingErrors();
-    } catch (apiCallError: any) {
-      this.setState({ apiCallError });
+    } catch (apiCallError: unknown) {
+      this.setState({ apiCallError: toAuthError(apiCallError) });
 
       throw apiCallError;
     } finally {
@@ -1423,12 +1465,13 @@ export default class AuthenticatedUserProvider extends React.Component<
           <Trans>👋 Welcome to GDevelop!</Trans>
         ),
       });
-    } catch (apiCallError: any) {
+    } catch (apiCallError: unknown) {
+      const authError = toAuthError(apiCallError);
       this.setState(({ authenticatedUser }) => ({
-        apiCallError,
+        apiCallError: authError,
         authenticatedUser: {
           ...authenticatedUser,
-          authenticationError: apiCallError,
+          authenticationError: authError,
         },
       }));
     }
@@ -1459,8 +1502,8 @@ export default class AuthenticatedUserProvider extends React.Component<
       this.showUserSnackbar({
         message: <Trans>Your account has been deleted!</Trans>,
       });
-    } catch (apiCallError: any) {
-      this.setState({ apiCallError });
+    } catch (apiCallError: unknown) {
+      this.setState({ apiCallError: toAuthError(apiCallError) });
     }
     this.setState({
       deleteInProgress: false,
@@ -1502,8 +1545,8 @@ export default class AuthenticatedUserProvider extends React.Component<
         value
       );
       await this._fetchUserProfileWithoutThrowingErrors();
-    } catch (apiCallError: any) {
-      this.setState({ apiCallError });
+    } catch (apiCallError: unknown) {
+      this.setState({ apiCallError: toAuthError(apiCallError) });
     }
     this.setState({
       editInProgress: false,
@@ -1527,8 +1570,8 @@ export default class AuthenticatedUserProvider extends React.Component<
       );
       await this._fetchUserProfileWithoutThrowingErrors();
       this.openChangeEmailDialog(false);
-    } catch (apiCallError: any) {
-      this.setState({ apiCallError });
+    } catch (apiCallError: unknown) {
+      this.setState({ apiCallError: toAuthError(apiCallError) });
     }
     this.setState({
       changeEmailInProgress: false,
@@ -1769,7 +1812,7 @@ export default class AuthenticatedUserProvider extends React.Component<
     }
   };
 
-  render(): any {
+  render(): React.ReactNode {
     return (
       <AuthenticatedUserContext.Provider value={this.state.authenticatedUser}>
         {this.props.children}

@@ -354,7 +354,7 @@ const GameDashboard = ({
               ) +
               ' ' +
               i18n._(t`Verify your internet connection or try again later.`),
-            rawError: error as Error | Record<string, any>,
+            rawError: error,
             errorId: 'game-slug-update-error',
           });
           return false;
@@ -384,7 +384,7 @@ const GameDashboard = ({
             ) +
             ' ' +
             i18n._(t`Verify your internet connection or try again later.`),
-          rawError: error as Error | Record<string, any>,
+          rawError: error,
           errorId: 'game-acls-update-error',
         });
         return false;
@@ -400,7 +400,7 @@ const GameDashboard = ({
           i18n._(t`Unable to update the game details.`) +
           ' ' +
           i18n._(t`Verify your internet connection or try again later.`),
-        rawError: error as Error | Record<string, any>,
+        rawError: error,
         errorId: 'game-details-update-error',
       });
       return false;

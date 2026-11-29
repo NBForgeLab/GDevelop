@@ -5,8 +5,15 @@ import { Column, Spacer } from '../UI/Grid';
 import Text from '../UI/Text';
 import { useResponsiveWindowSize } from '../UI/Responsive/ResponsiveWindowMeasurer';
 import GDevelopThemeContext from '../UI/Theme/GDevelopThemeContext';
+import { type GDevelopTheme } from '../UI/Theme';
 
-const getStyles = ({ verticalDesign, theme }: any) => ({
+const getStyles = ({
+  verticalDesign,
+  theme,
+}: {
+  verticalDesign: boolean;
+  theme: GDevelopTheme;
+}) => ({
   delimiter: {
     display: 'flex',
     flex: 1,

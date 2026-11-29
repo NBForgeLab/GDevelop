@@ -16,6 +16,7 @@ import { type ToolScope } from '../EditorFunctions/Scope';
 import { makeSimplifiedProjectBuilder } from '../EditorFunctions/SimplifiedProject/SimplifiedProject';
 import { type FunctionAuthoringScope } from '../InstructionOrExpression/EnumeratedInstructionOrExpressionMetadata';
 import { prepareAiUserContent } from './PrepareAiUserContent';
+import { toError } from './AiRequestUtils';
 
 const gd: libGDevelop = global.gd;
 
@@ -183,11 +184,11 @@ export const useGenerateEvents = ({
         }
 
         return { generationCompleted: true, aiGeneratedEvent };
-      } catch (error: any) {
+      } catch (error: unknown) {
         console.error('Error while launching events generation:', error);
         return {
           generationCompleted: false,
-          errorMessage: error.message,
+          errorMessage: toError(error).message,
         };
       }
     },

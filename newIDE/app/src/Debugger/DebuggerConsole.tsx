@@ -6,6 +6,7 @@ import {
   CellMeasurer,
   CellMeasurerCache,
   AutoSizer,
+  type ListRowProps,
 } from 'react-virtualized';
 import useForceUpdate from '../Utils/UseForceUpdate';
 
@@ -213,17 +214,7 @@ export const DebuggerConsole = ({
                 style={styles.list}
                 rowCount={filteredLogs.length}
                 rowHeight={cellMeasurerCache.rowHeight}
-                rowRenderer={({
-                  index,
-                  key,
-                  parent,
-                  style,
-                }: {
-                  index: number;
-                  key: string;
-                  parent: any;
-                  style: React.CSSProperties;
-                }) => (
+                rowRenderer={({ index, key, parent, style }: ListRowProps) => (
                   <CellMeasurer
                     cache={cellMeasurerCache}
                     columnIndex={0}

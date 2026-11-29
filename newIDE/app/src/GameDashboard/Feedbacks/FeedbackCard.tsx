@@ -132,7 +132,7 @@ const FeedbackCard = ({
           i18n._(t`Unable to change read status of feedback.`) +
           ' ' +
           i18n._(t`Verify your internet connection or try again later.`),
-        rawError: error as Error | Record<string, any>,
+        rawError: error,
         errorId: 'feedback-card-set-processed-error',
       });
     }
@@ -170,7 +170,7 @@ const FeedbackCard = ({
             i18n._(t`Unable to change quality rating of feedback.`) +
             ' ' +
             i18n._(t`Verify your internet connection or try again later.`),
-          rawError: error as Error | Record<string, any>,
+          rawError: error,
           errorId: 'feedback-card-set-quality-rating-error',
         });
       }

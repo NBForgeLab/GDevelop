@@ -12,7 +12,11 @@ import EventsFunctionsExtensionsContext from '../EventsFunctionsExtensionsLoader
 import path from 'path-browserify';
 import Checkbox from '../UI/Checkbox';
 import useForceUpdate from '../Utils/UseForceUpdate';
-import { type ObjectAsset } from '../Utils/GDevelopServices/Asset';
+import {
+  type ObjectAsset,
+  type SerializedEventsBasedObjectVariant,
+  type SerializedResource,
+} from '../Utils/GDevelopServices/Asset';
 import {
   unserializeFromJSObject,
   unserializeResourceFromJSObject,
@@ -21,7 +25,10 @@ import {
   allResourceKindsAndMetadata,
   type ResourceManagementProps,
 } from '../ResourcesList/ResourceSource';
-import { type ExtensionDependency } from '../Utils/GDevelopServices/Extension';
+import {
+  type ExtensionDependency,
+  type SerializedExtension,
+} from '../Utils/GDevelopServices/Extension';
 import semverGreaterThan from 'semver/functions/gt';
 import semverValid from 'semver/functions/valid';
 import { addSerializedExtensionsToProject } from '../AssetStore/ExtensionStore/InstallExtension';
@@ -213,7 +220,10 @@ const SelectableObjectTreeNode = ({
 };
 
 type ExtensionUpdate = { name: string; label: string; isSelected: boolean };
-type VariantUpdate = { variant: any; isSelected: boolean };
+type VariantUpdate = {
+  variant: SerializedEventsBasedObjectVariant;
+  isSelected: boolean;
+};
 
 class VariantsUpdate {
   objectFullName: string;
@@ -248,8 +258,11 @@ class VariantsUpdate {
   /**
    * @returns Map of serialized `gdEventsBasedObjectVariant`
    */
-  getAllSelectedVariants(): Map<string, any> {
-    const replacingVariants = new Map<string, any>();
+  getAllSelectedVariants(): Map<string, SerializedEventsBasedObjectVariant> {
+    const replacingVariants = new Map<
+      string,
+      SerializedEventsBasedObjectVariant
+    >();
     for (const [variantName, { variant, isSelected }] of this.variantUpdates) {
       if (isSelected) {
         replacingVariants.set(variantName, variant);
@@ -358,7 +371,10 @@ const ExtensionAndVariantChooser = ({
  */
 const addOrReplaceVariants = (
   project: gdProject,
-  variantsByObjectType: Map<string, Map<string, any>>
+  variantsByObjectType: Map<
+    string,
+    Map<string, SerializedEventsBasedObjectVariant>
+  >
 ) => {
   for (const [objectType, serializedVariants] of variantsByObjectType) {
     if (project.hasEventsBasedObject(objectType)) {
@@ -388,7 +404,10 @@ type AssetPackContent = {
     folderPathElements: Array<string>;
   }>;
   /** Map of serialized `gdEventsBasedObjectVariant` */
-  newVariantsByObjectType: Map<string, Map<string, any>>;
+  newVariantsByObjectType: Map<
+    string,
+    Map<string, SerializedEventsBasedObjectVariant>
+  >;
   conflictedVariantsByObjectType: Map<string, VariantsUpdate>;
   newExtensionNames: Array<string>;
   conflictedExtensions: Array<ExtensionUpdate>;
@@ -749,7 +768,10 @@ const ObjectImporterDialog = ({
     await archiveReader.close();
     const conflictedVariantsByObjectType = new Map<string, VariantsUpdate>();
     /** Map of serialized `gdEventsBasedObjectVariant` */
-    const newVariantsByObjectType = new Map<string, Map<string, any>>();
+    const newVariantsByObjectType = new Map<
+      string,
+      Map<string, SerializedEventsBasedObjectVariant>
+    >();
     for (const { objectAsset } of objectAssets) {
       const serializedVariants = objectAsset.variants;
       if (serializedVariants) {
@@ -786,7 +808,7 @@ const ObjectImporterDialog = ({
               const newVariants = getOrCreate(
                 newVariantsByObjectType,
                 objectType,
-                () => new Map<string, any>()
+                () => new Map<string, SerializedEventsBasedObjectVariant>()
               );
               newVariants.set(variantName, serializedVariant);
             }
@@ -794,7 +816,7 @@ const ObjectImporterDialog = ({
             const newVariants = getOrCreate(
               newVariantsByObjectType,
               objectType,
-              () => new Map<string, any>()
+              () => new Map<string, SerializedEventsBasedObjectVariant>()
             );
             newVariants.set(variantName, serializedVariant);
           }
@@ -885,12 +907,18 @@ const ObjectImporterDialog = ({
     } = assetPackContent;
 
     /** Map of serialized `gdEventsBasedObjectVariant` */
-    const replacingVariantsByObjectType = new Map<string, Map<string, any>>();
+    const replacingVariantsByObjectType = new Map<
+      string,
+      Map<string, SerializedEventsBasedObjectVariant>
+    >();
     for (const [
       objectType,
       { variantUpdates: conflictedVariants },
     ] of conflictedVariantsByObjectType) {
-      const replacingVariants = new Map<string, any>();
+      const replacingVariants = new Map<
+        string,
+        SerializedEventsBasedObjectVariant
+      >();
       for (const [variantName, { variant }] of conflictedVariants) {
         replacingVariants.set(variantName, variant);
       }
@@ -901,9 +929,9 @@ const ObjectImporterDialog = ({
       .map(({ name }) => name);
 
     /** Map of serialized `gdResource` */
-    const allRequiredResources = new Map<string, any>();
+    const allRequiredResources = new Map<string, SerializedResource>();
     for (const { objectAsset } of objectAssets) {
-      const resources: Array<any> = objectAsset.resources;
+      const resources: Array<SerializedResource> = objectAsset.resources;
       for (const resource of resources) {
         allRequiredResources.set(resource.name, resource);
       }
@@ -931,7 +959,7 @@ const ObjectImporterDialog = ({
       pendingResources.length = 0;
     };
     /** List of serialized `gdEventsFunctionsExtension` */
-    const serializedExtensions: Array<any> = [];
+    const serializedExtensions: Array<SerializedExtension> = [];
     const importItemCount =
       allRequiredResources.size +
       extensionNamesToInstall.length +
@@ -1003,7 +1031,9 @@ const ObjectImporterDialog = ({
           extensionFilePath,
           ''
         );
-        const serializedExtension = JSON.parse(await extensionBlob.text());
+        const serializedExtension: SerializedExtension = JSON.parse(
+          await extensionBlob.text()
+        );
         serializedExtensions.push(serializedExtension);
       }
       throwIfCancelRequested();

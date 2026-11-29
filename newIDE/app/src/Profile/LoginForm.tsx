@@ -27,7 +27,7 @@ import { useResponsiveWindowSize } from '../UI/Responsive/ResponsiveWindowMeasur
 import RaisedButton from '../UI/RaisedButton';
 import ResponsiveDelimiter from './ResponsiveDelimiter';
 
-const getStyles = ({ verticalDesign }: any) => ({
+const getStyles = ({ verticalDesign }: { verticalDesign: boolean }) => ({
   createAccountContainer: {
     width: '100%',
   },

@@ -10,6 +10,7 @@ import {
   type EditorFunctionWithoutProject,
   type EditorCallbacks,
   type EditorFunctionCallResult,
+  type EditorFunctionCallResultOutput,
 } from '../../EditorFunctions';
 import Text from '../../UI/Text';
 import { Trans } from '@lingui/macro';
@@ -64,6 +65,32 @@ export const FunctionCallRow: React.ComponentType<Props> = React.memo<Props>(
   }
 );
 
+const parseExistingFunctionCallOutput = (
+  existingFunctionCallOutput: AiRequestFunctionCallOutput | null | undefined
+): {
+  rawObject: Record<string, unknown>;
+  stopped: boolean;
+  hasErrored: boolean;
+  output: EditorFunctionCallResultOutput;
+} | null => {
+  if (!existingFunctionCallOutput) return null;
+  try {
+    const parsed: unknown = JSON.parse(existingFunctionCallOutput.output);
+    const rawObject = SafeExtractor.extractObject(parsed);
+    if (!rawObject) return null;
+    const stopped = !!rawObject.stopped;
+    const hasErrored = rawObject.success === false;
+    const output: EditorFunctionCallResultOutput = {};
+    if (stopped) output.stopped = true;
+    if (typeof rawObject.success === 'boolean') {
+      output.success = rawObject.success;
+    }
+    return { rawObject, stopped, hasErrored, output };
+  } catch {
+    return null;
+  }
+};
+
 const EditorFunctionCallRow = ({
   project,
   functionCall,
@@ -81,16 +108,11 @@ const EditorFunctionCallRow = ({
     !!pendingEditApproval &&
     pendingEditApproval.callIds.includes(functionCall.call_id);
 
-  let existingParsedOutput: any;
-  try {
-    if (existingFunctionCallOutput) {
-      // While this could be slightly expensive in a component to render, the component
-      // is memoized, so this won't impact rendering of large chats.
-      existingParsedOutput = JSON.parse(existingFunctionCallOutput.output);
-    }
-  } catch {
-    existingParsedOutput = null;
-  }
+  // While parsing could be slightly expensive in a component to render, the component
+  // is memoized, so this won't impact rendering of large chats.
+  const existingParsedOutput = parseExistingFunctionCallOutput(
+    existingFunctionCallOutput
+  );
 
   const isFinished =
     !!existingFunctionCallOutput ||
@@ -99,7 +121,7 @@ const EditorFunctionCallRow = ({
   const isAborted =
     (!!editorFunctionCallResult &&
       editorFunctionCallResult.status === 'aborted') ||
-    (existingParsedOutput && !!existingParsedOutput.stopped) ||
+    (!!existingParsedOutput && existingParsedOutput.stopped) ||
     // The request was suspended before this call ran (no output): treat it as
     // aborted rather than leaving a pending spinner.
     (!!isRequestStopped && !isFinished);
@@ -109,7 +131,7 @@ const EditorFunctionCallRow = ({
     editorFunctionCallResult.success === false;
   const hasErrored =
     functionCallResultIsErrored ||
-    (existingParsedOutput && existingParsedOutput.success === false);
+    (!!existingParsedOutput && existingParsedOutput.hasErrored);
   const isWorking =
     !isAwaitingApproval &&
     !isFinished &&
@@ -128,13 +150,15 @@ const EditorFunctionCallRow = ({
 
   // Get the output from either the existing function call output or the current result
   const editorFunctionCallResultOutput = existingParsedOutput
-    ? existingParsedOutput
+    ? existingParsedOutput.output
     : editorFunctionCallResult && editorFunctionCallResult.status === 'finished'
       ? editorFunctionCallResult.output
       : null;
 
   const newlyAddedResources = SafeExtractor.extractArrayProperty(
-    editorFunctionCallResultOutput,
+    existingParsedOutput
+      ? existingParsedOutput.rawObject
+      : editorFunctionCallResultOutput,
     'newlyAddedResources'
   );
   const newlyAddedResourcesNames = newlyAddedResources
@@ -262,23 +286,18 @@ const SubAgentFunctionCallRow = ({
   const subAgentAiRequestId = functionCall.subAgentAiRequestId || '';
   const subAgentRequest = aiRequests[subAgentAiRequestId] || null;
 
-  let existingParsedOutput: any;
-  try {
-    if (existingFunctionCallOutput) {
-      existingParsedOutput = JSON.parse(existingFunctionCallOutput.output);
-    }
-  } catch {
-    existingParsedOutput = null;
-  }
+  const existingParsedOutput = parseExistingFunctionCallOutput(
+    existingFunctionCallOutput
+  );
 
   const isAwaitingApproval =
     !!pendingEditApproval &&
     pendingEditApproval.aiRequestId === subAgentAiRequestId;
 
-  const isStopped = existingParsedOutput && !!existingParsedOutput.stopped;
+  const isStopped = !!existingParsedOutput && existingParsedOutput.stopped;
   const hasErrored =
     (subAgentRequest && subAgentRequest.status === 'error') ||
-    (existingParsedOutput && existingParsedOutput.success === false);
+    (!!existingParsedOutput && existingParsedOutput.hasErrored);
 
   // The sub-agent request can be "ready" (the server is not actively
   // processing) while still having function calls or nested sub-agents whose
