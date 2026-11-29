@@ -3,6 +3,7 @@ import {
   serializeToJSObject,
   unserializeFromJSObject,
 } from '../Utils/Serializer';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 import {
   renameObjectAnimationReferences,
   renameObjectPointReferences,
@@ -40,9 +41,6 @@ const RESERVED_POINT_NAMES = ['Origin', 'Center'];
 const SIMPLE_TILE_MAP_TYPE = 'TileMap::SimpleTileMap';
 const MAX_LISTED_ERRORS = 5;
 
-const isPlainObject = (value: unknown): value is JsonObject =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
@@ -74,16 +72,16 @@ const getAnimationsJson = (
   configurationJson: JsonObject
 ): Array<JsonObject> => {
   const candidates = [
-    isPlainObject(configurationJson.animatable)
+    isPlainRecord(configurationJson.animatable)
       ? configurationJson.animatable.animations
       : null,
     configurationJson.animations,
-    isPlainObject(configurationJson.content)
+    isPlainRecord(configurationJson.content)
       ? configurationJson.content.animations
       : null,
   ];
   const animations = candidates.find((candidate) => Array.isArray(candidate));
-  return animations ? animations.filter(isPlainObject) : [];
+  return animations ? animations.filter(isPlainRecord) : [];
 };
 
 const getAnimationNames = (configurationJson: JsonObject): Array<string> =>
@@ -100,10 +98,10 @@ type FrameJson = {
 const getFramesJson = (configurationJson: JsonObject): Array<FrameJson> =>
   getAnimationsJson(configurationJson).flatMap((animation) =>
     (Array.isArray(animation.directions) ? animation.directions : [])
-      .filter(isPlainObject)
+      .filter(isPlainRecord)
       .flatMap((direction) =>
         (Array.isArray(direction.sprites) ? direction.sprites : [])
-          .filter(isPlainObject)
+          .filter(isPlainRecord)
           .map((frame) => ({ animationName: String(animation.name), frame }))
       )
   );
@@ -112,7 +110,7 @@ const getPointNames = (configurationJson: JsonObject): Set<string> =>
   new Set(
     getFramesJson(configurationJson).flatMap(({ frame }) =>
       Array.isArray(frame.points)
-        ? frame.points.filter(isPlainObject).map((point) => String(point.name))
+        ? frame.points.filter(isPlainRecord).map((point) => String(point.name))
         : []
     )
   );
@@ -205,8 +203,8 @@ const getFrameKeys = (configurationJson: JsonObject): Set<string> =>
   new Set(
     [
       configurationJson,
-      ...(isPlainObject(configurationJson.childrenContent)
-        ? Object.values(configurationJson.childrenContent).filter(isPlainObject)
+      ...(isPlainRecord(configurationJson.childrenContent)
+        ? Object.values(configurationJson.childrenContent).filter(isPlainRecord)
         : []),
     ].flatMap((json) =>
       getFramesJson(json).map(({ frame }) => JSON.stringify(frame))
@@ -248,7 +246,7 @@ const getFramesErrors = (
       }
     });
     (Array.isArray(frame.points) ? frame.points : [])
-      .filter(isPlainObject)
+      .filter(isPlainRecord)
       .forEach((point) => {
         if (
           typeof point.name === 'string' &&
@@ -267,7 +265,7 @@ const getFramesErrors = (
   });
 
 const isVertex = (vertex: unknown): vertex is { x: number; y: number } =>
-  isPlainObject(vertex) && isFiniteNumber(vertex.x) && isFiniteNumber(vertex.y);
+  isPlainRecord(vertex) && isFiniteNumber(vertex.x) && isFiniteNumber(vertex.y);
 
 /**
  * Checked on the written JSON: the engine reads a vertex written in another
@@ -279,7 +277,7 @@ const getCollisionMasksShapeErrors = (
   const childrenContent = configurationJson.childrenContent;
   return [
     { location: '', json: configurationJson },
-    ...(isPlainObject(childrenContent)
+    ...(isPlainRecord(childrenContent)
       ? Object.keys(childrenContent).map((childName) => ({
           location: ` of child "${childName}"`,
           json: childrenContent[childName],
@@ -287,7 +285,7 @@ const getCollisionMasksShapeErrors = (
       : []),
   ].flatMap(({ location, json }) => [
     ...new Set(
-      (isPlainObject(json) ? getFramesJson(json) : [])
+      (isPlainRecord(json) ? getFramesJson(json) : [])
         .filter(
           ({ frame }) =>
             frame.customCollisionMask !== undefined &&
@@ -325,7 +323,7 @@ const getUnsupportedJsonValuePath = (
     }
     return null;
   }
-  if (!isPlainObject(value)) return null;
+  if (!isPlainRecord(value)) return null;
   for (const key of Object.keys(value)) {
     if (key in Object.prototype) return `${path}.${key}`;
     const unsupportedPath = getUnsupportedJsonValuePath(
@@ -350,16 +348,16 @@ const getCustomObjectErrors = (
   const eventsBasedObject = project.getEventsBasedObject(objectType);
   const errors: Array<string> = [];
   const { childrenContent, variant } = configurationJson;
-  if (childrenContent !== undefined && !isPlainObject(childrenContent)) {
+  if (childrenContent !== undefined && !isPlainRecord(childrenContent)) {
     errors.push('`childrenContent` must be an object.');
   }
-  if (isPlainObject(childrenContent)) {
+  if (isPlainRecord(childrenContent)) {
     Object.keys(childrenContent).forEach((childName) => {
       if (!eventsBasedObject.getObjects().hasObjectNamed(childName)) {
         errors.push(
           `\`childrenContent\` has "${childName}", which is not a child of "${objectType}".`
         );
-      } else if (!isPlainObject(childrenContent[childName])) {
+      } else if (!isPlainRecord(childrenContent[childName])) {
         errors.push(
           `\`childrenContent.${childName}\` must be the configuration of the child.`
         );
@@ -597,9 +595,9 @@ const getChildConfigurationJson = (
   childName: string
 ): JsonObject => {
   const { childrenContent, variant } = configurationJson;
-  if (isPlainObject(childrenContent)) {
+  if (isPlainRecord(childrenContent)) {
     const childOverride = childrenContent[childName];
-    if (isPlainObject(childOverride)) {
+    if (isPlainRecord(childOverride)) {
       return childOverride;
     }
   }
@@ -616,7 +614,7 @@ const getChildConfigurationJson = (
   const serialized: unknown = serializeToJSObject(
     children.getObject(childName).getConfiguration()
   );
-  return isPlainObject(serialized) ? serialized : {};
+  return isPlainRecord(serialized) ? serialized : {};
 };
 
 /** Overridden children: their names are read by the shared events. */
@@ -633,7 +631,7 @@ const getChildrenContentNamesErrors = ({
 }): Array<string> => {
   if (
     !project.hasEventsBasedObject(objectType) ||
-    !isPlainObject(savedJson.childrenContent)
+    !isPlainRecord(savedJson.childrenContent)
   ) {
     return [];
   }
@@ -646,7 +644,7 @@ const getChildrenContentNamesErrors = ({
       childName
     );
     const savedChildJson = savedChildrenContent[childName];
-    if (!isPlainObject(savedChildJson)) return [];
+    if (!isPlainRecord(savedChildJson)) return [];
     const structureLockedReason = `in \`childrenContent.${childName}\` (the events of the custom object use the child's names)`;
     const nestedOverridesError =
       JSON.stringify(savedChildJson.childrenContent) !==
@@ -686,7 +684,7 @@ const getIgnoredKeyPaths = (
         )
       : [];
   }
-  if (!isPlainObject(json) || !isPlainObject(otherJson)) return [];
+  if (!isPlainRecord(json) || !isPlainRecord(otherJson)) return [];
   return Object.keys(json).flatMap((key) => {
     const keyPath = path ? `${path}.${key}` : key;
     return key in otherJson
@@ -701,8 +699,8 @@ const getKeysAbsentFrom = (
   otherJson: JsonObject
 ): Array<string> => {
   const absentKeys = Object.keys(json).filter((key) => !(key in otherJson));
-  if (isPlainObject(json.content)) {
-    const otherContent = isPlainObject(otherJson.content)
+  if (isPlainRecord(json.content)) {
+    const otherContent = isPlainRecord(otherJson.content)
       ? otherJson.content
       : {};
     absentKeys.push(
@@ -740,7 +738,7 @@ const getChangedTypePaths = (
         : []
     );
   }
-  if (isPlainObject(json) && isPlainObject(savedJson)) {
+  if (isPlainRecord(json) && isPlainRecord(savedJson)) {
     return Object.keys(json)
       .filter((key) => key in savedJson)
       .flatMap((key) =>
@@ -795,7 +793,7 @@ export const applyRawObjectConfiguration = async ({
       `\`raw_json\` is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
     );
   }
-  if (!isPlainObject(configurationJson)) {
+  if (!isPlainRecord(configurationJson)) {
     return failure('`raw_json` must be a JSON object.');
   }
   const unsupportedValuePath = getUnsupportedJsonValuePath(
@@ -811,7 +809,7 @@ export const applyRawObjectConfiguration = async ({
     object.getConfiguration()
   );
   const missingKeys = getKeysAbsentFrom(
-    isPlainObject(rawObjectConfig) ? rawObjectConfig : {},
+    isPlainRecord(rawObjectConfig) ? rawObjectConfig : {},
     configurationJson
   );
   if (missingKeys.length > 0) {
@@ -827,7 +825,7 @@ export const applyRawObjectConfiguration = async ({
   ];
   if (
     objectType === SIMPLE_TILE_MAP_TYPE &&
-    isPlainObject(configurationJson.content)
+    isPlainRecord(configurationJson.content)
   ) {
     errors.push(
       ...(await prepareSimpleTileMapContent({
@@ -847,7 +845,7 @@ export const applyRawObjectConfiguration = async ({
   if (openedInEditorFailure) return openedInEditorFailure;
   const configuration = object.getConfiguration();
   const currentJsonRaw: unknown = serializeToJSObject(configuration);
-  const currentJson: JsonObject = isPlainObject(currentJsonRaw)
+  const currentJson: JsonObject = isPlainRecord(currentJsonRaw)
     ? currentJsonRaw
     : {};
 
@@ -861,7 +859,7 @@ export const applyRawObjectConfiguration = async ({
       project
     );
     const savedJsonRaw: unknown = serializeToJSObject(stagedConfiguration);
-    if (!isPlainObject(savedJsonRaw)) {
+    if (!isPlainRecord(savedJsonRaw)) {
       return failure('`raw_json` could not be read.');
     }
     savedJson = savedJsonRaw;
@@ -882,7 +880,7 @@ export const applyRawObjectConfiguration = async ({
   // A child overridden for the first time starts from the child it overrides.
   const unchangedFrameKeys = new Set([
     ...getFrameKeys(currentJson),
-    ...(isPlainObject(childrenContent) &&
+    ...(isPlainRecord(childrenContent) &&
     project.hasEventsBasedObject(objectType)
       ? Object.keys(childrenContent).flatMap((childName) => [
           ...getFrameKeys(
@@ -898,10 +896,10 @@ export const applyRawObjectConfiguration = async ({
   ]);
   const validationErrors = [
     ...getFramesErrors(project, savedJson, '', unchangedFrameKeys),
-    ...(isPlainObject(childrenContent)
+    ...(isPlainRecord(childrenContent)
       ? Object.keys(childrenContent).flatMap((childName) => {
           const childJson = childrenContent[childName];
-          return isPlainObject(childJson)
+          return isPlainRecord(childJson)
             ? getFramesErrors(
                 project,
                 childJson,
@@ -945,8 +943,8 @@ export const applyRawObjectConfiguration = async ({
       } (unknown for this object type, or equal to their default).`
     );
   }
-  if (isPlainObject(childrenContent)) {
-    const writtenChildrenContent = isPlainObject(
+  if (isPlainRecord(childrenContent)) {
+    const writtenChildrenContent = isPlainRecord(
       configurationJson.childrenContent
     )
       ? configurationJson.childrenContent
@@ -1063,7 +1061,7 @@ const parseRenameRequests = (
   const requests = [];
   for (const item of items) {
     if (
-      !isPlainObject(item) ||
+      !isPlainRecord(item) ||
       typeof item.old_name !== 'string' ||
       typeof item.new_name !== 'string' ||
       (item.index !== undefined &&
@@ -1214,7 +1212,7 @@ const applyConfigurationRename = (
   });
   getFramesJson(renamedJson).forEach(({ frame }) => {
     (Array.isArray(frame.points) ? frame.points : [])
-      .filter(isPlainObject)
+      .filter(isPlainRecord)
       .forEach((point) => {
         const pointRename = pointRenames.find(
           (rename) => rename.oldName === point.name
@@ -1349,7 +1347,7 @@ const planSharedChildRenames = ({
     const configurationJson: unknown = serializeToJSObject(
       object.getConfiguration()
     );
-    if (!isPlainObject(configurationJson)) return;
+    if (!isPlainRecord(configurationJson)) return;
     candidates.push({
       object,
       configurationJson,
@@ -1364,11 +1362,11 @@ const planSharedChildRenames = ({
       const configurationJson: unknown = serializeToJSObject(
         object.getConfiguration()
       );
-      if (!isPlainObject(configurationJson)) return;
+      if (!isPlainRecord(configurationJson)) return;
       const { childrenContent } = configurationJson;
-      if (isPlainObject(childrenContent)) {
+      if (isPlainRecord(childrenContent)) {
         const childOverride = childrenContent[childName];
-        if (isPlainObject(childOverride)) {
+        if (isPlainRecord(childOverride)) {
           candidates.push({
             object,
             configurationJson,
@@ -1430,7 +1428,7 @@ export const renameObjectAnimationsAndPoints = ({
 
   const configuration = object.getConfiguration();
   const configurationJsonRaw: unknown = serializeToJSObject(configuration);
-  const configurationJson: JsonObject = isPlainObject(configurationJsonRaw)
+  const configurationJson: JsonObject = isPlainRecord(configurationJsonRaw)
     ? configurationJsonRaw
     : {};
   const animationNames = getAnimationNames(configurationJson);
@@ -1580,7 +1578,7 @@ export const getModelAnimationSources = async (
   configurationJson: JsonObject,
   PixiResourcesLoader: EditorPixiResourcesLoader
 ): Promise<Array<string> | null> => {
-  const content = isPlainObject(configurationJson.content)
+  const content = isPlainRecord(configurationJson.content)
     ? configurationJson.content
     : {};
   try {
@@ -1634,7 +1632,7 @@ export const getRawJsonNote = (
     return `${usage} \`tilesWithHitBox\` lists the ids (row * columnCount + column in the atlas) of the tiles with a full-tile hit box. The painted tiles are stored on each instance (\`describe_instances\` with \`include_raw_json\`).`;
   }
   if (
-    isPlainObject(configurationJson.content) &&
+    isPlainRecord(configurationJson.content) &&
     Array.isArray(configurationJson.content.animations)
   ) {
     return `${usage} An animation is \`{ name, source, loop }\`, \`source\` being one of \`modelAnimationSources\`. Rename animations with \`renamed_animations\` (it updates the events).`;

@@ -32,8 +32,8 @@ import {
   type TextFileDescriptor,
 } from '../Utils/BrowserArchiver';
 import ResourcesLoader from '../ResourcesLoader';
-import { type ExtensionDependency } from '../Utils/GDevelopServices/Extension';
 import { getIDEVersion } from '../Version';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 
 const gd: libGDevelop = global.gd;
 
@@ -213,18 +213,20 @@ const zipAssets = async (
       const objectAssetsList = Array.isArray(serializedObject.objectAssets)
         ? serializedObject.objectAssets
         : [];
-      const firstObjectAsset =
-        objectAssetsList.length > 0 &&
-        typeof objectAssetsList[0] === 'object' &&
-        objectAssetsList[0] !== null
-          ? (objectAssetsList[0] as {
-              requiredExtensions?: Array<ExtensionDependency>;
-            })
-          : null;
-      const requiredExtensions: Array<ExtensionDependency> =
-        (firstObjectAsset && firstObjectAsset.requiredExtensions) || [];
-      for (const { extensionName } of requiredExtensions) {
-        allRequiredExtensionNames.add(extensionName);
+      const firstObjectAsset = isPlainRecord(objectAssetsList[0])
+        ? objectAssetsList[0]
+        : null;
+      const requiredExtensions =
+        firstObjectAsset && Array.isArray(firstObjectAsset.requiredExtensions)
+          ? firstObjectAsset.requiredExtensions
+          : [];
+      for (const requiredExtension of requiredExtensions) {
+        if (
+          isPlainRecord(requiredExtension) &&
+          typeof requiredExtension.extensionName === 'string'
+        ) {
+          allRequiredExtensionNames.add(requiredExtension.extensionName);
+        }
       }
 
       textFiles.push({

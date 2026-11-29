@@ -1,25 +1,9 @@
-export type ApiErrorDataValue = string | number | boolean | null | undefined;
+import { isPlainRecord } from '../SafeExtractor';
 
 export type ExtractedErrorStatusAndCode = {
   status: number;
   code: string | null | undefined;
-  data?: Record<string, ApiErrorDataValue> | null;
-};
-
-const isApiErrorDataValue = (value: unknown): value is ApiErrorDataValue =>
-  value === null ||
-  value === undefined ||
-  typeof value === 'string' ||
-  typeof value === 'number' ||
-  typeof value === 'boolean';
-
-const isApiErrorDataRecord = (
-  value: unknown
-): value is Record<string, ApiErrorDataValue> => {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return false;
-  }
-  return Object.values(value).every(isApiErrorDataValue);
+  data?: Record<string, unknown> | null;
 };
 
 /**
@@ -43,21 +27,16 @@ export const extractGDevelopApiErrorStatusAndCode = (
     typeof response.status === 'number'
   ) {
     const responseData = 'data' in response ? response.data : undefined;
-    const isValidDataObject =
-      typeof responseData === 'object' && responseData !== null;
+    const isValidDataObject = isPlainRecord(responseData);
     return {
       status: response.status,
       code:
         // Ensure data exists (https://axios-http.com/docs/handling_errors)
-        isValidDataObject &&
-        'code' in responseData &&
-        typeof responseData.code === 'string'
+        isValidDataObject && typeof responseData.code === 'string'
           ? responseData.code
           : null,
       data:
-        isValidDataObject &&
-        'data' in responseData &&
-        isApiErrorDataRecord(responseData.data)
+        isValidDataObject && isPlainRecord(responseData.data)
           ? responseData.data
           : null,
     };

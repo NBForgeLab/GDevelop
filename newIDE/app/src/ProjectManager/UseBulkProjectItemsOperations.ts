@@ -25,6 +25,14 @@ type DeleteItems<TItem extends ProjectItem> = (
   items: Array<TItem>
 ) => Promise<boolean>;
 
+const filterByConstructor = <T extends ProjectItem>(
+  items: Array<ProjectItem>,
+  ctor: (abstract new (...args: never[]) => T) | undefined
+): Array<T> =>
+  items.filter(
+    (item): item is T => typeof ctor === 'function' && item instanceof ctor
+  );
+
 /**
  * Operations acting on the whole selection of the project manager: moving in
  * a folder, deleting and copying, and the menu shown for a multi-selection.
@@ -136,30 +144,24 @@ function useBulkProjectItemsOperations({
       kind: ProjectItemFoldersKind,
       items: Array<ProjectItem>
     ): Promise<boolean> => {
-      const gd = global.gd;
+      const gd: libGDevelop | undefined = global.gd;
       if (kind === sceneFoldersKind) {
         return onDeleteLayouts(
-          items.filter((item): item is gdLayout => item instanceof gd.Layout)
+          filterByConstructor(items, gd ? gd.Layout : undefined)
         );
       }
       if (kind === externalLayoutFoldersKind) {
         return onDeleteExternalLayouts(
-          items.filter(
-            (item): item is gdExternalLayout =>
-              item instanceof gd.ExternalLayout
-          )
+          filterByConstructor(items, gd ? gd.ExternalLayout : undefined)
         );
       }
       if (kind === externalEventsFoldersKind) {
         return onDeleteExternalEventsList(
-          items.filter(
-            (item): item is gdExternalEvents =>
-              item instanceof gd.ExternalEvents
-          )
+          filterByConstructor(items, gd ? gd.ExternalEvents : undefined)
         );
       }
       return onDeleteGameplayTests(
-        items.filter((item): item is gdTest => item instanceof gd.Test)
+        filterByConstructor(items, gd ? gd.Test : undefined)
       );
     },
     [

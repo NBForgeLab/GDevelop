@@ -138,18 +138,19 @@ const FeedbackCard = ({
     }
   };
 
-  const [processed, setProcessed] = useOptimisticState<boolean>(
+  const [processed, setProcessed] = useOptimisticState<boolean, I18nType>(
     !!comment.processedAt,
     processComment
   );
   const canRateComment = canCommentBeRatedByOwner(comment);
 
   const [ownerQualityRating, setOwnerQualityRating] = useOptimisticState<
-    string | null
+    string | null,
+    I18nType
   >(
     (comment.qualityRatingPerRole && comment.qualityRatingPerRole.owner) ||
       null,
-    async (qualityRating, i18n) => {
+    async (qualityRating: string | null, i18n: I18nType) => {
       if (!profile) return;
       try {
         const updatedComment: Comment = await updateComment(

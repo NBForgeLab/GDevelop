@@ -334,9 +334,9 @@ describe('instances raw JSON', () => {
 
     beforeEach(() => {
       const tileMap = addObject('TileMap::SimpleTileMap', 'Ground');
-      const configurationJson = JSON.parse(
-        JSON.stringify(serializeToJSObject(tileMap.getConfiguration()))
-      );
+      const configurationJson = serializeToJSObject<{
+        content: Record<string, unknown>;
+      }>(tileMap.getConfiguration());
       unserializeFromJSObject(
         tileMap.getConfiguration(),
         {
@@ -387,9 +387,9 @@ describe('instances raw JSON', () => {
         .getObjects()
         .getObject('Ground')
         .getConfiguration();
-      const configurationJson = JSON.parse(
-        JSON.stringify(serializeToJSObject(configuration))
-      );
+      const configurationJson = serializeToJSObject<{
+        content: Record<string, unknown>;
+      }>(configuration);
       unserializeFromJSObject(
         configuration,
         {
@@ -429,9 +429,9 @@ describe('instances raw JSON', () => {
         .getObjects()
         .getObject('Ground')
         .getConfiguration();
-      const configurationJson = JSON.parse(
-        JSON.stringify(serializeToJSObject(configuration))
-      );
+      const configurationJson = serializeToJSObject<{
+        content: Record<string, unknown>;
+      }>(configuration);
       unserializeFromJSObject(
         configuration,
         {

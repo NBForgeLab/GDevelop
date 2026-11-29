@@ -1,4 +1,5 @@
 import { mapFor } from '../Utils/MapFor';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/EventsScope';
 import { isExtensionFromStore } from './SimplifiedProject/SimplifiedExtensions';
 import { type OutsideEditorChangesTarget } from './OutsideEditorChanges';
@@ -138,9 +139,6 @@ export const makeStoreExtensionReadOnlyMessage = (
 const isToolScopeType = (value: unknown): value is ToolScopeType =>
   typeof value === 'string' &&
   (ALL_SCOPE_TYPES as ReadonlyArray<string>).includes(value);
-
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const listAllowedTypes = (allowedTypes: Array<ToolScopeType>): string =>
   allowedTypes.map((type) => `"${type}"`).join(', ');

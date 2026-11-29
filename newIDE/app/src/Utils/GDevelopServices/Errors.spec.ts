@@ -66,5 +66,34 @@ describe('Errors', () => {
       code: 'code/of-the-error',
       data: { any: 'objet' },
     });
+    expect(
+      extractGDevelopApiErrorStatusAndCode({
+        response: {
+          status: 400,
+          data: {
+            code: 'code/of-the-error',
+            data: {
+              nested: { reason: 'quota', limit: 10 },
+              items: ['a', { id: 2 }],
+            },
+          },
+        },
+      })
+    ).toEqual({
+      status: 400,
+      code: 'code/of-the-error',
+      data: {
+        nested: { reason: 'quota', limit: 10 },
+        items: ['a', { id: 2 }],
+      },
+    });
+    expect(
+      extractGDevelopApiErrorStatusAndCode({
+        response: {
+          status: 400,
+          data: { code: 'code/of-the-error', data: ['not', 'a', 'record'] },
+        },
+      })
+    ).toEqual({ status: 400, code: 'code/of-the-error', data: null });
   });
 });

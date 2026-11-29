@@ -1,5 +1,4 @@
 import React from 'react';
-import { type I18n as I18nType } from '@lingui/core';
 import { useDebounce } from './UseDebounce';
 
 /**
@@ -7,25 +6,36 @@ import { useDebounce } from './UseDebounce';
  * call based on said state. functionToDebounce must throw in case of error to ensure that
  * the states are well updated.
  */
-export const useOptimisticState = <T, Args = I18nType>(
+export function useOptimisticState<T>(
+  initialState: T,
+  functionToDebounce: (newState: T) => Promise<void>
+): [T, (newState: T) => void, (newState: T) => void];
+export function useOptimisticState<T, Args>(
   initialState: T,
   functionToDebounce: (newState: T, args: Args) => Promise<void>
-): [T, (t: T, arg1?: Args) => void, (t: T) => void] => {
+): [T, (newState: T, args: Args) => void, (newState: T) => void];
+export function useOptimisticState<T, CallArgs extends Array<unknown>>(
+  initialState: T,
+  functionToDebounce: (newState: T, ...args: CallArgs) => Promise<void>
+): [T, (newState: T, ...args: CallArgs) => void, (newState: T) => void] {
   const [state, setState] = React.useState<T>(initialState);
   const [pending, setPending] = React.useState<T | null>(null);
-  const debouncedFunction = useDebounce(async (newState: T, args: Args) => {
-    try {
-      await functionToDebounce(newState, args);
-      setState(newState);
-    } catch (error) {
-      console.error(`Error while updating optimistic state: `, error);
-    } finally {
-      setPending(null);
-    }
-  }, 500);
-  const setNewState = (newState: T, args?: Args) => {
+  const debouncedFunction = useDebounce(
+    async (newState: T, ...args: CallArgs) => {
+      try {
+        await functionToDebounce(newState, ...args);
+        setState(newState);
+      } catch (error) {
+        console.error(`Error while updating optimistic state: `, error);
+      } finally {
+        setPending(null);
+      }
+    },
+    500
+  );
+  const setNewState = (newState: T, ...args: CallArgs) => {
     setPending(newState);
-    debouncedFunction(newState, args as Args);
+    debouncedFunction(newState, ...args);
   };
   return [pending !== null ? pending : state, setNewState, setState];
-};
+}

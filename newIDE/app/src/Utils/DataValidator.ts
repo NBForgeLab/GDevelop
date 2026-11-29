@@ -1,5 +1,4 @@
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object';
+import { isPlainRecord } from './SafeExtractor';
 
 export const ensureIsObject = <T = Record<string, unknown>>({
   data,
@@ -8,7 +7,7 @@ export const ensureIsObject = <T = Record<string, unknown>>({
   data: T;
   endpointName: string;
 }): T & Record<string, unknown> => {
-  if (!isRecord(data)) {
+  if (!isPlainRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object.`
     );
@@ -24,7 +23,7 @@ export const ensureIsObjectOrNull = <T = Record<string, unknown>>({
   endpointName: string;
 }): (T & Record<string, unknown>) | null => {
   if (data === null) return null;
-  if (!isRecord(data)) {
+  if (!isPlainRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object or null.`
     );
@@ -41,7 +40,7 @@ export const ensureObjectHasProperty = <T = Record<string, unknown>>({
   propertyName: string;
   endpointName: string;
 }): T & Record<string, unknown> => {
-  if (!isRecord(data)) {
+  if (!isPlainRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object.`
     );
@@ -64,7 +63,7 @@ export const ensureIsNullOrObjectHasProperty = <T = Record<string, unknown>>({
   endpointName: string;
 }): (T & Record<string, unknown>) | null => {
   if (data === null) return null;
-  if (!isRecord(data)) {
+  if (!isPlainRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object or null.`
     );
@@ -134,7 +133,7 @@ export const ensureIsObjectWithPropertyOfType = <T = Record<string, unknown>>({
   propertyType: 'string' | 'number' | 'boolean' | 'object' | 'array';
   endpointName: string;
 }): T & Record<string, unknown> => {
-  if (!isRecord(data)) {
+  if (!isPlainRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object.`
     );

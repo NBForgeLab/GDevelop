@@ -1,6 +1,7 @@
 import VersionMetadata from '../Version/VersionMetadata';
 import { copyBinarySnapshot } from './copyBinarySnapshot';
 import { createBackgroundSerializerWorker } from './BackgroundSerializerWorkerFactory';
+import { isPlainRecord } from './SafeExtractor';
 
 const gd: libGDevelop = (global as typeof globalThis & { gd: libGDevelop }).gd;
 
@@ -68,9 +69,6 @@ const sendMessageToBackgroundSerializerWorker = (message: {
     worker.postMessage({ ...message, requestId });
   });
 };
-
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export function serializeInBackground(
   type: 'SERIALIZE_TO_JSON',

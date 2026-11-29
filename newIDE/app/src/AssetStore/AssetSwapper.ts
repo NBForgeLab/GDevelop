@@ -3,6 +3,7 @@ import {
   unserializeFromJSObject,
 } from '../Utils/Serializer';
 import { type AssetShortHeader } from '../Utils/GDevelopServices/Asset';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 
 type SwapperPixiResourcesLoader = {
   getPIXITexture: (
@@ -105,19 +106,46 @@ type Model3DObjectDataType = {
   [key: string]: unknown;
 };
 
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isSpritePoint = (value: unknown): value is SpritePoint =>
+  isPlainRecord(value) &&
+  typeof value.x === 'number' &&
+  typeof value.y === 'number';
+
+const isSpriteFrameData = (value: unknown): value is SpriteFrameData =>
+  isPlainRecord(value) &&
+  typeof value.image === 'string' &&
+  isSpritePoint(value.originPoint) &&
+  isSpritePoint(value.centerPoint) &&
+  Array.isArray(value.points) &&
+  value.points.every(isSpritePoint);
+
+const isSpriteDirectionData = (value: unknown): value is SpriteDirectionData =>
+  isPlainRecord(value) &&
+  Array.isArray(value.sprites) &&
+  value.sprites.every(isSpriteFrameData);
+
+const isSpriteAnimationData = (value: unknown): value is SpriteAnimationData =>
+  isPlainRecord(value) &&
+  typeof value.name === 'string' &&
+  Array.isArray(value.directions) &&
+  value.directions.every(isSpriteDirectionData);
 
 const isSpriteObjectData = (
   value: Record<string, unknown>
-): value is SpriteObjectDataType => Array.isArray(value.animations);
+): value is SpriteObjectDataType =>
+  Array.isArray(value.animations) &&
+  value.animations.every(isSpriteAnimationData);
+
+const isModel3DAnimationData = (value: unknown): value is { name: string } =>
+  isPlainRecord(value) && typeof value.name === 'string';
 
 const isModel3DContentData = (value: unknown): value is Model3DContentData =>
   isPlainRecord(value) &&
   typeof value.width === 'number' &&
   typeof value.height === 'number' &&
   typeof value.depth === 'number' &&
-  Array.isArray(value.animations);
+  Array.isArray(value.animations) &&
+  value.animations.every(isModel3DAnimationData);
 
 const isModel3DObjectData = (
   value: Record<string, unknown>
@@ -152,6 +180,9 @@ const mergeAnimations = function <
     assetAnimation: A
   ) => A
 ): Array<A> {
+  if (assetAnimations.length === 0) {
+    return objectAnimations;
+  }
   const animations = [];
   // Ensure the object don't loose any animation.
   for (const objectAnimation of objectAnimations) {
@@ -192,7 +223,7 @@ const getFirstFrameDimension = (
     return null;
   }
   const direction = spriteConfiguration.animations[0].directions[0];
-  if (direction.sprites.length === 0) {
+  if (!direction || direction.sprites.length === 0) {
     return null;
   }
   const image = PixiResourcesLoader.getPIXITexture(
@@ -297,16 +328,26 @@ const mergeSpriteAnimation = (
 ): SpriteAnimationData => {
   const objectDirection = objectAnimation.directions[0];
   const assetDirection = assetAnimation.directions[0];
+  if (!assetDirection) {
+    return assetAnimation;
+  }
+  const firstObjectFrame =
+    objectDirection && objectDirection.sprites.length > 0
+      ? objectDirection.sprites[0]
+      : null;
+  if (!firstObjectFrame) {
+    return assetAnimation;
+  }
   return {
     ...assetAnimation,
     directions: [
       {
         ...assetDirection,
-        sprites: assetDirection.sprites.map((frame, frameIndex) =>
+        sprites: assetDirection.sprites.map((frame) =>
           mergeSpriteFrame(
             project,
             PixiResourcesLoader,
-            objectDirection.sprites[0],
+            firstObjectFrame,
             frame,
             scaleX,
             scaleY
@@ -389,11 +430,16 @@ export const swapAsset = (
     return false;
   }
 
-  if (
-    object.getType() === 'Sprite' &&
-    isSpriteObjectData(serializedObject) &&
-    isSpriteObjectData(serializedAssetObject)
-  ) {
+  if (object.getType() === 'Sprite') {
+    if (
+      !isSpriteObjectData(serializedObject) ||
+      !isSpriteObjectData(serializedAssetObject)
+    ) {
+      console.error(
+        'Cannot swap Sprite object with invalid serialized sprite data. Not doing any swap.'
+      );
+      return false;
+    }
     serializedObject.preScale = evaluatePreScale(
       project,
       PixiResourcesLoader,
@@ -417,11 +463,16 @@ export const swapAsset = (
       scaleY
     );
     serializedObject.assetStoreId = serializedAssetObject.assetStoreId;
-  } else if (
-    object.getType() === 'Scene3D::Model3DObject' &&
-    isModel3DObjectData(serializedObject) &&
-    isModel3DObjectData(serializedAssetObject)
-  ) {
+  } else if (object.getType() === 'Scene3D::Model3DObject') {
+    if (
+      !isModel3DObjectData(serializedObject) ||
+      !isModel3DObjectData(serializedAssetObject)
+    ) {
+      console.error(
+        'Cannot swap Model3D object with invalid serialized Model3D data. Not doing any swap.'
+      );
+      return false;
+    }
     const objectVolume =
       serializedObject.content.width *
       serializedObject.content.height *
@@ -430,7 +481,8 @@ export const swapAsset = (
       serializedAssetObject.content.width *
       serializedAssetObject.content.height *
       serializedAssetObject.content.depth;
-    const sizeRatio = Math.pow(objectVolume / assetVolume, 1 / 3);
+    const sizeRatio =
+      assetVolume > 0 ? Math.pow(objectVolume / assetVolume, 1 / 3) : 1;
 
     serializedObject.content = {
       ...serializedAssetObject.content,

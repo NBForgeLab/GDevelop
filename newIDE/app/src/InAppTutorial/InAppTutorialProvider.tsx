@@ -12,6 +12,7 @@ import optionalRequire from '../Utils/OptionalRequire';
 import Window from '../Utils/Window';
 import { openFilePicker, readJSONFile } from '../Utils/FileSystem';
 import { checkInAppTutorialFileJsonSchema } from './SchemaChecker';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 const electron = optionalRequire('electron');
 
 type Props = {
@@ -110,7 +111,7 @@ const InAppTutorialProvider = (props: Props): React.ReactNode => {
     if (!filePath) return;
     const parsedTutorial = await readJSONFile(filePath);
     const errors = checkInAppTutorialFileJsonSchema(parsedTutorial);
-    if (errors.length) {
+    if (errors.length || typeof parsedTutorial.id !== 'string') {
       console.error(
         "Guided lesson file doesn't respect the format. See errors:",
         errors
@@ -120,16 +121,16 @@ const InAppTutorialProvider = (props: Props): React.ReactNode => {
       );
       return;
     }
+    const tutorialId = parsedTutorial.id;
     const initialTemplateUrl =
       typeof parsedTutorial.initialTemplateUrl === 'string'
         ? parsedTutorial.initialTemplateUrl
         : undefined;
-    const rawInitialProjectData =
-      typeof parsedTutorial.initialProjectData === 'object' &&
-      parsedTutorial.initialProjectData !== null &&
-      !Array.isArray(parsedTutorial.initialProjectData)
-        ? parsedTutorial.initialProjectData
-        : null;
+    const rawInitialProjectData = isPlainRecord(
+      parsedTutorial.initialProjectData
+    )
+      ? parsedTutorial.initialProjectData
+      : null;
     const initialProjectData: { [key: string]: string } = {};
     if (rawInitialProjectData) {
       for (const [key, value] of Object.entries(rawInitialProjectData)) {
@@ -145,7 +146,7 @@ const InAppTutorialProvider = (props: Props): React.ReactNode => {
       );
     }
     startTutorial({
-      tutorialId: inAppTutorial.id,
+      tutorialId,
       initialProjectData,
       initialStepIndex: 0,
       inAppTutorial: {

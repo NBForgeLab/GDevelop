@@ -1,10 +1,11 @@
 // TODO: This module could be published on npm if useful.
 import newNameGenerator from './NewNameGenerator';
 import slugs from 'slugs';
+import { isPlainRecord } from './SafeExtractor';
 
 export interface PartialObjectDescription {
   reference: string;
-  object: Record<string, unknown>;
+  object: Record<string, unknown> | Array<unknown>;
 }
 
 export interface Reference {
@@ -26,12 +27,9 @@ export interface UnsplitConfiguration {
   isReferenceMagicPropertyName: string;
   getReferencePartialObject: (
     referencePath: string
-  ) => Promise<Record<string, unknown> | null | undefined>;
+  ) => Promise<Record<string, unknown> | Array<unknown> | null | undefined>;
   maxUnsplitDepth?: number;
 }
-
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * Mutate the given object to split it into multiple partial objects.
@@ -52,7 +50,7 @@ export const split = (
   const partialObjects: Array<PartialObjectDescription> = [];
   const createReference = (
     reference: string,
-    object: Record<string, unknown>
+    object: Record<string, unknown> | Array<unknown>
   ): Reference => {
     partialObjects.push({
       reference,
@@ -93,7 +91,10 @@ export const split = (
         const propertyReference =
           currentReference + pathSeparator + propertyName;
         const propertyValue = currentObject[propertyName];
-        if (shouldSplit(propertyPath) && isPlainRecord(propertyValue)) {
+        if (
+          shouldSplit(propertyPath) &&
+          (isPlainRecord(propertyValue) || Array.isArray(propertyValue))
+        ) {
           currentObject[propertyName] = createReference(
             propertyReference,
             propertyValue

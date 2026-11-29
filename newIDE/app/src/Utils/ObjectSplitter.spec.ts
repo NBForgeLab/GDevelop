@@ -4,6 +4,7 @@ import {
   getSlugifiedUniqueNameFromProperty,
   split,
   unsplit,
+  type PartialObjectDescription,
 } from './ObjectSplitter';
 
 describe('split', () => {
@@ -82,6 +83,32 @@ describe('split', () => {
       {
         reference: '/myArray/B',
         object: { name: 'B', ba: '3', bb: '4' },
+      },
+    ]);
+  });
+
+  it('can split an array-valued property directly', () => {
+    const object1 = {
+      myArray: [1, { a: 2 }, 'three'],
+      other: 'keep',
+    };
+    const partialObjects = split(object1, {
+      pathSeparator: '/',
+      getArrayItemReferenceName: getNameFromProperty('name'),
+      shouldSplit: splitPaths(new Set(['/myArray'])),
+      isReferenceMagicPropertyName: '__REFERENCE_TO_SPLIT_OBJECT',
+    });
+    expect(object1).toEqual({
+      myArray: {
+        __REFERENCE_TO_SPLIT_OBJECT: true,
+        referenceTo: '/myArray',
+      },
+      other: 'keep',
+    });
+    expect(partialObjects).toEqual([
+      {
+        reference: '/myArray',
+        object: [1, { a: 2 }, 'three'],
       },
     ]);
   });
@@ -404,7 +431,9 @@ describe('unsplit', () => {
   });
 
   // Helper that "load" references from a list of partial objects returned by split.
-  const getReferencePartialObjectInArray = (partialObjects: any[]) => {
+  const getReferencePartialObjectInArray = (
+    partialObjects: Array<PartialObjectDescription>
+  ) => {
     return (referencePath: string) => {
       const partialObject = partialObjects.find(
         (partialObject) => partialObject.reference === referencePath
@@ -477,6 +506,18 @@ describe('unsplit', () => {
         b: 456,
       },
       splitPaths(new Set([]))
+    );
+  });
+  it('can split then unsplit an array-valued property and its items', () => {
+    return testSplitThenUnsplit(
+      {
+        a: [
+          { name: 'Object', c: 1 },
+          { name: 'Object', c: 2 },
+        ],
+        b: 456,
+      },
+      splitPaths(new Set(['/a', '/a/*']))
     );
   });
 });

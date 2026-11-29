@@ -2036,12 +2036,20 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     if (this._searchPanel) this._searchPanel.markSearchResultsDirty();
   };
 
-  undo = () => {
-    if (!canUndo(this.state.eventsHistory)) return;
-
-    const { events, project } = this.props;
-    const newEventsHistory = undo(this.state.eventsHistory, events, project);
-
+  _applyHistoryChange = ({
+    newEventsHistory,
+    action,
+    ignoredActionType,
+    usePositionAfterActionForEventSelection,
+  }: {
+    newEventsHistory: HistoryState<EventsHistoryContext>;
+    action: {
+      type?: RevertableActionType;
+      changeContext?: EventsHistoryContext;
+    };
+    ignoredActionType: RevertableActionType;
+    usePositionAfterActionForEventSelection: boolean;
+  }) => {
     // /!\ Events were changed, so any reference to an existing event can now
     // be invalid. Make sure to immediately trigger a forced update before
     // any re-render that could use a deleted/invalid event.
@@ -2060,114 +2068,20 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     });
 
     eventsTree.forceEventsUpdate(() => {
-      const { changeContext, type } =
-        newEventsHistory.futureActions[
-          newEventsHistory.futureActions.length - 1
-        ];
-      const positions = changeContext?.positions;
-      if (!positions) return;
-      const { instructionIndex, instructionListLabel } = positions;
-
-      const eventContexts = eventsTree.getEventContextAtRowIndexes(
-        positions.positionsBeforeAction
-      );
-
-      let newSelection: SelectionState = clearSelection();
-      if (type !== 'ADD') {
-        if (
-          instructionIndex != null &&
-          instructionListLabel != null &&
-          eventContexts[0]
-        ) {
-          const maybeInstrsList =
-            eventContexts[0].event.getInstructionList(instructionListLabel);
-          const instrsList = !isNullPtr(gd, maybeInstrsList)
-            ? maybeInstrsList
-            : null;
-          // Select the instruction at instructionIndex if it exists, otherwise
-          // select the closest one before it (e.g. after undoing a paste at end).
-          const clampedIdx = instrsList
-            ? Math.min(instructionIndex, instrsList.size() - 1)
-            : -1;
-          if (instrsList && clampedIdx >= 0) {
-            newSelection = selectInstruction(
-              eventContexts[0],
-              clearSelection(),
-              {
-                isCondition: instructionListLabel !== 'actions',
-                instrsList,
-                instruction: instrsList.get(clampedIdx),
-                indexInList: clampedIdx,
-              },
-              false
-            );
-          } else {
-            newSelection = selectEventsAfterHistoryChange(eventContexts);
-          }
-        } else {
-          newSelection = selectEventsAfterHistoryChange(eventContexts);
-        }
-      }
-
-      this.setState({ selection: newSelection }, () => {
-        const row = positions.positionsBeforeAction[0];
-
-        if (row !== undefined) {
-          if (
-            instructionIndex != null &&
-            instructionListLabel != null &&
-            eventContexts[0]
-          ) {
-            eventsTree.scrollToInstruction(
-              row,
-              instructionListLabel,
-              instructionIndex
-            );
-          } else {
-            eventsTree.scrollToRow(row);
-          }
-        }
+      const positions = action.changeContext?.positions;
+      if (!positions) {
         this._ensureFocused();
         this.updateToolbar();
-      });
-    });
-  };
+        return;
+      }
 
-  redo = () => {
-    if (!canRedo(this.state.eventsHistory)) return;
-
-    const { events, project } = this.props;
-    const newEventsHistory = redo(this.state.eventsHistory, events, project);
-
-    // /!\ Events were changed, so any reference to an existing event can now
-    // be invalid. Make sure to immediately trigger a forced update before
-    // any re-render that could use a deleted/invalid event.
-    if (this._eventSearcher) this._eventSearcher.reset();
-
-    const { _eventsTree: eventsTree } = this;
-    if (!eventsTree) return;
-
-    // Clear selection immediately to prevent stale ptr flashes (see undo above).
-    this.setState({
-      selection: clearSelection(),
-      eventsHistory: newEventsHistory,
-    });
-
-    eventsTree.forceEventsUpdate(() => {
-      const { changeContext, type } =
-        newEventsHistory.previousActions[
-          newEventsHistory.previousActions.length - 1
-        ];
-      const positions = changeContext?.positions;
-      if (!positions) return;
       const { instructionIndex, instructionListLabel } = positions;
-
       const eventContextsForScroll = eventsTree.getEventContextAtRowIndexes(
         positions.positionsBeforeAction
       );
 
       let newSelection: SelectionState = clearSelection();
-      if (type !== 'DELETE') {
+      if (action.type !== ignoredActionType) {
         if (
           instructionIndex != null &&
           instructionListLabel != null &&
@@ -2180,6 +2094,8 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
           const instrsList = !isNullPtr(gd, maybeInstrsList)
             ? maybeInstrsList
             : null;
+          // Select the instruction at instructionIndex if it exists, otherwise
+          // select the closest one before it (e.g. after undoing a paste at end).
           const clampedIdx = instrsList
             ? Math.min(instructionIndex, instrsList.size() - 1)
             : -1;
@@ -2196,15 +2112,19 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
               false
             );
           } else {
-            const eventContexts = eventsTree.getEventContextAtRowIndexes(
-              positions.positionAfterAction
-            );
+            const eventContexts = usePositionAfterActionForEventSelection
+              ? eventsTree.getEventContextAtRowIndexes(
+                  positions.positionAfterAction
+                )
+              : eventContextsForScroll;
             newSelection = selectEventsAfterHistoryChange(eventContexts);
           }
         } else {
-          const eventContexts = eventsTree.getEventContextAtRowIndexes(
-            positions.positionAfterAction
-          );
+          const eventContexts = usePositionAfterActionForEventSelection
+            ? eventsTree.getEventContextAtRowIndexes(
+                positions.positionAfterAction
+              )
+            : eventContextsForScroll;
           newSelection = selectEventsAfterHistoryChange(eventContexts);
         }
       }
@@ -2230,6 +2150,38 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
         this._ensureFocused();
         this.updateToolbar();
       });
+    });
+  };
+
+  undo = () => {
+    if (!canUndo(this.state.eventsHistory)) return;
+
+    const { events, project } = this.props;
+    const newEventsHistory = undo(this.state.eventsHistory, events, project);
+    const lastAction =
+      newEventsHistory.futureActions[newEventsHistory.futureActions.length - 1];
+    this._applyHistoryChange({
+      newEventsHistory,
+      action: lastAction,
+      ignoredActionType: 'ADD',
+      usePositionAfterActionForEventSelection: false,
+    });
+  };
+
+  redo = () => {
+    if (!canRedo(this.state.eventsHistory)) return;
+
+    const { events, project } = this.props;
+    const newEventsHistory = redo(this.state.eventsHistory, events, project);
+    const lastAction =
+      newEventsHistory.previousActions[
+        newEventsHistory.previousActions.length - 1
+      ];
+    this._applyHistoryChange({
+      newEventsHistory,
+      action: lastAction,
+      ignoredActionType: 'DELETE',
+      usePositionAfterActionForEventSelection: true,
     });
   };
 

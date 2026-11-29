@@ -134,9 +134,10 @@ describe('applyEventsChanges', () => {
     useStrict: boolean;
     eventsSheetExpanded: boolean;
   } => {
-    const serializedEvent = JSON.parse(
-      JSON.stringify(serializeToJSObject(sceneEventsList)[index])
-    );
+    const serializedEvent =
+      serializeToJSObject<
+        Array<{ useStrict: boolean; eventsSheetExpanded: boolean }>
+      >(sceneEventsList)[index];
     return {
       useStrict: serializedEvent.useStrict,
       eventsSheetExpanded: serializedEvent.eventsSheetExpanded,
@@ -1101,9 +1102,8 @@ describe('applyEventsChanges', () => {
     expect(insertedEvent.getAiGeneratedEventId()).toBe(fakeGeneratedEventId);
     // `useStrict` is always written by the generation: without it the
     // unserialization would default it to false.
-    const serializedEvents = JSON.parse(
-      JSON.stringify(serializeToJSObject(sceneEventsList))
-    );
+    const serializedEvents =
+      serializeToJSObject<Array<Record<string, unknown>>>(sceneEventsList);
     expect(serializedEvents[1].useStrict).toBe(true);
   });
 
@@ -1359,9 +1359,15 @@ describe('applyEventsChanges', () => {
 
     expect(result.applied).toBe(2);
     expect(result.errors).toEqual([]);
-    const serializedEvents = JSON.parse(
-      JSON.stringify(serializeToJSObject(sceneEventsList))
-    );
+    const serializedEvents = serializeToJSObject<
+      Array<{
+        events: Array<{
+          inlineCode: string;
+          useStrict: boolean;
+          eventsSheetExpanded: boolean;
+        }>;
+      }>
+    >(sceneEventsList);
     expect(serializedEvents[0].events[0].inlineCode).toBe(
       'console.log("after");'
     );

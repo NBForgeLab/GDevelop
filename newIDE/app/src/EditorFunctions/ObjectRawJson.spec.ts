@@ -841,12 +841,16 @@ describe('object raw JSON and renames', () => {
       });
 
       expect(result.success).toBe(true);
-      const rawJson = JSON.parse(
-        JSON.stringify(serializeToJSObject(player.getConfiguration()))
-      );
+      const rawJson = serializeToJSObject<{
+        animations: Array<{
+          directions: Array<{
+            sprites: Array<{ points: Array<{ name: string }> }>;
+          }>;
+        }>;
+      }>(player.getConfiguration());
       expect(
         rawJson.animations.map(
-          (animation: any) => animation.directions[0].sprites[0].points[0].name
+          (animation) => animation.directions[0].sprites[0].points[0].name
         )
       ).toEqual(['Gun', 'Gun']);
       expect(getActionParameter(scene.getEvents(), 1, 2)).toBe(
@@ -1051,12 +1055,14 @@ describe('object raw JSON and renames', () => {
       });
 
       expect(result.success).toBe(true);
-      const dialogConfig = JSON.parse(
-        JSON.stringify(serializeToJSObject(dialogObject.getConfiguration()))
-      );
+      const dialogConfig = serializeToJSObject<{
+        childrenContent: {
+          Background: { animations: Array<{ name: string }> };
+        };
+      }>(dialogObject.getConfiguration());
       expect(
         dialogConfig.childrenContent.Background.animations.map(
-          (animation: any) => animation.name
+          (animation) => animation.name
         )
       ).toEqual(['Idle', 'Sprint']);
     });

@@ -1,4 +1,6 @@
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+export const isPlainRecord = (
+  value: unknown
+): value is Record<string, unknown> =>
   value !== null &&
   value !== undefined &&
   typeof value === 'object' &&

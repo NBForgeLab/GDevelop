@@ -42,9 +42,9 @@ function withSerializationOptions<T>(
   }
 }
 
-function parseSerializedElement(
+function parseSerializedElement<T = Record<string, unknown>>(
   element: gdSerializerElement
-): Record<string, unknown> {
+): T {
   // JSON.parse + toJSON is 30% faster than gd.Serializer.toJSObject.
   const json = gd.Serializer.toJSON(element);
   try {
@@ -69,13 +69,23 @@ function parseSerializedElement(
  */
 export function serializeToJSObject(
   serializable: gdSerializable,
+  methodName?: string,
+  options?: SerializationOptions | null | undefined
+): Record<string, unknown>;
+export function serializeToJSObject<T>(
+  serializable: gdSerializable,
+  methodName?: string,
+  options?: SerializationOptions | null | undefined
+): T;
+export function serializeToJSObject<T = Record<string, unknown>>(
+  serializable: gdSerializable,
   methodName: string = 'serializeTo',
   options: SerializationOptions | null | undefined = undefined
-): Record<string, unknown> {
+): T {
   return withSerializationOptions(options, () =>
     withTemporaryResource(new gd.SerializerElement(), (element) => {
       serializable[methodName](element);
-      return parseSerializedElement(element);
+      return parseSerializedElement<T>(element);
     })
   );
 }

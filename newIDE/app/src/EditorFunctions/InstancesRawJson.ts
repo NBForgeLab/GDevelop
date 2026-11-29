@@ -2,6 +2,7 @@ import {
   serializeToJSObject,
   unserializeFromJSObject,
 } from '../Utils/Serializer';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 import getObjectByName from '../Utils/GetObjectByName';
 import { isObjectOpenedInEditor } from '../ObjectEditor/ObjectsOpenedInEditor';
 import {
@@ -76,9 +77,6 @@ export type InstancesRawJsonChangeResult =
       message: string;
     };
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;
 
@@ -140,7 +138,7 @@ const parseNamedValues = <T extends 'number' | 'string'>(
     [];
   const seenNames = new Set<string>();
   for (const item of values) {
-    if (!isPlainObject(item) || Object.keys(item).length !== 2) {
+    if (!isPlainRecord(item) || Object.keys(item).length !== 2) {
       return {
         success: false,
         error: `\`${key}\` must be a list of {name, value} with ${valueType} values`,
@@ -205,7 +203,7 @@ const parseInstanceRawJson = (
       success: false;
       error: string;
     } => {
-  if (!isPlainObject(rawJson)) {
+  if (!isPlainRecord(rawJson)) {
     return { success: false, error: 'it must be a JSON object' };
   }
   const keys = Object.keys(rawJson);
@@ -270,7 +268,7 @@ const getTileMapDimensions = (
 ): TileMapDimensions | null => {
   try {
     const tileMap: unknown = JSON.parse(tileMapJson);
-    return isPlainObject(tileMap) &&
+    return isPlainRecord(tileMap) &&
       isPositiveInteger(tileMap.dimX) &&
       isPositiveInteger(tileMap.dimY)
       ? { dimX: tileMap.dimX, dimY: tileMap.dimY }
@@ -290,7 +288,7 @@ const loadTileMapAtlas = async (
   PixiResourcesLoader: PixiResourcesLoaderTextures
 ): Promise<TileMapAtlas> => {
   const serializedConfig = serializeToJSObject(object.getConfiguration());
-  const content = isPlainObject(serializedConfig.content)
+  const content = isPlainRecord(serializedConfig.content)
     ? serializedConfig.content
     : {};
   const { tileSize, columnCount, rowCount, atlasImage } = content;
@@ -345,7 +343,7 @@ const getTileMapError = (
   if (!isPositiveNumber(tileSize) || !isPositiveInteger(tilesCount)) {
     return 'the tile map object has no atlas grid: set its `atlasImage` and `tileSize` first (`change_object_properties_effects` with `raw_json`).';
   }
-  if (!isPlainObject(tileMap)) return '`tilemap` must be a JSON object.';
+  if (!isPlainRecord(tileMap)) return '`tilemap` must be a JSON object.';
   const unknownKeys = Object.keys(tileMap).filter(
     (key) => !TILE_MAP_KEYS.includes(key)
   );
@@ -362,7 +360,7 @@ const getTileMapError = (
   const layer = Array.isArray(layers) && layers.length === 1 ? layers[0] : null;
   if (
     !layer ||
-    !isPlainObject(layer) ||
+    !isPlainRecord(layer) ||
     Object.keys(layer).some((key) => !TILE_MAP_LAYER_KEYS.includes(key)) ||
     layer.id !== 0 ||
     typeof layer.alpha !== 'number' ||
@@ -614,7 +612,7 @@ const updateStoredAtlasGrid = (
 ): string => {
   const configuration = object.getConfiguration();
   const configurationJson = serializeToJSObject(configuration);
-  const content = isPlainObject(configurationJson.content)
+  const content = isPlainRecord(configurationJson.content)
     ? configurationJson.content
     : {};
   const { tilesWithHitBox } = content;
@@ -673,7 +671,7 @@ export const getChangedInstancesObjectNames = (
   const instanceIds = changes
     .filter(
       (change): change is { instance_id: string } =>
-        isPlainObject(change) &&
+        isPlainRecord(change) &&
         typeof change.instance_id === 'string' &&
         change.instance_id.length >= INSTANCE_ID_LENGTH
     )
@@ -743,7 +741,7 @@ export const applyInstancesRawJson = ({
   const errors: Array<string> = [];
   for (const change of changes) {
     if (
-      !isPlainObject(change) ||
+      !isPlainRecord(change) ||
       typeof change.instance_id !== 'string' ||
       typeof change.raw_json !== 'string'
     ) {

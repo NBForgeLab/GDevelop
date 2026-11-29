@@ -331,10 +331,7 @@ export default [
   },
   {
     files: ['src/**/*.ts', 'src/**/*.tsx'],
-    ignores: [
-      'src/**/*.spec.{ts,tsx}',
-      'src/fixtures/**',
-    ],
+    ignores: ['src/**/*.spec.{ts,tsx}', 'src/fixtures/**'],
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -365,7 +362,14 @@ export default [
       'src/Utils/**/*.{ts,tsx}',
       'src/AssetStore/AssetSwapper.ts',
       'src/AssetStore/AssetDetails.tsx',
+      'src/AssetStore/AssetPackInstallDialog.tsx',
+      'src/AssetStore/NewObjectDialog.tsx',
+      'src/InAppTutorial/InAppTutorialProvider.tsx',
       'src/InstancesEditor/InstancesAdder.ts',
+      'src/ObjectEditor/ObjectExporterDialog.tsx',
+      'src/SceneEditor/EditorsDisplay.ts',
+      'src/SceneEditor/index.tsx',
+      'src/MainFrame/EditorContainers/HomePage/TeamSection/ManageEducationAccountDialog/index.tsx',
     ],
     ignores: ['src/**/*.spec.{ts,tsx}', 'src/EditorFunctions/PublicApi/**'],
     rules: {

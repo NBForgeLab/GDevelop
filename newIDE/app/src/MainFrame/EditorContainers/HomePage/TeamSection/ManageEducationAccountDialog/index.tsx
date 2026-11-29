@@ -439,7 +439,7 @@ const ManageEducationAccountDialog = ({
             errorMessage = (
               <Trans>
                 You have to wait
-                {extractedStatusAndCode.data
+                {typeof extractedStatusAndCode.data?.daysToWait === 'number'
                   ? extractedStatusAndCode.data.daysToWait
                   : minimumDelayBeforeReactivationInDays}
                 days before you can reactivate an archived account.

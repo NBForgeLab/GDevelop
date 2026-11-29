@@ -47,6 +47,7 @@ import ArrowLeft from '../UI/CustomSvgIcons/ArrowLeft';
 import Skeleton from '@material-ui/lab/Skeleton';
 import { AssetPreviewImage } from './AssetPreviewImage';
 import PublicProfileContext from '../Profile/PublicProfileContext';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 
 const FIXED_HEIGHT = 250;
 const FIXED_WIDTH = 300;
@@ -97,6 +98,17 @@ type AssetSpriteAnimation = {
   }>;
 };
 
+const isSpriteFrame = (value: unknown): value is { image: string } =>
+  isPlainRecord(value) && typeof value.image === 'string';
+
+const isAssetSpriteDirection = (
+  value: unknown
+): value is AssetSpriteAnimation['directions'][number] =>
+  isPlainRecord(value) &&
+  typeof value.timeBetweenFrames === 'number' &&
+  Array.isArray(value.sprites) &&
+  value.sprites.every(isSpriteFrame);
+
 const getSpriteAnimationsFromSerializedObject = (
   serializedObject: SerializedObjectConfiguration | undefined
 ): Array<AssetSpriteAnimation> | null => {
@@ -105,10 +117,10 @@ const getSpriteAnimationsFromSerializedObject = (
   }
   return serializedObject.animations.filter(
     (anim): anim is AssetSpriteAnimation =>
-      typeof anim === 'object' &&
-      anim !== null &&
-      typeof (anim as { name?: unknown }).name === 'string' &&
-      Array.isArray((anim as { directions?: unknown }).directions)
+      isPlainRecord(anim) &&
+      typeof anim.name === 'string' &&
+      Array.isArray(anim.directions) &&
+      anim.directions.every(isAssetSpriteDirection)
   );
 };
 
@@ -291,9 +303,13 @@ export const AssetDetails = React.forwardRef<AssetDetailsInterface, Props>(
       ? assetAnimations.find(({ name }) => name === selectedAnimationName)
       : null;
     const direction = animation ? animation.directions[0] : null;
-    const animationResources: Array<{ name: string; file: string }> | null =
+    const animationResources: Array<SerializedResource> | null =
       asset && direction
-        ? direction.sprites.map((sprite) => assetResources[sprite.image])
+        ? direction.sprites
+            .map((sprite) => assetResources[sprite.image])
+            .filter((resource): resource is SerializedResource =>
+              Boolean(resource)
+            )
         : null;
 
     const similarAssetFilters: Array<SearchFilter<AssetShortHeader>> =
