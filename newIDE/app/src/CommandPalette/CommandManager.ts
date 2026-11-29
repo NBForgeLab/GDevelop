@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { type CommandName } from './CommandsList';
-export type CommandHandler = () => void | Promise<any>;
+export type CommandHandler = () => void | Promise<unknown>;
 
 export type SimpleCommand = {
   handler: CommandHandler;

@@ -24,6 +24,8 @@ import {
 import { type MessageDescriptor } from '../Utils/i18n/MessageDescriptor';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
+import { type ShowConfirmDeleteDialogOptions } from '../UI/Alert/AlertContext';
 import newNameGenerator from '../Utils/NewNameGenerator';
 import {
   getOrCreateChildFolder,
@@ -201,7 +203,9 @@ export type EventFunctionFolderCommonProps = TreeItemProps & {
   onMovedFunctionFolderOrFunctionToAnotherFolderInSameContainer: (
     functionFolderOrFunction: gdFunctionFolderOrFunction
   ) => void;
-  showDeleteConfirmation: (options: any) => Promise<boolean>;
+  showDeleteConfirmation: (
+    options: ShowConfirmDeleteDialogOptions
+  ) => Promise<boolean>;
   setSelectedFunctionFolderOrFunction: (
     functionFolderOrFunction: gdFunctionFolderOrFunction | null,
     eventsBasedBehavior?: gdEventsBasedBehavior | null,
@@ -413,7 +417,7 @@ export class EventsFunctionFolderTreeViewItemContent implements TreeViewItemCont
 
   edit(): void {}
 
-  _getPasteLabel(i18n: I18nType): any {
+  _getPasteLabel(i18n: I18nType): string {
     let translation = t`Paste`;
     if (Clipboard.has(EVENTS_FUNCTION_CLIPBOARD_KIND)) {
       const clipboardContent = Clipboard.get(EVENTS_FUNCTION_CLIPBOARD_KIND);
@@ -584,7 +588,7 @@ export class EventsFunctionFolderTreeViewItemContent implements TreeViewItemCont
     this.props.forceUpdate();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

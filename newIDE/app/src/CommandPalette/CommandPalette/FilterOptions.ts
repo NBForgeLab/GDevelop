@@ -1,10 +1,16 @@
 import { fuzzyOrEmptyFilter } from '../../Utils/FuzzyOrEmptyFilter';
 
+const hasHit = (option: unknown): boolean =>
+  typeof option === 'object' &&
+  option !== null &&
+  'hit' in option &&
+  Boolean(option.hit);
+
 /**
  * Filters options both simply and fuzzy-ly,
  * prioritizing simple-matched options
  */
-const filterOptions = <T extends Record<string, any>>(
+const filterOptions = <T>(
   options: Array<T>,
   state: {
     getOptionLabel: (t: T) => string;
@@ -17,7 +23,7 @@ const filterOptions = <T extends Record<string, any>>(
   const directMatches: Array<T> = [];
   const fuzzyMatches: Array<T> = [];
   options.forEach((option) => {
-    if (option.hit) {
+    if (hasHit(option)) {
       directMatches.push(option);
       return;
     }

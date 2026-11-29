@@ -48,7 +48,7 @@ type Props = {
   size?: number;
 };
 
-const ImageThumbnail = (props: Props): React.ReactElement<any> => {
+const ImageThumbnail = (props: Props): React.ReactElement => {
   const {
     onContextMenu,
     longTouchDelay,

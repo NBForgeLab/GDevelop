@@ -125,6 +125,41 @@ export const hasMixedValues = ({
   return false;
 };
 
+export type FieldValue = string | number | boolean | null | undefined;
+
+export const getFieldStringValue = ({
+  instances,
+  field,
+}: {
+  instances: Instances;
+  field: ValueField | Title;
+}): string => {
+  const value = getFieldValue({ instances, field });
+  return value !== undefined && value !== null ? String(value) : '';
+};
+
+export const getFieldNumberValue = ({
+  instances,
+  field,
+}: {
+  instances: Instances;
+  field: ValueField | Title;
+}): number | '' => {
+  const value = getFieldValue({ instances, field });
+  return typeof value === 'number' ? value : '';
+};
+
+export const getFieldBitmaskValue = ({
+  instances,
+  field,
+}: {
+  instances: Instances;
+  field: ValueField | Title;
+}): number => {
+  const value = getFieldValue({ instances, field });
+  return typeof value === 'number' ? value : 0;
+};
+
 /**
  * Get the value for the given field across all instances.
  * If one of the instances doesn't share the same value, returns the default value.
@@ -137,7 +172,7 @@ export const getFieldValue = ({
 }: {
   instances: Instances;
   field: ValueField | Title;
-}): any => {
+}): FieldValue => {
   if (!instances[0]) {
     console.log(
       'getFieldValue was called with an empty list of instances (or containing undefined). This is a bug that should be fixed'
@@ -147,7 +182,7 @@ export const getFieldValue = ({
   const { getValue, defaultValue } = field;
   if (!getValue) return null;
 
-  let value = getValue(instances[0]);
+  let value: FieldValue = getValue(instances[0]);
   if (value === null) {
     value = defaultValue;
   }
@@ -163,7 +198,7 @@ const getFieldLabel = ({
 }: {
   instances: Instances;
   field: ValueField;
-}): any => {
+}): string => {
   if (!instances[0]) {
     console.log(
       'PropertiesEditor._getFieldLabel was called with an empty list of instances (or containing undefined). This is a bug that should be fixed'
@@ -226,6 +261,7 @@ const PropertiesEditor = ({
   const renderInputField = React.useCallback(
     (field: ValueField) => {
       if (field.name === 'PLEASE_ALSO_SHOW_EDIT_BUTTON_THANKS') return null; // This special property was used in GDevelop 4 IDE to ask for a Edit button to be shown, ignore it.
+      if (field.valueType === 'enumIcon') return null; // Only supported on compact property editors.
 
       if (field.valueType === 'boolean') {
         const { setValue } = field;
@@ -248,7 +284,9 @@ const PropertiesEditor = ({
             }
             key={field.name}
             id={field.name}
-            checked={mixedValues ? false : getFieldValue({ instances, field })}
+            checked={
+              mixedValues ? false : Boolean(getFieldValue({ instances, field }))
+            }
             indeterminate={mixedValues}
             onCheck={(event, newValue) => {
               instances.forEach((i) => setValue(i, !!newValue));
@@ -262,7 +300,7 @@ const PropertiesEditor = ({
         const endAdornment = getEndAdornment && getEndAdornment(instances[0]);
         return (
           <SemiControlledTextField
-            value={getFieldValue({ instances, field })}
+            value={getFieldStringValue({ instances, field })}
             key={field.name}
             id={field.name}
             floatingLabelText={getFieldLabel({ instances, field })}
@@ -300,7 +338,7 @@ const PropertiesEditor = ({
               helperMarkdownText={getFieldDescription(field)}
               disableAlpha
               fullWidth
-              color={getFieldValue({ instances, field })}
+              color={getFieldStringValue({ instances, field })}
               onChange={(color) => {
                 const rgbString =
                   color.length === 0 ? '' : rgbOrHexToRGBString(color);
@@ -318,7 +356,7 @@ const PropertiesEditor = ({
               id={field.name}
               label={getFieldLabel({ instances, field })}
               markdownDescription={getFieldDescription(field)}
-              value={getFieldValue({ instances, field })}
+              value={getFieldBitmaskValue({ instances, field })}
               firstBit={firstBit}
               bitCount={bitCount}
               onChange={(newValue) => {
@@ -338,7 +376,7 @@ const PropertiesEditor = ({
               instances.forEach((i) => setValue(i, text || ''));
               _onInstancesModified(instances);
             }}
-            value={getFieldValue({ instances, field })}
+            value={getFieldStringValue({ instances, field })}
             floatingLabelText={getFieldLabel({ instances, field })}
             floatingLabelFixed
             helperMarkdownText={getFieldDescription(field)}
@@ -358,7 +396,7 @@ const PropertiesEditor = ({
                 value={
                   mixedValues
                     ? '(Multiple values)'
-                    : getFieldValue({
+                    : getFieldStringValue({
                         instances,
                         field,
                       })
@@ -454,7 +492,7 @@ const PropertiesEditor = ({
             value={
               mixedValues
                 ? '(Multiple values)'
-                : getFieldValue({
+                : getFieldStringValue({
                     instances,
                     field,
                   })
@@ -490,7 +528,7 @@ const PropertiesEditor = ({
       const mixedValues = hasMixedValues({ instances, field });
       const value = mixedValues
         ? '(Multiple values)'
-        : getFieldValue({
+        : getFieldStringValue({
             instances,
             field,
           });
@@ -580,7 +618,7 @@ const PropertiesEditor = ({
         resourceName={
           mixedValues
             ? '(Multiple values)' //TODO
-            : getFieldValue({
+            : getFieldStringValue({
                 instances,
                 field,
               })
@@ -609,7 +647,7 @@ const PropertiesEditor = ({
         value={
           mixedValues
             ? '(Multiple values)' //TODO
-            : getFieldValue({
+            : getFieldStringValue({
                 instances,
                 field,
               })
@@ -620,7 +658,7 @@ const PropertiesEditor = ({
         }}
         floatingLabelText={getFieldLabel({ instances, field })}
         helperMarkdownText={getFieldDescription(field)}
-        fieldStyle={styles.field}
+        fieldStyle={textFieldStyle}
       />
     );
   };

@@ -219,7 +219,7 @@ export default function makeExtensionsLoader({
 
           if (objectsRenderingService) {
             if (objectsRenderingServiceModules) {
-              const modules: Record<string, any> =
+              const modules: Record<string, unknown> =
                 objectsRenderingServiceModules;
               for (const requirePath in modules) {
                 objectsRenderingService.registerModule(

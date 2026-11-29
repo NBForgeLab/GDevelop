@@ -8,6 +8,7 @@ import EditorBottomTabsSwitcher, {
 import { useResponsiveWindowSize } from '../UI/Responsive/ResponsiveWindowMeasurer';
 import useForceUpdate from '../Utils/UseForceUpdate';
 import EditorMosaic, {
+  type Editor,
   type EditorMosaicInterface,
   type EditorMosaicNode,
 } from '../UI/EditorMosaic';
@@ -143,9 +144,7 @@ const GameplayTestEditor = React.forwardRef<GameplayTestEditorInterface, Props>(
       </Column>
     );
 
-    const editors: {
-      [key: string]: any;
-    } = {
+    const editors: Record<string, Editor> = {
       'test-code': {
         type: 'primary',
         noTitleBar: true,

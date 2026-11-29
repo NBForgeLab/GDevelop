@@ -1,6 +1,10 @@
 // IMPORTANT: this file is compiled as a worker entry point (by Vite / worker-loader).
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
+import {
+  GLTFLoader,
+  type GLTF,
+  type GLTFParser,
+} from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 
 type DracoDecoderFiles = {
@@ -34,6 +38,12 @@ const removeMetalnessFromMesh = (node: THREE.Object3D) => {
   }
 };
 
+const isThreeTexture = (value: unknown): value is THREE.Texture =>
+  typeof value === 'object' &&
+  value !== null &&
+  'isTexture' in value &&
+  value.isTexture === true;
+
 const disposeModel = (model: THREE.Object3D) => {
   model.traverse((node: THREE.Object3D) => {
     const mesh = node as THREE.Mesh & { skeleton?: THREE.Skeleton };
@@ -45,13 +55,16 @@ const disposeModel = (model: THREE.Object3D) => {
       ? mesh.material
       : [mesh.material];
     materials.forEach((material: THREE.Material) => {
-      const materialRecord = material as unknown as Record<string, any>;
-      Object.keys(materialRecord).forEach((key) => {
-        const value = materialRecord[key];
-        if (!value || !value.isTexture) return;
+      Object.values(material).forEach((value: unknown) => {
+        if (!isThreeTexture(value)) return;
         // GLTFLoader decodes textures as ImageBitmaps, which are not freed by
         // the garbage collector: close them explicitly.
-        if (value.image && typeof value.image.close === 'function') {
+        if (
+          value.image &&
+          typeof value.image === 'object' &&
+          'close' in value.image &&
+          typeof value.image.close === 'function'
+        ) {
           value.image.close();
         }
         value.dispose();
@@ -193,8 +206,11 @@ const renderModel = async (
     }
     // Textures are decoded at the preview size: full size textures would only
     // use memory for a few pixels.
-    loader.register((parser: any) => {
-      if (parser.textureLoader.isImageBitmapLoader) {
+    loader.register((parser: GLTFParser) => {
+      if (
+        'isImageBitmapLoader' in parser.textureLoader &&
+        parser.textureLoader.isImageBitmapLoader
+      ) {
         parser.textureLoader.setOptions({
           ...parser.textureLoader.options,
           resizeWidth: previewTextureSize,

@@ -73,7 +73,7 @@ const initialMosaicEditorNodes: EditorMosaicNode = {
 
 export default class ResourcesEditor extends React.Component<Props, State> {
   static contextType: React.Context<ConfirmState> = AlertContext;
-  static defaultProps: any = {
+  static defaultProps: Partial<Props> = {
     setToolbar: () => {},
   };
   resourceExternallyChangedCallbackId: string | null | undefined;
@@ -81,7 +81,7 @@ export default class ResourcesEditor extends React.Component<Props, State> {
   _propertiesEditor: ResourcePropertiesEditorInterface | null | undefined =
     null;
   _resourcesList: ResourcesListInterface | null | undefined = null;
-  resourcesLoader: any = ResourcesLoader;
+  resourcesLoader: typeof ResourcesLoader = ResourcesLoader;
   state: State = {
     selectedResources: [],
   };
@@ -326,7 +326,7 @@ export default class ResourcesEditor extends React.Component<Props, State> {
     this.refreshResourcesList();
   };
 
-  render(): any {
+  render(): React.ReactNode {
     const { project, resourceManagementProps, fileMetadata } = this.props;
     const { selectedResources } = this.state;
     const resourcesActionsMenuBuilder =

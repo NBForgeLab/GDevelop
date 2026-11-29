@@ -539,12 +539,12 @@ export const useManageObjectBehaviors = ({
     const newNamedBehaviors: Array<{
       name: string;
       type: string;
-      serializedBehavior: Record<string, any>;
+      serializedBehavior: Record<string, unknown>;
     }> = [];
     const existingNamedBehaviors: Array<{
       name: string;
       type: string;
-      serializedBehavior: Record<string, any>;
+      serializedBehavior: Record<string, unknown>;
     }> = [];
     const existingBehaviorFullNames: Array<string> = [];
     behaviorContents.forEach((behaviorContent) => {

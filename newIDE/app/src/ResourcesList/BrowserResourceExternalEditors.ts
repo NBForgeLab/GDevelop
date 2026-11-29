@@ -38,7 +38,7 @@ const openAndWaitForExternalEditorWindow = async ({
   externalEditorInput,
   signal,
 }: {
-  externalEditorWindow: any;
+  externalEditorWindow: Window;
   externalEditorName: 'piskel' | 'yarn' | 'jfxr';
   externalEditorInput: ExternalEditorInput;
   signal: AbortSignal;
@@ -246,7 +246,7 @@ const editWithBrowserExternalEditor = async ({
   options,
 }: {
   externalEditorName: 'piskel' | 'yarn' | 'jfxr';
-  externalEditorWindow: any;
+  externalEditorWindow: Window;
   defaultName: string;
   metadataKey: string;
   resourceKind: ResourceKind;

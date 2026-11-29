@@ -1,6 +1,8 @@
+import * as React from 'react';
 import * as PIXI from 'pixi.js-legacy';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils';
+import type { EditorProps } from '../ObjectEditor/Editors/EditorProps';
 import type ResourcesLoader from '../ResourcesLoader';
 import type PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
 import type RenderedInstance from '../ObjectsRendering/Renderers/RenderedInstance';
@@ -10,7 +12,7 @@ export type TranslationFunction = (text: string) => string;
 
 export type ObjectEditorConfiguration<
   TObjectConfiguration extends gdObjectConfiguration = gdObjectConfiguration,
-  TComponent = any,
+  TComponent = React.ComponentType<EditorProps>,
 > = {
   component: TComponent;
   createNewObject: (
@@ -25,12 +27,24 @@ export type ObjectEditorConfiguration<
 export interface JsExtensionObjectsEditorService {
   registerEditorConfiguration: (
     objectType: string,
-    editorConfiguration: ObjectEditorConfiguration<any, any>
+    editorConfiguration: ObjectEditorConfiguration<
+      gdObjectConfiguration,
+      React.ComponentType<EditorProps>
+    >
   ) => void;
   getDefaultObjectJsImplementationPropertiesEditor: (options: {
     helpPagePath: string;
-  }) => ObjectEditorConfiguration<gdObjectJsImplementation, any>;
-  editorConfigurations: Record<string, ObjectEditorConfiguration<any, any>>;
+  }) => ObjectEditorConfiguration<
+    gdObjectJsImplementation,
+    React.ComponentType<EditorProps>
+  >;
+  editorConfigurations: Record<
+    string,
+    ObjectEditorConfiguration<
+      gdObjectConfiguration,
+      React.ComponentType<EditorProps>
+    >
+  >;
 }
 
 export type InstanceRendererConstructor = (new (
@@ -40,7 +54,7 @@ export type InstanceRendererConstructor = (new (
   pixiContainer: PIXI.Container,
   pixiResourcesLoader: typeof PixiResourcesLoader,
   getPropertyOverridings?: (() => Map<string, string>) | null
-) => RenderedInstance<any>) & {
+) => RenderedInstance) & {
   getThumbnail: (
     project: gdProject,
     resourcesLoader: typeof ResourcesLoader,
@@ -56,7 +70,7 @@ export type Instance3DRendererConstructor = new (
   threeGroup: THREE.Group | null,
   pixiResourcesLoader: typeof PixiResourcesLoader,
   getPropertyOverridings?: (() => Map<string, string>) | null
-) => Rendered3DInstance<any, any>;
+) => Rendered3DInstance;
 
 export interface JsExtensionObjectsRenderingService {
   renderers: Record<string, InstanceRendererConstructor>;
@@ -70,11 +84,8 @@ export interface JsExtensionObjectsRenderingService {
     renderer: Instance3DRendererConstructor
   ) => void;
   registerClearCache: (clearCache: (project: gdProject) => void) => void;
-  registerModule: (requirePath: string, module: any) => void;
-  requireModule: (
-    requireBasePath: string,
-    requirePath: string
-  ) => any | null | undefined;
+  registerModule: (requirePath: string, module: unknown) => void;
+  requireModule: (requireBasePath: string, requirePath: string) => unknown;
   getThumbnail: (
     project: gdProject,
     objectConfiguration: gdObjectConfiguration
@@ -115,7 +126,7 @@ export type ExtensionLoadingResult = {
   error: boolean;
   message: string;
   dangerous?: boolean;
-  rawError?: any;
+  rawError?: Error | { toString(): string; stack?: string };
 };
 
 export interface JsExtensionsLoader {

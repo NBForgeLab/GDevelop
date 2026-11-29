@@ -132,7 +132,7 @@ export const getSchemaWithOpenFullEditorButton = ({
     nonFieldType: 'button',
     showRightIcon: true,
     getIcon: (style) => <ShareExternal style={style} />,
-    getValue: (instance) => instance.getName(),
+    getValue: (instance) => (instance as gdBehavior).getName(),
     onClick: (instance) => onOpenFullEditor(),
   };
 

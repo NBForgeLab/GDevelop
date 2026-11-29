@@ -26,7 +26,7 @@ type SerializedObjectNode = {
   kind: 'object';
   name: string;
   type: string;
-  object: Record<string, any>;
+  object: Record<string, unknown>;
 };
 
 type SerializedFolderNode = {
@@ -100,7 +100,7 @@ export const hasObjectFolderOrObjectsInClipboard = (): boolean =>
   Clipboard.has(OBJECT_FOLDER_OR_OBJECTS_CLIPBOARD_KIND) ||
   Clipboard.has(OBJECT_CLIPBOARD_KIND);
 
-const sanitizeNode = (rawNode: any): SerializedNode | null => {
+const sanitizeNode = (rawNode: unknown): SerializedNode | null => {
   const name = SafeExtractor.extractStringProperty(rawNode, 'name');
   if (!name) return null;
   const kind = SafeExtractor.extractStringProperty(rawNode, 'kind');

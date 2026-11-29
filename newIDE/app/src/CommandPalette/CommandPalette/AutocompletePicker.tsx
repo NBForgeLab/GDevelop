@@ -11,7 +11,9 @@ import ListItemSecondaryAction from '@material-ui/core/ListItemSecondaryAction';
 import Chip from '../../UI/Chip';
 import TextField from '@material-ui/core/TextField';
 import ChevronRightIcon from '../../UI/CustomSvgIcons/ChevronArrowRight';
-import Autocomplete from '@material-ui/lab/Autocomplete';
+import Autocomplete, {
+  type AutocompleteCloseReason,
+} from '@material-ui/lab/Autocomplete';
 import filterOptions from './FilterOptions';
 import { type NamedCommand, type CommandOption } from '../CommandManager';
 import commandsList, { commandAreas } from '../CommandsList';
@@ -47,8 +49,8 @@ type Props<T> = {
   i18n: I18nType;
 };
 
-const AutocompletePicker = (
-  props: Props<NamedCommand> | Props<CommandOption>
+const AutocompletePicker = <T extends Item>(
+  props: Props<T>
 ): React.ReactNode => {
   const { isMobile, isMediumScreen } = useResponsiveWindowSize();
   const shouldAutofocusInput = useShouldAutofocusInput();
@@ -57,13 +59,16 @@ const AutocompletePicker = (
   const classes = useStyles();
   const portalContainer = React.useContext(PortalContainerContext);
 
-  const handleClose = (_: any, reason: string) => {
+  const handleClose = (
+    _: React.SyntheticEvent<unknown>,
+    reason: AutocompleteCloseReason
+  ) => {
     if (reason === 'select-option' || reason === 'toggleInput') return;
     props.onClose();
   };
 
-  const handleSelect = (_: any, item: any) => {
-    props.onSelect(item);
+  const handleSelect = (_: React.SyntheticEvent<unknown>, item: T | null) => {
+    if (item) props.onSelect(item);
   };
 
   const getItemHint = React.useCallback(

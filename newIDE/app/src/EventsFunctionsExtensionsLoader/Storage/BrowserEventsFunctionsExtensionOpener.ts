@@ -16,7 +16,7 @@ type WindowWithOpenFilePicker = Window & {
 };
 
 export default class BrowserEventsFunctionsExtensionOpener {
-  static chooseEventsFunctionExtensionFile = (): Promise<Array<any>> => {
+  static chooseEventsFunctionExtensionFile = (): Promise<Array<File>> => {
     return new Promise((resolve) => {
       const windowWithPicker = window as WindowWithOpenFilePicker;
       if (windowWithPicker.showOpenFilePicker) {
@@ -97,7 +97,7 @@ export default class BrowserEventsFunctionsExtensionOpener {
   };
 
   static readEventsFunctionExtensionFile = async (
-    file: any
+    file: File | string
   ): Promise<SerializedExtension> => {
     if (!(file instanceof File)) {
       console.error('Given file is not a JS File object. Instead it is:', {
@@ -199,7 +199,7 @@ export default class BrowserEventsFunctionsExtensionOpener {
     });
   };
 
-  static readAssetPackFile = async (file: any): Promise<Blob> => {
+  static readAssetPackFile = async (file: File | string): Promise<Blob> => {
     if (!(file instanceof File)) {
       console.error('Given file is not a JS File object. Instead it is:', {
         file,

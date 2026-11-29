@@ -105,7 +105,7 @@ export type StorageProviderOperations = {
     fileMetadata: FileMetadata,
     onProgress?: (progress: number, message: MessageDescriptor) => void
   ) => Promise<{
-    content: Record<string, any>;
+    content: Record<string, unknown>;
   }>;
   getOpenErrorMessage?: (error: Error) => MessageDescriptor;
   getWriteErrorMessage?: (error: Error) => MessageDescriptor;
@@ -225,6 +225,8 @@ export type StorageProvider = {
   setupResourcesWatcher?: (arg0: {
     fileIdentifier: string;
     callback: (arg0: { identifier: string }) => void;
-    options?: any;
+    options?: {
+      isProjectSplitInMultipleFiles: boolean;
+    };
   }) => () => void;
 };

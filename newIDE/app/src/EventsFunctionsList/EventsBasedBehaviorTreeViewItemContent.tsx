@@ -11,6 +11,8 @@ import {
   unserializeFromJSObject,
 } from '../Utils/Serializer';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 import {
   type TreeViewItemContent,
   type TreeItemProps,
@@ -221,7 +223,7 @@ export class EventsBasedBehaviorTreeViewItemContent implements TreeViewItemConte
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       {
         label: i18n._(t`Add a function`),
@@ -471,7 +473,7 @@ export class EventsBasedBehaviorTreeViewItemContent implements TreeViewItemConte
     this.props.forceUpdate();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return {
       icon: <Add />,
       label: i18n._(t`Add a function`),

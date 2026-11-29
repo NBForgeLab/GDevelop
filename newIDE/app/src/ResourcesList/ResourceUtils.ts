@@ -224,9 +224,7 @@ export const parseLocalFilePathOrExtensionFromMetadata = (
 
 export const updateResourceJsonMetadata = (
   resource: gdResource,
-  newMetadata: {
-    [key: string]: any;
-  }
+  newMetadata: Record<string, unknown>
 ) => {
   const metadataAsString = resource.getMetadata();
   try {

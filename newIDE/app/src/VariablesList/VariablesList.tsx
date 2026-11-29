@@ -1,5 +1,8 @@
 import * as React from 'react';
-import Measure from 'react-measure';
+import Measure, {
+  type ContentRect,
+  type MeasuredComponentProps,
+} from 'react-measure';
 import memoizeOne from 'memoize-one';
 import classNames from 'classnames';
 import { t, Trans } from '@lingui/macro';
@@ -95,7 +98,7 @@ const DragSourceAndDropTarget = makeDragSourceAndDropTarget('variable-editor', {
   touchDragStart: 'immediate',
 });
 
-const stopEventPropagation = (event: React.SyntheticEvent<any>) =>
+const stopEventPropagation = (event: React.SyntheticEvent) =>
   event.stopPropagation();
 
 const memoized = memoizeOne(<T,>(initialValue: number, callback: () => T): T =>
@@ -515,7 +518,7 @@ const VariableRow = React.memo<VariableRowProps>(
                         className={classes.actionButton}
                         style={actionButtonStyle}
                         tooltip={t`Open in a larger editor`}
-                        onClick={(event: React.MouseEvent<any>) => {
+                        onClick={(event: React.MouseEvent) => {
                           stopEventPropagation(event);
                           setEditInMultilineEditor(true);
                         }}
@@ -531,7 +534,7 @@ const VariableRow = React.memo<VariableRowProps>(
                       className={classes.actionButton}
                       style={actionButtonStyle}
                       tooltip={t`Add child`}
-                      onClick={(event: React.MouseEvent<any>) => {
+                      onClick={(event: React.MouseEvent) => {
                         stopEventPropagation(event);
                         onAddChild(nodeId);
                       }}
@@ -546,7 +549,7 @@ const VariableRow = React.memo<VariableRowProps>(
                       className={classes.actionButton}
                       style={actionButtonStyle}
                       tooltip={t`Edit`}
-                      onClick={(event: React.MouseEvent<any>) => {
+                      onClick={(event: React.MouseEvent) => {
                         stopEventPropagation(event);
                         editInheritedVariable(nodeId);
                       }}
@@ -561,7 +564,7 @@ const VariableRow = React.memo<VariableRowProps>(
                       className={classes.actionButton}
                       style={actionButtonStyle}
                       tooltip={t`Reset`}
-                      onClick={(event: React.MouseEvent<any>) => {
+                      onClick={(event: React.MouseEvent) => {
                         stopEventPropagation(event);
                         deleteNode(nodeId);
                       }}
@@ -1565,7 +1568,11 @@ const VariablesList = React.forwardRef<VariablesListInterface, Props>(
     );
 
     const onChangeName = React.useCallback(
-      (newName: string, additionalContext: any, reason: 'blur' | 'change') => {
+      (
+        newName: string,
+        additionalContext: string,
+        reason: 'blur' | 'change'
+      ) => {
         if (!newName && reason === 'change') {
           // Allows user to erase the whole field without the below logic
           // filling the field with "Unnamed".
@@ -2039,11 +2046,13 @@ const VariablesList = React.forwardRef<VariablesListInterface, Props>(
             >
               <Measure
                 bounds
-                onResize={(contentRect: any) => {
-                  setContainerWidth(contentRect.bounds.width);
+                onResize={(contentRect: ContentRect) => {
+                  if (contentRect.bounds) {
+                    setContainerWidth(contentRect.bounds.width);
+                  }
                 }}
               >
-                {({ contentRect, measureRef }: any) => (
+                {({ measureRef }: MeasuredComponentProps) => (
                   <div
                     ref={measureRef}
                     style={{

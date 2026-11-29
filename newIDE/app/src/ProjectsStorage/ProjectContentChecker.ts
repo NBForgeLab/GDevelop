@@ -4,7 +4,7 @@ import { type I18n as I18nType } from '@lingui/core';
 
 export default function verifyProjectContent(
   i18n: I18nType,
-  content: Record<string, any>
+  content: Record<string, unknown>
 ): boolean {
   if (!content.gdVersion && content.eventsFunctions) {
     showErrorBox({

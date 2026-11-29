@@ -116,7 +116,7 @@ const writeAndCheckFile = async (
 };
 
 const writeAndCheckFormattedJSONFile = async (
-  object: Record<string, any>,
+  object: Record<string, unknown> | Array<unknown>,
   filePath: string
 ): Promise<void> => {
   const content = addFinalNewline(JSON.stringify(object, null, 2));

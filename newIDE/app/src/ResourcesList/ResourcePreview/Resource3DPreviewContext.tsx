@@ -239,7 +239,7 @@ const fetchModelData = async (
 
 export const Resource3DPreviewProvider = ({
   children,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const queueRef = React.useRef<
     Array<{
       url: string;

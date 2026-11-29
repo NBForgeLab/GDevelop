@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { t, Trans } from '@lingui/macro';
 import { IconButton } from '@material-ui/core';
+import { type MessageDescriptor } from '../Utils/i18n/MessageDescriptor';
 
 import Add from '../UI/CustomSvgIcons/Add';
 import Undo from '../UI/CustomSvgIcons/Undo';
@@ -98,7 +99,7 @@ const VariablesListToolbar: React.ComponentType<Props> = React.memo<Props>(
                   {props.isNarrow ? (
                     <IconButton
                       key={key}
-                      {...({ tooltip } as Record<string, any>)}
+                      {...({ tooltip } as Record<string, MessageDescriptor>)}
                       onClick={onClick}
                       size="small"
                       disabled={disabled}
@@ -140,7 +141,10 @@ const VariablesListToolbar: React.ComponentType<Props> = React.memo<Props>(
             {props.isNarrow ? (
               <IconButton
                 key="add-variable"
-                {...({ tooltip: t`Add variable` } as Record<string, any>)}
+                {...({ tooltip: t`Add variable` } as Record<
+                  string,
+                  MessageDescriptor
+                >)}
                 onClick={props.onAdd}
                 size="small"
               >

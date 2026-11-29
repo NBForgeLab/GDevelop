@@ -12,6 +12,7 @@ import ShareExternal from '../UI/CustomSvgIcons/ShareExternal';
 import SemiControlledTextField, {
   type SemiControlledTextFieldInterface,
 } from '../UI/SemiControlledTextField';
+import { type TextFieldStyleProps } from '../UI/TextField';
 import { useFetchLeaderboards } from '../EventsSheet/ParameterFields/LeaderboardIdField';
 import { type FieldFocusFunction } from '../EventsSheet/ParameterFields/ParameterFieldCommons';
 
@@ -21,7 +22,7 @@ type Props = {
   helperMarkdownText: string | null | undefined;
   value: string;
   onChange: (newValue: string) => void;
-  fieldStyle?: Record<string, any>;
+  fieldStyle?: TextFieldStyleProps;
 };
 
 export type LeaderboardIdPropertyFieldInterface = {
@@ -53,7 +54,7 @@ export default React.forwardRef<LeaderboardIdPropertyFieldInterface, Props>(
       !leaderboards || (!!props.value && !isCurrentValueInLeaderboardList)
     );
 
-    const onChangeSelectValue = (event: any, value: any) => {
+    const onChangeSelectValue = (event: { target: { value: string } }) => {
       props.onChange(event.target.value);
     };
 

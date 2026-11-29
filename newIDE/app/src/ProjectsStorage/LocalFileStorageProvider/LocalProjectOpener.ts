@@ -20,7 +20,7 @@ export const onOpenWithPicker = (): Promise<
 export const onOpen = (
   fileMetadata: FileMetadata
 ): Promise<{
-  content: Record<string, any>;
+  content: Record<string, unknown>;
 }> => {
   const filePath = fileMetadata.fileIdentifier;
   const projectPath = path.dirname(filePath);

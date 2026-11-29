@@ -533,11 +533,11 @@ export const useManageEffects = ({
 
       const newNamedEffects: Array<{
         name: string;
-        serializedEffect: Record<string, any>;
+        serializedEffect: Record<string, unknown>;
       }> = [];
       const existingNamedEffects: Array<{
         name: string;
-        serializedEffect: Record<string, any>;
+        serializedEffect: Record<string, unknown>;
       }> = [];
       effectContents.forEach((effectContent) => {
         const name = SafeExtractor.extractStringProperty(effectContent, 'name');

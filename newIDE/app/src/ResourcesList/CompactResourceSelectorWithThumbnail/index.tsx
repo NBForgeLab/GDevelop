@@ -208,7 +208,7 @@ export const CompactResourceSelectorWithThumbnail = ({
           showErrorBox({
             message:
               'There was an error while using the external editor. Try with another resource and if this persists, please report this as a bug.',
-            rawError: error as Error | Record<string, any>,
+            rawError: error,
             errorId: 'external-editor-error',
           });
         }

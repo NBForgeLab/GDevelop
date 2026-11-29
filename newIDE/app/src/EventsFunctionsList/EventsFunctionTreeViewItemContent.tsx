@@ -26,6 +26,7 @@ import {
   buildMoveToMenu,
 } from './EventsFunctionFolderTreeViewItemContent';
 import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 
 const gd: libGDevelop = global.gd;
 
@@ -383,7 +384,7 @@ export class EventsFunctionTreeViewItemContent implements TreeViewItemContent {
     }
   }
 
-  canBeRenamed(): any {
+  canBeRenamed(): boolean {
     return canFunctionBeRenamed(
       this.functionFolderOrFunction.getFunction(),
       this.getEventsBasedBehavior()
@@ -657,7 +658,7 @@ export class EventsFunctionTreeViewItemContent implements TreeViewItemContent {
     this.props.forceUpdate();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

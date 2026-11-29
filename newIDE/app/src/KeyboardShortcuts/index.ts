@@ -146,7 +146,7 @@ const eventKeyCodeToCode: Record<string, string> = {
 
 type KeyEventLike = {
   readonly keyCode?: number;
-  readonly which?: any;
+  readonly which?: number;
   readonly code?: string;
   readonly metaKey: boolean;
   readonly ctrlKey: boolean;

@@ -3,6 +3,8 @@ import { t } from '@lingui/macro';
 
 import * as React from 'react';
 import { type TreeViewItemContent } from '.';
+import { type MenuButton } from '../UI/TreeView';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 import ColorPicker from '../UI/ColorField/ColorPicker';
 
@@ -25,7 +27,7 @@ export class BackgroundColorTreeViewItemContent implements TreeViewItemContent {
     return backgroundColorId;
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): Array<MenuButton> {
     return [];
   }
 
@@ -43,7 +45,7 @@ export class BackgroundColorTreeViewItemContent implements TreeViewItemContent {
 
   onClick(): void {}
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [];
   }
 

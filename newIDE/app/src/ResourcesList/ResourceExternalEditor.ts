@@ -51,7 +51,7 @@ export type ExternalEditorInput = {
   name?: string;
   isLooping?: boolean;
   fps?: number;
-  externalEditorData?: any;
+  externalEditorData?: unknown;
 };
 
 /**
@@ -59,7 +59,7 @@ export type ExternalEditorInput = {
  */
 export type ExternalEditorOutput = {
   resources: Array<ExternalEditorBase64Resource>;
-  externalEditorData: any | null | undefined;
+  externalEditorData: unknown;
   baseNameForNewResources: string;
 };
 
@@ -67,7 +67,7 @@ export type ExternalEditorOutput = {
  * The result of the edition of one or more resources.
  */
 export type EditWithExternalEditorReturn = {
-  newMetadata: any | null | undefined;
+  newMetadata: Record<string, unknown> | null | undefined;
   newName: string | null | undefined;
   resources: Array<{
     name: string;
@@ -221,7 +221,7 @@ export const freeBlobsAndUpdateMetadata = ({
 }: {
   modifiedResources: Array<ResourceWithTemporaryBlobUrl>;
   metadataKey: string;
-  metadata: any | null | undefined;
+  metadata: unknown;
 }) => {
   modifiedResources.forEach(({ resource, blobUrl }) => {
     // Free the blob urls that were created just to allow the resources
@@ -247,16 +247,20 @@ export const freeBlobsAndUpdateMetadata = ({
  */
 export const patchExternalEditorMetadataWithResourcesNamesIfNecessary = (
   modifiedResourceNames: Array<string>,
-  metadata: any | null | undefined
+  metadata: unknown
 ) => {
   if (
     metadata &&
     typeof metadata === 'object' &&
+    'resourceNames' in metadata &&
     Array.isArray(metadata.resourceNames)
   ) {
     metadata.resourceNames = modifiedResourceNames;
   }
 };
+
+const isMetadataRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * Find some property stored in a key of the metadata.
@@ -265,14 +269,14 @@ export const patchExternalEditorMetadataWithResourcesNamesIfNecessary = (
  */
 export const readMetadata = (
   metadataKey: string,
-  metadata: any | null | undefined
-): any | null | undefined => {
+  metadata: string | null | undefined
+): unknown => {
   if (!metadata) return null;
 
   try {
-    const parsedMetadata = JSON.parse(metadata);
-    if (parsedMetadata && typeof parsedMetadata === 'object') {
-      if (parsedMetadata[metadataKey]) return parsedMetadata[metadataKey];
+    const parsedMetadata: unknown = JSON.parse(metadata);
+    if (isMetadataRecord(parsedMetadata) && parsedMetadata[metadataKey]) {
+      return parsedMetadata[metadataKey];
     }
   } catch (error) {
     console.warn('Malformed metadata for a resource - ignoring it.', error);

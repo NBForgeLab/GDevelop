@@ -28,7 +28,7 @@ type Props = {
 /**
  * Display a generic container to display an icon.
  */
-const GenericIconPreview = ({ renderIcon }: Props): React.ReactElement<any> => (
+const GenericIconPreview = ({ renderIcon }: Props): React.ReactElement => (
   <div style={styles.previewContainer}>
     <CheckeredBackground />
     <div style={styles.iconContainer}>{renderIcon({ style: styles.icon })}</div>

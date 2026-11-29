@@ -24,7 +24,7 @@ type State = {
   draggedIndex: number;
 };
 
-const ShapePreview = (props: Props): React.ReactElement<any> => {
+const ShapePreview = (props: Props): React.ReactElement => {
   const { forcedCursor, deactivateControls } = props;
 
   const svgRef = React.useRef<SVGSVGElement | null>(null);

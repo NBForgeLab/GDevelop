@@ -1,12 +1,12 @@
 import { type SerializedExtension } from '../../Utils/GDevelopServices/Extension';
 
 export type EventsFunctionsExtensionOpener = {
-  chooseEventsFunctionExtensionFile: () => Promise<Array<any>>;
+  chooseEventsFunctionExtensionFile: () => Promise<Array<File | string>>;
   readEventsFunctionExtensionFile: (
-    filepath: any
+    filepath: File | string
   ) => Promise<SerializedExtension>;
-  chooseAssetPackFile: () => Promise<any>;
-  readAssetPackFile: (filepath: any) => Promise<Blob>;
+  chooseAssetPackFile: () => Promise<File | string | null>;
+  readAssetPackFile: (filepath: File | string) => Promise<Blob>;
 };
 
 export type EventsFunctionsExtensionWriter = {
@@ -14,7 +14,7 @@ export type EventsFunctionsExtensionWriter = {
     extensionName?: string
   ) => Promise<string | null | undefined>;
   writeSerializedObject: (
-    serializedObject: Record<string, any>,
+    serializedObject: Record<string, unknown>,
     filepath: string
   ) => Promise<void>;
 };

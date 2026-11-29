@@ -115,9 +115,7 @@ const VariablesEditorDialog = ({
     shouldCreateVariable.current = false;
     const tabIndex = Math.max(
       0,
-      (tabs as ReadonlyArray<any>).indexOf(
-        ({ id }: any) => id === initiallyOpenTabId
-      )
+      tabs.findIndex(({ id }) => id === initiallyOpenTabId)
     );
     const { variablesContainer, inheritedVariablesContainer } = tabs[tabIndex];
     const { name: actualVariableName } = insertInVariablesContainer(

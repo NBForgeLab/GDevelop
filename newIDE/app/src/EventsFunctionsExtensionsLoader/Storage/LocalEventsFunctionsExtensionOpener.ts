@@ -23,8 +23,11 @@ export default class LocalEventsFunctionsExtensionOpener {
   };
 
   static readEventsFunctionExtensionFile = (
-    filepath: string
+    filepath: File | string
   ): Promise<SerializedExtension> => {
+    if (typeof filepath !== 'string') {
+      return Promise.reject(new Error('Given filepath is not a string.'));
+    }
     return readJSONFile(filepath) as Promise<SerializedExtension>;
   };
 
@@ -42,7 +45,10 @@ export default class LocalEventsFunctionsExtensionOpener {
     }).then((filePath) => filePath);
   };
 
-  static readAssetPackFile = async (filepath: string): Promise<Blob> => {
+  static readAssetPackFile = async (filepath: File | string): Promise<Blob> => {
+    if (typeof filepath !== 'string') {
+      throw new Error('Given filepath is not a string.');
+    }
     const buffer = await fs.promises.readFile(filepath);
     return new Blob([new Uint8Array(buffer)]);
   };

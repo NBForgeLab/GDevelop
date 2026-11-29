@@ -39,13 +39,13 @@ export const generateOnOpen =
     fileMetadata: FileMetadata,
     onProgress?: (progress: number, message: MessageDescriptor) => void
   ) => Promise<{
-    content: any;
+    content: Record<string, unknown>;
   }>) =>
   async (
     fileMetadata: FileMetadata,
     onProgress?: (progress: number, message: MessageDescriptor) => void
   ): Promise<{
-    content: Record<string, any>;
+    content: Record<string, unknown>;
   }> => {
     const cloudProjectId = fileMetadata.fileIdentifier;
 

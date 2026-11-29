@@ -36,6 +36,19 @@ export type FieldChoices = {
   labelIsUserDefined?: boolean;
 };
 
+export type EnumIconField = Omit<
+  ValueFieldCommonProperties,
+  'isHighlighted'
+> & {
+  /** Only supported on compact property editors. */
+  valueType: 'enumIcon';
+  renderIcon: (value: any) => React.ReactNode;
+  getValue: (instance: Instance) => boolean | string;
+  isHighlighted: (value: any) => boolean;
+  setValue: (instance: Instance, newValue: any) => void;
+  getNextValue: (currentValue: any) => boolean | string;
+};
+
 // "Primitive" value fields are "simple" fields.
 export type PrimitiveValueField =
   | (ValueFieldCommonProperties & {
@@ -73,15 +86,7 @@ export type PrimitiveValueField =
       getValue: (instance: Instance) => boolean | null;
       setValue: (instance: Instance, newValue: boolean) => void;
     })
-  | (Omit<ValueFieldCommonProperties, 'isHighlighted'> & {
-      /** Only supported on compact property editors. */
-      valueType: 'enumIcon';
-      renderIcon: (value: any) => React.ReactNode;
-      getValue: (instance: Instance) => any;
-      isHighlighted: (value: any) => boolean;
-      setValue: (instance: Instance, newValue: any) => void;
-      getNextValue: (currentValue: any) => any;
-    })
+  | EnumIconField
   | (ValueFieldCommonProperties & {
       valueType: 'color';
       getValue: (instance: Instance) => string;

@@ -2,7 +2,7 @@ import * as React from 'react';
 import uniqueId from 'lodash/uniqueId';
 
 type ProjectCallbacks = {
-  [callbackId: string]: () => any;
+  [callbackId: string]: () => void;
 };
 
 const callbacksPerProject: {
@@ -25,7 +25,7 @@ const getOrCreateProjectCallbacks = (project: gdProject): ProjectCallbacks => {
 
 type Props = {
   project: gdProject;
-  callback: () => any;
+  callback: () => void;
 };
 
 /**
@@ -38,7 +38,7 @@ const useResourcesChangedWatcher = ({
   triggerResourcesHaveChanged: () => void;
 } => {
   const registerOnResourcesChangedCallback = React.useCallback(
-    (callback: () => any) => {
+    (callback: () => void) => {
       const projectCallbacks = getOrCreateProjectCallbacks(project);
       const callbackId = uniqueId();
       projectCallbacks[callbackId] = callback;

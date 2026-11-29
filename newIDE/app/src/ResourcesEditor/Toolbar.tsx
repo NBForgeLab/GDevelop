@@ -17,7 +17,7 @@ type Props = {
 };
 
 export class Toolbar extends PureComponent<Props> {
-  render(): any {
+  render(): React.ReactNode {
     const { canDelete, isPropertiesShown } = this.props;
 
     return (

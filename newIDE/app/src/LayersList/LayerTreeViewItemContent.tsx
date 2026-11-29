@@ -7,6 +7,8 @@ import {
   type TreeItemProps,
   layersRootFolderId,
 } from '.';
+import { type MenuButton } from '../UI/TreeView';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
 import Tooltip from '@material-ui/core/Tooltip';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 import VisibilityIcon from '../UI/CustomSvgIcons/Visibility';
@@ -60,7 +62,7 @@ export class LayerTreeViewItemContent implements TreeViewItemContent {
     return this._isBaseLayer() ? i18n._(t`Base layer`) : this.layer.getName();
   }
 
-  _isBaseLayer(): any {
+  _isBaseLayer(): boolean {
     return !this.layer.getName();
   }
 
@@ -122,7 +124,7 @@ export class LayerTreeViewItemContent implements TreeViewItemContent {
     this.props.triggerOnLayersModified();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): Array<MenuButton> {
     return [
       {
         icon: this._isVisible() ? <VisibilityIcon /> : <VisibilityOffIcon />,
@@ -145,7 +147,7 @@ export class LayerTreeViewItemContent implements TreeViewItemContent {
     ];
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       {
         label: i18n._(t`Rename`),

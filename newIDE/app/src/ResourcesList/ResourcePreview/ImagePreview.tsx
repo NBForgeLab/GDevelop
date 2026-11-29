@@ -1,7 +1,10 @@
 import { t } from '@lingui/macro';
 import { Trans } from '@lingui/macro';
 import IconButton from '../../UI/IconButton';
-import Measure from 'react-measure';
+import Measure, {
+  type ContentRect,
+  type MeasuredComponentProps,
+} from 'react-measure';
 import * as React from 'react';
 import MiniToolbar from '../../UI/MiniToolbar';
 import ZoomIn from '../../UI/CustomSvgIcons/ZoomIn';
@@ -158,7 +161,10 @@ const ImagePreview = ({
     yOffset: 0,
   });
   const { xOffset, yOffset, factor: imageZoomFactor } = zoomState;
-  const previousDoubleTouchInfo = React.useRef<any>(null);
+  const previousDoubleTouchInfo = React.useRef<{
+    distance: number;
+    center: [number, number];
+  } | null>(null);
   const previousSingleTouchCoordinates = React.useRef<[number, number] | null>(
     null
   );
@@ -401,8 +407,9 @@ const ImagePreview = ({
   }, [adaptZoomFactorToImage]);
 
   const handleImageLoaded = React.useCallback(
-    (e: any) => {
-      const imgElement = e.target;
+    (e: React.SyntheticEvent<HTMLImageElement>) => {
+      const imgElement =
+        e.target instanceof HTMLImageElement ? e.target : e.currentTarget;
 
       const newImageWidth = imgElement
         ? imgElement.naturalWidth || imgElement.clientWidth
@@ -549,12 +556,14 @@ const ImagePreview = ({
   return (
     <Measure
       bounds
-      onResize={(contentRect: any) => {
-        setContainerWidth(contentRect.bounds.width);
-        setContainerHeight(contentRect.bounds.height);
+      onResize={(contentRect: ContentRect) => {
+        if (contentRect.bounds) {
+          setContainerWidth(contentRect.bounds.width);
+          setContainerHeight(contentRect.bounds.height);
+        }
       }}
     >
-      {({ measureRef }: any) => {
+      {({ measureRef }: MeasuredComponentProps) => {
         return (
           <div style={styles.container}>
             {!deactivateControls && (

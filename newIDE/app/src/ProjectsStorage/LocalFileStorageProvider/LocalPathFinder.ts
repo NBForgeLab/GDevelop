@@ -18,10 +18,14 @@ const findEmptyPath = (basePath: string) => {
   return path.join(basePath, folderName);
 };
 
+type ElectronAppLike = {
+  getPath: (name: 'documents' | 'home') => string;
+};
+
 /**
  * Returns the default workspace folder from the Documents folder or the Home folder
  */
-export const findDefaultFolder = (electronApp: any): string => {
+export const findDefaultFolder = (electronApp: ElectronAppLike): string => {
   let documentsPath = '';
   try {
     documentsPath = electronApp.getPath('documents');
@@ -36,7 +40,7 @@ export const findDefaultFolder = (electronApp: any): string => {
  * Returns the current workspace with a generated project name
  */
 export const findEmptyPathInWorkspaceFolder = (
-  electronApp: any,
+  electronApp: ElectronAppLike,
   defaultFolder: string | null
 ): string => {
   const folder =

@@ -6,7 +6,7 @@ const remote = optionalRequire('@electron/remote');
 const dialog = remote ? remote.dialog : null;
 
 const writeJSONFile = (
-  object: Record<string, any>,
+  object: Record<string, unknown>,
   filepath: string
 ): Promise<void> => {
   if (!fs) return Promise.reject(new Error('Filesystem is not supported.'));
@@ -55,7 +55,7 @@ export default class LocalEventsFunctionsExtensionWriter {
   };
 
   static writeSerializedObject = (
-    serializedObject: Record<string, any>,
+    serializedObject: Record<string, unknown>,
     filepath: string
   ): Promise<void> => {
     return writeJSONFile(serializedObject, filepath).catch((err) => {

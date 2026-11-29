@@ -23,7 +23,7 @@ export const generateGetResourceActions =
     authenticatedUser: AuthenticatedUser;
   }): ((resourcesActionsProps: ResourcesActionsProps) => Array<{
     click: () => Promise<void>;
-    label: any;
+    label: string;
   }>) =>
   ({
     project,

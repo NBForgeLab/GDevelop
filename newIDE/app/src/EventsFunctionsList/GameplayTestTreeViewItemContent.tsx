@@ -15,6 +15,7 @@ import {
   extensionTestsRootFolderId,
 } from '.';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
 import { type MenuButton } from '../UI/TreeView';
 import IconButton from '../UI/IconButton';
 import PlayIcon from '../UI/CustomSvgIcons/Preview';
@@ -98,7 +99,7 @@ export class GameplayTestTreeViewItemContent implements TreeViewItemContent {
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       {
         label: i18n._(t`Run`),
@@ -147,7 +148,7 @@ export class GameplayTestTreeViewItemContent implements TreeViewItemContent {
     return (
       <IconButton
         size="small"
-        onClick={(e: any) => {
+        onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.stopPropagation();
           this.props.onRunGameplayTest(this.test.getName());
         }}

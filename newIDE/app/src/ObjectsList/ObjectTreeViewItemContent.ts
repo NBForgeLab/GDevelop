@@ -8,6 +8,9 @@ import {
   unserializeFromJSObject,
 } from '../Utils/Serializer';
 import { type TreeViewItemContent } from '.';
+import { type MenuButton } from '../UI/TreeView';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type ShowConfirmDeleteDialogOptions } from '../UI/Alert/AlertContext';
 import { canSwapAssetOfObject } from '../AssetStore/AssetSwapper';
 import { getInstanceCountInLayoutForObject } from '../Utils/Layout';
 import {
@@ -89,7 +92,9 @@ export type ObjectTreeViewItemProps = ObjectTreeViewItemCallbacks & {
     index?: number;
     folder?: gdObjectFolderOrObject;
   }) => void;
-  showDeleteConfirmation: (options: any) => Promise<boolean>;
+  showDeleteConfirmation: (
+    options: ShowConfirmDeleteDialogOptions
+  ) => Promise<boolean>;
   selectObjectFolderOrObjectWithContext: (
     objectFolderOrObjectWithContext:
       ObjectFolderOrObjectWithContext | null | undefined
@@ -119,7 +124,7 @@ export const addSerializedObjectToObjectsContainer = ({
   objectName: string;
   positionObjectFolderOrObjectWithContext: ObjectFolderOrObjectWithContext;
   objectType: string;
-  serializedObject: Record<string, any>;
+  serializedObject: Record<string, unknown>;
   addInsideFolder?: boolean;
 }): ObjectWithContext => {
   const newName = newNameGenerator(
@@ -332,7 +337,7 @@ export class ObjectTreeViewItemContent implements TreeViewItemContent {
     }: {
       isGlobalObject: boolean;
     }
-  ): any {
+  ): string {
     let translation = t`Paste`;
     if (hasObjectFolderOrObjectsInClipboard()) {
       const clipboardSummaryName =
@@ -344,7 +349,7 @@ export class ObjectTreeViewItemContent implements TreeViewItemContent {
     return i18n._(translation);
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     const {
       project,
       globalObjectsContainer,
@@ -392,7 +397,7 @@ export class ObjectTreeViewItemContent implements TreeViewItemContent {
     )
       ? project.getEventsFunctionsExtension(objectExtensionName)
       : null;
-    return [
+    const menuItems: Array<MenuItemTemplate | null | undefined> = [
       {
         label: i18n._(t`Copy`),
         click: () => this.copy(),
@@ -482,20 +487,23 @@ export class ObjectTreeViewItemContent implements TreeViewItemContent {
         enabled: canSwapAssetOfObject(object),
       },
       { type: 'separator' },
-      globalObjectsContainer && {
-        label: i18n._(t`Set as global object`),
-        enabled: !this._isGlobal && !isListLocked,
-        click: () => {
-          selectObjectFolderOrObjectWithContext(null);
-          const ownObjectFolderOrObject = this._getAliveObjectFolderOrObject();
-          if (!ownObjectFolderOrObject) return;
-          setAsGlobalObject({
-            i18n,
-            objectFolderOrObject: ownObjectFolderOrObject,
-          });
-        },
-        visible: canSetAsGlobalObject !== false,
-      },
+      globalObjectsContainer
+        ? {
+            label: i18n._(t`Set as global object`),
+            enabled: !this._isGlobal && !isListLocked,
+            click: () => {
+              selectObjectFolderOrObjectWithContext(null);
+              const ownObjectFolderOrObject =
+                this._getAliveObjectFolderOrObject();
+              if (!ownObjectFolderOrObject) return;
+              setAsGlobalObject({
+                i18n,
+                objectFolderOrObject: ownObjectFolderOrObject,
+              });
+            },
+            visible: canSetAsGlobalObject !== false,
+          }
+        : null,
       isListLocked
         ? {
             label: i18n._('Move to folder'),
@@ -561,7 +569,8 @@ export class ObjectTreeViewItemContent implements TreeViewItemContent {
             enabled: instanceCountOnScene > 0,
           }
         : undefined,
-    ].filter(Boolean);
+    ];
+    return menuItems.filter((item): item is MenuItemTemplate => Boolean(item));
   }
 
   renderRightComponent(i18n: I18nType): React.ReactNode | null | undefined {
@@ -732,7 +741,7 @@ export class ObjectTreeViewItemContent implements TreeViewItemContent {
     selectObjectFolderOrObjectWithContext(newObjectFolderOrObjectWithContext);
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

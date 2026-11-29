@@ -17,6 +17,7 @@ import {
   getIsPageHidden,
   addPageVisibilityListener,
 } from '../Utils/PageVisibility';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 
 export type GameplayTestScope =
   | {
@@ -94,8 +95,8 @@ export type GameplayTestResult = {
     level: 'log' | 'warn' | 'error';
     message: string;
   }>;
-  eventLog: Array<Record<string, any>>;
-  finalState: Record<string, any> | null;
+  eventLog: Array<Record<string, unknown>>;
+  finalState: Record<string, unknown> | null;
   screenshots: Array<GameplayTestScreenshot>;
   // Screenshots taken, including the ones not kept in `screenshots`.
   screenshotsTakenCount?: number;
@@ -105,8 +106,8 @@ export type GameplayTestResult = {
     frame: number;
   }>;
   // The `stopProfiling()` summaries captured during the run.
-  profiles: Array<Record<string, any>>;
-  performance: Record<string, any> | null;
+  profiles: Array<Record<string, unknown>>;
+  performance: Record<string, unknown> | null;
 };
 
 export type GameplayTestToRun = {
@@ -265,7 +266,7 @@ const makeErrorResult = (
  */
 export const makeGameplayTestResultReadableOutput = (
   result: GameplayTestResult
-): Record<string, any> => ({
+): Record<string, unknown> => ({
   status: result.status,
   testName: result.testName,
   framesExecuted: result.framesExecuted,
@@ -326,12 +327,23 @@ const makePausedResult = (
  * Why the game preview could not be started, in words telling the AI that the
  * test and the game are not in question.
  */
-const getPreviewLaunchFailureMessage = (error: any): string =>
-  error && error.name === 'QuotaExceededError'
+const getPreviewLaunchFailureMessage = (error: unknown): string => {
+  const errorName =
+    error instanceof Error
+      ? error.name
+      : isPlainRecord(error) && typeof error.name === 'string'
+        ? error.name
+        : undefined;
+  const errorMessage =
+    error instanceof Error
+      ? error.message
+      : isPlainRecord(error) && typeof error.message === 'string'
+        ? error.message
+        : '';
+  return errorName === 'QuotaExceededError'
     ? 'The game preview could not be started: the browser storage used by GDevelop is full, so the files of the game could not be stored. No preview nor gameplay test can run until the user frees this storage (in the site settings of the browser) and reloads GDevelop.'
-    : `The game preview could not be started: ${
-        (error && error.message) || String(error)
-      }`;
+    : `The game preview could not be started: ${errorMessage || String(error)}`;
+};
 
 /**
  * Get the tests container for a scope ('project' or an extension name),
@@ -688,7 +700,18 @@ const runSingleTest = async ({
 
     armWatchdog();
 
-    const payload: Record<string, any> = {
+    type GameplayTestRunPayload = {
+      testName: string;
+      source: string;
+      timeoutMs: number;
+      loadingTimeoutMs: number;
+      stateInspectors: GameplayTestStateInspectors;
+      freezeWhenFinished: boolean;
+      speedFactor?: number;
+      maxScreenshots?: number;
+    };
+
+    const payload: GameplayTestRunPayload = {
       testName: test.testName,
       source,
       timeoutMs,

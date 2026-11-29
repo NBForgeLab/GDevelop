@@ -43,6 +43,9 @@ import {
 } from '../PropertiesEditor/PropertiesEditorSchema';
 import {
   getFieldValue,
+  getFieldStringValue,
+  getFieldNumberValue,
+  getFieldBitmaskValue,
   hasMixedValues,
   getDisabled,
 } from '../PropertiesEditor';
@@ -94,7 +97,7 @@ const styles = {
   },
 };
 
-export const Separator = (): React.ReactElement<any> => {
+export const Separator = (): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   return (
     <div
@@ -106,7 +109,7 @@ export const Separator = (): React.ReactElement<any> => {
   );
 };
 
-export const Level2Separator = (): React.ReactElement<any> => {
+export const Level2Separator = (): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   return (
     <div
@@ -147,7 +150,7 @@ const isFieldHighlighted = ({
 }: {
   instances: Instances;
   field: ValueField;
-}): any => {
+}): boolean => {
   if (!instances[0]) {
     console.warn(
       'isFieldHighlighted was called with an empty list of instances (or containing undefined). This is a bug that should be fixed.'
@@ -155,7 +158,9 @@ const isFieldHighlighted = ({
     return false;
   }
 
-  return field.isHighlighted ? field.isHighlighted(instances[0]) : false;
+  return field.valueType !== 'enumIcon' && field.isHighlighted
+    ? field.isHighlighted(instances[0])
+    : false;
 };
 
 const getFieldLabel = ({
@@ -164,7 +169,7 @@ const getFieldLabel = ({
 }: {
   instances: Instances;
   field: ValueField;
-}): any => {
+}): string => {
   if (!instances[0]) {
     console.warn(
       'getFieldLabel was called with an empty list of instances (or containing undefined). This is a bug that should be fixed.'
@@ -249,7 +254,7 @@ const CompactPropertiesEditor = ({
             label={getFieldLabel({ instances, field })}
             markdownDescription={getFieldDescription(field)}
             id={field.name}
-            checked={getFieldValue({ instances, field })}
+            checked={Boolean(getFieldValue({ instances, field }))}
             onCheck={(newValue) => {
               instances.forEach((i) => setValue(i, newValue));
               onFieldChanged({
@@ -270,7 +275,7 @@ const CompactPropertiesEditor = ({
         const mixedValues = hasMixedValues({ instances, field });
         const value: number | '' = mixedValues
           ? ''
-          : getFieldValue({
+          : getFieldNumberValue({
               instances,
               field,
             });
@@ -338,7 +343,7 @@ const CompactPropertiesEditor = ({
         const { setValue } = field;
 
         const mixedValues = hasMixedValues({ instances, field });
-        const value = getFieldValue({
+        const value = getFieldStringValue({
           instances,
           field,
         });
@@ -406,7 +411,7 @@ const CompactPropertiesEditor = ({
             id={field.name}
             label={getFieldLabel({ instances, field })}
             markdownDescription={getFieldDescription(field)}
-            value={mixedValues ? 0 : getFieldValue({ instances, field })}
+            value={mixedValues ? 0 : getFieldBitmaskValue({ instances, field })}
             firstBit={firstBit}
             bitCount={bitCount}
             onChange={(newValue) => {
@@ -439,7 +444,7 @@ const CompactPropertiesEditor = ({
             value={
               mixedValues
                 ? ''
-                : getFieldValue({
+                : getFieldStringValue({
                     instances,
                     field,
                   })
@@ -467,7 +472,7 @@ const CompactPropertiesEditor = ({
           id: field.name,
           value: mixedValues
             ? ''
-            : getFieldValue({
+            : getFieldStringValue({
                 instances,
                 field,
               }),
@@ -545,7 +550,7 @@ const CompactPropertiesEditor = ({
       ));
 
       const mixedValues = hasMixedValues({ instances, field });
-      const value = getFieldValue({
+      const value = getFieldStringValue({
         instances,
         field,
       });
@@ -725,7 +730,7 @@ const CompactPropertiesEditor = ({
             resourceName={
               mixedValues
                 ? ''
-                : getFieldValue({
+                : getFieldStringValue({
                     instances,
                     field,
                   })
@@ -766,7 +771,7 @@ const CompactPropertiesEditor = ({
             project={project}
             value={
               mixedValues
-                ? getFieldValue({
+                ? getFieldStringValue({
                     instances,
                     field,
                   })
@@ -839,7 +844,7 @@ const CompactPropertiesEditor = ({
         const mixedValues = hasMixedValues({ instances, field });
         let selectedInstancesValue = mixedValues
           ? field.defaultValue || 'Multiple Values'
-          : getFieldValue({
+          : getFieldStringValue({
               instances,
               field,
             });

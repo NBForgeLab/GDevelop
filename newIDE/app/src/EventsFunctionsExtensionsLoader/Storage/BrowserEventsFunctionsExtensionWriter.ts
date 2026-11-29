@@ -28,7 +28,7 @@ export default class BrowserEventsFunctionsExtensionWriter {
   };
 
   static writeSerializedObject = async (
-    serializedObject: Record<string, any>,
+    serializedObject: Record<string, unknown>,
     filename: string
   ): Promise<void> => {
     try {

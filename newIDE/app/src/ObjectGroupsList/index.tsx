@@ -19,7 +19,10 @@ import {
 } from '../Utils/Serializer';
 import { Column, Line } from '../UI/Grid';
 import Add from '../UI/CustomSvgIcons/Add';
-import TreeView, { type TreeViewInterface } from '../UI/TreeView';
+import TreeView, {
+  type ItemBaseAttributes,
+  type TreeViewInterface,
+} from '../UI/TreeView';
 import useForceUpdate from '../Utils/UseForceUpdate';
 import useAlertDialog from '../UI/Alert/useAlertDialog';
 import ErrorBoundary from '../UI/ErrorBoundary';
@@ -48,18 +51,22 @@ type EmptyPlaceholder = {
   readonly id: string;
 };
 
-// TreeView typing has issues, so we use any for now.
-// Search for "treeview typing issues" in the codebase.
-// type RootFolder = {|
-//   +label: string,
-//   +children: GroupWithContextList | Array<EmptyPlaceholder>,
-//   +isRoot: true,
-//   +id: string,
-// |};
+type RootFolder = {
+  readonly label: string;
+  readonly children: GroupWithContextList | Array<EmptyPlaceholder>;
+  readonly isRoot: true;
+  readonly id: string;
+};
 
-// type TreeViewItem = GroupWithContext | RootFolder | EmptyPlaceholder;
+type GroupTreeViewItem = GroupWithContext & ItemBaseAttributes;
 
-type TreeViewItem = any;
+type TreeViewItem = GroupTreeViewItem | RootFolder | EmptyPlaceholder;
+
+const isRootFolder = (item: TreeViewItem): item is RootFolder =>
+  'isRoot' in item && item.isRoot === true;
+
+const isEmptyPlaceholder = (item: TreeViewItem): item is EmptyPlaceholder =>
+  'isPlaceholder' in item && item.isPlaceholder === true;
 
 const getGlobalGroupsEmptyPlaceholder = (i18n: I18nType): EmptyPlaceholder => ({
   label: i18n._(t`There is no global group yet.`),
@@ -76,13 +83,16 @@ const getGroupWithContextName = (groupWithContext: GroupWithContext): string =>
   groupWithContext.group.getName();
 
 const getTreeViewItemName = (item: TreeViewItem) =>
-  item.isRoot || item.isPlaceholder ? item.label : item.group.getName();
+  isRootFolder(item) || isEmptyPlaceholder(item)
+    ? item.label
+    : item.group.getName();
 
-const getTreeViewItemChildren = (item: TreeViewItem) =>
-  item.isRoot ? item.children : null;
+const getTreeViewItemChildren = (
+  item: TreeViewItem
+): Array<TreeViewItem> | null => (isRootFolder(item) ? item.children : null);
 
 const getTreeViewItemId = (item: TreeViewItem) =>
-  item.isRoot || item.isPlaceholder
+  isRootFolder(item) || isEmptyPlaceholder(item)
     ? item.id
     : `group-item-${getGroupWithContextName(item)}`;
 
@@ -102,7 +112,7 @@ type Props = {
   onSelectObjectGroup: (arg0: gdObjectGroup | null) => void;
   onDeleteGroup: (
     groupWithContext: GroupWithContext,
-    cb: (...args: Array<any>) => any
+    cb: (doRemove: boolean) => void
   ) => void;
   onEditGroup: (objectGroup: gdObjectGroup) => void;
   onCreateGroup: () => void;
@@ -110,7 +120,7 @@ type Props = {
   onRenameGroup: (
     groupWithContext: GroupWithContext,
     newName: string,
-    cb: (...args: Array<any>) => any
+    cb: (doRename: boolean) => void
   ) => void;
   beforeSetAsGlobalGroup?: (groupName: string) => boolean;
   onGroupRemoved?: () => void;
@@ -309,13 +319,14 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
     );
 
     const onRename = React.useCallback(
-      (groupWithContext: GroupWithContext, newName: string) => {
-        const { group, global } = groupWithContext;
+      (item: TreeViewItem, newName: string) => {
+        if (isRootFolder(item) || isEmptyPlaceholder(item)) return;
+        const { group, global } = item;
 
         if (group.getName() === newName) return;
 
         const validatedNewName = getValidatedObjectOrGroupName(newName, global);
-        onRenameGroup(groupWithContext, validatedNewName, (doRename) => {
+        onRenameGroup(item, validatedNewName, (doRename) => {
           if (!doRename) return;
 
           group.setName(validatedNewName);
@@ -399,9 +410,9 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
 
     const canMoveSelectionTo = React.useCallback(
       (destinationItem: TreeViewItem) => {
-        if (destinationItem.isRoot) return false;
+        if (isRootFolder(destinationItem)) return false;
         if (!selectedGroupWithContext) return false;
-        if (destinationItem.isPlaceholder) {
+        if (isEmptyPlaceholder(destinationItem)) {
           if (
             destinationItem.id === globalGroupsEmptyPlaceholderId &&
             !selectedGroupWithContext.global
@@ -430,10 +441,10 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
         destinationItem: TreeViewItem,
         where: 'before' | 'inside' | 'after'
       ): Promise<void> => {
-        if (destinationItem.isRoot) return;
+        if (isRootFolder(destinationItem)) return;
         if (!selectedGroupWithContext) return;
 
-        if (destinationItem.isPlaceholder) {
+        if (isEmptyPlaceholder(destinationItem)) {
           if (
             destinationItem.id === globalGroupsEmptyPlaceholderId &&
             !selectedGroupWithContext.global
@@ -495,7 +506,7 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
 
     const onClickItem = React.useCallback(
       (item: TreeViewItem) => {
-        if (item.isRoot || item.isPlaceholder) return;
+        if (isRootFolder(item) || isEmptyPlaceholder(item)) return;
         onSelectObjectGroup(item.group);
       },
       [onSelectObjectGroup]
@@ -503,7 +514,7 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
 
     const editItem = React.useCallback(
       (item: TreeViewItem) => {
-        if (item.isRoot || item.isPlaceholder) return;
+        if (isRootFolder(item) || isEmptyPlaceholder(item)) return;
         onEditGroup(item.group);
       },
       [onEditGroup]
@@ -512,7 +523,7 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
     const renderGroupMenuTemplate = React.useCallback(
       (i18n: I18nType) =>
         (item: TreeViewItem, index: number): Array<MenuItemTemplate> =>
-          item.isRoot || item.isPlaceholder
+          isRootFolder(item) || isEmptyPlaceholder(item)
             ? []
             : [
                 {
@@ -572,7 +583,7 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
 
     const getRightButton = React.useCallback(
       (i18n: I18nType) => (item: TreeViewItem) =>
-        item.id === sceneGroupsRootFolderId
+        isRootFolder(item) && item.id === sceneGroupsRootFolderId
           ? {
               icon: <Add />,
               label: i18n._(t`Add a new group`),
@@ -604,27 +615,27 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
             }))
           : [];
 
-        const treeViewItems = [
-          globalObjectGroups &&
-            labels.higherScopeGroupsTitle && {
-              label: i18n._(labels.higherScopeGroupsTitle),
-              children:
-                globalObjectGroupsList.length > 0
-                  ? globalObjectGroupsList
-                  : [getGlobalGroupsEmptyPlaceholder(i18n)],
-              isRoot: true,
-              id: globalGroupsRootFolderId,
-            },
-          {
-            label: i18n._(labels.localScopeGroupsTitle),
+        const treeViewItems: Array<TreeViewItem> = [];
+        if (globalObjectGroups && labels.higherScopeGroupsTitle) {
+          treeViewItems.push({
+            label: i18n._(labels.higherScopeGroupsTitle),
             children:
-              objectGroupsList.length > 0
-                ? objectGroupsList
-                : [getSceneGroupsEmptyPlaceholder(i18n)],
+              globalObjectGroupsList.length > 0
+                ? globalObjectGroupsList
+                : [getGlobalGroupsEmptyPlaceholder(i18n)],
             isRoot: true,
-            id: sceneGroupsRootFolderId,
-          },
-        ].filter(Boolean);
+            id: globalGroupsRootFolderId,
+          });
+        }
+        treeViewItems.push({
+          label: i18n._(labels.localScopeGroupsTitle),
+          children:
+            objectGroupsList.length > 0
+              ? objectGroupsList
+              : [getSceneGroupsEmptyPlaceholder(i18n)],
+          isRoot: true,
+          id: sceneGroupsRootFolderId,
+        });
 
         return treeViewItems;
       },
@@ -692,9 +703,10 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
               const treeViewData = getTreeViewData(i18n);
               const globalRootItem = treeViewData[0];
               const initiallyOpenedNodeIds: Array<string> = [
-                globalRootItem.isRoot &&
+                globalRootItem &&
+                isRootFolder(globalRootItem) &&
                 globalRootItem.children.length === 1 &&
-                globalRootItem.children[0].isPlaceholder
+                isEmptyPlaceholder(globalRootItem.children[0])
                   ? null
                   : globalGroupsRootFolderId,
                 sceneGroupsRootFolderId,
@@ -723,11 +735,17 @@ const ObjectGroupsList = React.forwardRef<ObjectGroupsListInterface, Props>(
                             : []
                         }
                         onSelectItems={(items) => {
-                          if (!items) setSelectedGroupWithContext(null);
-                          const itemToSelect = items[0];
-                          if (itemToSelect.isRoot || itemToSelect.isPlaceholder)
+                          if (!items || items.length === 0) {
+                            setSelectedGroupWithContext(null);
                             return;
-                          setSelectedGroupWithContext(itemToSelect || null);
+                          }
+                          const itemToSelect = items[0];
+                          if (
+                            isRootFolder(itemToSelect) ||
+                            isEmptyPlaceholder(itemToSelect)
+                          )
+                            return;
+                          setSelectedGroupWithContext(itemToSelect);
                         }}
                         onRenameItem={onRename}
                         buildMenuTemplate={renderGroupMenuTemplate(i18n)}
