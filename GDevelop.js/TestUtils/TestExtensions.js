@@ -1,4 +1,4 @@
-// Note: there are also test extensions for the IDE (for the Storybook and for the IDE tests).
+// Note: there are also test extensions for the IDE tests.
 // Search for "TestExtensions.js" in the codebase.
 
 module.exports = {

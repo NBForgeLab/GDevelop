@@ -12,7 +12,6 @@ export default [
       'src/locales/**/messages.js',
       'src/locales/**/extension-messages.js',
       'build/**',
-      'build-storybook/**',
       'coverage/**',
       'public/**',
       'resources/**',
@@ -315,15 +314,6 @@ export default [
     },
   },
   {
-    files: [
-      'src/stories/componentStories/**/*.stories.{js,jsx,ts,tsx}',
-      'src/stories/*.stories.{js,jsx,ts,tsx}',
-    ],
-    rules: {
-      'import/no-anonymous-default-export': 'off',
-    },
-  },
-  {
     files: ['src/**/*.worker.{js,ts}'],
     languageOptions: {
       globals: {
@@ -343,7 +333,6 @@ export default [
     files: ['src/**/*.ts', 'src/**/*.tsx'],
     ignores: [
       'src/**/*.spec.{ts,tsx}',
-      'src/**/*.stories.{ts,tsx}',
       'src/fixtures/**',
     ],
     rules: {

@@ -154,7 +154,7 @@ const getExampleProject = ({ slug, workDirectory, log }) => {
 
 /**
  * Start the real editor on a project and connect to its window, so that it can
- * be driven exactly like a page of the Storybook.
+ * be driven by the tests.
  */
 const launchEditor = async ({
   binaryPath,
@@ -223,7 +223,7 @@ const launchEditor = async ({
   log(`Connected to the editor window (${page.url()}).`);
 
   // Without a window manager (like on the CI), the window stays at its small
-  // default size: give the editor the same room as the Storybook tests.
+  // default size: give the editor enough room.
   await page.setViewport({ width: 1500, height: 1000 });
 
   const stop = async () => {

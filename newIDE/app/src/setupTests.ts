@@ -4,7 +4,7 @@
 
 // * In the browser or in Electron, libGD.js is included as a separate file
 // and imported using a <script> tag in index.html, so it's not part of the
-// webpack build. It's made available as a global variable called gd.
+// editor bundle. It's made available as a global variable called gd.
 // * To use it for tests, we need to require it, but without letting it being
 // processed by Babel (it's a Emscripten generated file, so it's super heavy
 // and will crash v8/node). Instead, we copied it to a node_modules directory
@@ -28,7 +28,6 @@ const wasmBinary = fs.readFileSync(
 // We create the global "gd" object **synchronously** here. This is done as
 // the source files are using `global.gd` as a "top level" object (after imports).
 // This is a side effect, so this file must be imported before any test.
-// See also GDevelopJsInitializerDecorator.js for Storybook.
 const initialGdPlaceholder: Record<string, any> = {
   I_AM_NOT_YET_INITIALIZED_YOU_MUST_USE_GD_INSIDE_A_TEST_ONLY: true,
 };

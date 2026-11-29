@@ -2,9 +2,8 @@
 
 /**
  * Smoke tests of the Sprite object editor in the real app, opening a real
- * example game. They are much less precise than the Storybook tests: the
- * animations of the edited object can't be read from the app, so they only
- * check that nothing is badly broken.
+ * example game. The animations of the edited object can't be read from the
+ * app, so they only check that nothing is badly broken.
  *
  * Anything going through a menu is not tested here: menus are native menus on
  * the desktop app, which can't be driven. Same for anything opening a file
@@ -63,8 +62,7 @@ module.exports = [
   {
     name: 'editor/sprite-editor-manipulations',
     description:
-      'Manipulate the animations of a real sprite object: a smoke test of what ' +
-      'the Storybook tests cover precisely.',
+      'Manipulate the animations of a real sprite object in the editor.',
     example: 'platformer',
     helpers: [spriteEditor, objectsList],
     run: async ({ page, reporter, screenshot, runSteps }) => {

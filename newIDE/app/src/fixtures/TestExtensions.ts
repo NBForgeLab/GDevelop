@@ -64,7 +64,7 @@ const makeFakeBehaviorRequiring = (
 };
 
 /**
- * Declare the fake effects used by the tests and the stories in the given
+ * Declare the fake effects used by the tests in the given
  * "Effects" extension.
  */
 export const declareFakeEffects = (extension: gdPlatformExtension) => {

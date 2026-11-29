@@ -6,12 +6,6 @@ GDevelop relies on some dependencies that can have special requirements.
 
 **TypeScript** is used across the IDE (`newIDE/app/src`), build/utility `scripts/`, and the game engine (`GDJS` and `Extensions` folders).
 
-## Storybook
-
-While the IDE dev server and production build use **Vite**, **Storybook** (`@storybook/react-webpack5`) still uses webpack and Babel via `.storybook/main.js`.
-
-- `webpack`, `babel-loader`, `css-loader`, `style-loader`, `file-loader`, `worker-loader`, and `@svgr/webpack` are declared explicitly in `devDependencies` for Storybook's webpack pipeline.
-
 ## LinguiJS
 
 - `"babel-core": "^7.0.0-bridge.0"` is needed for js-lingui `lingui extract` command (who runs Babel on source files).

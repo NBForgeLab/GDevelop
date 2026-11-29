@@ -70,7 +70,7 @@ const IntegratedGraphicsCardExplanation = (): React.ReactNode => (
 );
 
 type Props = {
-  /** Only for stories: the reason is otherwise detected on this computer. */
+  /** Overrides automatic detection for testing. */
   mockedSlowGraphicsRenderingReason?: SlowGraphicsRenderingReason;
 };
 

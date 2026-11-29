@@ -300,8 +300,7 @@ type GameplayTestFrameLayoutProps = {
  * title bar with the status of the run, the game itself and a summary of
  * the run.
  *
- * Kept separate from `GameplayTestFrame` so that it can be shown in Storybook
- * without a running preview.
+ * Kept separate from `GameplayTestFrame` to isolate layout from preview orchestration.
  */
 export const GameplayTestFrameLayout = ({
   runStatus,

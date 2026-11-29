@@ -5,7 +5,7 @@ import {
 
 // Kept minimal on purpose: only what the components upselling a plan read
 // (name, simplified features and pricing systems) is filled with realistic
-// values, so the stories don't need the real API. The names are the ones the
+// values, so tests don't need the real API. The names are the ones the
 // backend really serves ('Gold', 'Pro'), not prefixed with 'GDevelop'.
 
 export const fakeGoldMonthlyPricingSystem: SubscriptionPlanPricingSystem = {

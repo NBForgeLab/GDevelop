@@ -191,7 +191,7 @@ const createRawTextAssetsPlugin = () => ({
 
 /**
  * Rewrites `.worker` imports inside the decoupled WorkerFactory modules to Vite `?worker`
- * imports while leaving the factories untouched for Storybook/Webpack's `worker-loader`.
+ * imports while leaving the factories untouched for TypeScript and Jest's module mocks.
  * Classic workers that call `importScripts` are served as classic scripts
  * in `vite` dev mode because dev `?worker` defaults to `{ type: 'module' }`.
  */
@@ -506,7 +506,7 @@ export default defineConfig(({ command, mode }) => {
         ],
       },
       watch: {
-        ignored: ['**/build/**', '**/build-storybook/**', '**/coverage/**'],
+        ignored: ['**/build/**', '**/coverage/**'],
       },
       fs: {
         allow: [repoRoot],

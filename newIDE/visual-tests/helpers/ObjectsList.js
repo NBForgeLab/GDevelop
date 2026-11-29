@@ -3,8 +3,8 @@
 /**
  * The objects list of a scene: how to find its rows, read what it displays
  * (including which rows are shown as selected) and manipulate the selection.
- * Used by the Storybook tests of the multi-selection, and by the tests running
- * on the real app to reach the editor they want to manipulate.
+ * Used by the tests running on the real app to reach the editor they want to
+ * manipulate.
  */
 
 const {
@@ -22,7 +22,7 @@ const OBJECT_EDITOR_DIALOG = { selector: '#object-editor-dialog' };
 
 /**
  * Reads the rows of the objects list from their data attributes, and what the
- * story holds (its objects and its selection) from
+ * page holds (its objects and its selection) from
  * `window.objectsListManipulations` when it exposes it.
  *
  * Targets of this editor are `{ objectsList: { name, part } }` with part one
@@ -310,9 +310,8 @@ module.exports = {
   name: 'objects-list',
   paths: [
     'newIDE/app/src/ObjectsList/',
-    'newIDE/app/src/ObjectEditor/ObjectEditorDialog.js',
+    'newIDE/app/src/ObjectEditor/ObjectEditorDialog.tsx',
     'newIDE/app/src/UI/TreeView/',
-    'newIDE/app/src/stories/componentStories/LayoutEditor/ObjectsList.stories.js',
   ],
   installPageHelpers: installObjectsListPageHelpers,
   actions: objectsListActions,

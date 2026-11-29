@@ -36,24 +36,10 @@ const installPageHelpers = function() {
     );
   };
 
-  const findMenuItem = text => {
-    const items = Array.from(
-      document.querySelectorAll('[role="menuitem"], li')
-    );
-    const exactItem = items.find(item => textOf(item) === text);
-    if (exactItem) return exactItem;
-
-    // A built Storybook does not interpolate the translated labels, so they all
-    // show the same placeholder ("Position {index}"): the one to click is then
-    // found by its position.
-    const match = text.match(/^(.*?)(\d+)$/);
-    if (!match) return null;
-    const itemsWithAPlaceholder = items.filter(item => {
-      const itemText = textOf(item);
-      return itemText.startsWith(match[1]) && /\{[a-zA-Z]+\}$/.test(itemText);
-    });
-    return itemsWithAPlaceholder[Number(match[2]) - 1] || null;
-  };
+  const findMenuItem = text =>
+    Array.from(document.querySelectorAll('[role="menuitem"], li')).find(
+      item => textOf(item) === text
+    ) || null;
 
   const findByText = text =>
     Array.from(document.querySelectorAll('*')).find(
@@ -72,7 +58,7 @@ const installPageHelpers = function() {
         const { overflowY } = window.getComputedStyle(element);
         return (
           (overflowY === 'auto' || overflowY === 'scroll') &&
-          // Storybook and the editor have hidden scrollable wrappers.
+          // The editor has hidden scrollable wrappers.
           element.scrollHeight > 0
         );
       }

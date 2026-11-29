@@ -41,10 +41,7 @@ const installSpriteEditorPageHelpers = function() {
     addTargetResolver,
   } = window.gdVisualTests;
 
-  // A built Storybook does not interpolate the translated header, which then
-  // shows its placeholder instead of the index of the animation (the real app
-  // does show it): the rows are numbered by their position in that case.
-  const labelRegExp = /^Animation #(\d+|\{animationIndex\})$/;
+  const labelRegExp = /^Animation #(\d+)$/;
 
   const getAnimationLabels = () =>
     Array.from(document.querySelectorAll('*')).filter(
@@ -228,8 +225,8 @@ const installSpriteEditorPageHelpers = function() {
   };
 
   /**
-   * The animations of the edited object, when the page gives them (the stories
-   * do). Otherwise, only what the editor displays can be checked.
+   * The animations of the edited object, when the page gives them.
+   * Otherwise, only what the editor displays can be checked.
    */
   const readAnimations = () =>
     window.spriteEditorManipulations &&
@@ -536,34 +533,6 @@ const spriteEditorActions = {
     },
   },
 
-  importAnimationsInEmptyAnimation: {
-    mustChangeTheObject: true,
-    usesNativeMenus: true,
-    needsFileDialog: true,
-    describe: args =>
-      `import images named per animation in the empty animation #${args.row}`,
-    pick: state => {
-      const row = state.rows.find(
-        one => one.hasSpritesList && one.frames.length === 0
-      );
-      return row ? { row: row.index } : null;
-    },
-    run: async (page, args) => {
-      if (!(await click(page, inRow(args.row, 'addSpriteSplit'))))
-        return 'there is no split menu next to "Add a sprite"';
-      await wait(500);
-      if (
-        !(await click(page, {
-          menuItem: 'Import fake images named per animation',
-        }))
-      ) {
-        await closeAnyMenu(page);
-        return 'the import menu item is missing';
-      }
-      await wait(1200);
-    },
-  },
-
   selectFrames: {
     describe: args =>
       `select the frames ${args.frames.join(', ')} of the animation #${
@@ -717,43 +686,6 @@ const spriteEditorActions = {
     },
   },
 
-  editWithExternalEditor: {
-    mustChangeTheObject: true,
-    needsExternalEditorWindow: true,
-    describe: args => `edit the animation #${args.row} with the image editor`,
-    pick: (state, random) => {
-      const rows = state.rows.filter(row =>
-        row.textButtons.some(text => text.includes('the fake image editor'))
-      );
-      return rows.length ? { row: pickOne(rows, random).index } : null;
-    },
-    // The fake editor gives back the frames it was given, plus a new one, and
-    // the settings of the direction must be carried over untouched.
-    expect: (state, args) => {
-      const row = state.rows[args.row];
-      if (!row || !row.hasSpritesList) return null;
-      const frames = row.frames.map(frame => frame.title);
-      return {
-        row: args.row,
-        framesStartWith: frames,
-        framesCount: frames.length + 1,
-        timeBetweenFrames: Number(row.timeBetweenFrames),
-        isLooping: row.isLooping,
-      };
-    },
-    run: async (page, args) => {
-      if (
-        !(await click(
-          page,
-          inRow(args.row, 'textButton', { text: 'the fake image editor' })
-        ))
-      )
-        return 'there is no external editor button';
-      // The fake session takes a moment, then the frames are written back.
-      await wait(1500);
-    },
-  },
-
   openPreview: {
     describe: args => `preview the animation #${args.row}`,
     pick: (state, random) => {
@@ -822,17 +754,6 @@ const spriteEditorActions = {
       await wait(1500);
     },
   },
-
-  serialize: {
-    needsStorybook: true,
-    describe: () => 'serialize the object (like saving does)',
-    pick: () => ({}),
-    run: async page => {
-      if (!(await click(page, { exactButton: 'Update' })))
-        return 'there is no serialization button on this story';
-      await wait(500);
-    },
-  },
 };
 
 const actions = { ...genericActions, ...spriteEditorActions };
@@ -847,33 +768,24 @@ const monkeyWeights = {
   setTimeBetweenFrames: 1,
   toggleLoop: 1,
   addFrames: 3,
-  importAnimationsInEmptyAnimation: 1,
   importImagesFromPlaceholder: 8,
   selectFrames: 4,
   frameContextMenuAction: 4,
   dragFrame: 3,
-  editWithExternalEditor: 2,
   openPreview: 1,
   openPointsEditor: 1,
   openCollisionMasksEditor: 1,
   openAdvancedOptions: 1,
-  serialize: 2,
 };
 
 /**
  * The manipulations that can be done on the real app: not the ones going
- * through a menu (native menus can't be driven there), opening a file picker or
- * an external editor window, or only existing on a story.
+ * through a menu (native menus can't be driven there) or opening a file picker.
  */
 const getRealEditorActionNames = () =>
   Object.keys(actions).filter(name => {
     const action = actions[name];
-    return (
-      !action.usesNativeMenus &&
-      !action.needsFileDialog &&
-      !action.needsExternalEditorWindow &&
-      !action.needsStorybook
-    );
+    return !action.usesNativeMenus && !action.needsFileDialog;
   });
 
 // ----------------------------------------------- what the runner checks with
@@ -882,9 +794,9 @@ const describe = page =>
   page.evaluate(() => window.gdVisualTests.spriteEditor.describe());
 
 /**
- * The animations as the edited object contains them when the page gives it
- * (the stories do), or as the editor displays them otherwise - in the same
- * shape, so that the runner can compare two snapshots either way.
+ * The animations as the edited object contains them when the page gives it,
+ * or as the editor displays them otherwise - in the same shape, so that the
+ * runner can compare two snapshots either way.
  */
 const snapshot = page =>
   page.evaluate(() => {
@@ -1052,11 +964,10 @@ module.exports = {
   // The tests using this helper are only run when one of these changed.
   paths: [
     'newIDE/app/src/ObjectEditor/Editors/SpriteEditor/',
-    'newIDE/app/src/ObjectEditor/ObjectEditorDialog.js',
+    'newIDE/app/src/ObjectEditor/ObjectEditorDialog.tsx',
     'newIDE/app/src/ResourcesList/ResourceThumbnail/',
     'newIDE/app/src/UI/DragAndDrop/',
-    'newIDE/app/src/UI/MountOnFirstVisible.js',
-    'newIDE/app/src/stories/componentStories/ObjectEditor/SpriteEditorManipulations.stories.js',
+    'newIDE/app/src/UI/MountOnFirstVisible.tsx',
   ],
   installPageHelpers: installSpriteEditorPageHelpers,
   actions,

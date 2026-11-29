@@ -8,7 +8,7 @@ import {
   makeFakeI18n,
   makeFakeLaunchFunctionOptionsWithProject,
 } from '../EditorFunctions/TestHelpers';
-import { fakeEventsFunctionsExtensionsState } from '../stories/FakeEventsFunctionsExtensionsContext';
+import { fakeEventsFunctionsExtensionsState } from '../fixtures/FakeEventsFunctionsExtensionsContext';
 
 // The real PixiResourcesLoader transitively imports ESM-only packages that
 // Jest cannot parse: replace it with the test mock.

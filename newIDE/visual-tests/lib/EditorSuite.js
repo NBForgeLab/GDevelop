@@ -71,7 +71,7 @@ const runEditorSuite = async ({ tests, options, reporter }) => {
         screenshot: async name => {
           await page.screenshot({ path: screenshotPath(name) });
         },
-        // The same runners as the Storybook tests, already bound to this page.
+        // Manipulation runners, already bound to this page.
         runSteps: ({ helper, steps }) =>
           runSteps({ page, pageErrors, helper, steps, reporter }),
         runMonkey: ({ helper, seed, steps, actionNames }) =>

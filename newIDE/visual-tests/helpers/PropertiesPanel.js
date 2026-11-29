@@ -114,7 +114,7 @@ module.exports = {
   paths: [
     'newIDE/app/src/ObjectEditor/CompactObjectPropertiesEditor/',
     'newIDE/app/src/CompactPropertiesEditor/',
-    'newIDE/app/src/SceneEditor/InstanceOrObjectPropertiesEditorContainer.js',
+    'newIDE/app/src/SceneEditor/InstanceOrObjectPropertiesEditorContainer.tsx',
   ],
   PANEL,
   installPageHelpers: installPropertiesPanelPageHelpers,

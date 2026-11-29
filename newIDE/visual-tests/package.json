@@ -3,12 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Visual monkey tests: they manipulate the GDevelop editor in a real browser (Storybook) and in the real packaged app, and check that nothing is broken.",
+  "description": "Visual monkey tests: they manipulate the GDevelop editor in the real packaged app and check that nothing is broken.",
   "main": "run.js",
   "scripts": {
     "list": "node run.js --list",
-    "test": "node run.js --suite=all",
-    "test-storybook": "node run.js --suite=storybook",
+    "test": "node run.js --suite=editor",
     "test-editor": "node run.js --suite=editor"
   },
   "dependencies": {

@@ -2,14 +2,14 @@
 // @ts-check
 
 /**
- * Runs the visual monkey tests: they manipulate the editor in a real browser
- * and check that nothing is broken. See README.md.
+ * Runs the visual monkey tests: they manipulate the editor and check that
+ * nothing is broken. See README.md.
  *
  * Examples:
  *   node run.js --list
- *   node run.js --suite=storybook
- *   node run.js --suite=storybook --test=monkey --headful
- *   node run.js --suite=storybook --only-changed --base-ref=origin/master
+ *   node run.js --suite=editor
+ *   node run.js --suite=editor --test=monkey --headful
+ *   node run.js --suite=editor --only-changed --base-ref=origin/master
  *   node run.js --suite=editor --gdevelop-zip=../electron-app/dist/gdevelop.zip
  */
 
@@ -17,7 +17,6 @@ const fs = require('fs');
 const path = require('path');
 const minimist = require('minimist');
 const { makeReporter } = require('./lib/Reporter');
-const { runStorybookSuite } = require('./lib/StorybookSuite');
 const { runEditorSuite } = require('./lib/EditorSuite');
 const {
   getChangedFiles,
@@ -25,11 +24,6 @@ const {
 } = require('./lib/ChangedFiles');
 
 const SUITES = {
-  storybook: {
-    directory: 'storybook-tests',
-    run: runStorybookSuite,
-    description: 'Storybook stories of a single editor, checked precisely',
-  },
   editor: {
     directory: 'editor-tests',
     run: runEditorSuite,
@@ -115,9 +109,6 @@ const main = async () => {
     headful: !!args.headful,
     verbose: !!args.verbose,
     chromePath: args['chrome-path'] || null,
-    storybookUrl: args['storybook-url'] || null,
-    storybookPort: Number(args['storybook-port'] || 9010),
-    rebuildStorybook: !!args['rebuild-storybook'],
     gdevelopZipPath: args['gdevelop-zip']
       ? path.resolve(String(args['gdevelop-zip']))
       : null,

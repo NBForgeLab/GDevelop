@@ -372,12 +372,12 @@ type Props = {
   /**
    * Display the settings of the desktop version (folders, Electron specific
    * options...). Defaults to whether the dialog runs in the desktop version:
-   * only useful to force it, for example in Storybook.
+   * only useful to force it (e.g. in tests).
    */
   isDesktop?: boolean;
   /**
    * Whether 3D rendering (WebGL2) is supported. Defaults to the detected
-   * support: only useful to force it, for example in Storybook.
+   * support: only useful to force it (e.g. in tests).
    */
   is3DRenderingSupported?: boolean;
 };
