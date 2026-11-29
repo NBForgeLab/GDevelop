@@ -2852,10 +2852,9 @@ export default class SceneEditor extends React.Component<Props, State> {
     embeddedGameCursorScenePosition,
   }: CopyCutPasteOptions = {}) => {
     const clipboardContent = Clipboard.get(INSTANCES_CLIPBOARD_KIND);
-    const instancesContent = SafeExtractor.extractArrayProperty(
-      clipboardContent,
-      'instances'
-    );
+    const instancesContent = SafeExtractor.extractArrayProperty<
+      Record<string, unknown>
+    >(clipboardContent, 'instances');
     const x = SafeExtractor.extractNumberProperty(clipboardContent, 'x');
     const y = SafeExtractor.extractNumberProperty(clipboardContent, 'y');
     const z = SafeExtractor.extractNumberProperty(clipboardContent, 'z');

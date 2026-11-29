@@ -72,7 +72,8 @@ describe('instances raw JSON', () => {
       ({ id }: { id: string }) =>
         id === instance.getPersistentUuid().slice(0, 10)
     );
-    if (!describedInstance) throw new Error('Instance not described.');
+    if (!describedInstance || !describedInstance.rawJson)
+      throw new Error('Instance not described.');
     return describedInstance.rawJson;
   };
 
@@ -333,7 +334,9 @@ describe('instances raw JSON', () => {
 
     beforeEach(() => {
       const tileMap = addObject('TileMap::SimpleTileMap', 'Ground');
-      const configurationJson = serializeToJSObject(tileMap.getConfiguration());
+      const configurationJson = JSON.parse(
+        JSON.stringify(serializeToJSObject(tileMap.getConfiguration()))
+      );
       unserializeFromJSObject(
         tileMap.getConfiguration(),
         {
@@ -384,7 +387,9 @@ describe('instances raw JSON', () => {
         .getObjects()
         .getObject('Ground')
         .getConfiguration();
-      const configurationJson = serializeToJSObject(configuration);
+      const configurationJson = JSON.parse(
+        JSON.stringify(serializeToJSObject(configuration))
+      );
       unserializeFromJSObject(
         configuration,
         {
@@ -424,7 +429,9 @@ describe('instances raw JSON', () => {
         .getObjects()
         .getObject('Ground')
         .getConfiguration();
-      const configurationJson = serializeToJSObject(configuration);
+      const configurationJson = JSON.parse(
+        JSON.stringify(serializeToJSObject(configuration))
+      );
       unserializeFromJSObject(
         configuration,
         {

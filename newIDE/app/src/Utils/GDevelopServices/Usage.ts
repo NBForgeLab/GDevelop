@@ -472,7 +472,7 @@ export const getUserEarningsBalance = async (
       Authorization: authorizationHeader,
     },
   });
-  const userEarningsBalances = ensureIsArray({
+  const userEarningsBalances = ensureIsArray<UserEarningsBalance>({
     data: response.data,
     endpointName: '/user-earnings-balance of Usage API',
   });

@@ -69,6 +69,9 @@ const sendMessageToBackgroundSerializerWorker = (message: {
   });
 };
 
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
 export function serializeInBackground(
   type: 'SERIALIZE_TO_JSON',
   serializable: gdSerializable
@@ -76,15 +79,15 @@ export function serializeInBackground(
 export function serializeInBackground(
   type: 'SERIALIZE_TO_JS_OBJECT',
   serializable: gdSerializable
-): Promise<Record<string, any>>;
+): Promise<Record<string, unknown>>;
 export function serializeInBackground(
   type: 'SERIALIZE_TO_JSON' | 'SERIALIZE_TO_JS_OBJECT',
   serializable: gdSerializable
-): Promise<any>;
+): Promise<string | Record<string, unknown>>;
 export async function serializeInBackground(
   type: 'SERIALIZE_TO_JSON' | 'SERIALIZE_TO_JS_OBJECT',
   serializable: gdSerializable
-): Promise<any> {
+): Promise<string | Record<string, unknown>> {
   const startTime = Date.now();
   const element = new gd.SerializerElement();
   let serializeToEndTime: number;
@@ -117,6 +120,20 @@ export async function serializeInBackground(
     `The worker returned in ${workerPromiseEndTime - binaryBufferEndTime}ms.`
   );
 
+  if (type === 'SERIALIZE_TO_JSON') {
+    if (typeof result !== 'string') {
+      throw new Error(
+        '[BackgroundSerializer] Expected string result for SERIALIZE_TO_JSON.'
+      );
+    }
+    return result;
+  }
+
+  if (!isPlainRecord(result)) {
+    throw new Error(
+      '[BackgroundSerializer] Expected object result for SERIALIZE_TO_JS_OBJECT.'
+    );
+  }
   return result;
 }
 
@@ -128,6 +145,6 @@ export const serializeToJSONInBackground = async (
 
 export const serializeToJSObjectInBackground = async (
   serializable: gdSerializable
-): Promise<Record<string, any>> => {
+): Promise<Record<string, unknown>> => {
   return serializeInBackground('SERIALIZE_TO_JS_OBJECT', serializable);
 };

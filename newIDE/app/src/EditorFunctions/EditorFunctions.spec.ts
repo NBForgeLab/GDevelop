@@ -2484,7 +2484,10 @@ describe('editorFunctions', () => {
         });
 
       expect(result.success).toBe(true);
-      const fontProperty = (result.properties || []).find(
+      if (!Array.isArray(result.properties)) {
+        throw new Error('Expected array properties.');
+      }
+      const fontProperty = result.properties.find(
         (property: any) => property.name === 'font'
       );
       if (!fontProperty) throw new Error('Expected a "font" property.');
@@ -2493,7 +2496,7 @@ describe('editorFunctions', () => {
       );
 
       // A property with a value gets no hint.
-      const textProperty = (result.properties || []).find(
+      const textProperty = result.properties.find(
         (property: any) => property.name === 'text'
       );
       if (!textProperty) throw new Error('Expected a "text" property.');
@@ -5686,7 +5689,14 @@ describe('editorFunctions', () => {
         );
 
       expect(result.success).toBe(true);
-      const properties = result.properties || {};
+      if (
+        !result.properties ||
+        Array.isArray(result.properties) ||
+        !('windowWidth' in result.properties)
+      ) {
+        throw new Error('Expected project properties.');
+      }
+      const properties = result.properties;
       expect(properties.name).toBe(project.getName());
       expect(properties.windowWidth).toBe(project.getGameResolutionWidth());
       expect(properties.windowHeight).toBe(project.getGameResolutionHeight());
@@ -5694,7 +5704,10 @@ describe('editorFunctions', () => {
       expect(properties.firstLayout).toBe(project.getFirstLayout());
       expect(result.sceneNames).toEqual(['TestScene', 'MenuScene']);
       expect(result.resources).toBe(undefined);
-      const resourcesSummary = result.resourcesSummary || {};
+      if (!result.resourcesSummary) {
+        throw new Error('Expected resourcesSummary.');
+      }
+      const resourcesSummary = result.resourcesSummary;
       expect(resourcesSummary.total).toBe(2);
       expect(resourcesSummary.byKind).toEqual({ image: 1, audio: 1 });
       expect(resourcesSummary.hint).toContain('filter_by_resource_name');

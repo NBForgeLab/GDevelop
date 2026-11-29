@@ -139,6 +139,9 @@ const isToolScopeType = (value: unknown): value is ToolScopeType =>
   typeof value === 'string' &&
   (ALL_SCOPE_TYPES as ReadonlyArray<string>).includes(value);
 
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 const listAllowedTypes = (allowedTypes: Array<ToolScopeType>): string =>
   allowedTypes.map((type) => `"${type}"`).join(', ');
 
@@ -149,7 +152,7 @@ const listAllowedTypes = (allowedTypes: Array<ToolScopeType>): string =>
  * call); returns null when neither is given.
  */
 export const parseScopeArgument = (
-  args: any,
+  args: unknown,
   {
     allowedTypes,
     legacySceneNameField,
@@ -158,7 +161,7 @@ export const parseScopeArgument = (
     legacySceneNameField?: string;
   }
 ): ToolScope | null => {
-  if (!args || typeof args !== 'object') return null;
+  if (!isPlainRecord(args)) return null;
   const legacySceneName = args[legacySceneNameField || 'scene_name'];
   const hasLegacySceneName =
     typeof legacySceneName === 'string' && legacySceneName !== '';
@@ -169,7 +172,7 @@ export const parseScopeArgument = (
       ? { type: 'scene', scene_name: legacySceneName }
       : null;
   }
-  if (typeof rawScope !== 'object' || Array.isArray(rawScope)) {
+  if (!isPlainRecord(rawScope)) {
     throw new Error(
       '`scope` must be an object like { type: "scene", scene_name: "MyScene" }.'
     );
@@ -221,7 +224,7 @@ export const parseScopeArgument = (
  * project, keep doing so).
  */
 export const requireScopeArgument = (
-  args: any,
+  args: unknown,
   {
     allowedTypes,
     legacySceneNameField,
@@ -283,7 +286,7 @@ export const getScopeLabel = (scope: ToolScope): string => {
  * The label of the scope of a call for the chat rendering: never throws
  * (the arguments may be anything), falls back to the legacy `scene_name`.
  */
-export const getScopeLabelFromArgs = (args: any): string => {
+export const getScopeLabelFromArgs = (args: unknown): string => {
   try {
     const scope = parseScopeArgument(args, { allowedTypes: ALL_SCOPE_TYPES });
     if (scope) return getScopeLabel(scope);
@@ -291,12 +294,14 @@ export const getScopeLabelFromArgs = (args: any): string => {
     // Malformed: fall through to the legacy field.
   }
   const sceneName =
-    args && typeof args.scene_name === 'string' ? args.scene_name : '';
+    isPlainRecord(args) && typeof args.scene_name === 'string'
+      ? args.scene_name
+      : '';
   return sceneName ? `scene "${sceneName}"` : 'unknown scope';
 };
 
 /** The scene name of a call for the chat rendering, or "" (legacy renderers). */
-export const getSceneNameFromArgs = (args: any): string => {
+export const getSceneNameFromArgs = (args: unknown): string => {
   try {
     const scope = parseScopeArgument(args, { allowedTypes: ALL_SCOPE_TYPES });
     if (scope && scope.type === 'scene') return scope.scene_name || '';
@@ -323,9 +328,13 @@ export type FunctionTarget = {
  * not about a function of an extension. Never throws (the arguments may be
  * anything): the chat rendering uses it.
  */
-export const getFunctionTargetFromArgs = (args: any): FunctionTarget | null => {
+export const getFunctionTargetFromArgs = (
+  args: unknown
+): FunctionTarget | null => {
   const functionName =
-    args && typeof args.function_name === 'string' ? args.function_name : '';
+    isPlainRecord(args) && typeof args.function_name === 'string'
+      ? args.function_name
+      : '';
   if (!functionName) return null;
 
   let scope = null;
@@ -612,7 +621,7 @@ export const resolveScope = (
  */
 export const resolveScopeFromArgs = (
   project: gdProject,
-  args: any,
+  args: unknown,
   options: {
     allowedTypes: Array<ToolScopeType>;
     legacySceneNameField?: string;
@@ -993,19 +1002,22 @@ export const getEventsFunctionInScope = (
  * running); the schemas and prompts only show the current form. Throws when
  * `scene_name` and `scope` disagree.
  */
-export const normalizeLegacyArguments = (args: any): any => {
-  if (!args || typeof args !== 'object' || Array.isArray(args)) return args;
-  const normalized = { ...args };
+export function normalizeLegacyArguments(
+  args: Record<string, unknown>
+): Record<string, unknown>;
+export function normalizeLegacyArguments<T>(args: T): T;
+export function normalizeLegacyArguments(args: unknown): unknown {
+  if (!isPlainRecord(args)) return args;
+  const normalized: Record<string, unknown> = { ...args };
 
   const sceneToScope = (sceneNameField: string, scopeField: string) => {
     const sceneName: unknown = normalized[sceneNameField];
     if (typeof sceneName !== 'string' || sceneName === '') return;
-    const scope: any = normalized[scopeField];
+    const scope = normalized[scopeField];
     if (scope === undefined || scope === null) {
       normalized[scopeField] = { type: 'scene', scene_name: sceneName };
     } else if (
-      !scope ||
-      typeof scope !== 'object' ||
+      !isPlainRecord(scope) ||
       scope.type !== 'scene' ||
       scope.scene_name !== sceneName
     ) {
@@ -1017,20 +1029,19 @@ export const normalizeLegacyArguments = (args: any): any => {
 
   if (Array.isArray(normalized.event_batches)) {
     normalized.event_batches = normalized.event_batches.map(
-      (eventBatch: any) =>
-        eventBatch &&
-        typeof eventBatch === 'object' &&
+      (eventBatch: unknown) =>
+        isPlainRecord(eventBatch) &&
         eventBatch.placement_relation === 'append_to_scene'
           ? { ...eventBatch, placement_relation: 'append_to_end' }
           : eventBatch
     );
   }
   if (Array.isArray(normalized.parameters)) {
-    normalized.parameters = normalized.parameters.map((parameter: any) =>
-      parameter && typeof parameter === 'object' && parameter.type === 'object'
+    normalized.parameters = normalized.parameters.map((parameter: unknown) =>
+      isPlainRecord(parameter) && parameter.type === 'object'
         ? { ...parameter, type: 'objectList' }
         : parameter
     );
   }
   return normalized;
-};
+}

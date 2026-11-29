@@ -1,3 +1,18 @@
+import type PixiResourcesLoaderType from '../ObjectsRendering/PixiResourcesLoader';
+
+export type PixiResourcesLoaderTextures = {
+  loadTextures: typeof PixiResourcesLoaderType.loadTextures;
+  getPIXITexture: (
+    project: gdProject,
+    resourceName: string
+  ) => { valid: boolean; width: number; height: number } | null | undefined;
+  getInvalidPIXITexture: () => {
+    valid: boolean;
+    width: number;
+    height: number;
+  };
+};
+
 export type AtlasGrid = {
   columnCount: number;
   rowCount: number;
@@ -17,7 +32,7 @@ export const loadSimpleTileMapAtlasGrid = async ({
   project: gdProject;
   atlasImage: string;
   tileSize: number;
-  PixiResourcesLoader: any;
+  PixiResourcesLoader: PixiResourcesLoaderTextures;
 }): Promise<
   | {
       success: true;

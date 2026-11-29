@@ -16,7 +16,7 @@ export const addSerializedInstances = ({
   project: gdProject;
   instancesContainer: gdInitialInstancesContainer;
   copyReferential: [number, number];
-  serializedInstances: Array<Record<string, any>>;
+  serializedInstances: Array<Record<string, unknown>>;
   addInstancesInTheForeground?: boolean;
   doesObjectExistInContext: (arg0: string) => boolean;
   doesLayerExistInContext?: (arg0: string) => boolean;
@@ -113,7 +113,7 @@ export default class InstancesAdder {
   }: {
     position: [number, number];
     copyReferential: [number, number];
-    serializedInstances: Array<Record<string, any>>;
+    serializedInstances: Array<Record<string, unknown>>;
     addInstancesInTheForeground?: boolean;
     doesObjectExistInContext: (arg0: string) => boolean;
   }): Array<gdInitialInstance> => {

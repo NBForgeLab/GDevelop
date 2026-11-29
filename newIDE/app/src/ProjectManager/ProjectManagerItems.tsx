@@ -66,7 +66,7 @@ type DragAndDropProps = {
 type ProjectStructureItemProps = {
   id?: string;
   autoGenerateNestedIndicator?: boolean;
-  renderNestedItems: () => Array<React.ReactElement<any> | null>;
+  renderNestedItems: () => Array<React.ReactElement<unknown> | null>;
   primaryText: React.ReactNode;
   error?: Error | null;
   onRefresh?: () => void;
@@ -112,7 +112,7 @@ type ItemProps = {
   primaryText: string;
   textEndAdornment?: React.ReactNode;
   editingName: boolean;
-  leftIcon: React.ReactElement<any>;
+  leftIcon: React.ReactElement<unknown>;
   onEdit: () => void;
   onDelete: () => void;
   addLabel: MessageDescriptor;

@@ -210,7 +210,7 @@ const keepReplacedJsCodeEventSettings = ({
 }: {
   rootEventsList: gdEventsList;
   replacedEventPath: EventPath;
-  generatedEventsContent: Array<Record<string, any>>;
+  generatedEventsContent: Array<Record<string, unknown>>;
 }): void => {
   const generatedEvent = generatedEventsContent[0];
   if (!generatedEvent || generatedEvent.type !== JS_CODE_EVENT_TYPE) return;

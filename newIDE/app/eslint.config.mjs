@@ -358,4 +358,18 @@ export default [
       ],
     },
   },
+  {
+    files: [
+      'src/EditorFunctions/**/*.{ts,tsx}',
+      'src/ProjectManager/**/*.{ts,tsx}',
+      'src/Utils/**/*.{ts,tsx}',
+      'src/AssetStore/AssetSwapper.ts',
+      'src/AssetStore/AssetDetails.tsx',
+      'src/InstancesEditor/InstancesAdder.ts',
+    ],
+    ignores: ['src/**/*.spec.{ts,tsx}', 'src/EditorFunctions/PublicApi/**'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
+  },
 ];

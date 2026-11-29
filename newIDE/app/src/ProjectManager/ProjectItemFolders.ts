@@ -6,50 +6,60 @@ import { mapFor } from '../Utils/MapFor';
 import { removeFolderAndSubFolders } from '../Utils/Folders';
 import { exceptionallyGuardAgainstDeadObject } from '../Utils/IsNullPtr';
 
+export type ProjectItem =
+  gdLayout | gdExternalLayout | gdExternalEvents | gdTest;
+
 /**
  * A node of the folder structure of a list of project items: the API shared
  * by gdLayoutFolderOrLayout, gdExternalLayoutFolderOrExternalLayout,
  * gdExternalEventsFolderOrExternalEvents and gdTestFolderOrTest (instances of
  * the same C++ template).
  *
- * A node is only ever given nodes of its own folder structure: the nodes taken
- * as parameters are typed `any`, as each class only accepts its own.
+ * Methods taking another node use method-signature syntax so each concrete
+ * `*FolderOr*` class is assignable to `ProjectItemFolderOrItem<TItem>`.
  */
-export interface ProjectItemFolderOrItem {
+export interface ProjectItemFolderOrItem<
+  TItem extends ProjectItem = ProjectItem,
+> {
   readonly ptr: number;
   isFolder(): boolean;
   isRootFolder(): boolean;
-  getItem(): any;
+  getItem(): TItem;
   getFolderName(): string;
   setFolderName(name: string): void;
   hasItemNamed(name: string): boolean;
-  getItemChild(name: string): ProjectItemFolderOrItem;
+  getItemChild(name: string): ProjectItemFolderOrItem<TItem>;
   getChildrenCount(): number;
-  getChildAt(position: number): ProjectItemFolderOrItem;
-  getChildPosition(child: any): number;
-  getParent(): ProjectItemFolderOrItem;
-  insertNewFolder(name: string, newPosition: number): ProjectItemFolderOrItem;
+  getChildAt(position: number): ProjectItemFolderOrItem<TItem>;
+  getChildPosition(child: ProjectItemFolderOrItem<TItem>): number;
+  getParent(): ProjectItemFolderOrItem<TItem>;
+  insertNewFolder(
+    name: string,
+    newPosition: number
+  ): ProjectItemFolderOrItem<TItem>;
   moveFolderOrItemToAnotherFolder(
-    folderOrItem: any,
-    newParentFolder: any,
+    folderOrItem: ProjectItemFolderOrItem<TItem>,
+    newParentFolder: ProjectItemFolderOrItem<TItem>,
     newPosition: number
   ): void;
   moveChild(oldIndex: number, newIndex: number): void;
-  removeFolderChild(childToRemove: any): void;
-  isADescendantOf(otherFolderOrItem: any): boolean;
+  removeFolderChild(childToRemove: ProjectItemFolderOrItem<TItem>): void;
+  isADescendantOf(otherFolderOrItem: ProjectItemFolderOrItem<TItem>): boolean;
 }
 
 /**
  * Describe a kind of project items organized in folders, so that folders,
  * "Move to folder" menus and the clipboard work the same way for all of them.
  */
-export type ProjectItemFoldersKind = {
+export interface ProjectItemFoldersKind<
+  TItem extends ProjectItem = ProjectItem,
+> {
   // Used to build the ids of the folders and the clipboard kind.
   name: string;
   getRootId: () => string;
-  getRootFolder: (project: gdProject) => ProjectItemFolderOrItem;
+  getRootFolder: (project: gdProject) => ProjectItemFolderOrItem<TItem>;
   hasItemNamed: (project: gdProject, name: string) => boolean;
-  getItemTreeViewItemId: (item: any) => string;
+  getItemTreeViewItemId(item: TItem): string;
   /**
    * Insert a new item, at the end of the root folder, from its serialized
    * content (copied in the clipboard).
@@ -57,15 +67,15 @@ export type ProjectItemFoldersKind = {
   insertItemFromSerializedContent: (
     project: gdProject,
     name: string,
-    serializedItem: Record<string, any>
-  ) => any;
+    serializedItem: Record<string, unknown>
+  ) => TItem;
   // The clipboard used before folders existed, only read for compatibility.
   legacyClipboard: {
     kind: string;
     itemProperty: string;
   };
   addItemLabel: MessageDescriptor;
-};
+}
 
 export const getFolderTreeViewItemId = (
   kind: ProjectItemFoldersKind,
@@ -97,9 +107,9 @@ export const getParentFolderTreeViewItemId = (
     ? kind.getRootId()
     : getFolderTreeViewItemId(kind, folder);
 
-const recursivelyEnumerateItemsInFolder = (
-  folder: ProjectItemFolderOrItem,
-  result: Array<any>
+const recursivelyEnumerateItemsInFolder = <TItem extends ProjectItem>(
+  folder: ProjectItemFolderOrItem<TItem>,
+  result: Array<TItem>
 ) => {
   mapFor(0, folder.getChildrenCount(), (i) => {
     const child = folder.getChildAt(i);
@@ -112,11 +122,11 @@ const recursivelyEnumerateItemsInFolder = (
 };
 
 /** The items of a folder and of its folders, in the order they are shown. */
-export const enumerateItemsInFolder = (
-  folder: ProjectItemFolderOrItem
-): Array<any> => {
+export const enumerateItemsInFolder = <TItem extends ProjectItem = ProjectItem>(
+  folder: ProjectItemFolderOrItem<TItem>
+): Array<TItem> => {
   if (!folder.isFolder()) return [];
-  const result: Array<any> = [];
+  const result: Array<TItem> = [];
   recursivelyEnumerateItemsInFolder(folder, result);
   return result;
 };
@@ -155,10 +165,12 @@ export const dropDescendantsOfRemovedFolders = <T>(
  * given top-level selection was removed, without any duplicate.
  * Call `getTopLevelFolderOrItems` first to ensure the input has no duplicates.
  */
-export const getItemsToDeleteFromSelection = (
-  topLevelFolderOrItems: ReadonlyArray<ProjectItemFolderOrItem>
-): Array<any> => {
-  const items: Array<any> = [];
+export const getItemsToDeleteFromSelection = <
+  TItem extends ProjectItem = ProjectItem,
+>(
+  topLevelFolderOrItems: ReadonlyArray<ProjectItemFolderOrItem<TItem>>
+): Array<TItem> => {
+  const items: Array<TItem> = [];
   topLevelFolderOrItems.forEach((folderOrItem) => {
     if (folderOrItem.isFolder())
       items.push(...enumerateItemsInFolder(folderOrItem));
@@ -279,13 +291,13 @@ export const getTopLevelFolderOrItems = (
  * Move a newly inserted item (that is at the root of the folder structure)
  * into the given folder, and return its node.
  */
-export const moveNewItemToFolder = (
-  kind: ProjectItemFoldersKind,
+export const moveNewItemToFolder = <TItem extends ProjectItem = ProjectItem>(
+  kind: ProjectItemFoldersKind<TItem>,
   project: gdProject,
   itemName: string,
-  folder: ProjectItemFolderOrItem,
+  folder: ProjectItemFolderOrItem<TItem>,
   position: number
-): ProjectItemFolderOrItem => {
+): ProjectItemFolderOrItem<TItem> => {
   const rootFolder = kind.getRootFolder(project);
   const itemNode = rootFolder.getItemChild(itemName);
   if (folder !== rootFolder || position !== getFolderOrItemIndex(itemNode)) {

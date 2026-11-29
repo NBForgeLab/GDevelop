@@ -7,7 +7,7 @@ import debounce from 'lodash/debounce';
 /**
  * Debounces a React callback with a specified delay.
  */
-export const useDebounce = <T extends (...args: any[]) => any>(
+export const useDebounce = <T extends (...args: never[]) => unknown>(
   cb: T,
   delay: number
 ): T => {

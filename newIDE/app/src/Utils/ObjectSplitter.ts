@@ -30,6 +30,9 @@ export interface UnsplitConfiguration {
   maxUnsplitDepth?: number;
 }
 
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
 /**
  * Mutate the given object to split it into multiple partial objects.
  * Partial objects will be replaced by references.
@@ -63,55 +66,42 @@ export const split = (
   };
 
   const splitObject = (
-    currentObject: any,
+    currentObject: unknown,
     currentPath: string,
     currentReference: string
   ) => {
-    if (currentObject !== null && typeof currentObject === 'object') {
-      if (Array.isArray(currentObject)) {
-        for (const index in currentObject) {
-          const itemPath = currentPath + pathSeparator + '*';
-          if (shouldSplit(itemPath)) {
-            const partialObject = currentObject[index];
-            const name = getArrayItemReferenceName(
-              partialObject,
-              currentReference
-            );
-            const itemReference = currentReference + pathSeparator + name;
+    if (Array.isArray(currentObject)) {
+      for (let index = 0; index < currentObject.length; index++) {
+        const itemPath = currentPath + pathSeparator + '*';
+        const element: unknown = currentObject[index];
+        if (shouldSplit(itemPath) && isPlainRecord(element)) {
+          const name = getArrayItemReferenceName(element, currentReference);
+          const itemReference = currentReference + pathSeparator + name;
 
-            currentObject[index] = createReference(
-              itemReference,
-              partialObject
-            );
+          currentObject[index] = createReference(itemReference, element);
 
-            splitObject(partialObject, itemPath, itemReference);
-          } else {
-            const itemReference = currentReference + pathSeparator + index;
+          splitObject(element, itemPath, itemReference);
+        } else {
+          const itemReference = currentReference + pathSeparator + index;
 
-            splitObject(currentObject[index], itemPath, itemReference);
-          }
+          splitObject(element, itemPath, itemReference);
         }
-      } else {
-        for (const propertyName in currentObject) {
-          const propertyPath = currentPath + pathSeparator + propertyName;
-          const propertyReference =
-            currentReference + pathSeparator + propertyName;
-          if (shouldSplit(propertyPath)) {
-            const partialObject = currentObject[propertyName];
+      }
+    } else if (isPlainRecord(currentObject)) {
+      for (const propertyName of Object.keys(currentObject)) {
+        const propertyPath = currentPath + pathSeparator + propertyName;
+        const propertyReference =
+          currentReference + pathSeparator + propertyName;
+        const propertyValue = currentObject[propertyName];
+        if (shouldSplit(propertyPath) && isPlainRecord(propertyValue)) {
+          currentObject[propertyName] = createReference(
+            propertyReference,
+            propertyValue
+          );
 
-            currentObject[propertyName] = createReference(
-              propertyReference,
-              partialObject
-            );
-
-            splitObject(partialObject, propertyPath, propertyReference);
-          } else {
-            splitObject(
-              currentObject[propertyName],
-              propertyPath,
-              propertyReference
-            );
-          }
+          splitObject(propertyValue, propertyPath, propertyReference);
+        } else {
+          splitObject(propertyValue, propertyPath, propertyReference);
         }
       }
     }
@@ -136,42 +126,65 @@ export const unsplit = (
     maxUnsplitDepth,
   }: UnsplitConfiguration
 ): Promise<void> => {
-  const isReference = (obj: any): Reference | null => {
-    if (obj && obj[isReferenceMagicPropertyName] === true) {
-      return obj;
+  const isReference = (obj: unknown): Reference | null => {
+    if (
+      isPlainRecord(obj) &&
+      obj[isReferenceMagicPropertyName] === true &&
+      typeof obj.referenceTo === 'string'
+    ) {
+      return {
+        ...obj,
+        referenceTo: obj.referenceTo,
+      };
     }
 
     return null;
   };
 
-  const unsplitObject = (currentObject: any, depth: number): Promise<void> => {
+  const unsplitObject = (
+    currentObject: unknown,
+    depth: number
+  ): Promise<void> => {
     if (maxUnsplitDepth !== undefined && depth >= maxUnsplitDepth) {
       return Promise.resolve();
     }
 
-    if (currentObject !== null && typeof currentObject === 'object') {
-      const keys = Object.keys(currentObject);
-      if (keys) {
-        return Promise.all(
-          keys.map((indexOrPropertyName) => {
-            const reference = isReference(currentObject[indexOrPropertyName]);
-            if (reference) {
-              return getReferencePartialObject(reference.referenceTo).then(
-                (partialObject) => {
-                  currentObject[indexOrPropertyName] = partialObject;
+    if (Array.isArray(currentObject)) {
+      return Promise.all(
+        currentObject.map((element, index) => {
+          const reference = isReference(element);
+          if (reference) {
+            return getReferencePartialObject(reference.referenceTo).then(
+              (partialObject) => {
+                currentObject[index] = partialObject;
 
-                  return unsplitObject(
-                    currentObject[indexOrPropertyName],
-                    depth + 1
-                  );
-                }
-              );
-            }
+                return unsplitObject(partialObject, depth + 1);
+              }
+            );
+          }
 
-            return unsplitObject(currentObject[indexOrPropertyName], depth + 1);
-          })
-        ).then(() => {});
-      }
+          return unsplitObject(element, depth + 1);
+        })
+      ).then(() => {});
+    }
+
+    if (isPlainRecord(currentObject)) {
+      return Promise.all(
+        Object.keys(currentObject).map((propertyName) => {
+          const reference = isReference(currentObject[propertyName]);
+          if (reference) {
+            return getReferencePartialObject(reference.referenceTo).then(
+              (partialObject) => {
+                currentObject[propertyName] = partialObject;
+
+                return unsplitObject(partialObject, depth + 1);
+              }
+            );
+          }
+
+          return unsplitObject(currentObject[propertyName], depth + 1);
+        })
+      ).then(() => {});
     }
 
     return Promise.resolve();

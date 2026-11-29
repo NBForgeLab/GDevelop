@@ -1,12 +1,62 @@
+import type * as THREE from 'three';
+import type PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
 import { type AssetShortHeader } from '../Utils/GDevelopServices/Asset';
 import { mapFor, mapVector } from '../Utils/MapFor';
 import { SafeExtractor } from '../Utils/SafeExtractor';
 import { serializeToJSObject } from '../Utils/Serializer';
 import { type EditorFunctionGenericOutput } from './index';
+import { type InstanceRawJson } from './InstancesRawJson';
 import {
   ensureModel3DMeasurementLoaded,
   getModel3DObjectSizeInfo,
 } from './Model3DSizeInfo';
+
+export type PixiResourcesLoaderTexture = {
+  valid: boolean;
+  width: number;
+  height: number;
+};
+
+export type PixiResourcesLoaderModel3D = {
+  scene?: THREE.Object3D | null;
+  animations?: Array<{ name: string }>;
+};
+
+export type PixiResourcesLoaderSpine = {
+  skeleton: {
+    data: {
+      animations: Array<{ name: string }>;
+    };
+  };
+  destroy: () => void;
+};
+
+export type EditorPixiResourcesLoader = {
+  loadTextures: typeof PixiResourcesLoader.loadTextures;
+  getPIXITexture: (
+    project: gdProject,
+    resourceName: string
+  ) => PixiResourcesLoaderTexture | null | undefined;
+  getInvalidPIXITexture: () => PixiResourcesLoaderTexture;
+  get3DModel?: (
+    project: gdProject,
+    resourceName: string
+  ) => Promise<PixiResourcesLoaderModel3D | null | undefined>;
+  createSpine?: (
+    project: gdProject,
+    spineName: string
+  ) => Promise<PixiResourcesLoaderSpine | null | undefined>;
+};
+
+export type SimplifiedInstance = {
+  id: string;
+  z?: number;
+  width: number | null;
+  height: number | null;
+  depth: number | null;
+  rawJson?: InstanceRawJson;
+  [key: string]: unknown;
+};
 
 const gd: libGDevelop = global.gd;
 
@@ -51,8 +101,9 @@ const getFirstSprite = (object: gdObject): gdSprite | null => {
 const ensureSpriteTextureLoaded = async (
   object: gdObject,
   project: gdProject,
-  pixiResourcesLoader: any
+  pixiResourcesLoader: EditorPixiResourcesLoader | null
 ): Promise<void> => {
+  if (!pixiResourcesLoader) return;
   const firstSprite = getFirstSprite(object);
   if (!firstSprite) return;
   const imageName = firstSprite.getImageName();
@@ -68,7 +119,7 @@ const ensureSpriteTextureLoaded = async (
 export const ensureObjectSizeInfoLoaded = async (
   object: gdObject,
   project: gdProject,
-  pixiResourcesLoader: any
+  pixiResourcesLoader: EditorPixiResourcesLoader | null
 ): Promise<void> => {
   switch (object.getType()) {
     case 'Sprite':
@@ -95,7 +146,7 @@ export const ensureObjectSizeInfoLoaded = async (
 export const getObjectSizeInfo = (
   object: gdObject,
   project: gdProject,
-  pixiResourcesLoader: any,
+  pixiResourcesLoader: EditorPixiResourcesLoader | null,
   assetShortHeader?: AssetShortHeader | null
 ): ObjectSizeInfo | null => {
   const objectConfiguration = object.getConfiguration();
@@ -116,7 +167,7 @@ export const getObjectSizeInfo = (
       if (assetShortHeader && assetShortHeader.width > 0) {
         textureWidth = assetShortHeader.width;
         textureHeight = assetShortHeader.height;
-      } else {
+      } else if (pixiResourcesLoader) {
         const texture = pixiResourcesLoader.getPIXITexture(
           project,
           firstSprite.getImageName()
@@ -342,7 +393,7 @@ export const getObjectSizeInfoHints = (objectSizeInfoByName: {
  * Helper function to safely extract required string arguments.
  */
 export const extractRequiredString = (
-  args: any,
+  args: unknown,
   propertyName: string
 ): string => {
   const value = SafeExtractor.extractStringProperty(args, propertyName);
@@ -526,7 +577,7 @@ export const getSimplifiedInstance = (
     readonly height: number | null;
     readonly depth: number | null;
   } | null
-): Record<string, any> => {
+): SimplifiedInstance => {
   const width = instance.hasCustomSize()
     ? instance.getCustomWidth()
     : defaultSize
@@ -559,7 +610,7 @@ export const getSimplifiedInstance = (
     // variables), but only when there are some, to keep the output
     // compact. Absence means the instance uses the object variables.
     initialVariables:
-      serializedInstance.initialVariables &&
+      Array.isArray(serializedInstance.initialVariables) &&
       serializedInstance.initialVariables.length > 0
         ? serializedInstance.initialVariables
         : undefined,

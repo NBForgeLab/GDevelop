@@ -13,7 +13,9 @@ import {
   getObjectSizeInfo,
   getSimplifiedInstance,
   makeGenericFailure,
+  type EditorPixiResourcesLoader,
   type ObjectSizeInfo,
+  type SimplifiedInstance,
 } from '../Utils';
 import {
   getSimplifiedVariablesContainer,
@@ -140,7 +142,7 @@ export type InspectedVariant = {
     objectGroupName: string;
     objectNames: Array<string>;
   }>;
-  instances: Array<Record<string, any>>;
+  instances: Array<SimplifiedInstance>;
   assetStoreAssetId?: string;
   assetStoreOriginalName?: string;
 };
@@ -745,7 +747,7 @@ const getInspectedVariant = (
   project: gdProject,
   eventsBasedObject: gdEventsBasedObject,
   variant: gdEventsBasedObjectVariant,
-  PixiResourcesLoader: any
+  PixiResourcesLoader: EditorPixiResourcesLoader | null
 ): InspectedVariant => {
   const objects = variant.getObjects();
   const layers = variant.getLayers();
@@ -781,7 +783,7 @@ const getInspectedVariant = (
     };
   });
 
-  const instances: Array<Record<string, any>> = [];
+  const instances: Array<SimplifiedInstance> = [];
   for (let i = 0; i < layers.getLayersCount(); i++) {
     const layerName = layers.getLayerAt(i).getName();
     getInstancesInLayoutForLayer(

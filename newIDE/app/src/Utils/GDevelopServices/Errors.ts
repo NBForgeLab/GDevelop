@@ -1,7 +1,25 @@
+export type ApiErrorDataValue = string | number | boolean | null | undefined;
+
 export type ExtractedErrorStatusAndCode = {
   status: number;
   code: string | null | undefined;
-  data?: Record<string, any> | null;
+  data?: Record<string, ApiErrorDataValue> | null;
+};
+
+const isApiErrorDataValue = (value: unknown): value is ApiErrorDataValue =>
+  value === null ||
+  value === undefined ||
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  typeof value === 'boolean';
+
+const isApiErrorDataRecord = (
+  value: unknown
+): value is Record<string, ApiErrorDataValue> => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.values(value).every(isApiErrorDataValue);
 };
 
 /**
@@ -39,8 +57,8 @@ export const extractGDevelopApiErrorStatusAndCode = (
       data:
         isValidDataObject &&
         'data' in responseData &&
-        typeof responseData.data === 'object'
-          ? (responseData.data as Record<string, any> | null)
+        isApiErrorDataRecord(responseData.data)
+          ? responseData.data
           : null,
     };
   }

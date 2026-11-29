@@ -44,6 +44,6 @@ export default class LocalEventsFunctionsExtensionOpener {
 
   static readAssetPackFile = async (filepath: string): Promise<Blob> => {
     const buffer = await fs.promises.readFile(filepath);
-    return new Blob([buffer]);
+    return new Blob([new Uint8Array(buffer)]);
   };
 }

@@ -13,6 +13,8 @@ import {
   type TreeItemProps,
   gameplayTestsRootFolderId,
 } from '.';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 import IconButton from '../UI/IconButton';
 import PlayIcon from '../UI/CustomSvgIcons/Preview';
@@ -53,7 +55,7 @@ export const getGameplayTestTreeViewItemId = (test: gdTest): string => {
   return `gameplay-test-${test.ptr}`;
 };
 
-export const gameplayTestFoldersKind: ProjectItemFoldersKind = {
+export const gameplayTestFoldersKind: ProjectItemFoldersKind<gdTest> = {
   name: 'gameplay-test',
   getRootId: () => gameplayTestsRootFolderId,
   getRootFolder: (project) => project.getTests().getRootFolder(),
@@ -144,7 +146,7 @@ export class GameplayTestTreeViewItemContent implements TreeViewItemContent {
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       {
         label: i18n._(t`Run`),
@@ -192,7 +194,7 @@ export class GameplayTestTreeViewItemContent implements TreeViewItemContent {
     return (
       <IconButton
         size="small"
-        onClick={(e: any) => {
+        onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
           e.stopPropagation();
           this.props.onRunGameplayTest(this.test.getName());
         }}
@@ -232,7 +234,7 @@ export class GameplayTestTreeViewItemContent implements TreeViewItemContent {
     this.paste();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

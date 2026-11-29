@@ -1,4 +1,7 @@
-class RequestDeduplicator<T, Args extends Array<any> = Array<any>> {
+class RequestDeduplicator<
+  T,
+  Args extends Array<unknown> = [() => Promise<string>, string],
+> {
   _promise: Promise<T> | null = null;
   _requestSender: (...args: Args) => Promise<T>;
 

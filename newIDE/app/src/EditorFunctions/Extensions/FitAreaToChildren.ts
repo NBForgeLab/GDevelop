@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mapFor } from '../../Utils/MapFor';
-import { getObjectSizeInfo } from '../Utils';
+import { getObjectSizeInfo, type EditorPixiResourcesLoader } from '../Utils';
 import {
   ensureModel3DMeasurementsLoaded,
   isModel3DObjectMeasured,
@@ -150,7 +150,7 @@ const getInstanceBox = (
 const getChildInstancesBox = (
   project: gdProject,
   variant: gdEventsBasedObjectVariant,
-  pixiResourcesLoader: any
+  pixiResourcesLoader: EditorPixiResourcesLoader | null
 ): ChildInstancesBox => {
   const objects = variant.getObjects();
   let box: Box | null = null;
@@ -293,7 +293,7 @@ const fitVariantAreaToChildren = (
   isRenderedIn3D: boolean,
   mode: FitAreaMode,
   variantLabel: string,
-  pixiResourcesLoader: any
+  pixiResourcesLoader: EditorPixiResourcesLoader | null
 ): string | null => {
   const { box, unmeasurableObjectNames, childBoxes } = getChildInstancesBox(
     project,
@@ -402,7 +402,7 @@ export const fitCustomObjectAreaToChildren = async ({
   project: gdProject;
   eventsBasedObject: gdEventsBasedObject;
   mode: FitAreaMode;
-  pixiResourcesLoader: any;
+  pixiResourcesLoader: EditorPixiResourcesLoader | null;
 }): Promise<Array<string>> => {
   const isRenderedIn3D = eventsBasedObject.isRenderedIn3D();
   const variants = eventsBasedObject.getVariants();

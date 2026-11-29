@@ -7,6 +7,7 @@ import { isObjectOpenedInEditor } from '../ObjectEditor/ObjectsOpenedInEditor';
 import {
   loadSimpleTileMapAtlasGrid,
   type AtlasGrid,
+  type PixiResourcesLoaderTextures,
 } from './SimpleTileMapAtlasGrid';
 
 const gd: libGDevelop = global.gd;
@@ -32,7 +33,7 @@ type NamedValue<T> = {
   value: T;
 };
 
-type InstanceRawJson = {
+export type InstanceRawJson = {
   numberProperties: Array<NamedValue<number>>;
   stringProperties: Array<NamedValue<string>>;
   flippedX: boolean;
@@ -75,13 +76,13 @@ export type InstancesRawJsonChangeResult =
       message: string;
     };
 
-const isPlainObject = (value: any): boolean =>
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isPositiveInteger = (value: any): boolean =>
-  Number.isInteger(value) && value > 0;
+const isPositiveInteger = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0;
 
-const isPositiveNumber = (value: any): boolean =>
+const isPositiveNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 /**
@@ -93,41 +94,97 @@ export const getInstanceRawJson = (
   instance: gdInitialInstance
 ): InstanceRawJson => {
   const serializedInstance = serializeToJSObject(instance);
+  const numberPropertiesResult = parseNamedValues(
+    serializedInstance.numberProperties,
+    'numberProperties',
+    'number'
+  );
+  const stringPropertiesResult = parseNamedValues(
+    serializedInstance.stringProperties,
+    'stringProperties',
+    'string'
+  );
   return {
-    numberProperties: serializedInstance.numberProperties || [],
-    stringProperties: serializedInstance.stringProperties || [],
+    numberProperties: numberPropertiesResult.success
+      ? numberPropertiesResult.values
+      : [],
+    stringProperties: stringPropertiesResult.success
+      ? stringPropertiesResult.values
+      : [],
     flippedX: instance.isFlippedX(),
     flippedY: instance.isFlippedY(),
     flippedZ: instance.isFlippedZ(),
   };
 };
 
-const getNamedValuesError = (
-  values: any,
+const parseNamedValues = <T extends 'number' | 'string'>(
+  values: unknown,
   key: string,
-  valueType: 'number' | 'string'
-): string | null | undefined => {
-  if (
-    !Array.isArray(values) ||
-    !values.every(
-      (item) =>
-        isPlainObject(item) &&
-        Object.keys(item).length === 2 &&
-        typeof item.name === 'string' &&
-        (valueType === 'number'
-          ? typeof item.value === 'number' && Number.isFinite(item.value)
-          : typeof item.value === 'string')
-    )
-  ) {
-    return `\`${key}\` must be a list of {name, value} with ${valueType} values`;
+  valueType: T
+):
+  | {
+      success: true;
+      values: Array<NamedValue<T extends 'number' ? number : string>>;
+    }
+  | {
+      success: false;
+      error: string;
+    } => {
+  if (!Array.isArray(values)) {
+    return {
+      success: false,
+      error: `\`${key}\` must be a list of {name, value} with ${valueType} values`,
+    };
   }
-  const names = values.map((item) => item.name);
-  const duplicatedName = names.find(
-    (name, index) => names.indexOf(name) !== index
-  );
-  return duplicatedName !== undefined
-    ? `\`${key}\` has "${duplicatedName}" twice`
-    : null;
+  const parsedValues: Array<NamedValue<T extends 'number' ? number : string>> =
+    [];
+  const seenNames = new Set<string>();
+  for (const item of values) {
+    if (!isPlainObject(item) || Object.keys(item).length !== 2) {
+      return {
+        success: false,
+        error: `\`${key}\` must be a list of {name, value} with ${valueType} values`,
+      };
+    }
+    const { name, value } = item;
+    if (typeof name !== 'string') {
+      return {
+        success: false,
+        error: `\`${key}\` must be a list of {name, value} with ${valueType} values`,
+      };
+    }
+    if (valueType === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return {
+          success: false,
+          error: `\`${key}\` must be a list of {name, value} with ${valueType} values`,
+        };
+      }
+      parsedValues.push({
+        name,
+        value: value as T extends 'number' ? number : string,
+      });
+    } else {
+      if (typeof value !== 'string') {
+        return {
+          success: false,
+          error: `\`${key}\` must be a list of {name, value} with ${valueType} values`,
+        };
+      }
+      parsedValues.push({
+        name,
+        value: value as T extends 'number' ? number : string,
+      });
+    }
+    if (seenNames.has(name)) {
+      return {
+        success: false,
+        error: `\`${key}\` has "${name}" twice`,
+      };
+    }
+    seenNames.add(name);
+  }
+  return { success: true, values: parsedValues };
 };
 
 // Keys an agent may try to set here, while they are set by `put_2d_instances`
@@ -137,8 +194,20 @@ const PLACEMENT_KEY_REGEX =
 const PLACEMENT_HINT =
   'The position, size, angle, rotation, layer, Z order and visibility of instances are set with `put_2d_instances`/`put_3d_instances`, their opacity with `put_2d_instances`';
 
-const getRawJsonShapeError = (rawJson: any): string | null | undefined => {
-  if (!isPlainObject(rawJson)) return 'it must be a JSON object';
+const parseInstanceRawJson = (
+  rawJson: unknown
+):
+  | {
+      success: true;
+      rawJson: InstanceRawJson;
+    }
+  | {
+      success: false;
+      error: string;
+    } => {
+  if (!isPlainObject(rawJson)) {
+    return { success: false, error: 'it must be a JSON object' };
+  }
   const keys = Object.keys(rawJson);
   const missingKeys = RAW_JSON_KEYS.filter((key) => !keys.includes(key));
   const unknownKeys = keys.filter((key) => !RAW_JSON_KEYS.includes(key));
@@ -146,29 +215,53 @@ const getRawJsonShapeError = (rawJson: any): string | null | undefined => {
     const hasPlacementKeys = unknownKeys.some((key) =>
       PLACEMENT_KEY_REGEX.test(key)
     );
-    return `it must have exactly the keys ${RAW_JSON_KEYS.join(', ')}${
-      missingKeys.length > 0 ? ` (missing ${missingKeys.join(', ')})` : ''
-    }${unknownKeys.length > 0 ? ` (unknown ${unknownKeys.join(', ')})` : ''}${
-      unknownKeys.includes('animation')
-        ? '. The starting animation is the `animation` number property, in `numberProperties`'
-        : ''
-    }${hasPlacementKeys ? `. ${PLACEMENT_HINT}` : ''}`;
+    return {
+      success: false,
+      error: `it must have exactly the keys ${RAW_JSON_KEYS.join(', ')}${
+        missingKeys.length > 0 ? ` (missing ${missingKeys.join(', ')})` : ''
+      }${unknownKeys.length > 0 ? ` (unknown ${unknownKeys.join(', ')})` : ''}${
+        unknownKeys.includes('animation')
+          ? '. The starting animation is the `animation` number property, in `numberProperties`'
+          : ''
+      }${hasPlacementKeys ? `. ${PLACEMENT_HINT}` : ''}`,
+    };
   }
   if (
     typeof rawJson.flippedX !== 'boolean' ||
     typeof rawJson.flippedY !== 'boolean' ||
     typeof rawJson.flippedZ !== 'boolean'
   ) {
-    return '`flippedX`, `flippedY` and `flippedZ` must be booleans';
+    return {
+      success: false,
+      error: '`flippedX`, `flippedY` and `flippedZ` must be booleans',
+    };
   }
-  return (
-    getNamedValuesError(
-      rawJson.numberProperties,
-      'numberProperties',
-      'number'
-    ) ||
-    getNamedValuesError(rawJson.stringProperties, 'stringProperties', 'string')
+  const numberPropertiesResult = parseNamedValues(
+    rawJson.numberProperties,
+    'numberProperties',
+    'number'
   );
+  if (!numberPropertiesResult.success) {
+    return numberPropertiesResult;
+  }
+  const stringPropertiesResult = parseNamedValues(
+    rawJson.stringProperties,
+    'stringProperties',
+    'string'
+  );
+  if (!stringPropertiesResult.success) {
+    return stringPropertiesResult;
+  }
+  return {
+    success: true,
+    rawJson: {
+      numberProperties: numberPropertiesResult.values,
+      stringProperties: stringPropertiesResult.values,
+      flippedX: rawJson.flippedX,
+      flippedY: rawJson.flippedY,
+      flippedZ: rawJson.flippedZ,
+    },
+  };
 };
 
 /** The dimensions of a tile map JSON, or null if it has none (never painted). */
@@ -176,7 +269,7 @@ const getTileMapDimensions = (
   tileMapJson: string
 ): TileMapDimensions | null => {
   try {
-    const tileMap = JSON.parse(tileMapJson);
+    const tileMap: unknown = JSON.parse(tileMapJson);
     return isPlainObject(tileMap) &&
       isPositiveInteger(tileMap.dimX) &&
       isPositiveInteger(tileMap.dimY)
@@ -194,11 +287,17 @@ const getTileMapDimensions = (
 const loadTileMapAtlas = async (
   project: gdProject,
   object: gdObject,
-  PixiResourcesLoader: any
+  PixiResourcesLoader: PixiResourcesLoaderTextures
 ): Promise<TileMapAtlas> => {
-  const { tileSize, columnCount, rowCount, atlasImage } =
-    serializeToJSObject(object.getConfiguration()).content || {};
-  const storedGrid = { columnCount, rowCount };
+  const serializedConfig = serializeToJSObject(object.getConfiguration());
+  const content = isPlainObject(serializedConfig.content)
+    ? serializedConfig.content
+    : {};
+  const { tileSize, columnCount, rowCount, atlasImage } = content;
+  const storedGrid: AtlasGrid = {
+    columnCount: typeof columnCount === 'number' ? columnCount : 0,
+    rowCount: typeof rowCount === 'number' ? rowCount : 0,
+  };
   const resourcesManager = project.getResourcesManager();
   if (
     !isPositiveNumber(tileSize) ||
@@ -206,7 +305,11 @@ const loadTileMapAtlas = async (
     !resourcesManager.hasResource(atlasImage) ||
     resourcesManager.getResource(atlasImage).getKind() !== 'image'
   ) {
-    return { tileSize, grid: storedGrid, storedGrid };
+    return {
+      tileSize: typeof tileSize === 'number' ? tileSize : 0,
+      grid: storedGrid,
+      storedGrid,
+    };
   }
   const atlasGrid = await loadSimpleTileMapAtlasGrid({
     project,
@@ -231,7 +334,7 @@ const isStoredGridOutdated = ({ grid, storedGrid }: TileMapAtlas): boolean =>
  * tile size is not read (the object's is used).
  */
 const getTileMapError = (
-  tileMap: any,
+  tileMap: unknown,
   atlas: TileMapAtlas
 ): string | null | undefined => {
   const {
@@ -266,7 +369,9 @@ const getTileMapError = (
     !(layer.alpha >= 0 && layer.alpha <= 1) ||
     !Array.isArray(layer.tiles) ||
     layer.tiles.length !== dimY ||
-    !layer.tiles.every((row: any) => Array.isArray(row) && row.length === dimX)
+    !layer.tiles.every(
+      (row): row is Array<unknown> => Array.isArray(row) && row.length === dimX
+    )
   ) {
     return `\`tilemap\` \`layers\` must be one layer {id: 0, alpha (0 to 1), tiles}, with \`tiles\` being ${dimY} rows of ${dimX} tiles.`;
   }
@@ -277,6 +382,7 @@ const getTileMapError = (
       if (tile === -1) continue;
       // A tile is 32 bits: the editor stores the flipped ones signed.
       if (
+        typeof tile !== 'number' ||
         !Number.isInteger(tile) ||
         tile < -0x80000000 ||
         tile > 0xffffffff ||
@@ -508,14 +614,17 @@ const updateStoredAtlasGrid = (
 ): string => {
   const configuration = object.getConfiguration();
   const configurationJson = serializeToJSObject(configuration);
-  const { tilesWithHitBox } = configurationJson.content;
+  const content = isPlainObject(configurationJson.content)
+    ? configurationJson.content
+    : {};
+  const { tilesWithHitBox } = content;
   const lastTileId = columnCount * rowCount - 1;
   unserializeFromJSObject(
     configuration,
     {
       ...configurationJson,
       content: {
-        ...configurationJson.content,
+        ...content,
         columnCount,
         rowCount,
         tilesWithHitBox: String(tilesWithHitBox || '')
@@ -559,11 +668,11 @@ const applyInstanceChange = ({
 /** The objects of the instances that `changes` target. */
 export const getChangedInstancesObjectNames = (
   instances: Array<gdInitialInstance>,
-  changes: Array<any>
+  changes: Array<unknown>
 ): Array<string> => {
   const instanceIds = changes
     .filter(
-      (change) =>
+      (change): change is { instance_id: string } =>
         isPlainObject(change) &&
         typeof change.instance_id === 'string' &&
         change.instance_id.length >= INSTANCE_ID_LENGTH
@@ -589,7 +698,7 @@ export const loadTileMapAtlases = async ({
   objectsContainer: gdObjectsContainer;
   globalObjectsContainer: gdObjectsContainer | null;
   objectNames: Array<string>;
-  PixiResourcesLoader: any;
+  PixiResourcesLoader: PixiResourcesLoaderTextures;
 }): Promise<Map<string, TileMapAtlas>> => {
   const tileMapAtlases: Map<string, TileMapAtlas> = new Map();
   for (const objectName of new Set(objectNames)) {
@@ -626,7 +735,7 @@ export const applyInstancesRawJson = ({
   objectsContainer: gdObjectsContainer;
   globalObjectsContainer: gdObjectsContainer | null;
   instances: Array<gdInitialInstance>;
-  changes: Array<any>;
+  changes: Array<unknown>;
   tileMapAtlases: Map<string, TileMapAtlas>;
 }): InstancesRawJsonChangeResult => {
   const changedInstanceUuids: Array<string> = [];
@@ -678,9 +787,9 @@ export const applyInstancesRawJson = ({
       );
       continue;
     }
-    let rawJson;
+    let parsedRawJson: unknown;
     try {
-      rawJson = JSON.parse(change.raw_json);
+      parsedRawJson = JSON.parse(change.raw_json);
     } catch (error) {
       errors.push(
         `The \`raw_json\` of instance "${instanceId}" is not valid JSON: ${
@@ -689,10 +798,10 @@ export const applyInstancesRawJson = ({
       );
       continue;
     }
-    const shapeError = getRawJsonShapeError(rawJson);
-    if (shapeError) {
+    const parsedShape = parseInstanceRawJson(parsedRawJson);
+    if (!parsedShape.success) {
       errors.push(
-        `The \`raw_json\` of instance "${instanceId}" is not a \`rawJson\` of \`describe_instances\`: ${shapeError}.`
+        `The \`raw_json\` of instance "${instanceId}" is not a \`rawJson\` of \`describe_instances\`: ${parsedShape.error}.`
       );
       continue;
     }
@@ -705,7 +814,7 @@ export const applyInstancesRawJson = ({
           : null,
       instance,
       instanceId,
-      rawJson,
+      rawJson: parsedShape.rawJson,
     });
     if (Array.isArray(plannedChange)) errors.push(...plannedChange);
     else plannedChanges.push(plannedChange);

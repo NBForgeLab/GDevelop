@@ -3,6 +3,7 @@ import {
   formatNumberedLines,
   renderEventSourceById,
 } from '../EventsSheet/EventsTree/TextRenderer/EventScriptSourceView';
+import { SafeExtractor } from '../Utils/SafeExtractor';
 
 const gd: libGDevelop = global.gd;
 
@@ -282,6 +283,13 @@ const applyEdits = ({
   return { success: true, text, editedRanges };
 };
 
+const parseEventSourceEdit = (edit: unknown): EventSourceEdit => ({
+  oldString: SafeExtractor.extractStringProperty(edit, 'old_string') || '',
+  newString: SafeExtractor.extractStringProperty(edit, 'new_string') || '',
+  replaceAll:
+    SafeExtractor.extractBooleanProperty(edit, 'replace_all') === true,
+});
+
 /**
  * The `edits` of a batch of `generate_events` turned into the `event_script`
  * replacing the event (null when the batch has none): the editor applies them
@@ -293,30 +301,27 @@ export const prepareEventSourceEdits = ({
   batchLabel,
 }: {
   eventsList: gdEventsList;
-  batch: any;
+  batch: unknown;
   batchLabel: string;
 }): PreparedEventSourceEdits | null => {
-  if (!batch || !Array.isArray(batch.edits) || batch.edits.length === 0) {
+  const rawEdits = SafeExtractor.extractArrayProperty(batch, 'edits');
+  if (!rawEdits || rawEdits.length === 0) {
     return null;
   }
-  const edits: Array<EventSourceEdit> = batch.edits.map((edit: any) => ({
-    oldString:
-      edit && typeof edit.old_string === 'string' ? edit.old_string : '',
-    newString:
-      edit && typeof edit.new_string === 'string' ? edit.new_string : '',
-    replaceAll: !!edit && edit.replace_all === true,
-  }));
-  const placementRelation = batch.placement_relation;
+  const edits: Array<EventSourceEdit> = rawEdits.map(parseEventSourceEdit);
+  const placementRelation = SafeExtractor.extractStringProperty(
+    batch,
+    'placement_relation'
+  );
   const placementTargetEventId =
-    typeof batch.placement_target_event_id === 'string'
-      ? batch.placement_target_event_id
-      : '';
+    SafeExtractor.extractStringProperty(batch, 'placement_target_event_id') ||
+    '';
   const fail = (message: string): PreparedEventSourceEdits => ({
     success: false,
     message: `${batchLabel}${message}`,
   });
 
-  if (typeof batch.event_script === 'string' && batch.event_script) {
+  if (SafeExtractor.extractStringProperty(batch, 'event_script')) {
     return fail(
       'Give either `edits` or `event_script`, not both: `edits` change the current source of the event, `event_script` replaces it.'
     );
@@ -376,15 +381,12 @@ export const prepareEventSourceEdits = ({
  * An edit of `generate_events` as the lines it removes (`-`) and adds (`+`),
  * to show it in the chat.
  */
-export const formatEditAsDiff = (edit: any): string => {
-  const oldString: string =
-    edit && typeof edit.old_string === 'string' ? edit.old_string : '';
-  const newString: string =
-    edit && typeof edit.new_string === 'string' ? edit.new_string : '';
+export const formatEditAsDiff = (edit: unknown): string => {
+  const { oldString, newString, replaceAll } = parseEventSourceEdit(edit);
   return [
     ...oldString.split('\n').map((line) => `- ${line}`),
     ...newString.split('\n').map((line) => `+ ${line}`),
-    ...(edit && edit.replace_all === true ? ['(every occurrence)'] : []),
+    ...(replaceAll ? ['(every occurrence)'] : []),
   ].join('\n');
 };
 

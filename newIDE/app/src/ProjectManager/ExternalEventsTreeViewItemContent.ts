@@ -13,6 +13,8 @@ import {
   type TreeItemProps,
   externalEventsRootFolderId,
 } from '.';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 
 export type ExternalEventsTreeViewItemCallbacks = {
@@ -52,30 +54,34 @@ export const getExternalEventsTreeViewItemId = (
   return `external-events-${externalEvents.ptr}`;
 };
 
-export const externalEventsFoldersKind: ProjectItemFoldersKind = {
-  name: 'external-events',
-  getRootId: () => externalEventsRootFolderId,
-  getRootFolder: (project) => project.getExternalEventsRootFolder(),
-  hasItemNamed: (project, name) => project.hasExternalEventsNamed(name),
-  getItemTreeViewItemId: getExternalEventsTreeViewItemId,
-  insertItemFromSerializedContent: (project, name, serializedItem) => {
-    const newExternalEvents = project.insertNewExternalEvents(
-      name,
-      project.getExternalEventsCount()
-    );
-    unserializeFromJSObject(
-      newExternalEvents,
-      serializedItem,
-      'unserializeFrom',
-      project
-    );
-    // Unserialization has overwritten the name.
-    newExternalEvents.setName(name);
-    return newExternalEvents;
-  },
-  legacyClipboard: { kind: 'External events', itemProperty: 'externalEvents' },
-  addItemLabel: t`Add external events`,
-};
+export const externalEventsFoldersKind: ProjectItemFoldersKind<gdExternalEvents> =
+  {
+    name: 'external-events',
+    getRootId: () => externalEventsRootFolderId,
+    getRootFolder: (project) => project.getExternalEventsRootFolder(),
+    hasItemNamed: (project, name) => project.hasExternalEventsNamed(name),
+    getItemTreeViewItemId: getExternalEventsTreeViewItemId,
+    insertItemFromSerializedContent: (project, name, serializedItem) => {
+      const newExternalEvents = project.insertNewExternalEvents(
+        name,
+        project.getExternalEventsCount()
+      );
+      unserializeFromJSObject(
+        newExternalEvents,
+        serializedItem,
+        'unserializeFrom',
+        project
+      );
+      // Unserialization has overwritten the name.
+      newExternalEvents.setName(name);
+      return newExternalEvents;
+    },
+    legacyClipboard: {
+      kind: 'External events',
+      itemProperty: 'externalEvents',
+    },
+    addItemLabel: t`Add external events`,
+  };
 
 export class ExternalEventsTreeViewItemContent implements TreeViewItemContent {
   externalEvents: gdExternalEvents;
@@ -149,7 +155,7 @@ export class ExternalEventsTreeViewItemContent implements TreeViewItemContent {
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       this.inFolder.buildMoveToFolderMenuItem(i18n),
       {
@@ -219,7 +225,7 @@ export class ExternalEventsTreeViewItemContent implements TreeViewItemContent {
     this.paste();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

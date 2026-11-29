@@ -8,11 +8,18 @@ import optionalRequire from './OptionalRequire';
  * When running without Electron or Node.js, `null` will be returned.
  */
 export default function optionalLazyRequire(
+  moduleName: 'archiver'
+): () => optionalRequire.ArchiverFactory | null | undefined;
+export default function optionalLazyRequire(
+  moduleName: 'glob'
+): () => optionalRequire.GlobFunction | null | undefined;
+export default function optionalLazyRequire<T = unknown>(
   moduleName: string
-): () => any | null | undefined {
+): () => T | null | undefined;
+export default function optionalLazyRequire(moduleName: string): () => unknown {
   let moduleLoaded = false;
-  let module: any = undefined;
-  return (): any | null | undefined => {
+  let module: unknown = undefined;
+  return (): unknown => {
     if (moduleLoaded) {
       return module;
     }

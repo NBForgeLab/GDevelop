@@ -11,7 +11,7 @@ export const setupAuthenticationWebSocket = ({
   onConnectionEstablished: (connectionId: string) => void;
   onTokenReceived: (arg0: {
     provider: 'apple' | 'google' | 'github';
-    data: any;
+    data: Record<string, unknown>;
   }) => Promise<void>;
   onError: (error: Event) => void;
   onTimeout: () => void;

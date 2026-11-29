@@ -6,10 +6,10 @@ import * as React from 'react';
  * of calling a stale callback function after some asynchronous work (i.e: after a `await`,
  * a component could risk calling a stale callback, but not with this hook).
  */
-export function useStableUpToDateCallback<T extends (...args: any[]) => any>(
-  callback: T
-): T {
-  const callbackRef = React.useRef<T>(callback);
+export function useStableUpToDateCallback<Args extends Array<unknown>, Result>(
+  callback: (...args: Args) => Result
+): (...args: Args) => Result {
+  const callbackRef = React.useRef<(...args: Args) => Result>(callback);
 
   // Whenever the callback changes, store the latest version in a ref.
   React.useEffect(() => {
@@ -19,9 +19,9 @@ export function useStableUpToDateCallback<T extends (...args: any[]) => any>(
   // This function will never change, but will always call the latest
   // callback that was created in a render, so it's fine to call it even
   // from an asynchronous function.
-  const stableCallback = React.useCallback((...args: any[]) => {
+  const stableCallback = React.useCallback((...args: Args): Result => {
     return callbackRef.current(...args);
-  }, []) as T;
+  }, []);
 
   return stableCallback;
 }

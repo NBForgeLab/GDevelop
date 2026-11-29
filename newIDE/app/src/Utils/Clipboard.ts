@@ -17,7 +17,7 @@ const mangleClipboardKind = (kind: ClipboardKind): string => {
 };
 
 export default class Clipboard {
-  static set(kind: ClipboardKind, object: any) {
+  static set(kind: ClipboardKind, object: unknown) {
     const text = JSON.stringify({
       '000kind': mangleClipboardKind(kind), /// 000 to ensure the key is written first.
       content: object,
@@ -54,7 +54,7 @@ export default class Clipboard {
    * to ensure everything is accessed without risk of having a wrong type, which could
    * crash the app.
    */
-  static get(kind: ClipboardKind): any {
+  static get(kind: ClipboardKind): unknown {
     if (!Clipboard.has(kind)) return null;
 
     let text = '';

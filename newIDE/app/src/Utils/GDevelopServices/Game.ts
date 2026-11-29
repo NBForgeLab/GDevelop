@@ -637,7 +637,7 @@ export const getRecommendedMarketingPlan = async (
     },
   });
 
-  return ensureIsArray({
+  return ensureIsArray<MarketingPlan>({
     data: response.data,
     endpointName: '/marketing-plan of Game API',
   })[0];

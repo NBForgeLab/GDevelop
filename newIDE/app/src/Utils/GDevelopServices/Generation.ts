@@ -1,6 +1,7 @@
 import { type ToolScope } from '../../EditorFunctions/Scope';
 import axios, { type AxiosInstance } from 'axios';
 import { GDevelopAiCdn, GDevelopGenerationApi } from './ApiConfigs';
+import { type AssetShortHeader } from './Asset';
 import { type MessageByLocale } from '../i18n/MessageByLocale';
 import { getIDEVersionWithHash } from '../../Version';
 import { extractNextPageUriFromLinkHeader } from './Play';
@@ -72,7 +73,7 @@ export type AiRequestAssistantMessage = {
         type: 'output_text';
         status: 'completed';
         text: string;
-        annotations: Array<Record<string, any>>;
+        annotations: Array<Record<string, unknown>>;
       }
     | AiRequestMessageAssistantFunctionCall
   >;
@@ -290,7 +291,7 @@ export type AssetSearch = {
   status: 'completed' | 'failed';
   results: Array<{
     score: number;
-    asset: any;
+    asset: AssetShortHeader;
   }> | null;
 };
 
@@ -310,7 +311,7 @@ export type ResourceSearch = {
       url: string;
       tags?: Array<string>;
       // Like the duration of an audio file, or the alphabets of a font.
-      metadata?: Record<string, any> | null;
+      metadata?: Record<string, unknown> | null;
     };
   }> | null;
 };
@@ -1136,7 +1137,7 @@ export type LookupToolCall = {
   output: {
     success: boolean;
     message?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 };
 
@@ -1152,7 +1153,7 @@ export const createLookupToolCall = async (
   }: {
     userId: string;
     name: string;
-    args: Record<string, any>;
+    args: Record<string, unknown>;
     toolsVersion: string;
     projectSpecificExtensionsSummaryJson: string | null;
     projectSpecificExtensionsSummaryJsonUserRelativeKey: string | null;

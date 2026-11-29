@@ -33,6 +33,7 @@ import {
 } from './OutsideEditorChanges';
 import PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
 import { type EnsureExtensionInstalledOptions } from '../AiGeneration/UseEnsureExtensionInstalled';
+import { SafeExtractor } from '../Utils/SafeExtractor';
 import { normalizeLegacyArguments } from './Scope';
 import { type AttachmentsForResources } from './AttachmentResources';
 
@@ -171,10 +172,10 @@ export const processEditorFunctionCalls = async ({
       });
       continue;
     }
-    let args;
+    let parsedArgs: unknown;
     try {
       try {
-        args = JSON.parse(functionCall.arguments);
+        parsedArgs = JSON.parse(functionCall.arguments);
       } catch (error) {
         console.error('Error parsing arguments: ', error);
         results.push({
@@ -202,6 +203,11 @@ export const processEditorFunctionCalls = async ({
         continue;
       }
 
+      // Legacy argument names (e.g. `scene_name`) are mapped to their current
+      // form once here, so the functions implement one version of the tools.
+      const args = SafeExtractor.extractObject(
+        normalizeLegacyArguments(parsedArgs)
+      );
       if (args === null) {
         results.push({
           status: 'finished',
@@ -213,10 +219,6 @@ export const processEditorFunctionCalls = async ({
         });
         continue;
       }
-
-      // Legacy argument names (e.g. `scene_name`) are mapped to their current
-      // form once here, so the functions implement one version of the tools.
-      args = normalizeLegacyArguments(args);
 
       // Check if the function exists
       const editorFunction: EditorFunction | null =

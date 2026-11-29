@@ -418,7 +418,7 @@ export const updateComment = async (
     processed?: boolean;
     qualityRating?: string;
   }
-): Promise<any> => {
+): Promise<Comment> => {
   return getAuthorizationHeader()
     .then((authorizationHeader) =>
       client.patch(
@@ -433,7 +433,7 @@ export const updateComment = async (
       )
     )
     .then((response) =>
-      ensureIsNullOrObjectHasProperty({
+      ensureObjectHasProperty<Comment>({
         data: response.data,
         propertyName: 'id',
         endpointName: '/game/{id}/comment/{id} of Play API',

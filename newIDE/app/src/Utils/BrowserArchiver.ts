@@ -227,7 +227,7 @@ export const openArchive = async (
     let isOpened = false;
     // Zip.js reports reading errors through the reader error callback,
     // so the file being read must be rejected from there.
-    let rejectCurrentFile: ((error: any) => void) | null | undefined = null;
+    let rejectCurrentFile: ((error: unknown) => void) | null | undefined = null;
     zipJs.createReader(
       new zipJs.BlobReader(archiveBlob),
       function (zipReader) {

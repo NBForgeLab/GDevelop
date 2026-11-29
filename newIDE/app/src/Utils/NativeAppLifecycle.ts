@@ -12,9 +12,9 @@ export const startNativeAppActivity = (activityName: string): (() => void) => {
 };
 
 /** Declare what the editor is doing, so that this is known if the app is killed later. */
-export const updateNativeAppLifecycleContext = (newContext: {
-  [key: string]: any;
-}) => {};
+export const updateNativeAppLifecycleContext = (
+  newContext: Record<string, unknown>
+) => {};
 
 /**
  * Declare that the editor is doing something that should go on for a while if the user leaves

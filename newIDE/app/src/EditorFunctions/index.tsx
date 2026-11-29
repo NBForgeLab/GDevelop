@@ -116,8 +116,14 @@ import {
   makeGenericFailure,
   makeLayerNotFoundFailure,
   shouldHideProperty,
+  type EditorPixiResourcesLoader,
   type ObjectSizeInfo,
+  type SimplifiedInstance,
 } from './Utils';
+import {
+  type GameplayTestAssertion,
+  type GameplayTestScreenshot,
+} from '../GameplayTests/GameplayTestRunner';
 import {
   ensureModel3DMeasurementsLoaded,
   isModel3DObjectMeasured,
@@ -197,7 +203,10 @@ import {
   createCustomFunction,
   changeCustomFunction,
 } from './Extensions/CustomFunctionFunctions';
-import { capScriptExecutionResult } from './ScriptExecution/CapScriptOutput';
+import {
+  capScriptExecutionResult,
+  type CappedScriptFunctionCallRecord,
+} from './ScriptExecution/CapScriptOutput';
 import { isNoOpConsideredSuccess } from './IsNoOpConsideredSuccess';
 import {
   inspectExtension,
@@ -222,6 +231,79 @@ export type EditorFunctionCall = {
   call_id: string;
 };
 
+export type SerializedNamedProperty = {
+  name: string;
+  value?: string | number | boolean;
+  type?: string;
+  label?: string;
+  hint?: string;
+  [key: string]: unknown;
+};
+
+export type DescribedEffect = {
+  effectName: string;
+  effectType: string;
+  effectProperties: Array<SerializedNamedProperty>;
+};
+
+export type DescribedLayerWithEffects = {
+  name: string;
+  position: number;
+  visible: boolean;
+  effects: Array<DescribedEffect>;
+};
+
+export type ScenePropertiesOutput = {
+  name: string;
+  backgroundColor: string;
+  stopSoundsOnStartup: boolean;
+  isFirstScene: boolean;
+  gameResolutionWidth: number;
+  gameResolutionHeight: number;
+  gameOrientation: string;
+  gameScaleMode: string;
+  gameName: string;
+};
+
+export type ProjectPropertiesOutput = {
+  name: string;
+  description: string;
+  version: string;
+  author: string;
+  packageName: string;
+  templateSlug: string;
+  orientation: string;
+  windowWidth: number;
+  windowHeight: number;
+  adaptGameResolutionAtRuntime: boolean;
+  sizeOnStartupMode: string;
+  scaleMode: string;
+  pixelsRounding: boolean;
+  antialiasingMode: string;
+  minFPS: number;
+  maxFPS: number;
+  firstLayout: string;
+};
+
+export type InspectedResourceEntry = {
+  name: string;
+  kind: string;
+};
+
+export type ResourcesSummaryOutput = {
+  total: number;
+  byKind: { [key: string]: number };
+  hint?: string;
+};
+
+export type EditorFunctionCallResultOutput = Omit<
+  EditorFunctionGenericOutput,
+  'success' | 'meta'
+> & {
+  success?: boolean;
+  stopped?: boolean;
+};
+
 export type EditorFunctionCallResult =
   | {
       status: 'working';
@@ -231,7 +313,7 @@ export type EditorFunctionCallResult =
       status: 'finished';
       call_id: string;
       success: boolean;
-      output: any;
+      output: EditorFunctionCallResultOutput;
       didModifyProject?: true;
     }
   | {
@@ -275,9 +357,9 @@ export type EditorFunctionGenericOutput = {
   };
   // `run_script` (script-based agents) output payload. Present only for
   // `run_script` calls.
-  functionCallRecords?: Array<Record<string, any>>;
+  functionCallRecords?: Array<CappedScriptFunctionCallRecord>;
   consoleLogs?: Array<string>;
-  returnValue?: any;
+  returnValue?: unknown;
   error?: {
     message: string;
     lineNumber: number | null;
@@ -286,19 +368,21 @@ export type EditorFunctionGenericOutput = {
   message?: string;
   // `read_game_project_json` output payload: the value at the requested path
   // of the simplified project (its shape entirely depends on the path).
-  result?: any;
+  result?: unknown;
   // `run_gameplay_test` output payload. Present only for gameplay test runs.
   status?: string;
   testName?: string;
   framesExecuted?: number;
   durationMs?: number;
   gameTimeMs?: number;
-  assertions?: Array<Record<string, any>>;
+  assertions?: Array<GameplayTestAssertion>;
   errors?: Array<string>;
-  eventLog?: Array<Record<string, any>>;
-  finalState?: Record<string, any> | null;
-  screenshots?: Array<Record<string, any>>;
-  performance?: Record<string, any> | null;
+  eventLog?: Array<Record<string, unknown>>;
+  finalState?: Record<string, unknown> | null;
+  screenshots?: Array<
+    Omit<GameplayTestScreenshot, 'pngBase64'> & { format?: string }
+  >;
+  performance?: Record<string, unknown> | null;
   // Set to true (v12+) when a mutating call was a no-op because the requested
   // state already matched the current state. Lets the no-op rate be counted
   // from `functionCallRecords`/CloudWatch without any new telemetry.
@@ -310,14 +394,17 @@ export type EditorFunctionGenericOutput = {
   behaviorName?: string;
   // `inspect_behavior_properties`, for an object synchronized with other players.
   isSynchronizedOverNetwork?: boolean;
-  properties?: any;
-  sharedProperties?: any;
-  instances?: any;
-  layers?: any;
-  effects?: any;
+  properties?:
+    | Array<SerializedNamedProperty>
+    | ScenePropertiesOutput
+    | ProjectPropertiesOutput;
+  sharedProperties?: Array<SerializedNamedProperty>;
+  instances?: Array<SimplifiedInstance>;
+  layers?: Array<DescribedLayerWithEffects>;
+  effects?: Array<DescribedEffect>;
   sceneNames?: Array<string>;
-  resources?: any;
-  resourcesSummary?: any;
+  resources?: Array<InspectedResourceEntry>;
+  resourcesSummary?: ResourcesSummaryOutput;
   behaviors?: Array<SimplifiedBehavior>;
   // `add_behavior`: the behavior name the editor assigned, per object — a
   // declared output type, because nothing else lets a script know it.
@@ -356,7 +443,7 @@ export type EditorFunctionGenericOutput = {
   reminder?: string;
   animationNames?: string;
   // `inspect_object_properties_effects` with `include_raw_json`.
-  rawJson?: Record<string, any>;
+  rawJson?: Record<string, unknown>;
   frameImageSizes?: {
     [imageName: string]: {
       width: number;
@@ -569,10 +656,10 @@ export type ToolOptions = {
 
 export type RenderForEditorOptions = {
   project: gdProject | null | undefined;
-  args: any;
+  args: Record<string, unknown>;
   editorCallbacks: EditorCallbacks;
   shouldShowDetails: boolean;
-  editorFunctionCallResultOutput: any;
+  editorFunctionCallResultOutput: EditorFunctionCallResultOutput | null;
   // Loaded examples from the example store, when available, so a function can
   // resolve a template slug to its display name. May be null while still loading.
   exampleShortHeaders?: Array<ExampleShortHeader> | null;
@@ -584,8 +671,8 @@ export type RelatedAiRequestLastMessages = {
 };
 
 export type LaunchFunctionOptionsWithoutProject = {
-  PixiResourcesLoader: any;
-  args: any;
+  PixiResourcesLoader: EditorPixiResourcesLoader;
+  args: Record<string, unknown>;
   editorCallbacks: EditorCallbacks;
   toolOptions: ToolOptions | null;
   // The AI request's tools version (e.g. 'v12'). Threaded so functions can gate
@@ -705,7 +792,7 @@ export type EditorFunction = {
    * Optional: refine `modifiesProject` per call from its (parsed) arguments -
    * used to gate edits behind a user confirmation when auto-edit is off.
    */
-  getModifiesProject?: (args: any) => boolean;
+  getModifiesProject?: (args: Record<string, unknown>) => boolean;
 };
 
 /**
@@ -729,7 +816,7 @@ export type EditorFunctionWithoutProject = {
    * Optional: refine `modifiesProject` per call from its (parsed) arguments -
    * used to gate edits behind a user confirmation when auto-edit is off.
    */
-  getModifiesProject?: (args: any) => boolean;
+  getModifiesProject?: (args: Record<string, unknown>) => boolean;
 };
 
 const injectObjectSizeInfo = (
@@ -841,7 +928,7 @@ const resolveInstanceAnchor = ({
   objectSizeInfo,
   size,
 }: {
-  args: any;
+  args: unknown;
   allowedAnchors: ReadonlyArray<InstanceAnchor>;
   object: gdObject | null;
   objectName: string | null;
@@ -1064,7 +1151,7 @@ const truncateValue = (value: string, limit: number = TRUNCATION_LIMIT) => {
 const serializeNamedProperty = (
   name: string,
   property: gdPropertyDescriptor
-): Record<string, any> => {
+): SerializedNamedProperty => {
   const isEmptyFontResource =
     property.getType().toLowerCase() === 'resource' &&
     (property.getExtraInfo().toJSArray()[0] || '').toLowerCase() === 'font' &&
@@ -1282,7 +1369,7 @@ const verifyPropertyChange = ({
 };
 
 const listLabelAndValuesFromChangedProperties = (
-  changed_properties: Array<any>
+  changed_properties: Array<unknown>
 ) => {
   return changed_properties
     .map((changed_property) => {
@@ -2189,7 +2276,7 @@ const objectSupportsEffects = (object: gdObject): boolean =>
 const libraryResourceKinds = ['audio', 'font'];
 
 type MissingLibraryResource = {
-  changedProperty: Record<string, any>;
+  changedProperty: unknown;
   resourceName: string;
   resourceKind: string;
 };
@@ -2220,7 +2307,7 @@ const applyObjectPropertyChange = ({
   object: gdObject;
   isGlobalObject: boolean;
   object_name: string;
-  changedProperty: Record<string, any>;
+  changedProperty: unknown;
   changes: Array<string>;
   warnings: Array<string>;
   missingLibraryResources?: Array<MissingLibraryResource>;
@@ -2559,7 +2646,9 @@ const inspectObjectPropertiesEffects: EditorFunction = {
 
         return serializeNamedProperty(name, propertyDescriptor);
       })
-      .filter((property): property is Record<string, any> => Boolean(property));
+      .filter((property): property is SerializedNamedProperty =>
+        Boolean(property)
+      );
 
     // Also include information about behaviors:
     const behaviors = object
@@ -2649,21 +2738,7 @@ const inspectObjectPropertiesEffects: EditorFunction = {
 
     if (objectSupportsEffects(object)) {
       const effectsContainer = object.getEffects();
-      output.effects = mapFor(0, effectsContainer.getEffectsCount(), (i) => {
-        const effect = effectsContainer.getEffectAt(i);
-        const effectMetadata = gd.MetadataProvider.getEffectMetadata(
-          project.getCurrentPlatform(),
-          effect.getEffectType()
-        );
-        if (gd.MetadataProvider.isBadEffectMetadata(effectMetadata))
-          return null;
-
-        return {
-          effectName: effect.getName(),
-          effectType: effect.getEffectType(),
-          effectProperties: serializeEffectProperties(effect, effectMetadata),
-        };
-      }).filter(Boolean);
+      output.effects = describeEffectsContainer(project, effectsContainer);
     }
 
     return output;
@@ -2972,8 +3047,12 @@ const changeObjectPropertiesEffects: EditorFunction = {
               project,
               resolvedScope,
               object,
-              renamedAnimations: renamed_animations || [],
-              renamedPoints: renamed_points || [],
+              renamedAnimations: Array.isArray(renamed_animations)
+                ? renamed_animations
+                : [],
+              renamedPoints: Array.isArray(renamed_points)
+                ? renamed_points
+                : [],
             });
       if (!result.success) {
         return makeGenericFailure(`Nothing was changed: ${result.message}`);
@@ -3806,7 +3885,9 @@ const inspectBehaviorProperties: EditorFunction = {
 
         return serializeNamedProperty(name, propertyDescriptor);
       })
-      .filter(Boolean);
+      .filter((property): property is SerializedNamedProperty =>
+        Boolean(property)
+      );
 
     // Behavior shared data only exists in a scene: a child of a custom object
     // uses the shared data of the scene where the object is instantiated.
@@ -3814,7 +3895,8 @@ const inspectBehaviorProperties: EditorFunction = {
       ? layout.getAllBehaviorSharedDataNames().toJSArray()
       : [];
 
-    let sharedProperties: Array<Record<string, any>> | undefined = undefined;
+    let sharedProperties: Array<SerializedNamedProperty> | undefined =
+      undefined;
     if (layout && allBehaviorSharedDataNames.includes(behavior_name)) {
       const behaviorSharedData = layout.getBehaviorSharedData(behavior_name);
       const behaviorSharedDataProperties = behaviorSharedData.getProperties();
@@ -3828,7 +3910,7 @@ const inspectBehaviorProperties: EditorFunction = {
 
           return serializeNamedProperty(name, propertyDescriptor);
         })
-        .filter((property): property is Record<string, any> =>
+        .filter((property): property is SerializedNamedProperty =>
           Boolean(property)
         );
     }
@@ -4447,7 +4529,7 @@ const describeInstances: EditorFunction = {
         .filter(Boolean)
     );
 
-    const instances: Array<Record<string, any>> = [];
+    const instances: Array<SimplifiedInstance> = [];
     // The instances whose surfaces are found, with their index in `instances`.
     const instancesWithBox: Array<InstanceWithBox> = [];
     const instancesWithBoxIndices: Array<number> = [];
@@ -4516,14 +4598,29 @@ const describeInstances: EditorFunction = {
           if (surfaceOptions && sizeInfo) {
             const mode = sizeInfo.originZ === null ? '2d' : '3d';
             const position = [instance.getX(), instance.getY()];
-            const size = [simplifiedInstance.width, simplifiedInstance.height];
-            if (mode === '3d') {
-              position.push(instance.getZ());
-              size.push(simplifiedInstance.depth);
+            const size: Array<number> = [];
+            if (
+              simplifiedInstance.width !== null &&
+              Number.isFinite(simplifiedInstance.width) &&
+              simplifiedInstance.height !== null &&
+              Number.isFinite(simplifiedInstance.height)
+            ) {
+              size.push(simplifiedInstance.width, simplifiedInstance.height);
+              if (mode === '3d') {
+                position.push(instance.getZ());
+                if (
+                  simplifiedInstance.depth !== null &&
+                  Number.isFinite(simplifiedInstance.depth)
+                ) {
+                  size.push(simplifiedInstance.depth);
+                }
+              }
             }
-            const box = size.every((value) => Number.isFinite(value))
-              ? getInstanceBox({ position, size, objectSizeInfo: sizeInfo })
-              : null;
+            const expectedDimensions = mode === '3d' ? 3 : 2;
+            const box =
+              size.length === expectedDimensions
+                ? getInstanceBox({ position, size, objectSizeInfo: sizeInfo })
+                : null;
             if (box) {
               instancesWithBox.push({ instance, mode, box });
               instancesWithBoxIndices.push(instances.length);
@@ -4592,6 +4689,23 @@ const iterateOnInstances = (
  * Undo what `put_2d_instances`/`put_3d_instances` did to instances: remove
  * the created ones, and give their original state back to the existing ones.
  */
+type SavedInstanceState = {
+  originalLayer: string;
+  originalX: number;
+  originalY: number;
+  originalZ?: number;
+  originalRotation?: number;
+  originalRotationX?: number;
+  originalRotationY?: number;
+  originalRotationZ?: number;
+  originalZOrder?: number;
+  originalOpacity?: number;
+  originalHidden: boolean;
+  originalCustomWidth: number | null;
+  originalCustomHeight: number | null;
+  originalCustomDepth?: number | null;
+};
+
 const restoreInstances = ({
   initialInstances,
   instances,
@@ -4599,7 +4713,7 @@ const restoreInstances = ({
 }: {
   initialInstances: gdInitialInstancesContainer;
   instances: Array<gdInitialInstance>;
-  existingInstanceStates: Map<gdInitialInstance, Record<string, any>>;
+  existingInstanceStates: Map<gdInitialInstance, SavedInstanceState>;
 }) => {
   instances.forEach((instance) => {
     const originalState = existingInstanceStates.get(instance);
@@ -4612,11 +4726,15 @@ const restoreInstances = ({
     instance.setY(originalState.originalY);
     if (originalState.originalZ !== undefined)
       instance.setZ(originalState.originalZ);
-    if (originalState.originalRotationX !== undefined) {
+    if (
+      originalState.originalRotationX !== undefined &&
+      originalState.originalRotationY !== undefined &&
+      originalState.originalRotationZ !== undefined
+    ) {
       instance.setRotationX(originalState.originalRotationX);
       instance.setRotationY(originalState.originalRotationY);
       instance.setAngle(originalState.originalRotationZ);
-    } else {
+    } else if (originalState.originalRotation !== undefined) {
       instance.setAngle(originalState.originalRotation);
     }
     if (originalState.originalZOrder !== undefined)
@@ -4624,16 +4742,20 @@ const restoreInstances = ({
     if (originalState.originalOpacity !== undefined)
       instance.setOpacity(originalState.originalOpacity);
     instance.setHidden(originalState.originalHidden);
-    const hasCustomSize = originalState.originalCustomWidth !== null;
-    instance.setHasCustomSize(hasCustomSize);
-    if (hasCustomSize) {
+    if (
+      originalState.originalCustomWidth !== null &&
+      originalState.originalCustomHeight !== null
+    ) {
+      instance.setHasCustomSize(true);
       instance.setCustomWidth(originalState.originalCustomWidth);
       instance.setCustomHeight(originalState.originalCustomHeight);
+    } else {
+      instance.setHasCustomSize(false);
     }
     if (originalState.originalCustomDepth !== undefined) {
       const hasCustomDepth = originalState.originalCustomDepth !== null;
       instance.setHasCustomDepth(hasCustomDepth);
-      if (hasCustomDepth)
+      if (hasCustomDepth && originalState.originalCustomDepth !== null)
         instance.setCustomDepth(originalState.originalCustomDepth);
     }
   });
@@ -8655,11 +8777,11 @@ const createScene: EditorFunction = {
 const serializeEffectProperties = (
   effect: gdEffect,
   effectMetadata: gdEffectMetadata
-) => {
+): Array<SerializedNamedProperty> => {
   const effectProperties = effectMetadata.getProperties();
   const propertyNames = effectProperties.keys().toJSArray();
   return propertyNames
-    .map((name) => {
+    .map((name): SerializedNamedProperty | null => {
       const propertyDescriptor = effectProperties.get(name);
       if (shouldHideProperty(propertyDescriptor)) return null;
 
@@ -8684,8 +8806,29 @@ const serializeEffectProperties = (
         value,
       };
     })
-    .filter(Boolean);
+    .filter((property): property is SerializedNamedProperty =>
+      Boolean(property)
+    );
 };
+
+const describeEffectsContainer = (
+  project: gdProject,
+  effectsContainer: gdEffectsContainer
+): Array<DescribedEffect> =>
+  mapFor(0, effectsContainer.getEffectsCount(), (i): DescribedEffect | null => {
+    const effect = effectsContainer.getEffectAt(i);
+    const effectMetadata = gd.MetadataProvider.getEffectMetadata(
+      project.getCurrentPlatform(),
+      effect.getEffectType()
+    );
+    if (gd.MetadataProvider.isBadEffectMetadata(effectMetadata)) return null;
+
+    return {
+      effectName: effect.getName(),
+      effectType: effect.getEffectType(),
+      effectProperties: serializeEffectProperties(effect, effectMetadata),
+    };
+  }).filter((effect): effect is DescribedEffect => Boolean(effect));
 
 /**
  * Applies a single effect change (add, rename, move, delete or update
@@ -8703,7 +8846,7 @@ const applyEffectChange = ({
 }: {
   project: gdProject;
   effectsContainer: gdEffectsContainer;
-  changedEffect: Record<string, any>;
+  changedEffect: unknown;
   targetLabel: string;
   changes: Array<string>;
   warnings: Array<string>;
@@ -9136,7 +9279,7 @@ const applyExternalLayoutPropertyChange = ({
 const describeLayersWithEffects = (
   project: gdProject,
   layersContainer: gdLayersContainer
-) =>
+): Array<DescribedLayerWithEffects> =>
   mapFor(0, layersContainer.getLayersCount(), (i) => {
     const layer = layersContainer.getLayerAt(i);
     const effectsContainer = layer.getEffects();
@@ -9144,23 +9287,7 @@ const describeLayersWithEffects = (
       name: layer.getName(),
       position: i,
       visible: layer.getVisibility(),
-      effects: mapFor(0, effectsContainer.getEffectsCount(), (j) => {
-        const effect = effectsContainer.getEffectAt(j);
-        const effectMetadata = gd.MetadataProvider.getEffectMetadata(
-          project.getCurrentPlatform(),
-          effect.getEffectType()
-        );
-
-        if (gd.MetadataProvider.isBadEffectMetadata(effectMetadata)) {
-          return null;
-        }
-
-        return {
-          effectName: effect.getName(),
-          effectType: effect.getEffectType(),
-          effectProperties: serializeEffectProperties(effect, effectMetadata),
-        };
-      }).filter(Boolean),
+      effects: describeEffectsContainer(project, effectsContainer),
     };
   });
 
@@ -10102,12 +10229,21 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
           changes.push(
             `Added the effect "${effect.getName()}" (${effect.getEffectType()}) from the asset store on ${targetLabel}, with its resources installed in the project.`
           );
-          const {
-            effect_type: ignoredEffectType,
-            asset_id: ignoredAssetId,
-            ...remainingChange
-          } = changed_layer_effect;
-          changedEffect = { ...remainingChange, effect_name: effect.getName() };
+          const changedLayerEffectObject =
+            SafeExtractor.extractObject(changed_layer_effect);
+          if (changedLayerEffectObject) {
+            const {
+              effect_type: ignoredEffectType,
+              asset_id: ignoredAssetId,
+              ...remainingChange
+            } = changedLayerEffectObject;
+            changedEffect = {
+              ...remainingChange,
+              effect_name: effect.getName(),
+            };
+          } else {
+            changedEffect = { effect_name: effect.getName() };
+          }
         }
 
         applyEffectChange({
@@ -11072,7 +11208,7 @@ const changeProjectPropertiesResources: EditorFunction = {
 // `variables` array) and the legacy single-variable shape (fields at the top
 // level), so older tool versions keep working.
 const extractVariableOperations = (
-  args: any
+  args: unknown
 ): Array<{
   variable_name_or_path: string | null;
   value: string | null;
@@ -11363,7 +11499,7 @@ const isVariableMissingInSomeContainer = (
 
 // The scope label to show in the chat for a call that is not about a scene,
 // or null when the legacy scene texts apply (a scene, or no scope at all).
-const getNonSceneScopeLabelFromArgs = (args: any): string | null => {
+const getNonSceneScopeLabelFromArgs = (args: unknown): string | null => {
   if (getSceneNameFromArgs(args)) return null;
   const label = getScopeLabelFromArgs(args);
   return label === 'unknown scope' ? null : label;
@@ -11824,10 +11960,11 @@ const inspectVariables: EditorFunction = {
       'object_name'
     );
     const requestedPaths = (
-      SafeExtractor.extractArrayProperty(args, 'variable_names_or_paths') || []
-    )
-      .map((entry) => (typeof entry === 'string' ? entry : null))
-      .filter((entry): entry is string => Boolean(entry));
+      SafeExtractor.extractStringArrayProperty(
+        args,
+        'variable_names_or_paths'
+      ) || []
+    ).filter(Boolean);
 
     const resolvedScope = resolveScopeFromArgs(project, args, {
       allowedTypes: ['project', 'scene', 'extension', 'custom_object_variant'],
@@ -12181,9 +12318,25 @@ const readGameProjectJson: EditorFunction = {
     // An empty path returns the whole project (limited by maxDepth anyway).
     const path =
       typeof (args && args.path) === 'string' ? String(args.path) : '';
+    const rawFilter = SafeExtractor.extractObjectProperty(args, 'filter');
+    const filterProperty = SafeExtractor.extractStringProperty(
+      rawFilter,
+      'property'
+    );
     const filter: ArrayItemsFilter | null =
-      args && args.filter && typeof args.filter === 'object'
-        ? args.filter
+      rawFilter && filterProperty !== null
+        ? {
+            property: filterProperty,
+            ...(rawFilter.value !== undefined
+              ? { value: String(rawFilter.value) }
+              : {}),
+            ...(rawFilter.contains !== undefined
+              ? { contains: String(rawFilter.contains) }
+              : {}),
+            ...(rawFilter.startsWith !== undefined
+              ? { startsWith: String(rawFilter.startsWith) }
+              : {}),
+          }
         : null;
     const maxDepth =
       args && typeof args.maxDepth === 'number' ? args.maxDepth : 2;

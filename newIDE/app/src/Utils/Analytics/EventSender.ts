@@ -38,9 +38,7 @@ let currentlyRunningInAppTutorial: string | null = null;
 // User properties that changed, sent with the next event rather than in a `$set` event.
 let pendingUserIdAndProperties: {
   userIdAndProperties: string;
-  userProperties: {
-    [key: string]: any;
-  };
+  userProperties: Record<string, unknown>;
 } | null = null;
 let currentProjectUuid: string | null = null;
 
@@ -72,15 +70,11 @@ let gdevelopEditorAnalytics: {
   initialize: (rootElement: HTMLElement) => Promise<void>;
   identify: (
     userId: string,
-    userProperties: {
-      [key: string]: any;
-    }
+    userProperties: Record<string, unknown>
   ) => Promise<void>;
   trackEvent: (
     eventName: string,
-    metadata: {
-      [key: string]: any;
-    }
+    metadata: Record<string, unknown>
   ) => Promise<void>;
 } | null = null;
 let gdevelopEditorAnalyticsPromise: Promise<void> | null = null;
@@ -176,12 +170,8 @@ const getAppMetadata = () => ({
  */
 const recordEvent = (
   name: string,
-  metadata?: {
-    [key: string]: any;
-  },
-  appMetadata: {
-    [key: string]: any;
-  } = getAppMetadata()
+  metadata?: Record<string, unknown>,
+  appMetadata: Record<string, unknown> = getAppMetadata()
 ) => {
   if (isAnalyticsDisabled) {
     // Uncomment to inspect analytics in development.
@@ -204,13 +194,17 @@ const recordEvent = (
 
     const userIdAndPropertiesToSend = pendingUserIdAndProperties;
     pendingUserIdAndProperties = null;
-    const properties: {
-      [key: string]: any;
+    const properties: Record<string, unknown> & {
+      $set?: Record<string, unknown>;
     } = { ...metadata, ...appMetadata };
     if (userIdAndPropertiesToSend) {
+      const existingSet =
+        typeof properties.$set === 'object' && properties.$set !== null
+          ? properties.$set
+          : undefined;
       properties.$set = {
         ...userIdAndPropertiesToSend.userProperties,
-        ...properties.$set,
+        ...existingSet,
       };
     }
     posthog.capture(name, properties);
@@ -241,9 +235,7 @@ const recordEvent = (
  */
 const recordDailyAggregatedEvent = (
   name: string,
-  metadata?: {
-    [key: string]: any;
-  },
+  metadata?: Record<string, unknown>,
   aggregationKey?: string
 ) => {
   const countSinceLastSent = countDailyAggregatedEventOccurrence(
@@ -498,7 +490,9 @@ export const sendInAppTutorialExited = (metadata: {
   recordEvent('in-app-tutorial-exited', metadata);
 };
 
-const patchWithCurrencyField = (options: { [key: string]: any }) => {
+const patchWithCurrencyField = (
+  options: Record<string, unknown> & { priceCurrency?: string }
+) => {
   return {
     ...options,
     currency: options.priceCurrency,
@@ -631,7 +625,7 @@ export const sendErrorMessage = (
     | 'error-boundary_mainframe'
     | 'error-boundary_extension-loader'
     | `error-boundary_${ErrorBoundaryScope}`,
-  rawError: any,
+  rawError: unknown,
   errorId: string
 ) => {
   recordEvent('error_message', {
@@ -646,14 +640,14 @@ export const sendErrorMessage = (
  * Sent when the editor starts again after the previous session was interrupted (on mobile,
  * when the system killed the WebView or the app: see NativeAppLifecycle.js).
  */
-export const sendNativeAppRestart = (metadata: { [key: string]: any }) => {
+export const sendNativeAppRestart = (metadata: Record<string, unknown>) => {
   recordEvent('native-app-restart', metadata);
 };
 
 /** Sent when the system warns the app that it's running low on memory. */
-export const sendNativeAppMemoryWarning = (metadata: {
-  [key: string]: any;
-}) => {
+export const sendNativeAppMemoryWarning = (
+  metadata: Record<string, unknown>
+) => {
   recordEvent('native-app-memory-warning', metadata);
 };
 

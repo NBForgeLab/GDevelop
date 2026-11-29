@@ -434,11 +434,12 @@ export const getProjectLocation = ({
   saveAsLocation: SaveAsLocation | null | undefined;
   newProjectsDefaultFolder?: string;
 }): SaveAsLocation => {
-  const outputPath = saveAsLocation
-    ? path.dirname(saveAsLocation.fileIdentifier)
-    : newProjectsDefaultFolder
-      ? newProjectsDefaultFolder
-      : '';
+  const outputPath =
+    saveAsLocation && saveAsLocation.fileIdentifier
+      ? path.dirname(saveAsLocation.fileIdentifier)
+      : newProjectsDefaultFolder
+        ? newProjectsDefaultFolder
+        : '';
   const projectFileName = projectName
     ? cleanUpProjectFileName(projectName) + '.json'
     : 'game.json';
@@ -463,14 +464,15 @@ export const renderNewProjectSaveAsLocationChooser = ({
     saveAsLocation,
     newProjectsDefaultFolder,
   });
+  const projectFileIdentifier = projectLocation.fileIdentifier || '';
   return (
     <LocalFolderPicker
       fullWidth
-      value={path.dirname(projectLocation.fileIdentifier)}
+      value={path.dirname(projectFileIdentifier)}
       onChange={(newOutputPath) => {
         const newOutputFileIdentifier = path.join(
           newOutputPath,
-          path.basename(projectLocation.fileIdentifier)
+          path.basename(projectFileIdentifier)
         );
         setSaveAsLocation(
           getProjectLocation({

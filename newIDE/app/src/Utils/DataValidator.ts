@@ -1,14 +1,14 @@
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object';
 
-export const ensureIsObject = ({
+export const ensureIsObject = <T = Record<string, unknown>>({
   data,
   endpointName,
 }: {
-  data: unknown;
+  data: T;
   endpointName: string;
-}): any => {
-  if (!data || typeof data !== 'object') {
+}): T & Record<string, unknown> => {
+  if (!isRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object.`
     );
@@ -16,14 +16,15 @@ export const ensureIsObject = ({
   return data;
 };
 
-export const ensureIsObjectOrNull = ({
+export const ensureIsObjectOrNull = <T = Record<string, unknown>>({
   data,
   endpointName,
 }: {
-  data: unknown;
+  data: T | null;
   endpointName: string;
-}): any => {
-  if (data !== null && (!data || typeof data !== 'object')) {
+}): (T & Record<string, unknown>) | null => {
+  if (data === null) return null;
+  if (!isRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object or null.`
     );
@@ -31,15 +32,15 @@ export const ensureIsObjectOrNull = ({
   return data;
 };
 
-export const ensureObjectHasProperty = ({
+export const ensureObjectHasProperty = <T = Record<string, unknown>>({
   data,
   propertyName,
   endpointName,
 }: {
-  data: unknown;
+  data: T;
   propertyName: string;
   endpointName: string;
-}): any => {
+}): T & Record<string, unknown> => {
   if (!isRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object.`
@@ -53,37 +54,36 @@ export const ensureObjectHasProperty = ({
   return data;
 };
 
-export const ensureIsNullOrObjectHasProperty = ({
+export const ensureIsNullOrObjectHasProperty = <T = Record<string, unknown>>({
   data,
   propertyName,
   endpointName,
 }: {
-  data: unknown;
+  data: T | null;
   propertyName: string;
   endpointName: string;
-}): any => {
-  if (data !== null) {
-    if (!isRecord(data)) {
-      throw new Error(
-        `Invalid response from endpoint ${endpointName}, was expecting an object or null.`
-      );
-    }
-    if (data[propertyName] === undefined) {
-      throw new Error(
-        `Invalid response from endpoint ${endpointName}, was expecting an object with a ${propertyName} field.`
-      );
-    }
+}): (T & Record<string, unknown>) | null => {
+  if (data === null) return null;
+  if (!isRecord(data)) {
+    throw new Error(
+      `Invalid response from endpoint ${endpointName}, was expecting an object or null.`
+    );
+  }
+  if (data[propertyName] === undefined) {
+    throw new Error(
+      `Invalid response from endpoint ${endpointName}, was expecting an object with a ${propertyName} field.`
+    );
   }
   return data;
 };
 
-export const ensureIsArray = ({
+export const ensureIsArray = <T = unknown>({
   data,
   endpointName,
 }: {
-  data: unknown;
+  data: Array<T> | unknown;
   endpointName: string;
-}): Array<any> => {
+}): Array<T> => {
   if (!Array.isArray(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an array.`
@@ -92,14 +92,15 @@ export const ensureIsArray = ({
   return data;
 };
 
-export const ensureIsArrayOrNull = ({
+export const ensureIsArrayOrNull = <T = unknown>({
   data,
   endpointName,
 }: {
-  data: unknown;
+  data: Array<T> | null | unknown;
   endpointName: string;
-}): Array<any> | null => {
-  if (data !== null && !Array.isArray(data)) {
+}): Array<T> | null => {
+  if (data === null) return null;
+  if (!Array.isArray(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an array or null.`
     );
@@ -122,17 +123,17 @@ export const ensureIsString = ({
   return data;
 };
 
-export const ensureIsObjectWithPropertyOfType = ({
+export const ensureIsObjectWithPropertyOfType = <T = Record<string, unknown>>({
   data,
   propertyName,
   propertyType,
   endpointName,
 }: {
-  data: unknown;
+  data: T;
   propertyName: string;
   propertyType: 'string' | 'number' | 'boolean' | 'object' | 'array';
   endpointName: string;
-}): any => {
+}): T & Record<string, unknown> => {
   if (!isRecord(data)) {
     throw new Error(
       `Invalid response from endpoint ${endpointName}, was expecting an object.`

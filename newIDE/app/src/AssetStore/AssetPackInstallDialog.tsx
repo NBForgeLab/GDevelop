@@ -178,7 +178,7 @@ const AssetPackInstallDialog = ({
               asset.objectAssets.map((objectAsset) => objectAsset.object.type)
             )
             .flat()
-            .filter((objectType) => !!objectType)
+            .filter((objectType): objectType is string => Boolean(objectType))
         ).some(
           (objectType) =>
             !gd.UsedObjectTypeFinder.scanProject(project, objectType)

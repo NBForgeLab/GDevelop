@@ -6,6 +6,7 @@ import { serializeToJSObject } from '../Utils/Serializer';
 import newNameGenerator from '../Utils/NewNameGenerator';
 import { mapFor } from '../Utils/MapFor';
 import {
+  type ProjectItem,
   type ProjectItemFoldersKind,
   type ProjectItemFolderOrItem,
   moveNewItemToFolder,
@@ -15,7 +16,7 @@ import {
 type SerializedItemNode = {
   kind: 'item';
   name: string;
-  item: Record<string, any>;
+  item: Record<string, unknown>;
 };
 
 type SerializedFolderNode = {
@@ -102,7 +103,7 @@ export const hasFolderOrItemsInClipboard = (
   Clipboard.has(getClipboardKind(kind)) ||
   Clipboard.has(kind.legacyClipboard.kind);
 
-const sanitizeNode = (rawNode: any): SerializedNode | null => {
+const sanitizeNode = (rawNode: unknown): SerializedNode | null => {
   const name = SafeExtractor.extractStringProperty(rawNode, 'name');
   if (!name) return null;
   const kind = SafeExtractor.extractStringProperty(rawNode, 'kind');
@@ -188,26 +189,26 @@ export const getUniqueFolderName = (
   );
 };
 
-const pasteNode = ({
+const pasteNode = <TItem extends ProjectItem>({
   kind,
   node,
   project,
   parentFolder,
   position,
 }: {
-  kind: ProjectItemFoldersKind;
+  kind: ProjectItemFoldersKind<TItem>;
   node: SerializedNode;
   project: gdProject;
-  parentFolder: ProjectItemFolderOrItem;
+  parentFolder: ProjectItemFolderOrItem<TItem>;
   position: number;
 }): {
-  createdItems: Array<any>;
-  folderOrItem: ProjectItemFolderOrItem;
+  createdItems: Array<TItem>;
+  folderOrItem: ProjectItemFolderOrItem<TItem>;
 } => {
   if (node.kind === 'folder') {
     const uniqueFolderName = getUniqueFolderName(parentFolder, node.name);
     const newFolder = parentFolder.insertNewFolder(uniqueFolderName, position);
-    const createdItems: Array<any> = [];
+    const createdItems: Array<TItem> = [];
     node.children.forEach((childNode) => {
       const pastedChild = pasteNode({
         kind,
@@ -248,28 +249,30 @@ const pasteNode = ({
  * Paste the content of the clipboard (items and/or folders, with their
  * content) inside the given folder, at the given position.
  */
-export const pasteFolderOrItemsFromClipboard = ({
+export const pasteFolderOrItemsFromClipboard = <
+  TItem extends ProjectItem = ProjectItem,
+>({
   kind,
   project,
   destinationFolder,
   positionInFolder,
 }: {
-  kind: ProjectItemFoldersKind;
+  kind: ProjectItemFoldersKind<TItem>;
   project: gdProject;
-  destinationFolder: ProjectItemFolderOrItem;
+  destinationFolder: ProjectItemFolderOrItem<TItem>;
   positionInFolder: number;
 }):
   | {
-      createdItems: Array<any>;
-      topLevelFolderOrItems: Array<ProjectItemFolderOrItem>;
+      createdItems: Array<TItem>;
+      topLevelFolderOrItems: Array<ProjectItemFolderOrItem<TItem>>;
     }
   | null
   | undefined => {
   const clipboardContent = getClipboardContent(kind);
   if (!clipboardContent) return null;
 
-  const createdItems: Array<any> = [];
-  const topLevelFolderOrItems: Array<ProjectItemFolderOrItem> = [];
+  const createdItems: Array<TItem> = [];
+  const topLevelFolderOrItems: Array<ProjectItemFolderOrItem<TItem>> = [];
   clipboardContent.items.forEach((node, index) => {
     const pastedNode = pasteNode({
       kind,

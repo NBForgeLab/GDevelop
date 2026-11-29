@@ -39,12 +39,30 @@ export type SerializedParameterMetadata = {
   type: string;
 };
 
+export type SerializedObjectConfiguration = {
+  type?: string;
+  name: string;
+  [key: string]: unknown;
+};
+
+export type SerializedResource = {
+  name: string;
+  file: string;
+  kind?: string;
+  [key: string]: unknown;
+};
+
+export type SerializedEventsBasedObjectVariant = {
+  name: string;
+  [key: string]: unknown;
+};
+
 export type ObjectAsset = {
-  object: any /*(serialized gdObjectConfiguration)*/;
-  resources: Array<any /*(serialized gdResource)*/>;
+  object: SerializedObjectConfiguration;
+  resources: Array<SerializedResource>;
   variants?: Array<{
     objectType: string;
-    variant: any /*(serialized gdEventsBasedObjectVariant)*/;
+    variant: SerializedEventsBasedObjectVariant;
   }>;
   // TODO This can become mandatory after the migration of the asset repository.
   requiredExtensions?: Array<ExtensionDependency>;
@@ -65,7 +83,7 @@ export type EffectAsset = {
       [key: string]: boolean;
     };
   };
-  resources: Array<any /*(serialized gdResource)*/>;
+  resources: Array<SerializedResource>;
   requiredExtensions?: Array<ExtensionDependency>;
 };
 

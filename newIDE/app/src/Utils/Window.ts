@@ -12,7 +12,10 @@ const dialog = remote ? remote.dialog : null;
 const ipcRenderer = electron ? electron.ipcRenderer : null;
 
 export type AppArguments = {
-  [key: string]: any;
+  _?: Array<string>;
+  'cmd-args'?: string | Array<string>;
+  'create-from-example'?: string;
+  [key: string]: string | boolean | number | Array<string> | undefined;
 };
 type YesNoCancelDialogChoice = 'yes' | 'no' | 'cancel';
 
@@ -230,19 +233,19 @@ export default class Window {
     }
   }
 
-  static onFocus(cb: () => void): any {
+  static onFocus(cb: () => void): unknown {
     if (!remote) return;
 
     return remote.getCurrentWindow().on('focus', cb);
   }
 
-  static onBlur(cb: () => void): any {
+  static onBlur(cb: () => void): unknown {
     if (!remote) return;
 
     return remote.getCurrentWindow().on('blur', cb);
   }
 
-  static onClose(cb: () => void): any {
+  static onClose(cb: () => void): unknown {
     if (!remote) return;
 
     return remote.getCurrentWindow().on('close', cb);
@@ -274,9 +277,10 @@ export default class Window {
 
     // Emulate the minimist behavior of putting the positional arguments
     // in "_".
-    argumentsObject[POSITIONAL_ARGUMENTS_KEY] = argumentsObject.project
-      ? [argumentsObject.project]
-      : [];
+    argumentsObject[POSITIONAL_ARGUMENTS_KEY] =
+      typeof argumentsObject.project === 'string' && argumentsObject.project
+        ? [argumentsObject.project]
+        : [];
 
     return argumentsObject;
   }

@@ -14,6 +14,8 @@ import {
 } from '.';
 import Tooltip from '@material-ui/core/Tooltip';
 import Flag from '@material-ui/icons/Flag';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 import { ProjectItemInFolder } from './ProjectItemInFolder';
 import {
@@ -72,7 +74,7 @@ export const getSceneTreeViewItemId = (scene: gdLayout): string => {
   return `scene-${scene.ptr}`;
 };
 
-export const sceneFoldersKind: ProjectItemFoldersKind = {
+export const sceneFoldersKind: ProjectItemFoldersKind<gdLayout> = {
   name: 'scene',
   getRootId: () => scenesRootFolderId,
   getRootFolder: (project) => project.getLayoutsRootFolder(),
@@ -175,7 +177,7 @@ export class SceneTreeViewItemContent implements TreeViewItemContent {
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       {
         label: i18n._(t`Open scene editor`),
@@ -338,7 +340,7 @@ export class SceneTreeViewItemContent implements TreeViewItemContent {
     this.props.onSceneAdded();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 

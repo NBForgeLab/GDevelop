@@ -102,7 +102,9 @@ describe('BackgroundSerializer', () => {
     project.setName('TestBackgroundObjectProject');
     try {
       const serialized = await serializeToJSObjectInBackground(project);
-      expect(serialized.properties.name).toBe('TestBackgroundObjectProject');
+      expect(serialized.properties).toMatchObject({
+        name: 'TestBackgroundObjectProject',
+      });
     } finally {
       project.delete();
     }

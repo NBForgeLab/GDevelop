@@ -4,6 +4,7 @@ import { type I18n as I18nType } from '@lingui/core';
 import { type TreeViewItem } from '.';
 import { type MenuItemTemplate } from '../UI/Menu/Menu';
 import {
+  type ProjectItem,
   type ProjectItemFoldersKind,
   type ProjectItemFolderOrItem,
   getItemsToDeleteFromSelection,
@@ -20,7 +21,9 @@ import { externalLayoutFoldersKind } from './ExternalLayoutTreeViewItemContent';
 import { externalEventsFoldersKind } from './ExternalEventsTreeViewItemContent';
 import { type SelectedFolderOrItems } from './UseProjectItemsSelection';
 
-type DeleteItems = (items: Array<any>) => Promise<boolean>;
+type DeleteItems<TItem extends ProjectItem> = (
+  items: Array<TItem>
+) => Promise<boolean>;
 
 /**
  * Operations acting on the whole selection of the project manager: moving in
@@ -44,10 +47,10 @@ function useBulkProjectItemsOperations({
   selectedItems: Array<TreeViewItem>;
   setSelectedItems: (arg0: Array<TreeViewItem>) => void;
   getSelectedFolderOrItems: () => SelectedFolderOrItems | null | undefined;
-  onDeleteLayouts: DeleteItems;
-  onDeleteExternalLayouts: DeleteItems;
-  onDeleteExternalEventsList: DeleteItems;
-  onDeleteGameplayTests: DeleteItems;
+  onDeleteLayouts: DeleteItems<gdLayout>;
+  onDeleteExternalLayouts: DeleteItems<gdExternalLayout>;
+  onDeleteExternalEventsList: DeleteItems<gdExternalEvents>;
+  onDeleteGameplayTests: DeleteItems<gdTest>;
   onProjectItemModified: () => void;
   forceUpdateList: () => void;
   animateClosestVisibleParent: (
@@ -129,13 +132,35 @@ function useBulkProjectItemsOperations({
 
   /** Remove items of a kind from the project, once the user confirmed. */
   const deleteItemsOfKind = React.useCallback(
-    (kind: ProjectItemFoldersKind, items: Array<any>): Promise<boolean> => {
-      if (kind === sceneFoldersKind) return onDeleteLayouts(items);
-      if (kind === externalLayoutFoldersKind)
-        return onDeleteExternalLayouts(items);
-      if (kind === externalEventsFoldersKind)
-        return onDeleteExternalEventsList(items);
-      return onDeleteGameplayTests(items);
+    (
+      kind: ProjectItemFoldersKind,
+      items: Array<ProjectItem>
+    ): Promise<boolean> => {
+      const gd = global.gd;
+      if (kind === sceneFoldersKind) {
+        return onDeleteLayouts(
+          items.filter((item): item is gdLayout => item instanceof gd.Layout)
+        );
+      }
+      if (kind === externalLayoutFoldersKind) {
+        return onDeleteExternalLayouts(
+          items.filter(
+            (item): item is gdExternalLayout =>
+              item instanceof gd.ExternalLayout
+          )
+        );
+      }
+      if (kind === externalEventsFoldersKind) {
+        return onDeleteExternalEventsList(
+          items.filter(
+            (item): item is gdExternalEvents =>
+              item instanceof gd.ExternalEvents
+          )
+        );
+      }
+      return onDeleteGameplayTests(
+        items.filter((item): item is gdTest => item instanceof gd.Test)
+      );
     },
     [
       onDeleteLayouts,

@@ -123,7 +123,7 @@ export type GameCrashReport = {
   exception: {
     message: string;
     stack: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   isPreview: boolean;
   isInGameEdition: boolean;

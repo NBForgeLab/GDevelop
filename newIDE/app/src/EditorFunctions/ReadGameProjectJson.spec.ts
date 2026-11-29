@@ -40,7 +40,10 @@ describe('read_game_project_json', () => {
       maxDepth: 3,
     });
     expect(result.success).toBe(true);
-    expect((result.result || []).map((scene: any) => scene.sceneName)).toEqual([
+    if (!Array.isArray(result.result)) {
+      throw new Error('Expected array result.');
+    }
+    expect(result.result.map((scene: any) => scene.sceneName)).toEqual([
       'Level1',
       'Level2',
     ]);

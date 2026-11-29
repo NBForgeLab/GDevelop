@@ -911,7 +911,7 @@ export default class InstancesEditor extends Component<Props, State> {
   addSerializedInstances = (options: {
     position: [number, number];
     copyReferential: [number, number];
-    serializedInstances: Array<Record<string, any>>;
+    serializedInstances: Array<Record<string, unknown>>;
     addInstancesInTheForeground?: boolean;
     doesObjectExistInContext: (arg0: string) => boolean;
   }): Array<gdInitialInstance> => {

@@ -13,6 +13,9 @@ import {
 import { isObjectOpenedInEditor } from '../ObjectEditor/ObjectsOpenedInEditor';
 import { type ResolvedScope } from './Scope';
 import { loadSimpleTileMapAtlasGrid } from './SimpleTileMapAtlasGrid';
+import { type EditorPixiResourcesLoader } from './Utils';
+
+type JsonObject = Record<string, unknown>;
 
 export type RawObjectChangeResult =
   | {
@@ -37,10 +40,10 @@ const RESERVED_POINT_NAMES = ['Origin', 'Center'];
 const SIMPLE_TILE_MAP_TYPE = 'TileMap::SimpleTileMap';
 const MAX_LISTED_ERRORS = 5;
 
-const isPlainObject = (value: unknown): value is Record<string, any> =>
+const isPlainObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isFiniteNumber = (value: any): boolean =>
+const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
 const failure = (message: string): RawObjectChangeResult => ({
@@ -68,8 +71,8 @@ const getOpenedInEditorFailure = (
  * (3D model, Spine).
  */
 const getAnimationsJson = (
-  configurationJson: Record<string, any>
-): Array<Record<string, any>> => {
+  configurationJson: JsonObject
+): Array<JsonObject> => {
   const candidates = [
     isPlainObject(configurationJson.animatable)
       ? configurationJson.animatable.animations
@@ -83,22 +86,18 @@ const getAnimationsJson = (
   return animations ? animations.filter(isPlainObject) : [];
 };
 
-const getAnimationNames = (
-  configurationJson: Record<string, any>
-): Array<string> =>
+const getAnimationNames = (configurationJson: JsonObject): Array<string> =>
   getAnimationsJson(configurationJson).map((animation) =>
     String(animation.name)
   );
 
 type FrameJson = {
   animationName: string;
-  frame: Record<string, any>;
+  frame: JsonObject;
 };
 
 /** The frames of the animations made of images (Sprite, custom object). */
-const getFramesJson = (
-  configurationJson: Record<string, any>
-): Array<FrameJson> =>
+const getFramesJson = (configurationJson: JsonObject): Array<FrameJson> =>
   getAnimationsJson(configurationJson).flatMap((animation) =>
     (Array.isArray(animation.directions) ? animation.directions : [])
       .filter(isPlainObject)
@@ -109,7 +108,7 @@ const getFramesJson = (
       )
   );
 
-const getPointNames = (configurationJson: Record<string, any>): Set<string> =>
+const getPointNames = (configurationJson: JsonObject): Set<string> =>
   new Set(
     getFramesJson(configurationJson).flatMap(({ frame }) =>
       Array.isArray(frame.points)
@@ -151,7 +150,7 @@ const isConvexPolygon = (
  */
 const getSimilarImageResourceName = (
   project: gdProject,
-  name: any
+  name: unknown
 ): string | null => {
   if (typeof name !== 'string' || name === '') return null;
   const resourcesManager = project.getResourcesManager();
@@ -177,14 +176,17 @@ const getSimilarImageResourceName = (
   return sameFileNames.length === 1 ? sameFileNames[0] : null;
 };
 
-const getNotAnImageResourceHint = (project: gdProject, name: any): string => {
+const getNotAnImageResourceHint = (
+  project: gdProject,
+  name: unknown
+): string => {
   const similarName = getSimilarImageResourceName(project, name);
   return similarName
     ? ` Did you mean "${similarName}" (copy the name exactly as read)?`
     : '';
 };
 
-const isImageResource = (project: gdProject, name: any): boolean => {
+const isImageResource = (project: gdProject, name: unknown): name is string => {
   const resourcesManager = project.getResourcesManager();
   return (
     typeof name === 'string' &&
@@ -199,7 +201,7 @@ const isImageResource = (project: gdProject, name: any): boolean => {
  * strings: frames written back unchanged are not validated again, so invalid
  * data in a frame only refuses an edit changing that frame.
  */
-const getFrameKeys = (configurationJson: Record<string, any>): Set<string> =>
+const getFrameKeys = (configurationJson: JsonObject): Set<string> =>
   new Set(
     [
       configurationJson,
@@ -213,7 +215,7 @@ const getFrameKeys = (configurationJson: Record<string, any>): Set<string> =>
 
 const getFramesErrors = (
   project: gdProject,
-  configurationJson: Record<string, any>,
+  configurationJson: JsonObject,
   location: string,
   unchangedFrameKeys: Set<string>
 ): Array<string> =>
@@ -239,27 +241,32 @@ const getFramesErrors = (
         errors.push(
           `${frameLabel} has a collision polygon with less than 3 vertices.`
         );
-      } else if (!isConvexPolygon(polygon)) {
+      } else if (polygon.every(isVertex) && !isConvexPolygon(polygon)) {
         errors.push(
           `${frameLabel} has a collision polygon that is not convex (split it into convex polygons).`
         );
       }
     });
-    (Array.isArray(frame.points) ? frame.points : []).forEach((point) => {
-      if (point.name === '' || RESERVED_POINT_NAMES.includes(point.name)) {
-        errors.push(
-          `${frameLabel} has a point named "${
-            point.name
-          }": use a non-empty name other than ${listNames(
-            RESERVED_POINT_NAMES
-          )} (\`originPoint\`/\`centerPoint\` are these).`
-        );
-      }
-    });
+    (Array.isArray(frame.points) ? frame.points : [])
+      .filter(isPlainObject)
+      .forEach((point) => {
+        if (
+          typeof point.name === 'string' &&
+          (point.name === '' || RESERVED_POINT_NAMES.includes(point.name))
+        ) {
+          errors.push(
+            `${frameLabel} has a point named "${
+              point.name
+            }": use a non-empty name other than ${listNames(
+              RESERVED_POINT_NAMES
+            )} (\`originPoint\`/\`centerPoint\` are these).`
+          );
+        }
+      });
     return errors;
   });
 
-const isVertex = (vertex: any): boolean =>
+const isVertex = (vertex: unknown): vertex is { x: number; y: number } =>
   isPlainObject(vertex) && isFiniteNumber(vertex.x) && isFiniteNumber(vertex.y);
 
 /**
@@ -267,14 +274,15 @@ const isVertex = (vertex: any): boolean =>
  * shape (like `[x, y]`) as (0, 0).
  */
 const getCollisionMasksShapeErrors = (
-  configurationJson: Record<string, any>
-): Array<string> =>
-  [
+  configurationJson: JsonObject
+): Array<string> => {
+  const childrenContent = configurationJson.childrenContent;
+  return [
     { location: '', json: configurationJson },
-    ...(isPlainObject(configurationJson.childrenContent)
-      ? Object.keys(configurationJson.childrenContent).map((childName) => ({
+    ...(isPlainObject(childrenContent)
+      ? Object.keys(childrenContent).map((childName) => ({
           location: ` of child "${childName}"`,
-          json: configurationJson.childrenContent[childName],
+          json: childrenContent[childName],
         }))
       : []),
   ].flatMap(({ location, json }) => [
@@ -296,13 +304,14 @@ const getCollisionMasksShapeErrors = (
         )
     ),
   ]);
+};
 
 /**
  * The JSON parser accepts what the configurations can't store: numbers
  * overflowing to Infinity (`1e999`) and keys shadowing object methods.
  */
 const getUnsupportedJsonValuePath = (
-  value: any,
+  value: unknown,
   path: string
 ): string | null | undefined => {
   if (typeof value === 'number') return Number.isFinite(value) ? null : path;
@@ -335,7 +344,7 @@ const getUnsupportedJsonValuePath = (
 const getCustomObjectErrors = (
   project: gdProject,
   objectType: string,
-  configurationJson: Record<string, any>
+  configurationJson: JsonObject
 ): Array<string> => {
   if (!project.hasEventsBasedObject(objectType)) return [];
   const eventsBasedObject = project.getEventsBasedObject(objectType);
@@ -381,8 +390,8 @@ const prepareSimpleTileMapContent = async ({
   PixiResourcesLoader,
 }: {
   project: gdProject;
-  content: Record<string, any>;
-  PixiResourcesLoader: any;
+  content: JsonObject;
+  PixiResourcesLoader: EditorPixiResourcesLoader;
 }): Promise<Array<string>> => {
   const { tileSize, atlasImage } = content;
   if (!isFiniteNumber(tileSize) || tileSize <= 0) {
@@ -411,6 +420,8 @@ const prepareSimpleTileMapContent = async ({
   }
   const { columnCount, rowCount, tilesWithHitBox } = content;
   if (
+    typeof columnCount !== 'number' ||
+    typeof rowCount !== 'number' ||
     !Number.isInteger(columnCount) ||
     !Number.isInteger(rowCount) ||
     columnCount < 0 ||
@@ -479,8 +490,8 @@ const getAnimationNamesChangeError = ({
   newAnimations,
   structureLockedReason,
 }: {
-  oldAnimations: Array<Record<string, any>>;
-  newAnimations: Array<Record<string, any>>;
+  oldAnimations: Array<JsonObject>;
+  newAnimations: Array<JsonObject>;
   structureLockedReason: string | null | undefined;
 }): string | null => {
   const oldNames = oldAnimations.map((animation) => String(animation.name));
@@ -503,7 +514,7 @@ const getAnimationNamesChangeError = ({
 
   // The new name of each removed animation: the added one at its position,
   // else the added one with the same content.
-  const getContentKey = (animation: Record<string, any>) =>
+  const getContentKey = (animation: JsonObject) =>
     JSON.stringify({ ...animation, name: '' });
   const pairedNames: Set<string> = new Set();
   const renames = removedNames.map((oldName) => {
@@ -582,15 +593,15 @@ const getNamedVariantLockedReason = (
 const getChildConfigurationJson = (
   project: gdProject,
   objectType: string,
-  configurationJson: Record<string, any>,
+  configurationJson: JsonObject,
   childName: string
-): Record<string, any> => {
+): JsonObject => {
   const { childrenContent, variant } = configurationJson;
-  if (
-    isPlainObject(childrenContent) &&
-    isPlainObject(childrenContent[childName])
-  ) {
-    return childrenContent[childName];
+  if (isPlainObject(childrenContent)) {
+    const childOverride = childrenContent[childName];
+    if (isPlainObject(childOverride)) {
+      return childOverride;
+    }
   }
   const eventsBasedObject = project.getEventsBasedObject(objectType);
   const variants = eventsBasedObject.getVariants();
@@ -602,7 +613,10 @@ const getChildConfigurationJson = (
     variantChildren && variantChildren.hasObjectNamed(childName)
       ? variantChildren
       : eventsBasedObject.getObjects();
-  return serializeToJSObject(children.getObject(childName).getConfiguration());
+  const serialized: unknown = serializeToJSObject(
+    children.getObject(childName).getConfiguration()
+  );
+  return isPlainObject(serialized) ? serialized : {};
 };
 
 /** Overridden children: their names are read by the shared events. */
@@ -614,8 +628,8 @@ const getChildrenContentNamesErrors = ({
 }: {
   project: gdProject;
   objectType: string;
-  currentJson: Record<string, any>;
-  savedJson: Record<string, any>;
+  currentJson: JsonObject;
+  savedJson: JsonObject;
 }): Array<string> => {
   if (
     !project.hasEventsBasedObject(objectType) ||
@@ -623,14 +637,16 @@ const getChildrenContentNamesErrors = ({
   ) {
     return [];
   }
-  return Object.keys(savedJson.childrenContent).flatMap((childName) => {
+  const savedChildrenContent = savedJson.childrenContent;
+  return Object.keys(savedChildrenContent).flatMap((childName) => {
     const childJson = getChildConfigurationJson(
       project,
       objectType,
       currentJson,
       childName
     );
-    const savedChildJson = savedJson.childrenContent[childName];
+    const savedChildJson = savedChildrenContent[childName];
+    if (!isPlainObject(savedChildJson)) return [];
     const structureLockedReason = `in \`childrenContent.${childName}\` (the events of the custom object use the child's names)`;
     const nestedOverridesError =
       JSON.stringify(savedChildJson.childrenContent) !==
@@ -671,20 +687,18 @@ const getIgnoredKeyPaths = (
       : [];
   }
   if (!isPlainObject(json) || !isPlainObject(otherJson)) return [];
-  const jsonObject: Record<string, any> = json;
-  const otherJsonObject: Record<string, any> = otherJson;
-  return Object.keys(jsonObject).flatMap((key) => {
+  return Object.keys(json).flatMap((key) => {
     const keyPath = path ? `${path}.${key}` : key;
-    return key in otherJsonObject
-      ? getIgnoredKeyPaths(jsonObject[key], otherJsonObject[key], keyPath)
+    return key in otherJson
+      ? getIgnoredKeyPaths(json[key], otherJson[key], keyPath)
       : [keyPath];
   });
 };
 
 /** The keys of a JSON (top level and `content`) absent from another one. */
 const getKeysAbsentFrom = (
-  json: Record<string, any>,
-  otherJson: Record<string, any>
+  json: JsonObject,
+  otherJson: JsonObject
 ): Array<string> => {
   const absentKeys = Object.keys(json).filter((key) => !(key in otherJson));
   if (isPlainObject(json.content)) {
@@ -708,8 +722,8 @@ const getValueKind = (value: unknown): string => {
 
 /** The values the engine kept with another type than the one written. */
 const getChangedTypePaths = (
-  json: any,
-  savedJson: any,
+  json: unknown,
+  savedJson: unknown,
   path: string
 ): Array<string> => {
   if (getValueKind(json) !== getValueKind(savedJson)) {
@@ -719,14 +733,14 @@ const getChangedTypePaths = (
       )})`,
     ];
   }
-  if (Array.isArray(json)) {
+  if (Array.isArray(json) && Array.isArray(savedJson)) {
     return json.flatMap((item, index) =>
       index < savedJson.length
         ? getChangedTypePaths(item, savedJson[index], `${path}[${index}]`)
         : []
     );
   }
-  if (isPlainObject(json)) {
+  if (isPlainObject(json) && isPlainObject(savedJson)) {
     return Object.keys(json)
       .filter((key) => key in savedJson)
       .flatMap((key) =>
@@ -769,11 +783,11 @@ export const applyRawObjectConfiguration = async ({
   resolvedScope: ResolvedScope;
   object: gdObject;
   rawJson: string;
-  PixiResourcesLoader: any;
+  PixiResourcesLoader: EditorPixiResourcesLoader;
 }): Promise<RawObjectChangeResult> => {
   const objectName = object.getName();
   const objectType = object.getType();
-  let configurationJson;
+  let configurationJson: unknown;
   try {
     configurationJson = JSON.parse(rawJson);
   } catch (error) {
@@ -793,8 +807,11 @@ export const applyRawObjectConfiguration = async ({
       `\`${unsupportedValuePath}\` can't be stored (a number too large, or a reserved key).`
     );
   }
+  const rawObjectConfig: unknown = serializeToJSObject(
+    object.getConfiguration()
+  );
   const missingKeys = getKeysAbsentFrom(
-    serializeToJSObject(object.getConfiguration()),
+    isPlainObject(rawObjectConfig) ? rawObjectConfig : {},
     configurationJson
   );
   if (missingKeys.length > 0) {
@@ -829,10 +846,13 @@ export const applyRawObjectConfiguration = async ({
   const openedInEditorFailure = getOpenedInEditorFailure([object]);
   if (openedInEditorFailure) return openedInEditorFailure;
   const configuration = object.getConfiguration();
-  const currentJson = serializeToJSObject(configuration);
+  const currentJsonRaw: unknown = serializeToJSObject(configuration);
+  const currentJson: JsonObject = isPlainObject(currentJsonRaw)
+    ? currentJsonRaw
+    : {};
 
   const stagedConfiguration = configuration.clone().release();
-  let savedJson;
+  let savedJson: JsonObject;
   try {
     unserializeFromJSObject(
       stagedConfiguration,
@@ -840,7 +860,11 @@ export const applyRawObjectConfiguration = async ({
       'unserializeFrom',
       project
     );
-    savedJson = serializeToJSObject(stagedConfiguration);
+    const savedJsonRaw: unknown = serializeToJSObject(stagedConfiguration);
+    if (!isPlainObject(savedJsonRaw)) {
+      return failure('`raw_json` could not be read.');
+    }
+    savedJson = savedJsonRaw;
   } catch (error) {
     return failure(
       `\`raw_json\` could not be read: ${error instanceof Error ? error.message : String(error)}`
@@ -875,14 +899,17 @@ export const applyRawObjectConfiguration = async ({
   const validationErrors = [
     ...getFramesErrors(project, savedJson, '', unchangedFrameKeys),
     ...(isPlainObject(childrenContent)
-      ? Object.keys(childrenContent).flatMap((childName) =>
-          getFramesErrors(
-            project,
-            childrenContent[childName],
-            ` of child "${childName}"`,
-            unchangedFrameKeys
-          )
-        )
+      ? Object.keys(childrenContent).flatMap((childName) => {
+          const childJson = childrenContent[childName];
+          return isPlainObject(childJson)
+            ? getFramesErrors(
+                project,
+                childJson,
+                ` of child "${childName}"`,
+                unchangedFrameKeys
+              )
+            : [];
+        })
       : []),
     getAnimationNamesChangeError({
       oldAnimations: getAnimationsJson(currentJson),
@@ -1030,7 +1057,7 @@ export const applyRawObjectConfiguration = async ({
 };
 
 const parseRenameRequests = (
-  items: Array<any>,
+  items: Array<unknown>,
   withIndex: boolean
 ): Array<RenameRequest> | null => {
   const requests = [];
@@ -1041,7 +1068,9 @@ const parseRenameRequests = (
       typeof item.new_name !== 'string' ||
       (item.index !== undefined &&
         item.index !== null &&
-        (!withIndex || !Number.isInteger(item.index)))
+        (!withIndex ||
+          typeof item.index !== 'number' ||
+          !Number.isInteger(item.index)))
     ) {
       return null;
     }
@@ -1161,10 +1190,10 @@ const getPointRenamesError = (
 type ConfigurationRename = {
   object: gdObject;
   configuration: gdObjectConfiguration;
-  configurationJson: Record<string, any>;
+  configurationJson: JsonObject;
   // Where the animations are: `configurationJson` or one of its
   // `childrenContent`.
-  renamedJson: Record<string, any>;
+  renamedJson: JsonObject;
   animationRenames: Array<PlannedAnimationRename>;
   pointRenames: Array<RenameRequest>;
 };
@@ -1184,12 +1213,14 @@ const applyConfigurationRename = (
     animationsJson[index].name = newName;
   });
   getFramesJson(renamedJson).forEach(({ frame }) => {
-    (Array.isArray(frame.points) ? frame.points : []).forEach((point) => {
-      const pointRename = pointRenames.find(
-        (rename) => rename.oldName === point.name
-      );
-      if (pointRename) point.name = pointRename.newName;
-    });
+    (Array.isArray(frame.points) ? frame.points : [])
+      .filter(isPlainObject)
+      .forEach((point) => {
+        const pointRename = pointRenames.find(
+          (rename) => rename.oldName === point.name
+        );
+        if (pointRename) point.name = pointRename.newName;
+      });
   });
   unserializeFromJSObject(
     configuration,
@@ -1212,8 +1243,8 @@ const planSharedChildRename = ({
 }: {
   object: gdObject;
   configuration: gdObjectConfiguration;
-  configurationJson: Record<string, any>;
-  renamedJson: Record<string, any>;
+  configurationJson: JsonObject;
+  renamedJson: JsonObject;
   label: string;
   animationRenames: Array<PlannedAnimationRename>;
   pointRenames: Array<RenameRequest>;
@@ -1306,8 +1337,8 @@ const planSharedChildRenames = ({
 }): Array<ConfigurationRename> | string => {
   const candidates: Array<{
     object: gdObject;
-    configurationJson: Record<string, any>;
-    renamedJson: Record<string, any>;
+    configurationJson: JsonObject;
+    renamedJson: JsonObject;
     label: string;
   }> = [];
   const variants = eventsBasedObject.getVariants();
@@ -1315,7 +1346,10 @@ const planSharedChildRenames = ({
     const variant = variants.getVariantAt(i);
     if (!variant.getObjects().hasObjectNamed(childName)) return;
     const object = variant.getObjects().getObject(childName);
-    const configurationJson = serializeToJSObject(object.getConfiguration());
+    const configurationJson: unknown = serializeToJSObject(
+      object.getConfiguration()
+    );
+    if (!isPlainObject(configurationJson)) return;
     candidates.push({
       object,
       configurationJson,
@@ -1327,18 +1361,21 @@ const planSharedChildRenames = ({
   getAllObjects(project)
     .filter((object) => object.getType() === customObjectType)
     .forEach((object) => {
-      const configurationJson = serializeToJSObject(object.getConfiguration());
+      const configurationJson: unknown = serializeToJSObject(
+        object.getConfiguration()
+      );
+      if (!isPlainObject(configurationJson)) return;
       const { childrenContent } = configurationJson;
-      if (
-        isPlainObject(childrenContent) &&
-        isPlainObject(childrenContent[childName])
-      ) {
-        candidates.push({
-          object,
-          configurationJson,
-          renamedJson: childrenContent[childName],
-          label: `The override of child "${childName}" in "${object.getName()}"`,
-        });
+      if (isPlainObject(childrenContent)) {
+        const childOverride = childrenContent[childName];
+        if (isPlainObject(childOverride)) {
+          candidates.push({
+            object,
+            configurationJson,
+            renamedJson: childOverride,
+            label: `The override of child "${childName}" in "${object.getName()}"`,
+          });
+        }
       }
     });
 
@@ -1373,8 +1410,8 @@ export const renameObjectAnimationsAndPoints = ({
   project: gdProject;
   resolvedScope: ResolvedScope;
   object: gdObject;
-  renamedAnimations: Array<any>;
-  renamedPoints: Array<any>;
+  renamedAnimations: Array<unknown>;
+  renamedPoints: Array<unknown>;
 }): RawObjectChangeResult => {
   const objectName = object.getName();
   const structureLockedReason = getNamedVariantLockedReason(resolvedScope);
@@ -1392,7 +1429,10 @@ export const renameObjectAnimationsAndPoints = ({
   }
 
   const configuration = object.getConfiguration();
-  const configurationJson = serializeToJSObject(configuration);
+  const configurationJsonRaw: unknown = serializeToJSObject(configuration);
+  const configurationJson: JsonObject = isPlainObject(configurationJsonRaw)
+    ? configurationJsonRaw
+    : {};
   const animationNames = getAnimationNames(configurationJson);
   if (animationRequests.length > 0 && animationNames.length === 0) {
     return failure(`"${objectName}" has no animations to rename.`);
@@ -1493,8 +1533,8 @@ export const renameObjectAnimationsAndPoints = ({
 /** The size of each image used by the frames, for points and collision masks. */
 export const getFrameImageSizes = async (
   project: gdProject,
-  configurationJson: Record<string, any>,
-  PixiResourcesLoader: any
+  configurationJson: JsonObject,
+  PixiResourcesLoader: EditorPixiResourcesLoader
 ): Promise<{
   [imageName: string]: {
     width: number;
@@ -1505,7 +1545,9 @@ export const getFrameImageSizes = async (
     ...new Set(
       getFramesJson(configurationJson)
         .map(({ frame }) => frame.image)
-        .filter((imageName) => isImageResource(project, imageName))
+        .filter((imageName): imageName is string =>
+          isImageResource(project, imageName)
+        )
     ),
   ];
   if (imageNames.length === 0) return null;
@@ -1535,8 +1577,8 @@ export const getFrameImageSizes = async (
  */
 export const getModelAnimationSources = async (
   project: gdProject,
-  configurationJson: Record<string, any>,
-  PixiResourcesLoader: any
+  configurationJson: JsonObject,
+  PixiResourcesLoader: EditorPixiResourcesLoader
 ): Promise<Array<string> | null> => {
   const content = isPlainObject(configurationJson.content)
     ? configurationJson.content
@@ -1544,19 +1586,21 @@ export const getModelAnimationSources = async (
   try {
     if (
       typeof content.modelResourceName === 'string' &&
-      content.modelResourceName
+      content.modelResourceName &&
+      PixiResourcesLoader.get3DModel
     ) {
       const gltf = await PixiResourcesLoader.get3DModel(
         project,
         content.modelResourceName
       );
       return gltf && Array.isArray(gltf.animations)
-        ? gltf.animations.map((animation: any) => animation.name)
+        ? gltf.animations.map((animation) => animation.name)
         : null;
     }
     if (
       typeof content.spineResourceName === 'string' &&
-      content.spineResourceName
+      content.spineResourceName &&
+      PixiResourcesLoader.createSpine
     ) {
       const spine = await PixiResourcesLoader.createSpine(
         project,
@@ -1564,7 +1608,7 @@ export const getModelAnimationSources = async (
       );
       if (!spine) return null;
       const animationNames = spine.skeleton.data.animations.map(
-        (animation: any) => animation.name
+        (animation) => animation.name
       );
       spine.destroy();
       return animationNames;
@@ -1577,7 +1621,7 @@ export const getModelAnimationSources = async (
 
 export const getRawJsonNote = (
   object: gdObject,
-  configurationJson: Record<string, any>
+  configurationJson: JsonObject
 ): string => {
   const usage = `\`rawJson\` is the configuration of "${object.getName()}" (not its name, behaviors, variables or effects): edit it and pass it complete, as a string, in \`raw_json\` of \`change_object_properties_effects\`.`;
   if (getFramesJson(configurationJson).length > 0) {

@@ -193,7 +193,9 @@ export const useInstallAsset = ({
       }
 
       const isTheFirstOfItsTypeInProject = uniq(
-        asset.objectAssets.map((objectAsset) => objectAsset.object.type)
+        asset.objectAssets
+          .map((objectAsset) => objectAsset.object.type)
+          .filter((objectType): objectType is string => Boolean(objectType))
       ).some(
         (objectType) =>
           !gd.UsedObjectTypeFinder.scanProject(project, objectType)

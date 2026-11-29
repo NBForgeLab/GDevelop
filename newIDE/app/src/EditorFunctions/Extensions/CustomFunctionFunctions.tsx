@@ -223,10 +223,11 @@ const setFunctionTypeName = (
  * can't be used on this kind of function.
  */
 const readExpressionType = (
-  args: any,
+  args: unknown,
   functionTypeName: string
 ): ParsedValue<string | null> => {
-  const rawExpressionType = args ? args.expression_type : undefined;
+  const argsObject = SafeExtractor.extractObject(args);
+  const rawExpressionType = argsObject ? argsObject.expression_type : undefined;
   if (rawExpressionType === undefined || rawExpressionType === null)
     return { success: true, value: null };
   if (!EXPRESSION_TYPE_FUNCTION_TYPES.includes(functionTypeName)) {
@@ -513,7 +514,7 @@ type ScopeAndFunctionsContainer = {
 
 const resolveFunctionsContainerOfCall = (
   project: gdProject,
-  args: any
+  args: unknown
 ):
   | (ScopeAndFunctionsContainer & {
       success: true;
@@ -731,7 +732,7 @@ const renameFunctionInProject = (
 
 // The names of the scope, for the chat rendering (the arguments may be anything).
 const getScopeNamesFromArgs = (
-  args: any
+  args: unknown
 ): {
   extensionName: string;
   behaviorName: string | null;
@@ -753,7 +754,7 @@ const getScopeNamesFromArgs = (
 };
 
 const renderFunctionLink = (
-  args: any,
+  args: unknown,
   functionName: string,
   editorCallbacks: {
     onOpenEventsFunctionsExtension: (
@@ -1069,7 +1070,7 @@ const planFunctionSettings = ({
   project: gdProject;
   eventsFunction: gdEventsFunction;
   functionsContainer: gdEventsFunctionsContainer;
-  changedSettings: Array<any>;
+  changedSettings: Array<unknown>;
 }):
   | {
       success: true;
@@ -1100,7 +1101,10 @@ const planFunctionSettings = ({
         )} (parameters are changed with \`changed_parameters\`).`,
       };
     }
-    const newValue = changedSetting ? changedSetting.new_value : undefined;
+    const changedSettingObject = SafeExtractor.extractObject(changedSetting);
+    const newValue = changedSettingObject
+      ? changedSettingObject.new_value
+      : undefined;
 
     if (
       settingName === 'isPrivate' ||

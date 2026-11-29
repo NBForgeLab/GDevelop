@@ -78,7 +78,7 @@ export const makeObjectGroupMergedVariablesContainer = (
 export const insertInVariablesContainer = (
   variablesContainer: gdVariablesContainer,
   name: string,
-  serializedVariable: any | null,
+  serializedVariable: Record<string, unknown> | null,
   index: number,
   inheritedVariablesContainer: gdVariablesContainer | null | undefined,
   variableType?: 'number' | 'string' | 'boolean' | null
@@ -115,7 +115,7 @@ export const insertInVariablesContainer = (
 
 export const insertInVariableChildrenArray = (
   targetParentVariable: gdVariable,
-  serializedVariable: any,
+  serializedVariable: Record<string, unknown>,
   index: number
 ) => {
   const newVariable = new gd.Variable();
@@ -128,7 +128,7 @@ export const insertInVariableChildrenArray = (
 export const insertInVariableChildren = (
   targetParentVariable: gdVariable,
   name: string,
-  serializedVariable: any
+  serializedVariable: Record<string, unknown>
 ): string => {
   const newName = newNameGenerator(
     name,

@@ -225,7 +225,7 @@ export type SceneEditorsDisplayInterface = {
     addSerializedInstances: (arg0: {
       position: [number, number];
       copyReferential: [number, number];
-      serializedInstances: Array<Record<string, any>>;
+      serializedInstances: Array<Record<string, unknown>>;
       addInstancesInTheForeground?: boolean;
       doesObjectExistInContext: (arg0: string) => boolean;
     }) => Array<gdInitialInstance>;

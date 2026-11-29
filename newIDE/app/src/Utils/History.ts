@@ -9,22 +9,22 @@ import { serializeToJSObject, unserializeFromJSObject } from './Serializer';
 // - EDIT: the object exists before and after (moved, disabled, changed, rotated, ...)
 export type RevertableActionType = 'ADD' | 'DELETE' | 'EDIT';
 
-export type UndoAction = {
+export type UndoAction<TContext = unknown> = {
   type?: RevertableActionType;
-  valueBeforeChange: Record<string, any>;
-  changeContext: any;
+  valueBeforeChange: Record<string, unknown>;
+  changeContext?: TContext;
 };
 
-export type RedoAction = {
+export type RedoAction<TContext = unknown> = {
   type?: RevertableActionType;
-  valueAfterChange: Record<string, any>;
-  changeContext: any;
+  valueAfterChange: Record<string, unknown>;
+  changeContext?: TContext;
 };
 
-export type HistoryState = {
-  previousActions: Array<UndoAction>;
-  currentValue: Record<string, any>;
-  futureActions: Array<RedoAction>;
+export type HistoryState<TContext = unknown> = {
+  previousActions: Array<UndoAction<TContext>>;
+  currentValue: Record<string, unknown>;
+  futureActions: Array<RedoAction<TContext>>;
   maxSize: number;
 };
 
@@ -33,14 +33,14 @@ export type HistoryState = {
  * We store the current value so we can easily save a new history
  * without sending the previous value.
  */
-export const getHistoryInitialState = (
+export const getHistoryInitialState = <TContext = unknown>(
   serializableObject: gdSerializable,
   {
     historyMaxSize,
   }: {
     historyMaxSize: number;
   }
-): HistoryState => {
+): HistoryState<TContext> => {
   return {
     previousActions: [],
     currentValue: serializeToJSObject(serializableObject),
@@ -52,26 +52,30 @@ export const getHistoryInitialState = (
 /**
  * Return true if redo can be applied for the given history
  */
-export const canRedo = (history: HistoryState): boolean => {
+export const canRedo = <TContext = unknown>(
+  history: HistoryState<TContext>
+): boolean => {
   return !!history.futureActions.length;
 };
 
 /**
  * Return true if undo can be applied for the given history
  */
-export const canUndo = (history: HistoryState): boolean => {
+export const canUndo = <TContext = unknown>(
+  history: HistoryState<TContext>
+): boolean => {
   return !!history.previousActions.length;
 };
 
 /**
  * Save a new state of the given serializableObject to the history
  */
-export const saveToHistory = (
-  history: HistoryState,
+export const saveToHistory = <TContext = unknown>(
+  history: HistoryState<TContext>,
   newCurrentSerializableValue: gdSerializable,
   actionType?: RevertableActionType,
-  changeContext?: any
-): HistoryState => {
+  changeContext?: TContext
+): HistoryState<TContext> => {
   return saveSnapshotToHistory(
     history,
     serializeToJSObject(newCurrentSerializableValue),
@@ -80,14 +84,14 @@ export const saveToHistory = (
   );
 };
 
-export const saveSnapshotToHistory = (
-  history: HistoryState,
-  newCurrentValue: Record<string, any>,
+export const saveSnapshotToHistory = <TContext = unknown>(
+  history: HistoryState<TContext>,
+  newCurrentValue: Record<string, unknown>,
   actionType?: RevertableActionType,
-  changeContext?: any
-): HistoryState => {
+  changeContext?: TContext
+): HistoryState<TContext> => {
   // Add the current state to the previous actions.
-  const newPreviousActions = [
+  const newPreviousActions: Array<UndoAction<TContext>> = [
     ...history.previousActions,
     {
       type: actionType,
@@ -95,7 +99,7 @@ export const saveSnapshotToHistory = (
       changeContext,
     },
   ];
-  const newFutureActions: Array<RedoAction> = []; // Empty the future actions on save.
+  const newFutureActions: Array<RedoAction<TContext>> = []; // Empty the future actions on save.
   // If we reach the max size, remove the oldest action.
   if (newPreviousActions.length > history.maxSize) {
     newPreviousActions.splice(0, newPreviousActions.length - history.maxSize);
@@ -114,11 +118,11 @@ export const saveSnapshotToHistory = (
  * /!\ This mutates the serializableObject and there could be objects owned by it
  * deleted or becoming invalid. Be sure to drop/refresh any reference to them.
  */
-export const undo = (
-  history: HistoryState,
+export const undo = <TContext = unknown>(
+  history: HistoryState<TContext>,
   serializableObject: gdSerializable,
   project: gdProject | null | undefined = undefined
-): HistoryState => {
+): HistoryState<TContext> => {
   if (!history.previousActions.length) {
     return history;
   }
@@ -136,7 +140,7 @@ export const undo = (
   );
 
   const newPreviousActions = history.previousActions.slice(0, -1);
-  const newFutureActions = [
+  const newFutureActions: Array<RedoAction<TContext>> = [
     ...history.futureActions,
     {
       type: previousAction.type,
@@ -158,11 +162,11 @@ export const undo = (
  * /!\ This mutates the serializableObject and there could be objects owned by it
  * deleted or becoming invalid. Be sure to drop/refresh any reference to them.
  */
-export const redo = (
-  history: HistoryState,
+export const redo = <TContext = unknown>(
+  history: HistoryState<TContext>,
   serializableObject: gdSerializable,
   project: gdProject | null | undefined = undefined
-): HistoryState => {
+): HistoryState<TContext> => {
   if (!history.futureActions.length) {
     return history;
   }

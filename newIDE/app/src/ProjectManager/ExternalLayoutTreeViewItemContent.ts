@@ -13,6 +13,8 @@ import {
   type TreeItemProps,
   externalLayoutsRootFolderId,
 } from '.';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 
 export type ExternalLayoutTreeViewItemCallbacks = {
@@ -53,30 +55,34 @@ export const getExternalLayoutTreeViewItemId = (
   return `external-layout-${externalLayout.ptr}`;
 };
 
-export const externalLayoutFoldersKind: ProjectItemFoldersKind = {
-  name: 'external-layout',
-  getRootId: () => externalLayoutsRootFolderId,
-  getRootFolder: (project) => project.getExternalLayoutsRootFolder(),
-  hasItemNamed: (project, name) => project.hasExternalLayoutNamed(name),
-  getItemTreeViewItemId: getExternalLayoutTreeViewItemId,
-  insertItemFromSerializedContent: (project, name, serializedItem) => {
-    const newExternalLayout = project.insertNewExternalLayout(
-      name,
-      project.getExternalLayoutsCount()
-    );
-    unserializeFromJSObject(
-      newExternalLayout,
-      serializedItem,
-      'unserializeFrom',
-      project
-    );
-    // Unserialization has overwritten the name.
-    newExternalLayout.setName(name);
-    return newExternalLayout;
-  },
-  legacyClipboard: { kind: 'External layout', itemProperty: 'externalLayout' },
-  addItemLabel: t`Add an external layout`,
-};
+export const externalLayoutFoldersKind: ProjectItemFoldersKind<gdExternalLayout> =
+  {
+    name: 'external-layout',
+    getRootId: () => externalLayoutsRootFolderId,
+    getRootFolder: (project) => project.getExternalLayoutsRootFolder(),
+    hasItemNamed: (project, name) => project.hasExternalLayoutNamed(name),
+    getItemTreeViewItemId: getExternalLayoutTreeViewItemId,
+    insertItemFromSerializedContent: (project, name, serializedItem) => {
+      const newExternalLayout = project.insertNewExternalLayout(
+        name,
+        project.getExternalLayoutsCount()
+      );
+      unserializeFromJSObject(
+        newExternalLayout,
+        serializedItem,
+        'unserializeFrom',
+        project
+      );
+      // Unserialization has overwritten the name.
+      newExternalLayout.setName(name);
+      return newExternalLayout;
+    },
+    legacyClipboard: {
+      kind: 'External layout',
+      itemProperty: 'externalLayout',
+    },
+    addItemLabel: t`Add an external layout`,
+  };
 
 export class ExternalLayoutTreeViewItemContent implements TreeViewItemContent {
   externalLayout: gdExternalLayout;
@@ -151,7 +157,7 @@ export class ExternalLayoutTreeViewItemContent implements TreeViewItemContent {
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       this.inFolder.buildMoveToFolderMenuItem(i18n),
       {
@@ -221,7 +227,7 @@ export class ExternalLayoutTreeViewItemContent implements TreeViewItemContent {
     this.paste();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

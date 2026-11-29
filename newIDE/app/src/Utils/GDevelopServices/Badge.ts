@@ -107,26 +107,27 @@ export const createOrEnsureBadgeForUser = async (
  * any extra code if that's the case.
  */
 export const addCreateBadgePreHookIfNotClaimed = <
-  T extends (...args: Array<any>) => any,
+  Args extends Array<unknown>,
+  Result,
 >(
   authenticatedUser: AuthenticatedUser,
   achievementId: string,
-  callback: T
-): T => {
+  callback: (...args: Args) => Result
+): ((...args: Args) => Result) => {
   const { badges } = authenticatedUser;
   if (!badges) return callback;
   if (isAchievementAlreadyClaimed(badges, achievementId)) {
     return callback;
   }
 
-  return ((...args: Parameters<T>): ReturnType<T> => {
+  return (...args: Args): Result => {
     try {
       createOrEnsureBadgeForUser(authenticatedUser, achievementId);
     } catch (err) {
       console.error(`Couldn't create badge ${achievementId}; ${err}`);
     }
-    return callback.apply(null, args);
-  }) as T;
+    return callback(...args);
+  };
 };
 
 export const getAchievements = async (): Promise<Array<Achievement>> => {

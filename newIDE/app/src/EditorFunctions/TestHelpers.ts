@@ -1,4 +1,8 @@
-import { type I18n as I18nType } from '@lingui/core';
+import {
+  setupI18n,
+  type I18n as I18nType,
+  type MessageDescriptor,
+} from '@lingui/core';
 import * as GDevelopServicesTestData from '../fixtures/GDevelopServicesTestData';
 import { type AssetShortHeader } from '../Utils/GDevelopServices/Asset';
 import { PixiResourcesLoaderMock } from '../fixtures/TestPixiResourcesLoader';
@@ -28,10 +32,12 @@ export const makeFakeEventsFunctionCodeWriter =
     writeObjectCode: () => Promise.resolve(),
   });
 
-export const makeFakeI18n = (fakeI18n?: any): I18nType => ({
-  ...fakeI18n,
-  _: (message: any) => message.id,
-});
+export const makeFakeI18n = (fakeI18n?: Partial<I18nType>): I18nType => {
+  const i18n = setupI18n();
+  i18n._ = (idOrDescriptor: string | MessageDescriptor): string =>
+    typeof idOrDescriptor === 'string' ? idOrDescriptor : idOrDescriptor.id;
+  return Object.assign(i18n, fakeI18n);
+};
 
 export const makeFakeLaunchFunctionOptionsWithoutProject =
   (): LaunchFunctionOptionsWithoutProject => ({

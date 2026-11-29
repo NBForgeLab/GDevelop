@@ -1,3 +1,4 @@
+import { type EditorFunctionCallResultOutput } from '..';
 import {
   type ScriptExecutionResult,
   type ScriptFunctionCallRecord,
@@ -27,7 +28,7 @@ const MAX_RETURN_VALUE_CHARS = 8000;
 
 // A raw configuration is sent back in the args of every write: keep only its
 // size, the rest of the args (scope, object, instance ids) stays readable.
-const redactRawJson = (key: string, value: any): any =>
+const redactRawJson = (key: string, value: unknown): unknown =>
   key === 'raw_json' && value !== undefined && value !== null
     ? `[raw JSON, ${
         typeof value === 'string' ? value.length : JSON.stringify(value).length
@@ -49,7 +50,7 @@ const truncateSerialized = (serialized: string, maxChars: number): string =>
  * instance). Round-trip it defensively and cap its size; on failure, fall back
  * to a marker string so the whole request is never wedged by JSON.stringify.
  */
-const sanitizeReturnValue = (returnValue: any): any => {
+const sanitizeReturnValue = (returnValue: unknown): unknown => {
   if (returnValue === null || returnValue === undefined) return null;
   try {
     const serialized = JSON.stringify(returnValue);
@@ -67,18 +68,28 @@ const sanitizeReturnValue = (returnValue: any): any => {
 const isReadOnlyScriptFunction = (functionName: string): boolean =>
   /^(inspect_|describe_|read_)/.test(functionName);
 
-const reduceReadOnlyOutput = (output: any): any => {
+const reduceReadOnlyOutput = (
+  output: EditorFunctionCallResultOutput
+): EditorFunctionCallResultOutput => {
   if (output && typeof output === 'object' && 'message' in output) {
     return { message: output.message };
   }
   return {};
 };
 
+export type CappedScriptFunctionCallRecord = {
+  functionName: string;
+  args: unknown;
+  success: boolean;
+  output: EditorFunctionCallResultOutput;
+  didModifyProject?: true;
+};
+
 export type CappedRunScriptOutput = {
   success: boolean;
-  functionCallRecords: Array<Record<string, any>>;
+  functionCallRecords: Array<CappedScriptFunctionCallRecord>;
   consoleLogs: Array<string>;
-  returnValue: any;
+  returnValue: unknown;
   error: ScriptExecutionError | null;
   didModifyProject: boolean;
   newSceneNames: Array<string>;
@@ -122,7 +133,7 @@ export const capScriptExecutionResult = (
         args: cappedArgs,
         success: record.success,
         output,
-        ...(record.didModifyProject ? { didModifyProject: true } : {}),
+        ...(record.didModifyProject ? { didModifyProject: true as const } : {}),
       };
     }
   );

@@ -1,4 +1,7 @@
-import { type EditorFunctionGenericOutput } from '..';
+import {
+  type EditorFunctionCallResultOutput,
+  type EditorFunctionGenericOutput,
+} from '..';
 import { NON_SCRIPTABLE_FUNCTION_NAMES } from './NonScriptableFunctionNames';
 
 /**
@@ -17,15 +20,15 @@ import { NON_SCRIPTABLE_FUNCTION_NAMES } from './NonScriptableFunctionNames';
 export type ExposedScriptFunction = {
   name: string;
   /** Same contract as `EditorFunction.launchFunction`, already bound to the project and collaborators. */
-  launch: (args: any) => Promise<EditorFunctionGenericOutput>;
+  launch: (args: unknown) => Promise<EditorFunctionGenericOutput>;
   modifiesProject: boolean;
 };
 
 export type ScriptFunctionCallRecord = {
   functionName: string;
-  args: any;
+  args: unknown;
   success: boolean;
-  output: any;
+  output: EditorFunctionCallResultOutput;
   didModifyProject?: true;
 };
 
@@ -41,7 +44,7 @@ export type ScriptExecutionResult = {
   success: boolean;
   functionCallRecords: Array<ScriptFunctionCallRecord>;
   consoleLogs: Array<string>;
-  returnValue: any;
+  returnValue: unknown;
   error: ScriptExecutionError | null;
   /**
    * Scene names created by calls made inside the script (accumulated from each
@@ -193,7 +196,7 @@ const buildUndefinedNameMessage = ({
  * Formats a value logged by the script, so it's readable in the report
  * given back to the agent.
  */
-const formatLoggedValue = (value: any): string => {
+const formatLoggedValue = (value: unknown): string => {
   if (typeof value === 'string') return value;
   try {
     return JSON.stringify(value);
@@ -211,10 +214,8 @@ const evaluateScript = ({
   scopedValues,
 }: {
   jsCode: string;
-  scopedValues: {
-    [key: string]: any;
-  };
-}): Promise<any> => {
+  scopedValues: Record<string, unknown>;
+}): Promise<unknown> => {
   const scopedNames = Object.keys(scopedValues);
   const parameterNames = [...scopedNames, ...shadowedGlobalNames];
 
@@ -228,7 +229,7 @@ const evaluateScript = ({
   ].join('\n');
 
   // eslint-disable-next-line no-new-func
-  const scriptFunction: any = new Function(
+  const scriptFunction = new Function(
     // the Function constructor accepts parameter names then the body.
     ...[...parameterNames, functionBody]
   );
@@ -236,7 +237,8 @@ const evaluateScript = ({
 
   // Promise.resolve so that a synchronously thrown error is also converted
   // into a rejected promise by the caller's try/catch on await.
-  return Promise.resolve(scriptFunction(...scopedArguments));
+  const result: unknown = scriptFunction(...scopedArguments);
+  return Promise.resolve(result);
 };
 
 export const executeScript = async ({
@@ -258,16 +260,14 @@ export const executeScript = async ({
   let pendingCallFunctionName: string | null = null;
   let lastCalledFunctionName: string | null = null;
 
-  const scopedValues: {
-    [key: string]: any;
-  } = {};
+  const scopedValues: Record<string, unknown> = {};
   for (const exposedFunction of exposedFunctions) {
     const { name, launch, modifiesProject } = exposedFunction;
     // The closures intentionally share the run-scoped `pendingCallFunctionName`
     // / `lastCalledFunctionName` state to enforce sequential execution across
     // all exposed functions (covered by ScriptRunner.spec.js).
     // eslint-disable-next-line no-loop-func
-    scopedValues[name] = async (args: any) => {
+    scopedValues[name] = async (args: unknown) => {
       if (pendingCallFunctionName) {
         throw new Error(
           `Called "${name}" while "${pendingCallFunctionName}" is still running. ` +
@@ -340,16 +340,16 @@ export const executeScript = async ({
   scopedValues.functions = { ...scopedValues };
 
   scopedValues.console = {
-    log: (...values: Array<any>) => {
+    log: (...values: Array<unknown>) => {
       consoleLogs.push(values.map(formatLoggedValue).join(' '));
     },
-    info: (...values: Array<any>) => {
+    info: (...values: Array<unknown>) => {
       consoleLogs.push(values.map(formatLoggedValue).join(' '));
     },
-    warn: (...values: Array<any>) => {
+    warn: (...values: Array<unknown>) => {
       consoleLogs.push('[warning] ' + values.map(formatLoggedValue).join(' '));
     },
-    error: (...values: Array<any>) => {
+    error: (...values: Array<unknown>) => {
       consoleLogs.push('[error] ' + values.map(formatLoggedValue).join(' '));
     },
   };

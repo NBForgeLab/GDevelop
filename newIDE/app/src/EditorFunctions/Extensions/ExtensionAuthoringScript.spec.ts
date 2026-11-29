@@ -97,6 +97,19 @@ describe('authoring an extension from a script', () => {
 
     expect(result.error).toBe(null);
     expect(result.success).toBe(true);
+    if (
+      !result.returnValue ||
+      typeof result.returnValue !== 'object' ||
+      !('behaviorType' in result.returnValue) ||
+      !('callForms' in result.returnValue) ||
+      !('added' in result.returnValue) ||
+      !Array.isArray(result.returnValue.callForms) ||
+      !result.returnValue.added ||
+      typeof result.returnValue.added !== 'object' ||
+      !('success' in result.returnValue.added)
+    ) {
+      throw new Error('Expected script returnValue object.');
+    }
     const { behaviorType, callForms, added } = result.returnValue;
     expect(behaviorType).toBe('Combat::Patrol');
     expect(callForms.join('\n')).toContain('Chase(');

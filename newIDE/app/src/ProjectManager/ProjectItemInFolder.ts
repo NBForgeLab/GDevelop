@@ -1,5 +1,6 @@
 import { t } from '@lingui/macro';
 import { type I18n as I18nType } from '@lingui/core';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
 import { type TreeViewItemContent, type TreeItemProps } from '.';
 import {
   type ProjectItemFoldersKind,
@@ -139,7 +140,7 @@ export class ProjectItemInFolder {
     );
   }
 
-  buildMoveToFolderMenuItem(i18n: I18nType): any {
+  buildMoveToFolderMenuItem(i18n: I18nType): MenuItemTemplate {
     return {
       label: i18n._(t`Move to folder`),
       submenu: buildMoveToFolderSubmenu(
@@ -159,7 +160,7 @@ export class ProjectItemInFolder {
     };
   }
 
-  buildPasteMenuItem(i18n: I18nType, onPaste: () => void): any {
+  buildPasteMenuItem(i18n: I18nType, onPaste: () => void): MenuItemTemplate {
     return {
       label: getPasteMenuLabel(i18n, this.kind),
       enabled: hasFolderOrItemsInClipboard(this.kind),

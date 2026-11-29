@@ -86,6 +86,13 @@ describe('inspect_scene_properties_layers_effects', () => {
     // of the project is then used as the startup scene.
     project.insertNewLayout('OtherScene', 1);
 
+    const getIsFirstScene = (result: EditorFunctionGenericOutput) =>
+      result.properties &&
+      !Array.isArray(result.properties) &&
+      'isFirstScene' in result.properties
+        ? result.properties.isFirstScene
+        : undefined;
+
     const firstSceneResult: EditorFunctionGenericOutput =
       await editorFunctions.inspect_scene_properties_layers_effects.launchFunction(
         {
@@ -93,9 +100,7 @@ describe('inspect_scene_properties_layers_effects', () => {
           args: { scene_name: 'TestScene' },
         }
       );
-    expect(
-      firstSceneResult.properties && firstSceneResult.properties.isFirstScene
-    ).toBe(true);
+    expect(getIsFirstScene(firstSceneResult)).toBe(true);
 
     const otherSceneResult: EditorFunctionGenericOutput =
       await editorFunctions.inspect_scene_properties_layers_effects.launchFunction(
@@ -104,15 +109,20 @@ describe('inspect_scene_properties_layers_effects', () => {
           args: { scene_name: 'OtherScene' },
         }
       );
-    expect(
-      otherSceneResult.properties && otherSceneResult.properties.isFirstScene
-    ).toBe(false);
+    expect(getIsFirstScene(otherSceneResult)).toBe(false);
   });
 
   it('reports the startup scene according to firstLayout when it is set', async () => {
     project.insertNewLayout('OtherScene', 1);
     project.setFirstLayout('OtherScene');
 
+    const getIsFirstScene = (result: EditorFunctionGenericOutput) =>
+      result.properties &&
+      !Array.isArray(result.properties) &&
+      'isFirstScene' in result.properties
+        ? result.properties.isFirstScene
+        : undefined;
+
     const firstSceneResult: EditorFunctionGenericOutput =
       await editorFunctions.inspect_scene_properties_layers_effects.launchFunction(
         {
@@ -120,9 +130,7 @@ describe('inspect_scene_properties_layers_effects', () => {
           args: { scene_name: 'TestScene' },
         }
       );
-    expect(
-      firstSceneResult.properties && firstSceneResult.properties.isFirstScene
-    ).toBe(false);
+    expect(getIsFirstScene(firstSceneResult)).toBe(false);
 
     const otherSceneResult: EditorFunctionGenericOutput =
       await editorFunctions.inspect_scene_properties_layers_effects.launchFunction(
@@ -131,9 +139,7 @@ describe('inspect_scene_properties_layers_effects', () => {
           args: { scene_name: 'OtherScene' },
         }
       );
-    expect(
-      otherSceneResult.properties && otherSceneResult.properties.isFirstScene
-    ).toBe(true);
+    expect(getIsFirstScene(otherSceneResult)).toBe(true);
   });
 
   it('falls back to the first scene when firstLayout names a missing scene', async () => {
@@ -146,7 +152,12 @@ describe('inspect_scene_properties_layers_effects', () => {
           args: { scene_name: 'TestScene' },
         }
       );
-    expect(result.properties && result.properties.isFirstScene).toBe(true);
+    expect(
+      result.properties &&
+        !Array.isArray(result.properties) &&
+        'isFirstScene' in result.properties &&
+        result.properties.isFirstScene
+    ).toBe(true);
   });
 
   it('fails when the scene does not exist and lists the scenes', async () => {

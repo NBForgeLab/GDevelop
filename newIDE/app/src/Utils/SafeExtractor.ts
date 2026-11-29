@@ -1,4 +1,4 @@
-const isPlainRecord = (value: unknown): value is Record<string, any> =>
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null &&
   value !== undefined &&
   typeof value === 'object' &&
@@ -58,7 +58,7 @@ export class SafeExtractor {
   static extractObjectProperty(
     anything: unknown,
     propertyName: string
-  ): Record<string, any> | null {
+  ): Record<string, unknown> | null {
     const object = this.extractObject(anything);
     if (!object) return null;
 
@@ -67,7 +67,7 @@ export class SafeExtractor {
     return this.extractObject(property);
   }
 
-  static extractArrayProperty<T = any>(
+  static extractArrayProperty<T = unknown>(
     anything: unknown,
     propertyName: string
   ): Array<T> | null {
@@ -76,24 +76,24 @@ export class SafeExtractor {
 
     const property = object[propertyName];
 
-    return this.extractArray(property);
+    return this.extractArray<T>(property);
   }
 
   static extractStringArrayProperty(
     anything: unknown,
     propertyName: string
   ): Array<string> | null {
-    const array = this.extractArrayProperty(anything, propertyName);
+    const array = this.extractArrayProperty<unknown>(anything, propertyName);
     if (!array) return null;
 
     return array.filter((item): item is string => typeof item === 'string');
   }
 
-  static extractObject(anything: unknown): Record<string, any> | null {
+  static extractObject(anything: unknown): Record<string, unknown> | null {
     return isPlainRecord(anything) ? anything : null;
   }
 
-  static extractArray(anything: unknown): Array<any> | null {
+  static extractArray<T = unknown>(anything: unknown): Array<T> | null {
     if (
       anything === null ||
       anything === undefined ||

@@ -1929,7 +1929,7 @@ export const fakePrivateAsset1: Asset = {
   dominantColors: [255],
   objectAssets: [
     {
-      object: {},
+      object: { name: 'Dino' },
       resources: [],
       requiredExtensions: [],
     },

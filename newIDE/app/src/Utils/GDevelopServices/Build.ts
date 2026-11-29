@@ -632,7 +632,7 @@ export const signingCredentialApi = {
       appleApiIssuer: string;
       appleAuthKeyP8AsBase64: string;
     }
-  ): Promise<Record<string, any>> => {
+  ): Promise<Record<string, unknown>> => {
     const authorizationHeader = await getAuthorizationHeader();
 
     const response = await client.post(

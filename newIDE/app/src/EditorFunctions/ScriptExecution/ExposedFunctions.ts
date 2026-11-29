@@ -1,7 +1,13 @@
 import { type ExposedScriptFunction } from './ScriptRunner';
 import { NON_SCRIPTABLE_FUNCTION_NAMES } from './NonScriptableFunctionNames';
-import { type LaunchFunctionCollaborators } from '..';
+import {
+  type EditorFunctionGenericOutput,
+  type LaunchFunctionCollaborators,
+  type LaunchFunctionOptionsWithProject,
+  type LaunchFunctionOptionsWithoutProject,
+} from '..';
 import { normalizeLegacyArguments } from '../Scope';
+import { SafeExtractor } from '../../Utils/SafeExtractor';
 
 /**
  * Builds the list of editor functions exposed to a `run_script` script, from
@@ -11,11 +17,16 @@ import { normalizeLegacyArguments } from '../Scope';
  * `on*ModifiedOutsideEditor` callbacks, same `modifiesProject` flag).
  */
 
-// Inexact (trailing `...`) so the real `EditorFunction` / `EditorFunctionWithoutProject`
-// (which also carry `renderForEditor`) are assignable in this exact-by-default repo.
-type EditorFunctionLike = {
-  readonly launchFunction: (options: any) => Promise<any>;
+type EditorFunctionLike<TOptions> = {
+  readonly launchFunction: (
+    options: TOptions
+  ) => Promise<EditorFunctionGenericOutput>;
   readonly modifiesProject: boolean;
+};
+
+const toArgsRecord = (args: unknown): Record<string, unknown> => {
+  const normalized = normalizeLegacyArguments(args);
+  return SafeExtractor.extractObject(normalized) || {};
 };
 
 export const buildExposedScriptFunctions = ({
@@ -28,10 +39,14 @@ export const buildExposedScriptFunctions = ({
   // Covariant indexers so the real registries (`{ [string]: EditorFunction }`,
   // whose values carry extra fields like `renderForEditor`) are assignable.
   editorFunctions: {
-    readonly [key: string]: EditorFunctionLike;
+    readonly [
+      key: string
+    ]: EditorFunctionLike<LaunchFunctionOptionsWithProject>;
   };
   editorFunctionsWithoutProject: {
-    readonly [key: string]: EditorFunctionLike;
+    readonly [
+      key: string
+    ]: EditorFunctionLike<LaunchFunctionOptionsWithoutProject>;
   };
   launchOptions: LaunchFunctionCollaborators;
   project: gdProject | null | undefined;
@@ -58,12 +73,19 @@ export const buildExposedScriptFunctions = ({
     exposedFunctions.push({
       name,
       modifiesProject: !!editorFunction.modifiesProject,
-      launch: (args: any) =>
-        editorFunction.launchFunction({
+      launch: (args: unknown) => {
+        if (!project) {
+          return Promise.resolve({
+            success: false,
+            message: 'No project opened.',
+          });
+        }
+        return editorFunction.launchFunction({
           ...launchOptions,
-          args: normalizeLegacyArguments(args),
+          args: toArgsRecord(args),
           project,
-        }),
+        });
+      },
     });
   }
 
@@ -75,10 +97,10 @@ export const buildExposedScriptFunctions = ({
     exposedFunctions.push({
       name,
       modifiesProject: !!editorFunctionWithoutProject.modifiesProject,
-      launch: (args: any) =>
+      launch: (args: unknown) =>
         editorFunctionWithoutProject.launchFunction({
           ...launchOptions,
-          args: normalizeLegacyArguments(args),
+          args: toArgsRecord(args),
         }),
     });
   }

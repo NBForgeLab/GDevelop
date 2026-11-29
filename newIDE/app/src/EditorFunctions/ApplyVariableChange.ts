@@ -106,11 +106,14 @@ const parseVariablePath = (
 
 const parseValueAsObjectOrArray = (
   value: string
-): Array<any> | Record<string, any> | null => {
+): Array<unknown> | object | null => {
   try {
-    const parsedValue = JSON.parse(value);
+    const parsedValue: unknown = JSON.parse(value);
 
-    if (Array.isArray(parsedValue) || typeof parsedValue === 'object') {
+    if (
+      Array.isArray(parsedValue) ||
+      (parsedValue !== null && typeof parsedValue === 'object')
+    ) {
       return parsedValue;
     }
 
@@ -122,7 +125,7 @@ const parseValueAsObjectOrArray = (
   }
 };
 
-const convertJsObjectToVariable = (value: any, variable: gdVariable) => {
+const convertJsObjectToVariable = (value: unknown, variable: gdVariable) => {
   if (value === null) {
     variable.setString('null');
   } else if (value === undefined) {

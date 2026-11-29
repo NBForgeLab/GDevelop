@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { hapticFeedback, hapticPatterns } from './Haptic';
 
-type TouchEventLike = React.TouchEvent<any> | TouchEvent;
+type TouchEventLike = React.TouchEvent<Element> | TouchEvent;
 
 export type ClientCoordinates = {
   /* The X position, relative to the viewport, not including scroll offset, of the long touch */

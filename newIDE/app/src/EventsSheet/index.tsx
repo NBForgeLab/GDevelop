@@ -166,6 +166,17 @@ const loopEventTypes = [
   'BuiltinCommonInstructions::ForEachChildVariable',
 ];
 
+export type EventsHistoryPositions = {
+  positionsBeforeAction: Array<number>;
+  positionAfterAction: Array<number>;
+  instructionIndex?: number | null;
+  instructionListLabel?: string | null;
+};
+
+export type EventsHistoryContext = {
+  positions: EventsHistoryPositions;
+};
+
 export type ChangeContext = {
   events?: Array<EventContext>;
   instructions?: Array<InstructionContextWithEventContext>;
@@ -222,7 +233,7 @@ type SearchHighlight = {
 };
 
 type State = {
-  eventsHistory: HistoryState;
+  eventsHistory: HistoryState<EventsHistoryContext>;
   editedInstruction: {
     // TODO: This could be adapted to be a InstructionContext
     isCondition: boolean;
@@ -322,7 +333,7 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
   state: State = {
     eventsHistory: getHistoryInitialState(this.props.events, {
       historyMaxSize: 100,
-    }) as HistoryState,
+    }) as HistoryState<EventsHistoryContext>,
 
     editedInstruction: {
       isCondition: true,
@@ -2049,13 +2060,13 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     });
 
     eventsTree.forceEventsUpdate(() => {
-      const {
-        changeContext: { positions },
-        type,
-      } =
+      const { changeContext, type } =
         newEventsHistory.futureActions[
           newEventsHistory.futureActions.length - 1
         ];
+      const positions = changeContext?.positions;
+      if (!positions) return;
+      const { instructionIndex, instructionListLabel } = positions;
 
       const eventContexts = eventsTree.getEventContextAtRowIndexes(
         positions.positionsBeforeAction
@@ -2064,27 +2075,26 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
       let newSelection: SelectionState = clearSelection();
       if (type !== 'ADD') {
         if (
-          positions.instructionIndex !== undefined &&
-          positions.instructionListLabel !== undefined &&
+          instructionIndex != null &&
+          instructionListLabel != null &&
           eventContexts[0]
         ) {
-          const maybeInstrsList = eventContexts[0].event.getInstructionList(
-            positions.instructionListLabel
-          );
+          const maybeInstrsList =
+            eventContexts[0].event.getInstructionList(instructionListLabel);
           const instrsList = !isNullPtr(gd, maybeInstrsList)
             ? maybeInstrsList
             : null;
           // Select the instruction at instructionIndex if it exists, otherwise
           // select the closest one before it (e.g. after undoing a paste at end).
           const clampedIdx = instrsList
-            ? Math.min(positions.instructionIndex, instrsList.size() - 1)
+            ? Math.min(instructionIndex, instrsList.size() - 1)
             : -1;
           if (instrsList && clampedIdx >= 0) {
             newSelection = selectInstruction(
               eventContexts[0],
               clearSelection(),
               {
-                isCondition: positions.instructionListLabel !== 'actions',
+                isCondition: instructionListLabel !== 'actions',
                 instrsList,
                 instruction: instrsList.get(clampedIdx),
                 indexInList: clampedIdx,
@@ -2104,14 +2114,14 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
 
         if (row !== undefined) {
           if (
-            positions.instructionIndex !== undefined &&
-            positions.instructionListLabel !== undefined &&
+            instructionIndex != null &&
+            instructionListLabel != null &&
             eventContexts[0]
           ) {
             eventsTree.scrollToInstruction(
               row,
-              positions.instructionListLabel,
-              positions.instructionIndex
+              instructionListLabel,
+              instructionIndex
             );
           } else {
             eventsTree.scrollToRow(row);
@@ -2144,13 +2154,13 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     });
 
     eventsTree.forceEventsUpdate(() => {
-      const {
-        changeContext: { positions },
-        type,
-      } =
+      const { changeContext, type } =
         newEventsHistory.previousActions[
           newEventsHistory.previousActions.length - 1
         ];
+      const positions = changeContext?.positions;
+      if (!positions) return;
+      const { instructionIndex, instructionListLabel } = positions;
 
       const eventContextsForScroll = eventsTree.getEventContextAtRowIndexes(
         positions.positionsBeforeAction
@@ -2159,26 +2169,26 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
       let newSelection: SelectionState = clearSelection();
       if (type !== 'DELETE') {
         if (
-          positions.instructionIndex !== undefined &&
-          positions.instructionListLabel !== undefined &&
+          instructionIndex != null &&
+          instructionListLabel != null &&
           eventContextsForScroll[0]
         ) {
           const maybeInstrsList =
             eventContextsForScroll[0].event.getInstructionList(
-              positions.instructionListLabel
+              instructionListLabel
             );
           const instrsList = !isNullPtr(gd, maybeInstrsList)
             ? maybeInstrsList
             : null;
           const clampedIdx = instrsList
-            ? Math.min(positions.instructionIndex, instrsList.size() - 1)
+            ? Math.min(instructionIndex, instrsList.size() - 1)
             : -1;
           if (instrsList && clampedIdx >= 0) {
             newSelection = selectInstruction(
               eventContextsForScroll[0],
               clearSelection(),
               {
-                isCondition: positions.instructionListLabel !== 'actions',
+                isCondition: instructionListLabel !== 'actions',
                 instrsList,
                 instruction: instrsList.get(clampedIdx),
                 indexInList: clampedIdx,
@@ -2204,14 +2214,14 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
 
         if (row !== undefined) {
           if (
-            positions.instructionIndex !== undefined &&
-            positions.instructionListLabel !== undefined &&
+            instructionIndex != null &&
+            instructionListLabel != null &&
             eventContextsForScroll[0]
           ) {
             eventsTree.scrollToInstruction(
               row,
-              positions.instructionListLabel,
-              positions.instructionIndex
+              instructionListLabel,
+              instructionIndex
             );
           } else {
             eventsTree.scrollToRow(row);

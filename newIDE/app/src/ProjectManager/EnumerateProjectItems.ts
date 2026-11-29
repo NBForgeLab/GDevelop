@@ -29,7 +29,7 @@ export const enumerateGameplayTests = (project: gdProject): Array<gdTest> =>
     project.getTests().getTestAt(i)
   );
 
-export const filterProjectItemsList = <T>(
+export const filterProjectItemsList = <T extends { getName(): string }>(
   list: Array<T>,
   searchText: string
 ): Array<T> => {
@@ -38,7 +38,6 @@ export const filterProjectItemsList = <T>(
   const lowercaseSearchText = searchText.toLowerCase();
 
   return list.filter(
-    (item: any) =>
-      item.getName().toLowerCase().indexOf(lowercaseSearchText) !== -1
+    (item) => item.getName().toLowerCase().indexOf(lowercaseSearchText) !== -1
   );
 };

@@ -8,6 +8,8 @@ import {
   type Asset,
   type Author,
   type ObjectAsset,
+  type SerializedObjectConfiguration,
+  type SerializedResource,
   getPublicAsset,
   isPixelArt,
   isPrivateAsset,
@@ -87,12 +89,35 @@ type Props = {
   ) => void;
 };
 
+type AssetSpriteAnimation = {
+  name: string;
+  directions: Array<{
+    timeBetweenFrames: number;
+    sprites: Array<{ image: string }>;
+  }>;
+};
+
+const getSpriteAnimationsFromSerializedObject = (
+  serializedObject: SerializedObjectConfiguration | undefined
+): Array<AssetSpriteAnimation> | null => {
+  if (!serializedObject || !Array.isArray(serializedObject.animations)) {
+    return null;
+  }
+  return serializedObject.animations.filter(
+    (anim): anim is AssetSpriteAnimation =>
+      typeof anim === 'object' &&
+      anim !== null &&
+      typeof (anim as { name?: unknown }).name === 'string' &&
+      Array.isArray((anim as { directions?: unknown }).directions)
+  );
+};
+
 const getObjectAssetResourcesByName = (
   objectAsset: ObjectAsset
 ): {
-  [key: string]: any /*(serialized gdResource)*/;
+  [key: string]: SerializedResource;
 } => {
-  const resourcesByName: { [key: string]: any } = {};
+  const resourcesByName: { [key: string]: SerializedResource } = {};
 
   objectAsset.resources.forEach((resource) => {
     resourcesByName[resource.name] = resource;
@@ -178,9 +203,12 @@ export const AssetDetails = React.forwardRef<AssetDetailsInterface, Props>(
 
           if (loadedAsset.objectType === 'sprite') {
             // Only sprites have animations and we select the first one.
-            const firstAnimationName =
-              loadedAsset.objectAssets[0].object.animations[0].name;
-            setSelectedAnimationName(firstAnimationName);
+            const animations = getSpriteAnimationsFromSerializedObject(
+              loadedAsset.objectAssets[0]?.object
+            );
+            if (animations && animations.length > 0) {
+              setSelectedAnimationName(animations[0].name);
+            }
           }
         } catch (error) {
           console.error('Error while loading asset:', error);
@@ -248,19 +276,13 @@ export const AssetDetails = React.forwardRef<AssetDetailsInterface, Props>(
         : null;
 
     // For sprite animations.
-    const assetResources: { [key: string]: any } =
+    const assetResources: { [key: string]: SerializedResource } =
       asset && asset.objectAssets[0]
         ? getObjectAssetResourcesByName(asset.objectAssets[0])
         : {};
-    const assetAnimations: Array<{
-      name: string;
-      directions: Array<{
-        timeBetweenFrames: number;
-        sprites: Array<{ image: string }>;
-      }>;
-    }> | null =
+    const assetAnimations: Array<AssetSpriteAnimation> | null =
       asset && asset.objectAssets[0]
-        ? asset.objectAssets[0].object.animations
+        ? getSpriteAnimationsFromSerializedObject(asset.objectAssets[0].object)
         : null;
     const effectAssetMetadata = getEffectAssetMetadata(assetShortHeader);
     const effectAsset =

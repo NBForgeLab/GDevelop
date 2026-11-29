@@ -152,7 +152,9 @@ type PlannedSettingChanges =
       message: string;
     };
 
-const planSettingChanges = (rawChanges: Array<any>): PlannedSettingChanges => {
+const planSettingChanges = (
+  rawChanges: Array<unknown>
+): PlannedSettingChanges => {
   const changes: Array<PlannedSettingChange> = [];
   for (const rawChange of rawChanges) {
     const settingName = SafeExtractor.extractStringProperty(
@@ -167,7 +169,8 @@ const planSettingChanges = (rawChanges: Array<any>): PlannedSettingChanges => {
         )}". Allowed settings: ${listQuoted(ALL_SETTING_NAMES)}.`,
       };
     }
-    const rawValue = rawChange ? rawChange.new_value : undefined;
+    const rawChangeObject = SafeExtractor.extractObject(rawChange);
+    const rawValue = rawChangeObject ? rawChangeObject.new_value : undefined;
     if (STRING_SETTING_NAMES.includes(settingName)) {
       const stringValue = SafeExtractor.extractStringProperty(
         rawChange,
@@ -252,7 +255,7 @@ type PlannedVariantChanges =
 
 const planVariantChanges = (
   eventsBasedObject: gdEventsBasedObject,
-  rawChanges: Array<any>
+  rawChanges: Array<unknown>
 ): PlannedVariantChanges => {
   const variantNames = new Set(getNamedVariantNames(eventsBasedObject));
   const changes: Array<PlannedVariantChange> = [];

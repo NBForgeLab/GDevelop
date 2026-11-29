@@ -3,8 +3,10 @@ import { t } from '@lingui/macro';
 import * as React from 'react';
 import { type TreeViewItemContent, type TreeItemProps } from '.';
 import { type MenuButton } from '../UI/TreeView';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 import {
+  type ProjectItem,
   type ProjectItemFoldersKind,
   type ProjectItemFolderOrItem,
   getFolderTreeViewItemId,
@@ -13,8 +15,10 @@ import {
 import { ProjectItemInFolder } from './ProjectItemInFolder';
 import { removeFolderAndSubFolders } from '../Utils/Folders';
 
-export type ProjectItemFolderTreeViewItemProps = TreeItemProps & {
-  kind: ProjectItemFoldersKind;
+export type ProjectItemFolderTreeViewItemProps<
+  TItem extends ProjectItem = ProjectItem,
+> = TreeItemProps & {
+  kind: ProjectItemFoldersKind<TItem>;
   onProjectItemModified: () => void;
   // Called once the folder is removed (it is then destroyed).
   onFolderRemoved: () => void;
@@ -27,31 +31,33 @@ export type ProjectItemFolderTreeViewItemProps = TreeItemProps & {
     kind: ProjectItemFoldersKind,
     newFolder: ProjectItemFolderOrItem
   ) => void;
-  addItemInFolder: (folder: ProjectItemFolderOrItem, i18n: I18nType) => void;
+  addItemInFolder(folder: ProjectItemFolderOrItem<TItem>, i18n: I18nType): void;
   // Called when items were created by a paste.
   onItemsAdded: () => void;
   // Remove items of this kind from the project, once the user confirmed.
   // Resolves to true if they were removed.
-  deleteItems: (
-    items: Array<any>,
+  deleteItems(
+    items: Array<TItem>,
     options: {
       folderName?: string;
     }
-  ) => Promise<boolean>;
+  ): Promise<boolean>;
 };
 
 /**
  * A folder used to organize the scenes, the external layouts, the external
  * events or the gameplay tests.
  */
-export class ProjectItemFolderTreeViewItemContent implements TreeViewItemContent {
-  folder: ProjectItemFolderOrItem;
-  props: ProjectItemFolderTreeViewItemProps;
+export class ProjectItemFolderTreeViewItemContent<
+  TItem extends ProjectItem = ProjectItem,
+> implements TreeViewItemContent {
+  folder: ProjectItemFolderOrItem<TItem>;
+  props: ProjectItemFolderTreeViewItemProps<TItem>;
   inFolder: ProjectItemInFolder;
 
   constructor(
-    folder: ProjectItemFolderOrItem,
-    props: ProjectItemFolderTreeViewItemProps
+    folder: ProjectItemFolderOrItem<TItem>,
+    props: ProjectItemFolderTreeViewItemProps<TItem>
   ) {
     this.folder = folder;
     this.props = props;
@@ -113,7 +119,7 @@ export class ProjectItemFolderTreeViewItemContent implements TreeViewItemContent
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     const { kind } = this.props;
 
     return [

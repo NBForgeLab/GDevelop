@@ -56,6 +56,7 @@ import {
   type ProjectItemFolderTreeViewItemProps,
 } from './ProjectItemFolderTreeViewItemContent';
 import {
+  type ProjectItem,
   type ProjectItemFoldersKind,
   type ProjectItemFolderOrItem,
   addFolderIn,
@@ -241,9 +242,11 @@ class FolderTreeViewItem implements TreeViewItem {
  * Build the tree view items of the children of a folder of a folder structure
  * (folders and items, in the order they are stored).
  */
-const buildFolderChildren = (
-  folder: ProjectItemFolderOrItem,
-  buildItemContent: (itemNode: ProjectItemFolderOrItem) => TreeViewItemContent,
+const buildFolderChildren = <TItem extends ProjectItem>(
+  folder: ProjectItemFolderOrItem<TItem>,
+  buildItemContent: (
+    itemNode: ProjectItemFolderOrItem<TItem>
+  ) => TreeViewItemContent,
   folderTreeViewItemProps: ProjectItemFolderTreeViewItemProps
 ): Array<TreeViewItem> =>
   mapFor(0, folder.getChildrenCount(), (i) => {
@@ -265,15 +268,16 @@ const buildFolderChildren = (
  * The children of the root of a section organized in folders, or its
  * placeholder when the section is empty.
  */
-const buildFoldersSectionChildren = (
+const buildFoldersSectionChildren = <TItem extends ProjectItem>(
+  kind: ProjectItemFoldersKind<TItem>,
   emptyPlaceholder: TreeViewItem,
-  buildItemContent: (itemNode: ProjectItemFolderOrItem) => TreeViewItemContent,
+  buildItemContent: (
+    itemNode: ProjectItemFolderOrItem<TItem>
+  ) => TreeViewItemContent,
   folderTreeViewItemProps: ProjectItemFolderTreeViewItemProps | null | undefined
 ): Array<TreeViewItem> => {
   if (!folderTreeViewItemProps) return [];
-  const rootFolder = folderTreeViewItemProps.kind.getRootFolder(
-    folderTreeViewItemProps.project
-  );
+  const rootFolder = kind.getRootFolder(folderTreeViewItemProps.project);
   if (rootFolder.getChildrenCount() === 0) return [emptyPlaceholder];
   return buildFolderChildren(
     rootFolder,
@@ -1454,7 +1458,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
       ): ProjectItemFolderTreeViewItemProps | null | undefined => {
         if (!project || !folderTreeViewItemCommonProps) return null;
         if (kind === sceneFoldersKind) {
-          return {
+          const props: ProjectItemFolderTreeViewItemProps<gdLayout> = {
             ...folderTreeViewItemCommonProps,
             kind: sceneFoldersKind,
             addItemInFolder: (folder, i18n) =>
@@ -1462,9 +1466,10 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
             onItemsAdded: onSceneAdded,
             deleteItems: onDeleteLayouts,
           };
+          return props;
         }
         if (kind === externalEventsFoldersKind) {
-          return {
+          const props: ProjectItemFolderTreeViewItemProps<gdExternalEvents> = {
             ...folderTreeViewItemCommonProps,
             kind: externalEventsFoldersKind,
             addItemInFolder: (folder, i18n) =>
@@ -1476,9 +1481,10 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
             onItemsAdded: () => {},
             deleteItems: onDeleteExternalEventsList,
           };
+          return props;
         }
         if (kind === externalLayoutFoldersKind) {
-          return {
+          const props: ProjectItemFolderTreeViewItemProps<gdExternalLayout> = {
             ...folderTreeViewItemCommonProps,
             kind: externalLayoutFoldersKind,
             addItemInFolder: (folder, i18n) =>
@@ -1490,9 +1496,10 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
             onItemsAdded: onExternalLayoutAdded,
             deleteItems: onDeleteExternalLayouts,
           };
+          return props;
         }
         if (kind === gameplayTestFoldersKind) {
-          return {
+          const props: ProjectItemFolderTreeViewItemProps<gdTest> = {
             ...folderTreeViewItemCommonProps,
             kind: gameplayTestFoldersKind,
             addItemInFolder: (folder, i18n) =>
@@ -1504,6 +1511,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
             onItemsAdded: () => {},
             deleteItems: onDeleteGameplayTests,
           };
+          return props;
         }
         return null;
       },
@@ -1605,6 +1613,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
                   i18n: I18nType
                 ): Array<TreeViewItem> | null | undefined {
                   return buildFoldersSectionChildren(
+                    sceneFoldersKind,
                     new PlaceHolderTreeViewItem(
                       scenesEmptyPlaceholderId,
                       i18n._(t`Start by adding a new scene.`)
@@ -1684,6 +1693,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
                   i18n: I18nType
                 ): Array<TreeViewItem> | null | undefined {
                   return buildFoldersSectionChildren(
+                    externalEventsFoldersKind,
                     new PlaceHolderTreeViewItem(
                       externalEventsEmptyPlaceholderId,
                       i18n._(t`Start by adding new external events.`)
@@ -1727,6 +1737,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
                   i18n: I18nType
                 ): Array<TreeViewItem> | null | undefined {
                   return buildFoldersSectionChildren(
+                    externalLayoutFoldersKind,
                     new PlaceHolderTreeViewItem(
                       externalLayoutEmptyPlaceholderId,
                       i18n._(t`Start by adding a new external layout.`)
@@ -1769,6 +1780,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
                   i18n: I18nType
                 ): Array<TreeViewItem> | null | undefined {
                   return buildFoldersSectionChildren(
+                    gameplayTestFoldersKind,
                     new PlaceHolderTreeViewItem(
                       gameplayTestsEmptyPlaceholderId,
                       i18n._(t`Start by adding a new gameplay test.`)
@@ -2301,7 +2313,7 @@ const ProjectManagerWithErrorBoundary = React.forwardRef<
       scope="project-manager"
     >
       <MemoizedProjectManager
-        ref={(ref: any) => {
+        ref={(ref: ProjectManagerInterface | null) => {
           projectManagerRef.current = ref;
           if (typeof outerRef === 'function') outerRef(ref);
           else if (outerRef !== null) outerRef.current = ref;

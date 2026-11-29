@@ -1,5 +1,13 @@
+import type * as THREE from 'three';
 import { getModel3DBoundingBox } from '../ObjectsRendering/Model3DBoundingBox';
 import { type ObjectSizeInfo } from './Utils';
+
+export type Model3DLoader = {
+  get3DModel?: (
+    project: gdProject,
+    resourceName: string
+  ) => Promise<{ scene?: THREE.Object3D | null } | null | undefined>;
+};
 
 const MODEL_3D_OBJECT_TYPE = 'Scene3D::Model3DObject';
 
@@ -91,7 +99,7 @@ type ProjectMeasurements = {
   measured: Map<
     string,
     {
-      gltfScene: any;
+      gltfScene: THREE.Object3D;
       measurement: Model3DMeasurement;
     }
   >;
@@ -142,7 +150,7 @@ const getModelKey = (settings: Model3DSettings): string =>
  * `gdjs.Model3DRuntimeObject3DRenderer`.
  */
 const measureModel = (
-  gltfScene: any,
+  gltfScene: THREE.Object3D,
   settings: Model3DSettings
 ): Model3DMeasurement | null => {
   const boundingBox = getModel3DBoundingBox(gltfScene, {
@@ -181,8 +189,10 @@ const measureModel = (
 export const ensureModel3DMeasurementLoaded = (
   object: gdObject,
   project: gdProject,
-  pixiResourcesLoader: any
+  pixiResourcesLoader: Model3DLoader | null | undefined
 ): Promise<void> => {
+  const get3DModel = pixiResourcesLoader && pixiResourcesLoader.get3DModel;
+  if (!get3DModel) return Promise.resolve();
   const settings = getModel3DSettings(object);
   if (!settings) return Promise.resolve();
   const { measured, pending } = getProjectMeasurements(project);
@@ -195,7 +205,8 @@ export const ensureModel3DMeasurementLoaded = (
   // leave a settled promise behind and never let a later call read the model.
   const measuring = Promise.resolve().then(async () => {
     try {
-      const gltf = await pixiResourcesLoader.get3DModel(
+      const gltf = await get3DModel.call(
+        pixiResourcesLoader,
         project,
         settings.modelResourceName
       );
@@ -230,7 +241,7 @@ export const ensureModel3DMeasurementLoaded = (
 export const ensureModel3DMeasurementsLoaded = async (
   objects: Array<gdObject>,
   project: gdProject,
-  pixiResourcesLoader: any
+  pixiResourcesLoader: Model3DLoader | null | undefined
 ): Promise<void> => {
   await Promise.all(
     [...new Set(objects)].map((object) =>

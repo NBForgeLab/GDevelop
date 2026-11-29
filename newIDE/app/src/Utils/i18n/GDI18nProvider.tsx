@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { I18nProvider } from '@lingui/react';
-import { setupI18n, type I18n as I18nType } from '@lingui/core';
+import { setupI18n, type Catalogs, type I18n as I18nType } from '@lingui/core';
 import { getTranslationFunction } from './getTranslationFunction';
 
 type LibGDevelopWithTranslation = libGDevelop & {
@@ -10,15 +10,6 @@ type LibGDevelopWithTranslation = libGDevelop & {
 const gd: LibGDevelopWithTranslation = (
   global as typeof globalThis & { gd: LibGDevelopWithTranslation }
 ).gd;
-
-type Catalog = {
-  languageData?: Record<string, any>;
-  messages: Record<string, any>;
-};
-
-type Catalogs = {
-  [key: string]: Catalog;
-};
 
 type Props = {
   language: string;

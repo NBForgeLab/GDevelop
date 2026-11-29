@@ -310,7 +310,7 @@ export default class Authentication {
       showErrorBox({
         message:
           'An email has been sent recently, check your inbox or please try again later.',
-        rawError: error as Error | Record<string, any> | null | undefined,
+        rawError: error,
         errorId: 'email-verification-send-error',
       });
     }
@@ -495,7 +495,7 @@ export default class Authentication {
   acceptGameStatsEmail = async (
     getAuthorizationHeader: () => Promise<string>,
     value: boolean
-  ): Promise<any> => {
+  ): Promise<Record<string, unknown>> => {
     const { currentUser } = this.auth;
     if (!currentUser)
       throw new Error(

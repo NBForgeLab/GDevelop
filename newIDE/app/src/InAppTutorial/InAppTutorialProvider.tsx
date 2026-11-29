@@ -108,8 +108,8 @@ const InAppTutorialProvider = (props: Props): React.ReactNode => {
       filters: [{ name: 'GDevelop 5 in-app tutorial', extensions: ['json'] }],
     });
     if (!filePath) return;
-    const inAppTutorial = await readJSONFile(filePath);
-    const errors = checkInAppTutorialFileJsonSchema(inAppTutorial);
+    const parsedTutorial = await readJSONFile(filePath);
+    const errors = checkInAppTutorialFileJsonSchema(parsedTutorial);
     if (errors.length) {
       console.error(
         "Guided lesson file doesn't respect the format. See errors:",
@@ -120,17 +120,36 @@ const InAppTutorialProvider = (props: Props): React.ReactNode => {
       );
       return;
     }
-    if (inAppTutorial.initialTemplateUrl) {
+    const initialTemplateUrl =
+      typeof parsedTutorial.initialTemplateUrl === 'string'
+        ? parsedTutorial.initialTemplateUrl
+        : undefined;
+    const rawInitialProjectData =
+      typeof parsedTutorial.initialProjectData === 'object' &&
+      parsedTutorial.initialProjectData !== null &&
+      !Array.isArray(parsedTutorial.initialProjectData)
+        ? parsedTutorial.initialProjectData
+        : null;
+    const initialProjectData: { [key: string]: string } = {};
+    if (rawInitialProjectData) {
+      for (const [key, value] of Object.entries(rawInitialProjectData)) {
+        if (typeof value === 'string') {
+          initialProjectData[key] = value;
+        }
+      }
+    }
+    const inAppTutorial = parsedTutorial as InAppTutorial;
+    if (initialTemplateUrl) {
       console.warn(
         'Starting tutorial from file. The tutorial has the field initialTemplateUrl set so make sure the project is already open in the editor.'
       );
     }
     startTutorial({
       tutorialId: inAppTutorial.id,
-      initialProjectData: inAppTutorial.initialProjectData || {},
+      initialProjectData,
       initialStepIndex: 0,
       inAppTutorial: {
-        ...(inAppTutorial as InAppTutorial),
+        ...inAppTutorial,
         isMiniTutorial: true, // Force to true to avoid saving warning being triggered.
       },
     });

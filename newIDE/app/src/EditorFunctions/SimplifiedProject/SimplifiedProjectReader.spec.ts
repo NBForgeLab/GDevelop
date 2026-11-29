@@ -90,6 +90,9 @@ describe('navigateSimplifiedProjectJson', () => {
       maxDepth: 2,
     });
     if (!result.success) throw new Error(result.message);
+    if (!Array.isArray(result.result)) {
+      throw new Error('Expected array result.');
+    }
     expect(
       result.result.map((scene: { sceneName: string }) => scene.sceneName)
     ).toEqual(['Level1', 'Level2', 'BossLevel', 'Level3']);
@@ -104,6 +107,9 @@ describe('navigateSimplifiedProjectJson', () => {
       maxDepth: 2,
     });
     if (!result.success) throw new Error(result.message);
+    if (!Array.isArray(result.result)) {
+      throw new Error('Expected array result.');
+    }
     expect(result.result).toHaveLength(3);
     expect(result.result[0].sceneName).toBe('Level1');
     expect(result.result[1].sceneName).toBe('Level2');
@@ -168,6 +174,15 @@ describe('navigateSimplifiedProjectJson', () => {
       maxDepth: 1,
     });
     if (!result.success) throw new Error(result.message);
+    if (
+      !result.result ||
+      typeof result.result !== 'object' ||
+      Array.isArray(result.result) ||
+      !('sceneName' in result.result) ||
+      !('objects' in result.result)
+    ) {
+      throw new Error('Expected object result.');
+    }
     expect(result.result.sceneName).toBe('Level1');
     expect(result.result.objects).toBe('[2 items]');
   });
@@ -203,6 +218,9 @@ describe('navigateSimplifiedProjectJson', () => {
       maxTokens: 500,
     });
     if (!result.success) throw new Error(result.message);
+    if (!Array.isArray(result.result)) {
+      throw new Error('Expected array result.');
+    }
     expect(result.result.length).toBe(21); // 20 + 1 for the "truncated" hint.
     expect(result.truncationWarning).toContain('too large');
   });

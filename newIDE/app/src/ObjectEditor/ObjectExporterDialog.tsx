@@ -210,8 +210,19 @@ const zipAssets = async (
         blobFiles.set(resourceFile, { filePath: resourceFile, blob });
       }
 
+      const objectAssetsList = Array.isArray(serializedObject.objectAssets)
+        ? serializedObject.objectAssets
+        : [];
+      const firstObjectAsset =
+        objectAssetsList.length > 0 &&
+        typeof objectAssetsList[0] === 'object' &&
+        objectAssetsList[0] !== null
+          ? (objectAssetsList[0] as {
+              requiredExtensions?: Array<ExtensionDependency>;
+            })
+          : null;
       const requiredExtensions: Array<ExtensionDependency> =
-        serializedObject.objectAssets[0].requiredExtensions || [];
+        (firstObjectAsset && firstObjectAsset.requiredExtensions) || [];
       for (const { extensionName } of requiredExtensions) {
         allRequiredExtensionNames.add(extensionName);
       }

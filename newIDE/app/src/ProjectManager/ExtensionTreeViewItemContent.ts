@@ -16,6 +16,8 @@ import {
 } from '.';
 import { type ProjectItemFolderOrItem } from './ProjectItemFolders';
 import { isExtensionNameTaken } from './EventFunctionExtensionNameVerifier';
+import { type MenuItemTemplate } from '../UI/Menu/Menu';
+import { type MenuButton } from '../UI/TreeView';
 import { type HTMLDataset } from '../Utils/HTMLDataset';
 
 const gd: libGDevelop = global.gd;
@@ -117,7 +119,7 @@ export class ExtensionTreeViewItemContent implements TreeViewItemContent {
     this.props.editName(this.getId());
   }
 
-  buildMenuTemplate(i18n: I18nType, index: number): any {
+  buildMenuTemplate(i18n: I18nType, index: number): Array<MenuItemTemplate> {
     return [
       {
         label: i18n._(t`Rename`),
@@ -254,7 +256,7 @@ export class ExtensionTreeViewItemContent implements TreeViewItemContent {
     this.props.forceUpdate();
   }
 
-  getRightButton(i18n: I18nType): any {
+  getRightButton(i18n: I18nType): MenuButton | null | undefined {
     return null;
   }
 }

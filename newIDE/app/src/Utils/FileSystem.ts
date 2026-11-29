@@ -30,7 +30,7 @@ export const rememberLastUsedDialogDirectory = (pickedPath: string) => {
 
 export const readJSONFile = async (
   filepath: string
-): Promise<Record<string, any>> => {
+): Promise<Record<string, unknown>> => {
   if (!fsPromises) throw new Error('Filesystem is not supported.');
 
   try {

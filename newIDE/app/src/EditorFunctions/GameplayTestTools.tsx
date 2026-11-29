@@ -127,7 +127,7 @@ const makeGameplayTestOutput = (
  */
 export const runGameplayTest: EditorFunction = {
   renderForEditor: ({ args }) => {
-    const testName = args.test_name || '';
+    const testName = typeof args.test_name === 'string' ? args.test_name : '';
     return {
       text:
         parseSourceArgument(args.source) !== null && args.persist !== false ? (
@@ -239,7 +239,7 @@ export const runGameplayTest: EditorFunction = {
   // an approval when auto-edit is off). Just running a test does not - and
   // neither does running an unsaved source with `persist: false` (temporary
   // probes and diagnostics).
-  getModifiesProject: (args: Record<string, any>) =>
+  getModifiesProject: (args: Record<string, unknown>) =>
     parseSourceArgument(args.source) !== null && args.persist !== false,
 };
 

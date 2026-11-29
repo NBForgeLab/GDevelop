@@ -65,7 +65,7 @@ export const filterAllowedPreferences = (parsedPreferences: {
 
   for (const [key, value] of Object.entries(parsedPreferences)) {
     if (allowedPreferences.has(key)) {
-      (filtered as Record<string, any>)[key] = value;
+      Object.assign(filtered, { [key]: value });
     }
   }
 

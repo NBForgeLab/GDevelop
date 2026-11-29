@@ -568,7 +568,7 @@ export const navigateSimplifiedProjectJson = ({
 }):
   | {
       success: true;
-      result: any;
+      result: unknown;
       truncationWarning?: string;
     }
   | {

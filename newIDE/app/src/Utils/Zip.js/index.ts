@@ -3,12 +3,12 @@ import { getPublicUrl } from '../BuildEnv';
 
 export interface ZipJsReader {
   size: number;
-  init(callback: () => void, onerror: (error: any) => void): void;
+  init(callback: () => void, onerror: (error: unknown) => void): void;
   readUint8Array(
     index: number,
     length: number,
     callback: (result: Uint8Array) => void,
-    onerror?: (error: any) => void
+    onerror?: (error: unknown) => void
   ): void;
 }
 
@@ -17,14 +17,17 @@ export interface ZipJsZipReader {
   close(callback?: () => void): void;
 }
 
-export interface ZipJsWriter {
-  init(callback: () => void, onerror?: (error: any) => void): void;
+export interface ZipJsWriter<TData = Blob | string> {
+  init(callback: () => void, onerror?: (error: unknown) => void): void;
   writeUint8Array(
     array: Uint8Array,
     callback: () => void,
-    onerror?: (error: any) => void
+    onerror?: (error: unknown) => void
   ): void;
-  getData(callback: (data: any) => void, onerror?: (error: any) => void): void;
+  getData(
+    callback: (data: TData) => void,
+    onerror?: (error: unknown) => void
+  ): void;
 }
 
 export interface ZipJsEntry {
@@ -37,8 +40,8 @@ export interface ZipJsEntry {
   comment: string;
   crc32: number;
 
-  getData<T = any>(
-    writer: ZipJsWriter,
+  getData<T = Blob>(
+    writer: ZipJsWriter<T>,
     onend: (result: T) => void,
     onprogress?: (progress: number, total: number) => void,
     checkCrc32?: boolean
@@ -61,7 +64,7 @@ export interface ZipJsZipWriter {
     onprogress?: (progress: number, total: number) => void,
     options?: ZipJsWriteOptions
   ): void;
-  close<T = any>(callback: (result: T) => void): void;
+  close<T = Blob>(callback: (result: T) => void): void;
 }
 
 export interface ZipJs {
@@ -74,13 +77,13 @@ export interface ZipJs {
   createReader: (
     reader: ZipJsReader,
     callback: (zipReader: ZipJsZipReader) => void,
-    onerror?: (error: any) => void
+    onerror?: (error: unknown) => void
   ) => void;
 
-  createWriter: (
-    writer: ZipJsWriter,
+  createWriter: <TData = Blob | string>(
+    writer: ZipJsWriter<TData>,
     callback: (zipWriter: ZipJsZipWriter) => void,
-    onerror?: (error: any) => void,
+    onerror?: (error: unknown) => void,
     dontDeflate?: boolean
   ) => void;
   TextReader: new (text: string) => ZipJsReader;
@@ -89,9 +92,9 @@ export interface ZipJs {
   HttpReader: new (url: string) => ZipJsReader;
   ZipReader: new () => ZipJsZipReader;
 
-  TextWriter: new (encoding?: string | null) => ZipJsWriter;
-  BlobWriter: new (contentType: string) => ZipJsWriter;
-  Data64URIWriter: new (mimeString?: string) => ZipJsWriter;
+  TextWriter: new (encoding?: string | null) => ZipJsWriter<string>;
+  BlobWriter: new (contentType: string) => ZipJsWriter<Blob>;
+  Data64URIWriter: new (mimeString?: string) => ZipJsWriter<string>;
   ZipWriter: new () => ZipJsZipWriter;
 }
 

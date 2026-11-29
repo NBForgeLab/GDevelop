@@ -137,10 +137,10 @@ describe('object raw JSON and renames', () => {
   const readRawJson = async (
     objectName: string,
     scope: Record<string, any> = sceneScope
-  ) => {
+  ): Promise<Record<string, any>> => {
     const result = await inspect({ object_name: objectName, scope });
     if (!result.rawJson) throw new Error('No rawJson returned.');
-    return result.rawJson;
+    return JSON.parse(JSON.stringify(result.rawJson));
   };
 
   const addInstance = (
@@ -163,7 +163,11 @@ describe('object raw JSON and renames', () => {
       const result = await inspect({ object_name: 'Player' });
 
       expect(result.success).toBe(true);
-      expect(result.rawJson && result.rawJson.animations[0].name).toBe('Idle');
+      expect(result.rawJson).toEqual(
+        expect.objectContaining({
+          animations: [expect.objectContaining({ name: 'Idle' })],
+        })
+      );
       expect(result.frameImageSizes).toEqual({
         Frame100x240: { width: 100, height: 240 },
       });
@@ -837,7 +841,9 @@ describe('object raw JSON and renames', () => {
       });
 
       expect(result.success).toBe(true);
-      const rawJson = serializeToJSObject(player.getConfiguration());
+      const rawJson = JSON.parse(
+        JSON.stringify(serializeToJSObject(player.getConfiguration()))
+      );
       expect(
         rawJson.animations.map(
           (animation: any) => animation.directions[0].sprites[0].points[0].name
@@ -1045,10 +1051,11 @@ describe('object raw JSON and renames', () => {
       });
 
       expect(result.success).toBe(true);
+      const dialogConfig = JSON.parse(
+        JSON.stringify(serializeToJSObject(dialogObject.getConfiguration()))
+      );
       expect(
-        serializeToJSObject(
-          dialogObject.getConfiguration()
-        ).childrenContent.Background.animations.map(
+        dialogConfig.childrenContent.Background.animations.map(
           (animation: any) => animation.name
         )
       ).toEqual(['Idle', 'Sprint']);
@@ -1147,8 +1154,10 @@ describe('object raw JSON and renames', () => {
 
       it('overrides the configuration of a child', async () => {
         const rawJson = await readRawJson('MyDialog');
-        const backgroundJson = serializeToJSObject(
-          getVariantBackground('').getConfiguration()
+        const backgroundJson = JSON.parse(
+          JSON.stringify(
+            serializeToJSObject(getVariantBackground('').getConfiguration())
+          )
         );
         backgroundJson.animations[0].directions[0].timeBetweenFrames = 0.3;
 
@@ -1198,8 +1207,10 @@ describe('object raw JSON and renames', () => {
       });
 
       it('starts overriding a child whose unchanged frames have imperfect data', async () => {
-        const backgroundJson = serializeToJSObject(
-          getVariantBackground('').getConfiguration()
+        const backgroundJson = JSON.parse(
+          JSON.stringify(
+            serializeToJSObject(getVariantBackground('').getConfiguration())
+          )
         );
         backgroundJson.animations[0].directions[0].sprites[0].image =
           'Missing.png';
@@ -1231,8 +1242,10 @@ describe('object raw JSON and renames', () => {
           .insertNewObject(project, 'UI::Outer', 'MyOuter', 0);
         const rawJson = await readRawJson('MyOuter');
         const initialJson = serializeToJSObject(outerObject.getConfiguration());
-        const backgroundJson = serializeToJSObject(
-          getVariantBackground('').getConfiguration()
+        const backgroundJson = JSON.parse(
+          JSON.stringify(
+            serializeToJSObject(getVariantBackground('').getConfiguration())
+          )
         );
         backgroundJson.animations.reverse();
 
@@ -1260,8 +1273,10 @@ describe('object raw JSON and renames', () => {
 
       it('refuses structural edits of a child, unknown children and variants', async () => {
         const rawJson = await readRawJson('MyDialog');
-        const backgroundJson = serializeToJSObject(
-          getVariantBackground('').getConfiguration()
+        const backgroundJson = JSON.parse(
+          JSON.stringify(
+            serializeToJSObject(getVariantBackground('').getConfiguration())
+          )
         );
         backgroundJson.animations.reverse();
 

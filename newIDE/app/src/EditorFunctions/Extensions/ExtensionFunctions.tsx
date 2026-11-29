@@ -177,7 +177,7 @@ const getDependencyNames = (
 
 const planDependencyChanges = (
   eventsFunctionsExtension: gdEventsFunctionsExtension,
-  rawChanges: Array<any>
+  rawChanges: Array<unknown>
 ): PlannedDependencyChanges => {
   // The names as they will be once the earlier entries of the call are applied.
   const dependencyNames = getDependencyNames(eventsFunctionsExtension);

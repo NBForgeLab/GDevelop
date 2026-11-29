@@ -1,4 +1,5 @@
 import newNameGenerator from '../../Utils/NewNameGenerator';
+import { SafeExtractor } from '../../Utils/SafeExtractor';
 import {
   isLifecycleFunction,
   type FunctionOwner,
@@ -84,11 +85,11 @@ export const listQuoted = (values: ReadonlyArray<string>): string =>
  * name (an empty `new_name` means "no rename", like in the backend checks).
  */
 export const getRequestedNewName = (
-  args: any,
+  args: unknown,
   currentName: string
 ): string | null => {
-  const newName =
-    args && typeof args.new_name === 'string' ? args.new_name.trim() : '';
+  const rawNewName = SafeExtractor.extractStringProperty(args, 'new_name');
+  const newName = rawNewName ? rawNewName.trim() : '';
   return newName && newName !== currentName ? newName : null;
 };
 
@@ -117,10 +118,11 @@ export const parseBoolean = (
 
 /** An optional `true`/`false` argument of a call: `null` when not given. */
 export const readOptionalBoolean = (
-  args: any,
+  args: unknown,
   fieldName: string
 ): ParsedValue<boolean | null> => {
-  const value = args ? args[fieldName] : undefined;
+  const argsObject = SafeExtractor.extractObject(args);
+  const value = argsObject ? argsObject[fieldName] : undefined;
   if (value === undefined || value === null)
     return { success: true, value: null };
   const parsedValue = parseBoolean(value, fieldName);

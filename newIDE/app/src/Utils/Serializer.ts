@@ -42,7 +42,9 @@ function withSerializationOptions<T>(
   }
 }
 
-function parseSerializedElement(element: gdSerializerElement): any {
+function parseSerializedElement(
+  element: gdSerializerElement
+): Record<string, unknown> {
   // JSON.parse + toJSON is 30% faster than gd.Serializer.toJSObject.
   const json = gd.Serializer.toJSON(element);
   try {
@@ -69,7 +71,7 @@ export function serializeToJSObject(
   serializable: gdSerializable,
   methodName: string = 'serializeTo',
   options: SerializationOptions | null | undefined = undefined
-): any {
+): Record<string, unknown> {
   return withSerializationOptions(options, () =>
     withTemporaryResource(new gd.SerializerElement(), (element) => {
       serializable[methodName](element);
@@ -80,7 +82,7 @@ export function serializeToJSObject(
 
 export function serializeObjectWithCleanDefaultBehaviorFlags(
   object: gdObject
-): any {
+): Record<string, unknown> {
   return withTemporaryResource(new gd.SerializerElement(), (element) => {
     gd.BehaviorDefaultFlagClearer.serializeObjectWithCleanDefaultBehaviorFlags(
       object,
@@ -96,7 +98,7 @@ export function serializeToObjectAsset(
   objectFullName: string,
   usedResourceNames: Array<string>,
   extensionDependencyCache: gdExtensionDependencyCache
-): any {
+): Record<string, unknown> {
   return withTemporaryResource(new gd.SerializerElement(), (element) => {
     withTemporaryResource(new gd.VectorString(), (resourceNames) => {
       gd.ObjectAssetSerializer.serializeTo(
@@ -153,7 +155,7 @@ export function addFinalNewline(json: string): string {
  */
 export function unserializeFromJSObject(
   serializable: gdSerializable,
-  object: Record<string, any>,
+  object: object,
   methodName: string = 'unserializeFrom',
   optionalProject: gdProject | null | undefined = undefined
 ) {
@@ -168,7 +170,7 @@ export function unserializeFromJSObject(
 
 export function unserializeResourceFromJSObject(
   resource: gdResource,
-  object: Record<string, any>
+  object: Record<string, unknown>
 ) {
   withTemporaryResource(gd.Serializer.fromJSObject(object), (element) => {
     gd.ResourcesContainer.unserializeResourceFrom(resource, element);

@@ -417,7 +417,7 @@ type PlannedBehaviorSetting = {
 
 const planBehaviorSettings = (
   eventsBasedBehavior: gdEventsBasedBehavior,
-  changedSettings: Array<any>
+  changedSettings: Array<unknown>
 ):
   | {
       success: true;
@@ -443,7 +443,10 @@ const planBehaviorSettings = (
         )} (properties are changed with \`changed_properties\`).`,
       };
     }
-    const newValue = changedSetting ? changedSetting.new_value : undefined;
+    const changedSettingObject = SafeExtractor.extractObject(changedSetting);
+    const newValue = changedSettingObject
+      ? changedSettingObject.new_value
+      : undefined;
 
     if (settingName === 'isPrivate') {
       const parsedValue = parseBoolean(newValue, settingName);

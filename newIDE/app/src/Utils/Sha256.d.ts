@@ -6,7 +6,10 @@ declare class jsSHA {
     options?: {
       encoding?: string;
       numRounds?: number;
-      hmacKey?: { value: any; format: string };
+      hmacKey?: {
+        value: string | ArrayBuffer | Uint8Array;
+        format: 'HEX' | 'TEXT' | 'B64' | 'BYTES' | 'ARRAYBUFFER' | 'UINT8ARRAY';
+      };
     }
   );
   update(srcString: string | ArrayBuffer | Uint8Array): void;

@@ -72,7 +72,7 @@ const iterateOnInstances = (
  * Throws with a teaching message on anything else.
  */
 const extractOptionalStringArray = (
-  args: any,
+  args: unknown,
   propertyName: string,
   {
     allowEmptyStrings,
@@ -80,7 +80,12 @@ const extractOptionalStringArray = (
     allowEmptyStrings: boolean;
   }
 ): Array<string> | null => {
-  if (args[propertyName] === undefined || args[propertyName] === null)
+  const argsObject = SafeExtractor.extractObject(args);
+  if (
+    !argsObject ||
+    argsObject[propertyName] === undefined ||
+    argsObject[propertyName] === null
+  )
     return null;
   const values = SafeExtractor.extractStringArrayProperty(args, propertyName);
   if (!values) {
@@ -123,7 +128,7 @@ export const moveInstancesToScope = ({
 }: {
   project: gdProject;
   sourceScope: ResolvedScope;
-  moveInstancesArgs: any;
+  moveInstancesArgs: unknown;
 }): MoveInstancesResult => {
   const sourceInstances = getScopeInstancesContainer(sourceScope);
   if (!sourceInstances) {
@@ -138,8 +143,14 @@ export const moveInstancesToScope = ({
   // The target.
   let targetScope: ResolvedScope;
   try {
+    const moveInstancesArgsObject =
+      SafeExtractor.extractObject(moveInstancesArgs);
     const parsedTargetScope = parseScopeArgument(
-      { scope: moveInstancesArgs.to_scope },
+      {
+        scope: moveInstancesArgsObject
+          ? moveInstancesArgsObject.to_scope
+          : undefined,
+      },
       { allowedTypes: MOVE_INSTANCES_SCOPE_TYPES }
     );
     if (!parsedTargetScope) {

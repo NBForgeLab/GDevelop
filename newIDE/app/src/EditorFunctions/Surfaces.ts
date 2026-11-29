@@ -102,7 +102,7 @@ export const parseSurfaceOptions = ({
   objectsContainer,
   globalObjectsContainer,
 }: {
-  args: any;
+  args: unknown;
   argumentName: 'drop_to_surface' | 'surface_beneath';
   // False in 2D, where the up direction is always `-y`.
   isUpAllowed: boolean;
@@ -117,7 +117,8 @@ export const parseSurfaceOptions = ({
       success: false;
       message: string;
     } => {
-  const value = args ? args[argumentName] : undefined;
+  const argsObject = SafeExtractor.extractObject(args);
+  const value = argsObject ? argsObject[argumentName] : undefined;
   if (value === undefined || value === null) {
     return { success: true, options: null };
   }

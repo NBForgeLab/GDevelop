@@ -4,6 +4,13 @@ import {
 } from '../Utils/Serializer';
 import { type AssetShortHeader } from '../Utils/GDevelopServices/Asset';
 
+type SwapperPixiResourcesLoader = {
+  getPIXITexture: (
+    project: gdProject,
+    resourceName: string
+  ) => { valid: boolean; width: number; height: number } | null | undefined;
+};
+
 /** Represents a point in a coordinate system. */
 type SpritePoint = {
   /** X position of the point. */
@@ -78,7 +85,43 @@ type SpriteObjectDataType = {
   preScale?: number;
   /** The list of {@link SpriteAnimationData} representing {@link gdjs.SpriteAnimation} instances. */
   animations: Array<SpriteAnimationData>;
+  assetStoreId?: unknown;
+  [key: string]: unknown;
 };
+
+type Model3DContentData = {
+  width: number;
+  height: number;
+  depth: number;
+  animations: Array<{ name: string }>;
+  originLocation: unknown;
+  centerLocation: unknown;
+  [key: string]: unknown;
+};
+
+type Model3DObjectDataType = {
+  content: Model3DContentData;
+  assetStoreId?: unknown;
+  [key: string]: unknown;
+};
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isSpriteObjectData = (
+  value: Record<string, unknown>
+): value is SpriteObjectDataType => Array.isArray(value.animations);
+
+const isModel3DContentData = (value: unknown): value is Model3DContentData =>
+  isPlainRecord(value) &&
+  typeof value.width === 'number' &&
+  typeof value.height === 'number' &&
+  typeof value.depth === 'number' &&
+  Array.isArray(value.animations);
+
+const isModel3DObjectData = (
+  value: Record<string, unknown>
+): value is Model3DObjectDataType => isModel3DContentData(value.content);
 
 const unswappableObjectTypes = [
   'BBText::BBText',
@@ -99,12 +142,12 @@ const mergeAnimations = function <
   },
 >(
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   objectAnimations: Array<A>,
   assetAnimations: Array<A>,
   mergeAnimation: (
     project: gdProject,
-    PixiResourcesLoader: any,
+    PixiResourcesLoader: SwapperPixiResourcesLoader,
     objectsAnimation: A,
     assetAnimation: A
   ) => A
@@ -142,7 +185,7 @@ const mergeAnimations = function <
 
 const getFirstFrameDimension = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   spriteConfiguration: SpriteObjectDataType
 ) => {
   if (spriteConfiguration.animations.length === 0) {
@@ -156,7 +199,7 @@ const getFirstFrameDimension = (
     project,
     direction.sprites[0].image
   );
-  if (!image.valid) {
+  if (!image || !image.valid) {
     return null;
   }
   return { width: image.width, height: image.height };
@@ -164,7 +207,7 @@ const getFirstFrameDimension = (
 
 const evaluateImageScale = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   serializedObject: SpriteObjectDataType,
   serializedAssetObject: SpriteObjectDataType,
   assetShortHeader?: AssetShortHeader | null
@@ -193,7 +236,7 @@ const evaluateImageScale = (
 
 const evaluatePreScale = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   serializedObject: SpriteObjectDataType,
   serializedAssetObject: SpriteObjectDataType,
   assetShortHeader?: AssetShortHeader | null
@@ -228,7 +271,7 @@ const scalePoint = function <
 
 const mergeSpriteFrame = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   objectFrame: SpriteFrameData,
   assetFrame: SpriteFrameData,
   scaleX: number,
@@ -246,7 +289,7 @@ const mergeSpriteFrame = (
 
 const mergeSpriteAnimation = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   objectAnimation: SpriteAnimationData,
   assetAnimation: SpriteAnimationData,
   scaleX: number,
@@ -276,7 +319,7 @@ const mergeSpriteAnimation = (
 
 const mergeSpriteAnimations = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   objectAnimations: Array<SpriteAnimationData>,
   assetAnimations: Array<SpriteAnimationData>,
   scaleX: number,
@@ -300,7 +343,7 @@ const mergeSpriteAnimations = (
 
 const mergeModel3DAnimation = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   objectsAnimation: {
     name: string;
   },
@@ -311,7 +354,7 @@ const mergeModel3DAnimation = (
 
 const mergeModel3DAnimations = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   objectAnimations: Array<{
     name: string;
   }>,
@@ -331,7 +374,7 @@ const mergeModel3DAnimations = (
 
 export const swapAsset = (
   project: gdProject,
-  PixiResourcesLoader: any,
+  PixiResourcesLoader: SwapperPixiResourcesLoader,
   object: gdObject,
   assetObject: gdObject,
   assetShortHeader?: AssetShortHeader | null
@@ -346,7 +389,11 @@ export const swapAsset = (
     return false;
   }
 
-  if (object.getType() === 'Sprite') {
+  if (
+    object.getType() === 'Sprite' &&
+    isSpriteObjectData(serializedObject) &&
+    isSpriteObjectData(serializedAssetObject)
+  ) {
     serializedObject.preScale = evaluatePreScale(
       project,
       PixiResourcesLoader,
@@ -370,7 +417,11 @@ export const swapAsset = (
       scaleY
     );
     serializedObject.assetStoreId = serializedAssetObject.assetStoreId;
-  } else if (object.getType() === 'Scene3D::Model3DObject') {
+  } else if (
+    object.getType() === 'Scene3D::Model3DObject' &&
+    isModel3DObjectData(serializedObject) &&
+    isModel3DObjectData(serializedAssetObject)
+  ) {
     const objectVolume =
       serializedObject.content.width *
       serializedObject.content.height *
