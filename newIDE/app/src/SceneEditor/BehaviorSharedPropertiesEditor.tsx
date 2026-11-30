@@ -17,7 +17,7 @@ type Props = {
 };
 
 export default class BehaviorSharedPropertiesEditor extends React.Component<Props> {
-  render(): any {
+  render(): React.ReactNode {
     const { behaviorSharedData, layersContainer } = this.props;
 
     const propertiesSchema = propertiesMapToSchema({

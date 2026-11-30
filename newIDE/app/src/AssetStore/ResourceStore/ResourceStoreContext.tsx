@@ -98,7 +98,7 @@ const getResourceSearchTerms = (resource: ResourceV2 | Resource) => {
 
 export const ResourceStoreStateProvider = ({
   children,
-}: ResourceStoreStateProviderProps): React.ReactElement<any> => {
+}: ResourceStoreStateProviderProps): React.ReactElement => {
   const [svgResourcesByUrl, setSvgResourcesByUrl] = React.useState<
     | {
         [key: string]: Resource;

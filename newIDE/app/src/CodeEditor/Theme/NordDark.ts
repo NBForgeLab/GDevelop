@@ -1,4 +1,6 @@
-const themeData = {
+import type * as monacoEditor from 'monaco-editor';
+
+const themeData: monacoEditor.editor.IStandaloneThemeData = {
   base: 'vs-dark',
   inherit: true,
   rules: [
@@ -123,7 +125,7 @@ const themeData = {
       token: 'constant.other.symbol',
     },
     {
-      fontground: 'eceff4',
+      foreground: 'eceff4',
       token: 'punctuation',
     },
     {

@@ -25,9 +25,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-export const CourseStoreStateProvider = (
-  props: Props
-): React.ReactElement<any> => {
+export const CourseStoreStateProvider = (props: Props): React.ReactElement => {
   const [listedCourses, setListedCourses] = React.useState<
     CourseListingData[] | null
   >(null);

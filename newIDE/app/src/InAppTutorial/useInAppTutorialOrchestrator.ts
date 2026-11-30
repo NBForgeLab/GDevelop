@@ -13,7 +13,7 @@ type Props = {
 const useInAppTutorialOrchestrator = ({
   editorTabs,
 }: Props): {
-  InAppTutorialOrchestrator: any;
+  InAppTutorialOrchestrator: typeof InAppTutorialOrchestrator;
   orchestratorProps: {
     currentEditor: EditorIdentifier | null;
     currentSceneName: string | null;

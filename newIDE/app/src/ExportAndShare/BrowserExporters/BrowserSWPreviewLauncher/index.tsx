@@ -83,7 +83,7 @@ export default class BrowserSWPreviewLauncher extends React.Component<
   PreviewLauncherProps,
   State
 > {
-  canDoNetworkPreview = (): any => false;
+  canDoNetworkPreview = (): boolean => false;
 
   state: State = {
     error: null,
@@ -96,7 +96,7 @@ export default class BrowserSWPreviewLauncher extends React.Component<
 
   immediatelyPreparePreviewWindows = (
     options: PreparePreviewWindowsOptions
-  ): any => {
+  ): Array<WindowProxy> | null => {
     const debuggerIds = options.isForInGameEdition
       ? this.getPreviewDebuggerServer().getExistingEmbeddedGameFrameDebuggerIds()
       : this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
@@ -117,12 +117,14 @@ export default class BrowserSWPreviewLauncher extends React.Component<
               );
               return null;
             }
-          }).filter(Boolean);
+          }).filter((windowProxy): windowProxy is WindowProxy =>
+            Boolean(windowProxy)
+          );
 
     return previewWindows;
   };
 
-  launchPreview = async (previewOptions: PreviewOptions): Promise<any> => {
+  launchPreview = async (previewOptions: PreviewOptions): Promise<void> => {
     const {
       project,
       sceneName,
@@ -450,7 +452,7 @@ export default class BrowserSWPreviewLauncher extends React.Component<
     return browserPreviewDebuggerServer;
   }
 
-  render(): any {
+  render(): React.ReactNode {
     const { error } = this.state;
 
     if (error) {

@@ -1,5 +1,6 @@
 import {
   type Asset,
+  type SerializedResource,
   isPixelArt,
   isPublicAssetResourceUrl,
   extractDecodedFilenameWithExtensionFromPublicAssetResourceUrl,
@@ -20,6 +21,7 @@ import {
   type RequiredExtensionInstallation,
 } from './ExtensionStore/InstallExtension';
 import { mapVector } from '../Utils/MapFor';
+import { SafeExtractor } from '../Utils/SafeExtractor';
 
 const gd: libGDevelop = global.gd;
 
@@ -30,7 +32,7 @@ const gd: libGDevelop = global.gd;
 export const installResource = (
   project: gdProject,
   asset: Asset,
-  serializedResource: any,
+  serializedResource: SerializedResource,
   resourceNewNames: {
     [key: string]: string;
   }
@@ -48,9 +50,12 @@ export const installResource = (
   // Check if the resource that must be installed is already present. Use the "origin"
   // of the resource (if present), otherwise for compatibility we use the URL.
   const resourceFileUrl: string = serializedResource.file;
-  const resourceOriginRawName: string = serializedResource.origin
-    ? serializedResource.origin.name
-    : '';
+  const serializedOrigin = SafeExtractor.extractObjectProperty(
+    serializedResource,
+    'origin'
+  );
+  const resourceOriginRawName: string =
+    SafeExtractor.extractStringProperty(serializedOrigin, 'name') || '';
   // We clean up the name of the resource, to avoid having a resource with a name
   // too long (for instance, a resource with a SHA for public assets).
   const resourceOriginCleanedName: string = isPublicAssetResourceUrl(
@@ -60,9 +65,8 @@ export const installResource = (
         resourceFileUrl
       )
     : resourceOriginRawName;
-  const resourceOriginIdentifier: string = serializedResource.origin
-    ? serializedResource.origin.identifier
-    : '';
+  const resourceOriginIdentifier: string =
+    SafeExtractor.extractStringProperty(serializedOrigin, 'identifier') || '';
   const existingResourceNameFromSameOrigin =
     resourceOriginCleanedName && resourceOriginIdentifier
       ? resourcesManager.getResourceNameWithOrigin(

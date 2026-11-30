@@ -155,7 +155,7 @@ export const ResourceCard = ({
   onChoose,
   size,
   isSelected,
-}: Props): null | React.ReactElement<any> | React.ReactNode => {
+}: Props): React.ReactNode => {
   const resourceKind = resource.type;
   const theme = React.useContext(GDevelopThemeContext);
 

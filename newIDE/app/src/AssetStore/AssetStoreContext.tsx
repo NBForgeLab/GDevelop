@@ -178,7 +178,7 @@ const getPrivateAssetPackListingDataSearchTerms = (
 
 export const AssetStoreStateProvider = ({
   children,
-}: AssetStoreStateProviderProps): React.ReactElement<any> => {
+}: AssetStoreStateProviderProps): React.ReactNode => {
   const shopNavigationState = React.useContext(AssetStoreNavigatorContext);
   const { searchText } = shopNavigationState;
 

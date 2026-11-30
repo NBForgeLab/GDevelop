@@ -65,7 +65,7 @@ type BundleStoreStateProviderProps = {
 
 export const BundleStoreStateProvider = ({
   children,
-}: BundleStoreStateProviderProps): React.ReactElement<any> => {
+}: BundleStoreStateProviderProps): React.ReactNode => {
   const shopNavigationState = React.useContext(AssetStoreNavigatorContext);
   const { searchText: shopSearchText, setSearchText: setShopSearchText } =
     shopNavigationState;

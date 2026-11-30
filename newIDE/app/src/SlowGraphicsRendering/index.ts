@@ -1,5 +1,6 @@
 import * as React from 'react';
 import optionalRequire from '../Utils/OptionalRequire';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 const remote = optionalRequire('@electron/remote');
 
 export type SlowGraphicsRenderingReason =
@@ -38,6 +39,16 @@ const getWebGLRendererName = (): string | null => {
   }
 };
 
+type GpuDeviceInfo = {
+  active: boolean;
+  vendorId: number;
+};
+
+const isGpuDeviceInfo = (value: unknown): value is GpuDeviceInfo =>
+  isPlainRecord(value) &&
+  typeof value.active === 'boolean' &&
+  typeof value.vendorId === 'number';
+
 /**
  * Only known on the desktop app: browsers don't tell which graphics cards
  * are installed.
@@ -46,11 +57,13 @@ const isIntegratedGraphicsCardUsedWhileDiscreteOneIsAvailable =
   async (): Promise<boolean> => {
     if (!remote) return false;
     try {
-      const gpuInfo: any = await remote.app.getGPUInfo('basic');
-      const gpuDevices: Array<{
-        active: boolean;
-        vendorId: number;
-      }> = (gpuInfo && gpuInfo.gpuDevice) || [];
+      const gpuInfo: unknown = await remote.app.getGPUInfo('basic');
+      const rawGpuDevices =
+        isPlainRecord(gpuInfo) && Array.isArray(gpuInfo.gpuDevice)
+          ? gpuInfo.gpuDevice
+          : [];
+      const gpuDevices: Array<GpuDeviceInfo> =
+        rawGpuDevices.filter(isGpuDeviceInfo);
       const activeGpuDevice = gpuDevices.find((gpuDevice) => gpuDevice.active);
       // Intel graphics cards are integrated in the processor, while the NVIDIA
       // and AMD ones installed next to them are discrete.

@@ -94,11 +94,26 @@ export const createTree = <T extends EnumeratedInstructionOrExpressionMetadata>(
   return sortedTree;
 };
 
-const doFindInTree = <T extends Record<string, any>>(
+const isInstructionOrExpressionMetadata = <
+  T extends EnumeratedInstructionOrExpressionMetadata,
+>(
+  node: TreeNode<T>
+): node is T =>
+  typeof node === 'object' && node !== null && typeof node.type === 'string';
+
+const isTreeGroup = <T extends EnumeratedInstructionOrExpressionMetadata>(
+  node: TreeNode<T>
+): node is { [key: string]: TreeNode<T> } =>
+  typeof node === 'object' &&
+  node !== null &&
+  !isInstructionOrExpressionMetadata(node);
+
+const doFindInTree = <T extends EnumeratedInstructionOrExpressionMetadata>(
   instructionTreeNode: TreeNode<T>,
   instructionType: string | null | undefined
 ): Array<string> | null | undefined => {
   if (!instructionType) return null;
+  if (!isTreeGroup(instructionTreeNode)) return null;
 
   const keys = Object.keys(instructionTreeNode);
   for (var i = 0; i < keys.length; ++i) {
@@ -107,25 +122,16 @@ const doFindInTree = <T extends Record<string, any>>(
     // In theory, we should have a way to distinguish
     // between instruction (leaf nodes) and group (nodes). We use
     // the "type" properties, but this will fail if a group is called "type"
-    // (hence the flow errors, which are valid warnings)
+    // (hence the TypeScript narrowing using `typeof ... === 'string'`)
     const instructionOrGroup = instructionTreeNode[key];
     if (!instructionOrGroup) return null;
 
-    if (typeof instructionOrGroup.type === 'string') {
-      // see above
-      const instructionMetadata: EnumeratedInstructionOrExpressionMetadata =
-        instructionOrGroup;
-
-      if (instructionMetadata.type === getInstructionType(instructionType)) {
+    if (isInstructionOrExpressionMetadata(instructionOrGroup)) {
+      if (instructionOrGroup.type === getInstructionType(instructionType)) {
         return [];
       }
-    } else {
-      // see above
-      const groupOfInstructionInformation: TreeNode<T> = instructionOrGroup;
-      const searchResult = findInTree(
-        groupOfInstructionInformation,
-        instructionType
-      );
+    } else if (isTreeGroup(instructionOrGroup)) {
+      const searchResult = findInTree(instructionOrGroup, instructionType);
       if (searchResult) {
         return [key, ...searchResult];
       }
@@ -135,7 +141,7 @@ const doFindInTree = <T extends Record<string, any>>(
   return null;
 };
 
-export const findInTree = <T extends Record<string, any>>(
+export const findInTree = <T extends EnumeratedInstructionOrExpressionMetadata>(
   instructionTreeNode: TreeNode<T>,
   instructionType: string | null | undefined
 ): Array<string> | null | undefined =>

@@ -11,7 +11,7 @@ const getOverflowAttributes = (element: Element) =>
 export const getElementAncestry = (
   element: Element,
   elementPath: Array<Element>
-): any | Array<Element> => {
+): Array<Element> => {
   if (!element.parentElement) {
     return elementPath;
   }

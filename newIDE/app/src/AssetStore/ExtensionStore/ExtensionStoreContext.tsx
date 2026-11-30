@@ -69,7 +69,7 @@ export const ExtensionStoreStateProvider = ({
   children,
   i18n,
   defaultSearchText,
-}: ExtensionStoreStateProviderProps): React.ReactElement<any> => {
+}: ExtensionStoreStateProviderProps): React.ReactElement => {
   const [
     translatedExtensionShortHeadersByName,
     setTranslatedExtensionShortHeadersByName,

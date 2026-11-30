@@ -1,4 +1,6 @@
-const themeData = {
+import type * as monacoEditor from 'monaco-editor';
+
+const themeData: monacoEditor.editor.IStandaloneThemeData = {
   base: 'vs-dark',
   inherit: true,
   rules: [

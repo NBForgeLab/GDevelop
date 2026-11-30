@@ -53,11 +53,11 @@ type State = {
 };
 
 class Bootstrapper extends Component<Record<string, never>, State> {
-  state: any = {
+  state: State = {
     loadingMessage: '',
     App: null,
   };
-  authentication: any = new Authentication();
+  authentication: Authentication = new Authentication();
 
   componentDidMount() {
     installAnalyticsEvents();
@@ -87,7 +87,7 @@ class Bootstrapper extends Component<Record<string, never>, State> {
           // app.asar archive, which is completely wrong.
           return path + `?cache-buster=${VersionMetadata.versionWithHash}`;
         },
-      }).then((gd: any) => {
+      }).then((gd: libGDevelop) => {
         global.gd = gd;
         GD_STARTUP_TIMES.push([
           'libGD.js initialization done',
@@ -118,7 +118,7 @@ class Bootstrapper extends Component<Record<string, never>, State> {
     }, this.handleEditorLoadError);
   }
 
-  handleEditorLoadError = (rawError: any) => {
+  handleEditorLoadError = (rawError: unknown) => {
     const message = !electron
       ? 'Please check your internet connectivity, close the tab and reopen it.'
       : 'Please restart the application or reinstall the latest version if the problem persists.';

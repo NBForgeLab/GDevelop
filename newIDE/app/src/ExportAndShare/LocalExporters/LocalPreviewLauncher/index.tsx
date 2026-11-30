@@ -39,7 +39,7 @@ type State = {
   networkPreviewDialogOpen: boolean;
   networkPreviewHost: string | null | undefined;
   networkPreviewPort: number | null | undefined;
-  networkPreviewError: any | null | undefined;
+  networkPreviewError: unknown | null | undefined;
   hotReloadsCount: number;
   previewGamePath: string | null | undefined;
   previewBrowserWindowOptions:
@@ -102,7 +102,7 @@ export default class LocalPreviewLauncher extends React.Component<
   PreviewLauncherProps,
   State
 > {
-  canDoNetworkPreview = (): any => true;
+  canDoNetworkPreview = (): boolean => true;
 
   state: State = {
     networkPreviewDialogOpen: false,
@@ -245,7 +245,7 @@ export default class LocalPreviewLauncher extends React.Component<
     );
   };
 
-  launchPreview = async (previewOptions: PreviewOptions): Promise<any> => {
+  launchPreview = async (previewOptions: PreviewOptions): Promise<void> => {
     const {
       project,
       sceneName,
@@ -516,13 +516,13 @@ export default class LocalPreviewLauncher extends React.Component<
     return localPreviewDebuggerServer;
   }
 
-  _checkSubscriptionForNetworkPreview = (): any => {
+  _checkSubscriptionForNetworkPreview = (): boolean => {
     if (!this._networkPreviewSubscriptionChecker) return true;
 
     return this._networkPreviewSubscriptionChecker.checkUserHasSubscription();
   };
 
-  render(): any {
+  render(): React.ReactNode {
     const {
       networkPreviewDialogOpen,
       networkPreviewHost,

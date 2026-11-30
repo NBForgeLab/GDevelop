@@ -11,7 +11,7 @@ let nextDebuggerId = 0;
 
 const responseCallbacks = new Map<
   number,
-  (value: Record<string, any>) => void
+  (value: Record<string, unknown>) => void
 >();
 let nextMessageWithResponseId = 1;
 
@@ -43,7 +43,7 @@ const getExistingPreviewDebuggerIds = (): Array<DebuggerId> =>
   Object.keys(existingPreviewWindows).map((key) => key);
 
 const getDebuggerIdForPreviewWindow = (
-  previewWindow: any
+  previewWindow: MessageEventSource | null
 ): DebuggerId | null => {
   if (embbededGameFrameWindow && embbededGameFrameWindow === previewWindow) {
     return 'embedded-game-frame';
@@ -144,7 +144,7 @@ class BrowserPreviewDebuggerServer {
 
     callbacksList.forEach(({ onServerStateChanged }) => onServerStateChanged());
   }
-  sendMessage(id: DebuggerId, message: Record<string, any>) {
+  sendMessage(id: DebuggerId, message: Record<string, unknown>) {
     const theWindow =
       id === 'embedded-game-frame'
         ? embbededGameFrameWindow
@@ -173,11 +173,11 @@ class BrowserPreviewDebuggerServer {
     }
   }
   sendMessageWithResponse(
-    message: Record<string, any>,
+    message: Record<string, unknown>,
     options?: {
       timeoutMs?: number;
     }
-  ): Promise<Record<string, any>> {
+  ): Promise<Record<string, unknown>> {
     const messageId = nextMessageWithResponseId;
     nextMessageWithResponseId++;
     for (const id of getExistingDebuggerIds()) {
@@ -185,7 +185,7 @@ class BrowserPreviewDebuggerServer {
     }
 
     const timeout = (options && options.timeoutMs) || 1000;
-    const promise = new Promise<Record<string, any>>((resolve, reject) => {
+    const promise = new Promise<Record<string, unknown>>((resolve, reject) => {
       responseCallbacks.set(messageId, resolve);
       setTimeout(() => {
         reject(

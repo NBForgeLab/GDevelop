@@ -1,10 +1,6 @@
 import {
   signInWithEmailAndPassword,
   type Auth,
-  type OAuthCredentialOptions,
-  GoogleAuthProvider,
-  GithubAuthProvider,
-  OAuthProvider,
   signInWithCredential,
 } from 'firebase/auth';
 import type { LoginProvider, FirebaseBasedLoginProvider } from '.';
@@ -14,6 +10,7 @@ import {
   terminateWebSocket,
 } from '../Utils/GDevelopServices/Authorization';
 import Window from '../Utils/Window';
+import { createOAuthCredentialFromTokenData } from './Utils';
 
 const isDev = Window.isDev();
 
@@ -95,28 +92,14 @@ class BrowserLoginProvider
           data,
         }: {
           provider: 'apple' | 'google' | 'github';
-          data: any;
+          data: Record<string, unknown>;
         }) => {
           if (signal && signal.aborted) return;
           try {
-            let credential;
-            if (provider === 'google') {
-              credential = GoogleAuthProvider.credential(data.credential);
-            } else if (provider === 'github') {
-              credential = GithubAuthProvider.credential(data.accessToken);
-            } else {
-              const appleCredentialOptions: OAuthCredentialOptions & {
-                nonce?: string;
-              } = {
-                idToken: data.id_token,
-                // Typescript types declaration indicates the parameter `rawNonce` should be
-                // set but it only works with `nonce`.
-                nonce: data.raw_nonce,
-              };
-              credential = new OAuthProvider('apple.com').credential(
-                appleCredentialOptions
-              );
-            }
+            const credential = createOAuthCredentialFromTokenData({
+              provider,
+              data,
+            });
             await signInWithCredential(this.auth, credential);
             if (authWindow) {
               authWindow.close();

@@ -323,10 +323,10 @@ export default function NewObjectFromScratch({
           }
           getSearchItemUniqueId={getObjectType}
           renderSearchItem={(
-            objectShortHeaderOrCategory: any,
-            onHeightComputed: any
+            objectShortHeaderOrCategory: ObjectShortHeader | ObjectCategory,
+            onHeightComputed: (height: number) => void
           ) => {
-            if (objectShortHeaderOrCategory.categoryId) {
+            if ('categoryId' in objectShortHeaderOrCategory) {
               return (
                 <TitleListItem
                   value={objectShortHeaderOrCategory.name}

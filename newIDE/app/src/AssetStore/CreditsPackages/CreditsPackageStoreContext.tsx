@@ -68,7 +68,7 @@ type CreditsPackageStoreStateProviderProps = {
 
 export const CreditsPackageStoreStateProvider = ({
   children,
-}: CreditsPackageStoreStateProviderProps): React.ReactElement<any> => {
+}: CreditsPackageStoreStateProviderProps): React.ReactNode => {
   const [error, setError] = React.useState<Error | null | undefined>(null);
   const [creditsPackageListingDatas, setCreditsPackageListingDatas] =
     React.useState<Array<CreditsPackageListingData> | null | undefined>(null);

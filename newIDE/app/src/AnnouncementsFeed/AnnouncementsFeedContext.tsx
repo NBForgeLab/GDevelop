@@ -34,7 +34,7 @@ type AnnouncementsFeedStateProviderProps = {
 
 export const AnnouncementsFeedStateProvider = ({
   children,
-}: AnnouncementsFeedStateProviderProps): React.ReactElement<any> => {
+}: AnnouncementsFeedStateProviderProps): React.ReactElement => {
   const [announcements, setAnnouncements] = React.useState<
     Announcement[] | null | undefined
   >(null);

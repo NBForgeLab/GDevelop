@@ -189,7 +189,7 @@ export const BuildCard = ({
           message: i18n._(
             t`Could not update the build name. Verify your internet connection or try again later.`
           ),
-          rawError: error as Error | Record<string, any>,
+          rawError: error,
           errorId: 'build-name-update-error',
         });
       } finally {
@@ -215,7 +215,7 @@ export const BuildCard = ({
         message: i18n._(
           t`Could not delete the build. Verify your internet connection or try again later.`
         ),
-        rawError: error as Error | Record<string, any>,
+        rawError: error,
         errorId: 'build-delete-error',
       });
       setGameUpdating(false);

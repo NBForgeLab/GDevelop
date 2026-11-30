@@ -28,7 +28,7 @@ type ProductLicenseStoreStateProviderProps = {
 
 export const ProductLicenseStoreStateProvider = ({
   children,
-}: ProductLicenseStoreStateProviderProps): React.ReactElement<any> => {
+}: ProductLicenseStoreStateProviderProps): React.ReactElement => {
   const [error, setError] = React.useState<Error | null | undefined>(null);
   const [gameTemplateLicenses, setGameTemplateLicenses] = React.useState<
     Array<ProductLicense> | null | undefined

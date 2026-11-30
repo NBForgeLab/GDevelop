@@ -1,4 +1,5 @@
 import { type Exporter } from '../ShareDialog';
+import { toAnyExportPipeline } from '../ExportPipeline';
 import { localCordovaExportPipeline } from './LocalCordovaExport';
 import { localElectronExportPipeline } from './LocalElectronExport';
 import { localHTML5ExportPipeline } from './LocalHTML5Export';
@@ -19,34 +20,36 @@ import { electronExporter } from '../GenericExporters/ElectronExport';
 export const localOnlineWebExporter: Exporter = {
   ...onlineWebExporter,
   key: 'onlinewebexport',
-  exportPipeline: localOnlineWebExportPipeline,
+  exportPipeline: toAnyExportPipeline(localOnlineWebExportPipeline),
 };
 
 export const localAutomatedExporters: Array<Exporter> = [
   {
     ...html5Exporter,
     key: 'webexport',
-    exportPipeline: localHTML5ExportPipeline,
+    exportPipeline: toAnyExportPipeline(localHTML5ExportPipeline),
   },
   {
     ...onlineCordovaExporter,
     key: 'onlinecordovaexport',
-    exportPipeline: localOnlineCordovaExportPipeline,
+    exportPipeline: toAnyExportPipeline(localOnlineCordovaExportPipeline),
   },
   {
     ...onlineCordovaIosExporter,
     key: 'onlinecordovaiosexport',
-    exportPipeline: localOnlineCordovaIosExportPipeline,
+    exportPipeline: toAnyExportPipeline(localOnlineCordovaIosExportPipeline),
   },
   {
     ...onlineElectronExporter,
     key: 'onlineelectronexport',
-    exportPipeline: localOnlineElectronExportPipeline,
+    exportPipeline: toAnyExportPipeline(localOnlineElectronExportPipeline),
   },
   {
     ...facebookInstantGamesExporter,
     key: 'facebookinstantgamesexport',
-    exportPipeline: localFacebookInstantGamesExportPipeline,
+    exportPipeline: toAnyExportPipeline(
+      localFacebookInstantGamesExportPipeline
+    ),
   },
 ];
 
@@ -54,16 +57,16 @@ export const localManualExporters: Array<Exporter> = [
   {
     ...html5Exporter,
     key: 'webexport',
-    exportPipeline: localHTML5ExportPipeline,
+    exportPipeline: toAnyExportPipeline(localHTML5ExportPipeline),
   },
   {
     ...cordovaExporter,
     key: 'cordovaexport',
-    exportPipeline: localCordovaExportPipeline,
+    exportPipeline: toAnyExportPipeline(localCordovaExportPipeline),
   },
   {
     ...electronExporter,
     key: 'electronexport',
-    exportPipeline: localElectronExportPipeline,
+    exportPipeline: toAnyExportPipeline(localElectronExportPipeline),
   },
 ];

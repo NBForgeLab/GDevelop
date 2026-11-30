@@ -205,7 +205,7 @@ export default class ResourcesLoader {
     project: gdProject,
     resourceName: string,
     options: LoadingOptions
-  ): any {
+  ): string {
     if (project.getResourcesManager().hasResource(resourceName)) {
       const resourceRelativePath = project
         .getResourcesManager()

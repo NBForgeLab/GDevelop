@@ -19,7 +19,7 @@ import {
 } from '../../Utils/GDevelopServices/Usage';
 import BuildsWatcher from '../Builds/BuildsWatcher';
 import { type BuildStep } from '../Builds/BuildStepsProgress';
-import { type ExportPipeline } from '../ExportPipeline';
+import { type AnyExportPipeline, type ExportPipeline } from '../ExportPipeline';
 import DismissableAlertMessage from '../../UI/DismissableAlertMessage';
 import {
   addCreateBadgePreHookIfNotClaimed,
@@ -32,19 +32,22 @@ import Toggle from '../../UI/Toggle';
 import AlertMessage from '../../UI/AlertMessage';
 import { type GameAndBuildsManager } from '../../Utils/UseGameAndBuildsManager';
 
-type State = {
+type CompressionResult<CompressionOutput> =
+  { hasOutput: false } | { hasOutput: true; output: CompressionOutput };
+
+type State<ExportState, CompressionOutput> = {
   exportStep: BuildStep;
-  compressionOutput: any;
+  compressionResult: CompressionResult<CompressionOutput>;
   build: Build | null | undefined;
   stepCurrentProgress: number;
   stepMaxProgress: number;
   errored: boolean;
   shouldBumpVersionNumber: boolean;
-  exportState: any;
+  exportState: ExportState;
   doneFooterOpen: boolean;
 };
 
-type Props = {
+type CommonProps = {
   i18n: I18nType;
   project: gdProject;
   onSaveProject: () => Promise<FileMetadata | null | undefined>;
@@ -53,7 +56,6 @@ type Props = {
   onChangeSubscription: () => void;
   authenticatedUser: AuthenticatedUser;
   eventsFunctionsExtensionsState: EventsFunctionsExtensionsState;
-  exportPipeline: ExportPipeline<any, any, any, any, any>;
   setIsNavigationDisabled: (isNavigationDisabled: boolean) => void;
   uiMode?: 'minimal';
   onExportLaunched?: () => void;
@@ -61,6 +63,22 @@ type Props = {
     build: Build | null | undefined;
   }) => Promise<void>;
   onExportErrored?: () => void;
+};
+
+type Props<
+  ExportState,
+  PreparedExporter,
+  ExportOutput,
+  ResourcesDownloadOutput,
+  CompressionOutput,
+> = CommonProps & {
+  exportPipeline: ExportPipeline<
+    ExportState,
+    PreparedExporter,
+    ExportOutput,
+    ResourcesDownloadOutput,
+    CompressionOutput
+  >;
 };
 
 const getIncrementedVersionNumber = (project: gdProject): string => {
@@ -116,11 +134,26 @@ const getErrorMessage = (i18n: I18nType, exportStep: BuildStep) => {
  * A generic UI to launch, monitor the progress and get the result
  * of an export.
  */
-export default class ExportLauncher extends Component<Props, State> {
-  state: State = {
+class TypedExportLauncher<
+  ExportState,
+  PreparedExporter,
+  ExportOutput,
+  ResourcesDownloadOutput,
+  CompressionOutput,
+> extends Component<
+  Props<
+    ExportState,
+    PreparedExporter,
+    ExportOutput,
+    ResourcesDownloadOutput,
+    CompressionOutput
+  >,
+  State<ExportState, CompressionOutput>
+> {
+  state: State<ExportState, CompressionOutput> = {
     exportStep: '',
     build: null,
-    compressionOutput: null,
+    compressionResult: { hasOutput: false },
     stepCurrentProgress: 0,
     stepMaxProgress: 0,
     doneFooterOpen: false,
@@ -144,7 +177,15 @@ export default class ExportLauncher extends Component<Props, State> {
     this.buildsWatcher.stop();
   }
 
-  constructor(props: Props) {
+  constructor(
+    props: Props<
+      ExportState,
+      PreparedExporter,
+      ExportOutput,
+      ResourcesDownloadOutput,
+      CompressionOutput
+    >
+  ) {
     super(props);
     this.launchWholeExport = this._launchWholeExport;
     this._setupAchievementHook();
@@ -153,7 +194,16 @@ export default class ExportLauncher extends Component<Props, State> {
       props.project
     );
   }
-  componentDidUpdate(prevProps: Props, prevState: State) {
+  componentDidUpdate(
+    prevProps: Props<
+      ExportState,
+      PreparedExporter,
+      ExportOutput,
+      ResourcesDownloadOutput,
+      CompressionOutput
+    >,
+    prevState: State<ExportState, CompressionOutput>
+  ) {
     this._setupAchievementHook();
     if (
       prevState.exportStep !== this.state.exportStep ||
@@ -183,7 +233,7 @@ export default class ExportLauncher extends Component<Props, State> {
   _updateStepProgress = (
     stepCurrentProgress: number,
     stepMaxProgress: number
-  ): any =>
+  ): void =>
     this.setState({
       stepCurrentProgress,
       stepMaxProgress,
@@ -257,7 +307,7 @@ export default class ExportLauncher extends Component<Props, State> {
               t`A link or file will be created but the game will not be registered.`
             ),
           ].join('\n\n'),
-          rawError: registerError as Error | Record<string, any>,
+          rawError: registerError,
           errorId: 'too-many-games-register',
         });
       }
@@ -352,7 +402,7 @@ export default class ExportLauncher extends Component<Props, State> {
       }
       setStep('done');
       this.setState({
-        compressionOutput,
+        compressionResult: { hasOutput: true, output: compressionOutput },
         doneFooterOpen: true,
       });
       if (this.props.onExportSucceeded)
@@ -380,17 +430,17 @@ export default class ExportLauncher extends Component<Props, State> {
     }
   };
 
-  _updateExportState = (updater: (arg0: any) => any) => {
+  _updateExportState = (updater: (arg0: ExportState) => ExportState) => {
     this.setState((prevState) => ({
       ...prevState,
       exportState: updater(prevState.exportState),
     }));
   };
 
-  render(): any {
+  render(): React.ReactNode {
     const {
       exportStep,
-      compressionOutput,
+      compressionResult,
       build,
       stepMaxProgress,
       stepCurrentProgress,
@@ -596,12 +646,25 @@ export default class ExportLauncher extends Component<Props, State> {
             })}
           {doneFooterOpen &&
             exportPipeline.renderDoneFooter &&
+            compressionResult.hasOutput &&
             exportPipeline.renderDoneFooter({
-              compressionOutput,
+              compressionOutput: compressionResult.output,
               exportState,
             })}
         </Column>
       </Column>
     );
   }
+}
+
+export default function ExportLauncher(
+  props: CommonProps & { exportPipeline: AnyExportPipeline }
+): React.ReactNode {
+  return props.exportPipeline((pipeline) => (
+    <TypedExportLauncher
+      key={pipeline.name}
+      {...props}
+      exportPipeline={pipeline}
+    />
+  ));
 }

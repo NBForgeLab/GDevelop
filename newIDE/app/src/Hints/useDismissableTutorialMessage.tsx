@@ -14,7 +14,7 @@ import TutorialMessage from './TutorialMessage';
 const useDismissableTutorialMessage = (
   tutorialId: string
 ): {
-  DismissableTutorialMessage: null | React.ReactElement<any>;
+  DismissableTutorialMessage: null | React.ReactElement;
 } => {
   const preferences = React.useContext(PreferencesContext);
   const { currentlyRunningInAppTutorial } =

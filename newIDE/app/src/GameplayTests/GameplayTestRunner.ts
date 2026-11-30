@@ -17,7 +17,7 @@ import {
   getIsPageHidden,
   addPageVisibilityListener,
 } from '../Utils/PageVisibility';
-import { isPlainRecord } from '../Utils/SafeExtractor';
+import { SafeExtractor, isPlainRecord } from '../Utils/SafeExtractor';
 
 export type GameplayTestScope =
   | {
@@ -569,18 +569,25 @@ const runSingleTest = async ({
             // loads assets - loading is not counted against the test
             // timeout): give it a full budget again.
             hiddenStallTracker.reportProgress();
-            isGameLoading = !!(
-              parsedMessage.payload && parsedMessage.payload.isLoading
+            const progressPayload = SafeExtractor.extractObject(
+              parsedMessage.payload
             );
+            isGameLoading = !!(progressPayload && progressPayload.isLoading);
             armWatchdog();
-            if (onProgress && parsedMessage.payload) {
-              onProgress(test, parsedMessage.payload.frame || 0);
+            if (onProgress && progressPayload) {
+              const frame =
+                SafeExtractor.extractNumberProperty(progressPayload, 'frame') ||
+                0;
+              onProgress(test, frame);
             }
           } else if (parsedMessage.command === 'gameplayTest.result') {
+            const resultPayload = SafeExtractor.extractObject(
+              parsedMessage.payload
+            );
             finish({
               ...makeErrorResult(test.testName, ''),
               errors: [],
-              ...(parsedMessage.payload || {}),
+              ...(resultPayload || {}),
             });
           }
         },

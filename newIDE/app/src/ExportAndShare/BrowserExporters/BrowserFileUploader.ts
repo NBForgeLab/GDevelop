@@ -17,7 +17,7 @@ export const uploadBlobFile = (
       },
       // Allow any arbitrary large file to be sent
       maxContentLength: Infinity,
-      onUploadProgress: (progressEvent: any) => {
+      onUploadProgress: (progressEvent: { loaded: number; total?: number }) => {
         if (!progressEvent || !progressEvent.total) {
           onProgress(0, 0);
           return;

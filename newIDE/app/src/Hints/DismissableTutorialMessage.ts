@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import useDismissableTutorialMessage from './useDismissableTutorialMessage';
 
 type Props = {
@@ -10,7 +11,9 @@ type Props = {
  * Use useDismissableTutorialMessage if you need to know if the tutorial can't be found
  * or was previously hidden before rendering.
  */
-const DismissableTutorialMessage = ({ tutorialId }: Props): any => {
+const DismissableTutorialMessage = ({
+  tutorialId,
+}: Props): null | React.ReactElement => {
   const { DismissableTutorialMessage: ReturnedDismissableTutorialMessage } =
     useDismissableTutorialMessage(tutorialId);
   return ReturnedDismissableTutorialMessage;

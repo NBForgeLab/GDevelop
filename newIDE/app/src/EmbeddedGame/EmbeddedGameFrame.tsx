@@ -23,6 +23,14 @@ import {
   type InGameEditorRaycastResult,
   type InGameEditorStatus,
 } from './InGameEditorQueries';
+import { SafeExtractor, isPlainRecord } from '../Utils/SafeExtractor';
+
+const isInGameEditorRaycastResult = (
+  value: unknown
+): value is InGameEditorRaycastResult =>
+  isPlainRecord(value) &&
+  'editedLocation' in value &&
+  Array.isArray(value.hits);
 
 type AttachToPreviewOptions = {
   previewIndexHtmlLocation: string;
@@ -211,7 +219,7 @@ type Props = {
   children?: React.ReactNode;
 };
 
-const DropTarget = makeDropTarget<Record<string, any>>(
+const DropTarget = makeDropTarget<Record<string, unknown>>(
   objectWithContextReactDndType
 );
 
@@ -236,7 +244,7 @@ export const EmbeddedGameFrame = ({
   enabled,
   onEnable,
   children,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const [previewIndexHtmlLocation, setPreviewIndexHtmlLocation] =
     React.useState<string>('');
   const [isPointerEventsPrevented, setIsPointerEventsPrevented] =
@@ -611,6 +619,9 @@ export const EmbeddedGameFrame = ({
           { command: 'raycast', payload: request },
           { timeoutMs: 10000 }
         );
+        if (!isInGameEditorRaycastResult(answer.payload)) {
+          throw new Error('Invalid raycast response from in-game editor.');
+        }
         return answer.payload;
       },
     });
@@ -668,8 +679,10 @@ export const EmbeddedGameFrame = ({
         if (
           id === 'embedded-game-frame' &&
           parsedMessage.command === 'status' &&
-          parsedMessage.payload &&
-          parsedMessage.payload.gameFrameLoadId === String(gameFrameLoadId)
+          SafeExtractor.extractStringProperty(
+            parsedMessage.payload,
+            'gameFrameLoadId'
+          ) === String(gameFrameLoadId)
         ) {
           setIsGameFrameStarted(true);
         }

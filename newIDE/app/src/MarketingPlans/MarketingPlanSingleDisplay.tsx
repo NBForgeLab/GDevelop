@@ -37,7 +37,7 @@ const MarketingPlanSingleDisplay = ({
   marketingPlan,
   gameFeaturings,
   fetchGameFeaturings,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
 
   const [marketingPlansDialogOpen, setMarketingPlansDialogOpen] =

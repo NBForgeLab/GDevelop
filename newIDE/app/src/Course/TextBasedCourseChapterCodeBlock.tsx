@@ -58,7 +58,7 @@ const styles: { [key: string]: React.CSSProperties } = {
 const TextBasedCourseChapterCodeBlock = ({
   code,
   language,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   const normalizedCode = React.useMemo(() => code.replace(/\t/g, '  '), [code]);
   const tokensByLine = React.useMemo<JavaScriptToken[][]>(() => {

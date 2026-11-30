@@ -160,7 +160,7 @@ type AssetStoreNavigatorStateProviderProps = {
 
 export const AssetStoreNavigatorStateProvider = (
   props: AssetStoreNavigatorStateProviderProps
-): React.ReactElement<any> => {
+): React.ReactNode => {
   const [searchText, setSearchText] = React.useState<string>('');
   const [history, setHistory] = React.useState<AssetStorePageHistory>({
     previousPages: [assetStoreHomePageState],

@@ -122,7 +122,7 @@ function useAnimationOpeningState(openingState: DrawerOpeningState) {
   return null;
 }
 
-const SwipeableDrawer = (props: Props): React.ReactElement<any> => {
+const SwipeableDrawer = (props: Props): React.ReactElement => {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const { openingState, setOpeningState } = props;
   const height =

@@ -14,6 +14,7 @@ import {
   TableHeaderColumn,
 } from '../UI/Table';
 import GDevelopThemeContext from '../UI/Theme/GDevelopThemeContext';
+import { type GDevelopTheme } from '../UI/Theme';
 import PreferencesContext from '../MainFrame/Preferences/PreferencesContext';
 import AlertMessage from '../UI/AlertMessage';
 import {
@@ -166,7 +167,7 @@ type InvalidParametersSectionProps = {
   validationErrors: Array<ValidationError>;
   invalidParametersCount: number;
   navigateToError: (error: ValidationError) => void;
-  gdevelopTheme: any;
+  gdevelopTheme: GDevelopTheme;
 };
 
 const InvalidParametersSection = ({

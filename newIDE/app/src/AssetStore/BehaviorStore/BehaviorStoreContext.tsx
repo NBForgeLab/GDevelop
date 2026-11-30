@@ -78,7 +78,7 @@ export const BehaviorStoreStateProvider = ({
   children,
   i18n,
   defaultSearchText,
-}: BehaviorStoreStateProviderProps): React.ReactElement<any> => {
+}: BehaviorStoreStateProviderProps): React.ReactNode => {
   const [installedBehaviorMetadataList, setInstalledBehaviorMetadataList] =
     React.useState<Array<BehaviorShortHeader>>([]);
   const [
@@ -206,11 +206,8 @@ export const BehaviorStoreStateProvider = ({
       [name: string]: BehaviorShortHeader;
     } = {};
     for (const type in translatedBehaviorShortHeadersByType) {
-      const behaviorShortHeader: any = {
-        ...translatedBehaviorShortHeadersByType[type],
-      };
-      delete behaviorShortHeader.englishFullName;
-      delete behaviorShortHeader.englishDescription;
+      const { englishFullName, englishDescription, ...behaviorShortHeader } =
+        translatedBehaviorShortHeadersByType[type];
       allTranslatedBehaviors[type] = behaviorShortHeader;
     }
     for (const installedBehaviorMetadata of installedBehaviorMetadataList) {

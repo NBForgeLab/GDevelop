@@ -28,7 +28,7 @@ type Props = {
 const PrivateGameTemplateThumbnail = ({
   privateGameTemplateListingData,
   simulateAppStoreProduct,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const { isMobile, isLandscape } = useResponsiveWindowSize();
   const iconUrl = React.useMemo(
     () =>

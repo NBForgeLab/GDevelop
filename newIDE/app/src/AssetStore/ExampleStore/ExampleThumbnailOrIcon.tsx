@@ -25,7 +25,7 @@ type Props = {
 
 export const ExampleThumbnailOrIcon = ({
   exampleShortHeader,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const { isMobile, isLandscape } = useResponsiveWindowSize();
   const iconUrl = exampleShortHeader.previewImageUrls[0];
   const aspectRatio = iconUrl.endsWith('square-icon.png') ? '1 / 1' : '16 / 9';

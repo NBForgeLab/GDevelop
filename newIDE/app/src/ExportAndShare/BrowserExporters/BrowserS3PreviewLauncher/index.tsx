@@ -33,7 +33,7 @@ export default class BrowserS3PreviewLauncher extends React.Component<
   PreviewLauncherProps,
   State
 > {
-  canDoNetworkPreview = (): any => false;
+  canDoNetworkPreview = (): boolean => false;
 
   state: State = {
     error: null,
@@ -64,7 +64,7 @@ export default class BrowserS3PreviewLauncher extends React.Component<
     });
   };
 
-  launchPreview = async (previewOptions: PreviewOptions): Promise<any> => {
+  launchPreview = async (previewOptions: PreviewOptions): Promise<void> => {
     const {
       project,
       sceneName,
@@ -309,7 +309,7 @@ export default class BrowserS3PreviewLauncher extends React.Component<
     return browserPreviewDebuggerServer;
   }
 
-  render(): any {
+  render(): React.ReactNode {
     const { error } = this.state;
 
     if (error) {

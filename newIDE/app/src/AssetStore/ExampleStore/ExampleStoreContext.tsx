@@ -51,7 +51,7 @@ type ExampleStoreStateProviderProps = {
 
 export const ExampleStoreStateProvider = ({
   children,
-}: ExampleStoreStateProviderProps): React.ReactElement<any> => {
+}: ExampleStoreStateProviderProps): React.ReactNode => {
   const [exampleShortHeadersById, setExampleShortHeadersById] = React.useState<
     | {
         [key: string]: ExampleShortHeader;

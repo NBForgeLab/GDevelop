@@ -170,7 +170,9 @@ export class ProjectScopedContainersAccessor {
     return projectScopedContainers;
   }
 
-  makeNewProjectScopedContainersWithLocalVariables(event: gdBaseEvent): any {
+  makeNewProjectScopedContainersWithLocalVariables(
+    event: gdBaseEvent
+  ): ProjectScopedContainersAccessor {
     return new ProjectScopedContainersAccessor(
       this._scope,
       this._parameterObjectsContainer,

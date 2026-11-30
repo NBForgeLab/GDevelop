@@ -8,7 +8,7 @@ declare module 'slugs' {
 declare module 'https://resources.gdevelop.io/a/ggm-web.js' {
   const ggm: {
     initialize: (container: HTMLElement) => Promise<void>;
-    [key: string]: any;
+    sendCommand: (command: unknown) => Promise<void>;
   };
   export default ggm;
 }
@@ -17,7 +17,7 @@ declare module 'libGD.js-for-tests-only' {
   const initializeGDevelopJs: (options?: {
     wasmBinary?: Uint8Array | Buffer;
     locateFile?: (path: string, prefix: string) => string;
-  }) => Promise<any>;
+  }) => Promise<libGDevelop>;
   export = initializeGDevelopJs;
 }
 
@@ -27,6 +27,6 @@ declare module 'GDJS-for-web-app-only/Runtime/Extensions/*/JsExtension.js' {
 }
 
 declare module 'GDJS-for-web-app-only/*' {
-  const extensionModule: any;
+  const extensionModule: unknown;
   export = extensionModule;
 }

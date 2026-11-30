@@ -124,3 +124,40 @@ export type ExportPipeline<
     exportState: ExportState;
   }) => React.ReactNode;
 };
+
+export type AnyExportPipeline = <Result>(
+  callback: <
+    ExportState,
+    PreparedExporter,
+    ExportOutput,
+    ResourcesDownloadOutput,
+    CompressionOutput,
+  >(
+    pipeline: ExportPipeline<
+      ExportState,
+      PreparedExporter,
+      ExportOutput,
+      ResourcesDownloadOutput,
+      CompressionOutput
+    >
+  ) => Result
+) => Result;
+
+export const toAnyExportPipeline =
+  <
+    ExportState,
+    PreparedExporter,
+    ExportOutput,
+    ResourcesDownloadOutput,
+    CompressionOutput,
+  >(
+    pipeline: ExportPipeline<
+      ExportState,
+      PreparedExporter,
+      ExportOutput,
+      ResourcesDownloadOutput,
+      CompressionOutput
+    >
+  ): AnyExportPipeline =>
+  (callback) =>
+    callback(pipeline);

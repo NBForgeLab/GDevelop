@@ -1,7 +1,7 @@
 // Ambient declarations for media, stylesheets, and raw text/type asset imports.
 
 declare module '*.svg' {
-  const content: any;
+  const content: string;
   export default content;
 }
 

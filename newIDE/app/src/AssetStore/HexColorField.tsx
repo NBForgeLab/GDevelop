@@ -60,7 +60,7 @@ export const HexColorField = ({
   helperMarkdownText,
   onChange,
   color,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const [colorString, setColorString] = React.useState<string>(
     color ? rgbColorToHex(color.r, color.g, color.b) : ''
   );

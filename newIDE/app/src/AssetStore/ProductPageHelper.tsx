@@ -620,7 +620,7 @@ export const PurchaseProductButtons = <
   customLabel?: React.ReactNode;
   fullWidth?: boolean;
   additionalButton?: React.ReactNode;
-}): any => {
+}): React.ReactNode => {
   const { authenticated } = React.useContext(AuthenticatedUserContext);
   const shouldUseOrSimulateAppStoreProduct =
     simulateAppStoreProduct || shouldUseAppStoreProduct();
@@ -723,7 +723,7 @@ export const OpenProductButton = <
   productListingData: T;
   onClick: () => void;
   label: React.ReactNode;
-}): any => {
+}): React.ReactNode => {
   if (
     productListingData.productType === 'GAME_TEMPLATE' &&
     productListingData.includedListableProductIds

@@ -14,7 +14,7 @@ const callbacksList: Array<PreviewDebuggerServerCallbacks> = [];
 const debuggerIds: Array<DebuggerId> = [];
 const responseCallbacks = new Map<
   number,
-  (value: Record<string, any>) => void
+  (value: Record<string, unknown>) => void
 >();
 let nextMessageWithResponseId = 1;
 
@@ -52,11 +52,11 @@ const getExistingPreviewDebuggerIds = (): Array<DebuggerId> => debuggerIds;
 
 const handleParsedMessage = (
   id: DebuggerId,
-  parsedMessage: Record<string, any> | null
+  parsedMessage: Record<string, unknown> | null
 ): void => {
   if (!parsedMessage) return;
 
-  if (parsedMessage.messageId) {
+  if (typeof parsedMessage.messageId === 'number') {
     const answerCallback = responseCallbacks.get(parsedMessage.messageId);
     if (answerCallback) {
       answerCallback(parsedMessage);
@@ -240,7 +240,7 @@ class LocalPreviewDebuggerServer {
     });
     return Promise.race([serverStartPromise, serverStartTimeoutPromise]);
   }
-  sendMessage(id: DebuggerId, message: Record<string, any>) {
+  sendMessage(id: DebuggerId, message: Record<string, unknown>) {
     if (id === 'embedded-game-frame') {
       const theEmbeddedGameFrameWindow = embeddedGameFrameWindow;
       if (!theEmbeddedGameFrameWindow) {
@@ -284,11 +284,11 @@ class LocalPreviewDebuggerServer {
     });
   }
   sendMessageWithResponse(
-    message: Record<string, any>,
+    message: Record<string, unknown>,
     options?: {
       timeoutMs?: number;
     }
-  ): Promise<Record<string, any>> {
+  ): Promise<Record<string, unknown>> {
     const messageId = nextMessageWithResponseId;
     nextMessageWithResponseId++;
     for (const id of getExistingDebuggerIds()) {
@@ -296,7 +296,7 @@ class LocalPreviewDebuggerServer {
     }
 
     const timeout = (options && options.timeoutMs) || 1000;
-    const promise = new Promise<Record<string, any>>((resolve, reject) => {
+    const promise = new Promise<Record<string, unknown>>((resolve, reject) => {
       responseCallbacks.set(messageId, resolve);
       setTimeout(() => {
         reject(

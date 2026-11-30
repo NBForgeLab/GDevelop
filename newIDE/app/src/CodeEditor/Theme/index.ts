@@ -1,3 +1,4 @@
+import type * as monacoEditor from 'monaco-editor';
 import TomorrowNight from './TomorrowNight';
 import Monokai from './Monokai';
 import Tomorrow from './Tomorrow';
@@ -12,7 +13,7 @@ import RosePine from './RosePine';
 type CodeEditorTheme = {
   name: string;
   themeName: string;
-  themeData?: any;
+  themeData?: monacoEditor.editor.IStandaloneThemeData;
 };
 
 // Want to add a new theme? Grab a theme made for Visual Studio Code (Monaco Editor)

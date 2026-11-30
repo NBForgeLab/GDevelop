@@ -69,9 +69,7 @@ type Props = {
   marginBottom?: number;
 };
 
-export const EmbeddedGameFrameHole = (
-  props: Props
-): React.ReactElement<any> => {
+export const EmbeddedGameFrameHole = (props: Props): React.ReactElement => {
   React.useEffect(() => {
     if (props.isActive) {
       activeEmbeddedGameFrameHoleCount++;

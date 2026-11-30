@@ -28,7 +28,9 @@ const wasmBinary = fs.readFileSync(
 // We create the global "gd" object **synchronously** here. This is done as
 // the source files are using `global.gd` as a "top level" object (after imports).
 // This is a side effect, so this file must be imported before any test.
-const initialGdPlaceholder: Record<string, any> = {
+const initialGdPlaceholder: Record<string, unknown> & {
+  I_AM_NOT_YET_INITIALIZED_YOU_MUST_USE_GD_INSIDE_A_TEST_ONLY?: boolean;
+} = {
   I_AM_NOT_YET_INITIALIZED_YOU_MUST_USE_GD_INSIDE_A_TEST_ONLY: true,
 };
 Object.defineProperty(global, 'gd', {
@@ -38,7 +40,7 @@ Object.defineProperty(global, 'gd', {
 });
 
 beforeAll(() =>
-  initializeGDevelopJs({ wasmBinary }).then((module: Record<string, any>) => {
+  initializeGDevelopJs({ wasmBinary }).then((module: libGDevelop) => {
     // We're **updating** the global "gd" object here. This is done so that
     // the source files that are using `global.gd` have the proper reference to the
     // object.

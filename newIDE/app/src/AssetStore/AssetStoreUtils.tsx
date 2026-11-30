@@ -1,8 +1,10 @@
 import * as React from 'react';
 import {
-  type PublicAssetPacks,
+  type Bundle,
   type PrivateAssetPack,
+  type PrivateGameTemplate,
   type PublicAssetPack,
+  type PublicAssetPacks,
 } from '../Utils/GDevelopServices/Asset';
 import {
   type PrivateAssetPackListingData,
@@ -172,7 +174,7 @@ export const getBundleTiles = ({
   displayedBundleListingDatas: Array<BundleListingData> | null | undefined;
   onBundleSelection:
     ((bundleListingData: BundleListingData) => void) | null | undefined;
-  receivedBundles: Array<any> | null | undefined;
+  receivedBundles: Array<Bundle> | null | undefined;
   openedShopCategory?: string | null;
   hasAssetFiltersApplied?: boolean;
   onlyShowAssets?: boolean;
@@ -263,7 +265,7 @@ export const getGameTemplateTiles = ({
     | ((privateGameTemplateListingData: PrivateGameTemplateListingData) => void)
     | null
     | undefined;
-  receivedGameTemplates: Array<any> | null | undefined;
+  receivedGameTemplates: Array<PrivateGameTemplate> | null | undefined;
   openedShopCategory?: string | null;
   hasAssetFiltersApplied?: boolean;
   hasAssetPackFiltersApplied?: boolean;
@@ -397,7 +399,7 @@ export const getAssetPackTiles = ({
     | null
     | undefined;
   publicAssetPackTiles?: Array<React.ReactNode>;
-  receivedAssetPacks: Array<any> | null | undefined;
+  receivedAssetPacks: Array<PrivateAssetPack> | null | undefined;
   openedShopCategory?: string | null;
   hasAssetFiltersApplied?: boolean;
 }): {

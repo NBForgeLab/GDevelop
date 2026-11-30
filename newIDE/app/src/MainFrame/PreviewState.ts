@@ -10,6 +10,34 @@ import {
   setLatestInGameEditorExtensionErrors,
 } from '../InGameEditorExtensionErrors';
 import { setInGameEditorRendererCreationFailed } from '../EmbeddedGame/InGameEditorAvailability';
+import { SafeExtractor, isPlainRecord } from '../Utils/SafeExtractor';
+
+const isHotReloaderLog = (value: unknown): value is HotReloaderLog =>
+  isPlainRecord(value) &&
+  (value.kind === 'fatal' ||
+    value.kind === 'error' ||
+    value.kind === 'warning' ||
+    value.kind === 'info') &&
+  typeof value.message === 'string';
+
+const isHotReloaderLogsArray = (
+  value: unknown
+): value is Array<HotReloaderLog> =>
+  Array.isArray(value) && value.every(isHotReloaderLog);
+
+const toErrorObject = (value: unknown): Error | null => {
+  if (value instanceof Error) return value;
+  if (typeof value === 'string') return new Error(value);
+  if (!isPlainRecord(value)) return null;
+  const message = SafeExtractor.extractStringProperty(value, 'message');
+  if (message === null) return null;
+  const error = new Error(message);
+  const name = SafeExtractor.extractStringProperty(value, 'name');
+  if (name) error.name = name;
+  const stack = SafeExtractor.extractStringProperty(value, 'stack');
+  if (stack) error.stack = stack;
+  return error;
+};
 
 const MAX_IN_GAME_EDITOR_EXTENSION_ERRORS = 20;
 let nextInGameEditorExtensionErrorId = 1;
@@ -99,42 +127,69 @@ export const usePreviewDebuggerServerWatcher = (
         // Nothing to do.
       },
       onHandleParsedMessage: ({ id, parsedMessage }) => {
+        const payload = SafeExtractor.extractObject(parsedMessage.payload);
+        if (!payload) return;
+
         if (parsedMessage.command === 'hotReloader.logs') {
-          if (parsedMessage.payload.isInGameEdition) {
-            setEditorHotReloadLogs(parsedMessage.payload.logs);
+          const logs = isHotReloaderLogsArray(payload.logs)
+            ? payload.logs
+            : null;
+          if (!logs) return;
+          if (payload.isInGameEdition) {
+            setEditorHotReloadLogs(logs);
             // The code may have changed: errors still there are sent again.
             setInGameEditorExtensionErrors([]);
           } else {
-            setGameHotReloadLogs(parsedMessage.payload.logs);
+            setGameHotReloadLogs(logs);
           }
         } else if (parsedMessage.command === 'status') {
           if (
-            parsedMessage.payload.isInGameEdition &&
-            typeof parsedMessage.payload.is3DRenderingAvailable === 'boolean'
+            payload.isInGameEdition &&
+            typeof payload.is3DRenderingAvailable === 'boolean'
           ) {
             setInGameEditorRendererCreationFailed(
-              !parsedMessage.payload.is3DRenderingAvailable
+              !payload.is3DRenderingAvailable
             );
           }
           setDebuggerStatus((debuggerStatus) => ({
             ...debuggerStatus,
             [id]: {
-              isPaused: !!parsedMessage.payload.isPaused,
-              isInGameEdition: !!parsedMessage.payload.isInGameEdition,
-              sceneName: parsedMessage.payload.sceneName,
+              isPaused: !!payload.isPaused,
+              isInGameEdition: !!payload.isInGameEdition,
+              sceneName: SafeExtractor.extractStringProperty(
+                payload,
+                'sceneName'
+              ),
             },
           }));
         } else if (parsedMessage.command === 'inGameEditor.extensionError') {
-          const { payload } = parsedMessage;
+          const key = SafeExtractor.extractStringProperty(payload, 'key');
+          const phase = SafeExtractor.extractStringProperty(payload, 'phase');
+          const message = SafeExtractor.extractStringProperty(
+            payload,
+            'message'
+          );
+          const stack = SafeExtractor.extractStringProperty(payload, 'stack');
+          const count = SafeExtractor.extractNumberProperty(payload, 'count');
+          if (
+            key === null ||
+            phase === null ||
+            message === null ||
+            stack === null ||
+            count === null
+          ) {
+            return;
+          }
+          const extensionName =
+            SafeExtractor.extractStringProperty(payload, 'extensionName') ||
+            null;
+          const type =
+            SafeExtractor.extractStringProperty(payload, 'type') || null;
           setInGameEditorExtensionErrors((errors) => {
-            const existingError = errors.find(
-              (error) => error.key === payload.key
-            );
+            const existingError = errors.find((error) => error.key === key);
             if (existingError) {
               return errors.map((error) =>
-                error === existingError
-                  ? { ...error, count: payload.count }
-                  : error
+                error === existingError ? { ...error, count } : error
               );
             }
             if (errors.length >= MAX_IN_GAME_EDITOR_EXTENSION_ERRORS) {
@@ -144,23 +199,26 @@ export const usePreviewDebuggerServerWatcher = (
               ...errors,
               {
                 id: nextInGameEditorExtensionErrorId++,
-                key: payload.key,
-                extensionName: payload.extensionName || null,
-                phase: payload.phase,
-                type: payload.type || null,
-                message: payload.message,
-                stack: payload.stack,
-                count: payload.count,
+                key,
+                extensionName,
+                phase,
+                type,
+                message,
+                stack,
+                count,
               },
             ];
           });
         } else if (parsedMessage.command === 'game.crashed') {
           // Only keep the first exception.
-          if (parsedMessage.payload.isInGameEdition) {
-            setEditorUncaughtError(
-              (previousEditorUncaughtError) =>
-                previousEditorUncaughtError || parsedMessage.payload.exception
-            );
+          if (payload.isInGameEdition) {
+            const crashedError = toErrorObject(payload.exception);
+            if (crashedError) {
+              setEditorUncaughtError(
+                (previousEditorUncaughtError) =>
+                  previousEditorUncaughtError || crashedError
+              );
+            }
           }
         }
       },

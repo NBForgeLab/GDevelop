@@ -121,7 +121,7 @@ export const AssetCardTile = ({
   assetShortHeader: AssetShortHeader;
   onOpenDetails: () => void;
   /** Prop injected by GridList so it can adjust tile size. */
-  style?: any;
+  style?: React.CSSProperties;
   hideShortDescription?: boolean;
   disabled?: boolean;
 }): React.ReactNode => {
@@ -152,7 +152,7 @@ export const AssetFolderTile = ({
   tag: string;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   disabled?: boolean;
 }): React.ReactNode => {
   return (
@@ -189,7 +189,7 @@ export const PublicAssetPackTile = ({
   assetPack: PublicAssetPack;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   disabled?: boolean;
 }): React.ReactNode => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
@@ -247,7 +247,7 @@ export const PrivateAssetPackTile = ({
   assetPackListingData: PrivateAssetPackListingData;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   owned: boolean;
   disabled?: boolean;
   discountedPrice?: boolean;
@@ -424,7 +424,7 @@ export const CategoryTile = ({
   imageAlt: string;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   disabled?: boolean;
 }): React.ReactNode => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
@@ -470,7 +470,7 @@ export const PrivateGameTemplateTile = ({
   privateGameTemplateListingData: PrivateGameTemplateListingData;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   owned: boolean;
   disabled?: boolean;
   discountedPrice?: boolean;
@@ -545,7 +545,7 @@ export const CourseTile = ({
   courseListingData: CourseListingData;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   owned: boolean;
   disabled?: boolean;
   discountedPrice?: boolean;
@@ -604,7 +604,7 @@ export const BundleTile = ({
   bundleListingData: BundleListingData;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   owned: boolean;
   disabled?: boolean;
   discountedPrice?: boolean;
@@ -681,7 +681,7 @@ export const ExampleTile = ({
   exampleShortHeader: ExampleShortHeader | null;
   onSelect: () => void;
   /** Props needed so that GridList component can adjust tile size */
-  style?: any;
+  style?: React.CSSProperties;
   customTitle?: string;
   centerTitle?: boolean;
   disabled?: boolean;

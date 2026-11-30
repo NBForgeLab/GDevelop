@@ -24,7 +24,7 @@ type MarketingPlansStoreStateProviderProps = {
 
 export const MarketingPlansStoreStateProvider = ({
   children,
-}: MarketingPlansStoreStateProviderProps): React.ReactElement<any> => {
+}: MarketingPlansStoreStateProviderProps): React.ReactElement => {
   const [error, setError] = React.useState<Error | null | undefined>(null);
   const [marketingPlans, setMarketingPlans] = React.useState<
     Array<MarketingPlan> | null | undefined

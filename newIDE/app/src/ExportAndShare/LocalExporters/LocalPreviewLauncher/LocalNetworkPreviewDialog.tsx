@@ -19,7 +19,7 @@ type Props = {
   onClose: () => void;
   onExport: (() => void) | null | undefined;
   onRunPreviewLocally: () => void;
-  error: any | null | undefined;
+  error: unknown | null | undefined;
 };
 
 const LocalNetworkPreviewDialog = ({
@@ -63,7 +63,7 @@ const LocalNetworkPreviewDialog = ({
       onRequestClose={onClose}
       maxWidth="sm"
     >
-      {error && (
+      {!!error && (
         <Line>
           <Text>
             <Trans>

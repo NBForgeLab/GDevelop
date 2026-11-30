@@ -621,7 +621,7 @@ export const useImportExtension = (): ((arg0: {
         results: importedSerializedExtensions,
       }: {
         results: Array<SerializedExtension>;
-        errors: Array<any>;
+        errors: Array<unknown>;
       } = await PromisePool.withConcurrency(6)
         .for(pathOrUrls)
         .process<SerializedExtension>(async (pathOrUrl) => {

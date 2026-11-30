@@ -68,7 +68,7 @@ const useConnectedAgents = (): Array<LiveMcpAgent> => {
   React.useEffect(() => {
     if (!ipcRenderer) return;
     const onLiveMcpMessage = (
-      event: any,
+      _event: unknown,
       {
         sessionId,
         line,
@@ -92,7 +92,7 @@ const useConnectedAgents = (): Array<LiveMcpAgent> => {
       ]);
     };
     const onLiveMcpSessionClosed = (
-      event: any,
+      _event: unknown,
       {
         sessionId,
       }: {

@@ -44,8 +44,8 @@ export function serializeHotReloadData(
   project: gdProject,
   options: gdPreviewExportOptions
 ): {
-  projectData: any;
-  runtimeGameOptions: any;
+  projectData: Record<string, unknown>;
+  runtimeGameOptions: Record<string, unknown>;
 } {
   const projectData = withTemporaryResource(
     new gd.SerializerElement(),

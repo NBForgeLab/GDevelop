@@ -12,7 +12,7 @@ type Props = {
 };
 
 export default class BrowserPreviewErrorDialog extends Component<Props> {
-  render(): any {
+  render(): React.ReactNode {
     const { error, onClose } = this.props;
 
     return (

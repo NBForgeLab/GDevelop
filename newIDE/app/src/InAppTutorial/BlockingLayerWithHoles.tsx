@@ -18,7 +18,7 @@ type Props = {
 
 const BlockingLayerWithHoles = ({
   elements,
-}: Props): null | React.ReactElement<any> => {
+}: Props): null | React.ReactElement => {
   const [holes, setHoles] = React.useState<Array<Rect>>([]);
 
   const updateHoles = React.useCallback(() => {

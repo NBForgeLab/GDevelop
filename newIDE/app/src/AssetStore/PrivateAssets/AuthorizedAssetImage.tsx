@@ -8,7 +8,7 @@ type Props = {
   style?: React.CSSProperties;
   alt: string;
   onError?: () => void;
-  onLoad?: (e: any) => void;
+  onLoad?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
   // We do not handle lazy loading, as we handle the loader ourselves,
   // and it will clash with the display: none used to load the image in the background.
   hideLoader?: boolean;
@@ -57,7 +57,7 @@ const AuthorizedAssetImage = ({
     tries.current += 1;
   };
 
-  const onImageLoaded = (e: any) => {
+  const onImageLoaded = (e: React.SyntheticEvent<HTMLImageElement>) => {
     setIsImageLoaded(true);
     if (onLoad) onLoad(e);
   };

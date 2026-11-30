@@ -135,7 +135,7 @@ export type PreviewDebuggerServerCallbacks = {
   }) => void | Promise<void>;
   onHandleParsedMessage: (arg0: {
     id: DebuggerId;
-    parsedMessage: Record<string, any>;
+    parsedMessage: Record<string, unknown>;
   }) => void | Promise<void>;
 };
 
@@ -152,13 +152,13 @@ export interface PreviewDebuggerServer {
   getExistingDebuggerIds(): Array<DebuggerId>;
   getExistingEmbeddedGameFrameDebuggerIds(): Array<DebuggerId>;
   getExistingPreviewDebuggerIds(): Array<DebuggerId>;
-  sendMessage(id: DebuggerId, message: Record<string, any>): void;
+  sendMessage(id: DebuggerId, message: Record<string, unknown>): void;
   sendMessageWithResponse(
-    message: Record<string, any>,
+    message: Record<string, unknown>,
     options?: {
       timeoutMs?: number;
     }
-  ): Promise<Record<string, any>>;
+  ): Promise<Record<string, unknown>>;
   registerCallbacks(callbacks: PreviewDebuggerServerCallbacks): () => void;
   registerEmbeddedGameFrame(window: WindowProxy): void;
   /**
@@ -188,7 +188,7 @@ export type PreviewLauncherInterface = {
   readonly immediatelyPreparePreviewWindows?: (
     options: PreparePreviewWindowsOptions
   ) => Array<WindowProxy> | null;
-  launchPreview: (previewOptions: PreviewOptions) => Promise<any>;
+  launchPreview: (previewOptions: PreviewOptions) => Promise<void>;
   canDoNetworkPreview: () => boolean;
   readonly closePreview?: (windowId: number) => void;
   readonly closeAllPreviews?: () => void;

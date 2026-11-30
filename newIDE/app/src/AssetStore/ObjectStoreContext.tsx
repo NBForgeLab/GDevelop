@@ -171,7 +171,7 @@ export const ObjectStoreStateProvider = ({
   children,
   i18n,
   defaultSearchText,
-}: ObjectStoreStateProviderProps): React.ReactElement<any> => {
+}: ObjectStoreStateProviderProps): React.ReactElement => {
   const [installedObjectMetadataList, setInstalledObjectMetadataList] =
     React.useState<Array<ObjectShortHeader>>([]);
   const [
@@ -316,11 +316,11 @@ export const ObjectStoreStateProvider = ({
       [name: string]: ObjectShortHeader;
     } = {};
     for (const type in translatedObjectShortHeadersByType) {
-      const objectShortHeader: any = {
-        ...translatedObjectShortHeadersByType[type],
-      };
-      delete objectShortHeader.englishFullName;
-      delete objectShortHeader.englishDescription;
+      const {
+        englishFullName: _englishFullName,
+        englishDescription: _englishDescription,
+        ...objectShortHeader
+      } = translatedObjectShortHeadersByType[type];
 
       allTranslatedObjects[type] = objectShortHeader;
     }

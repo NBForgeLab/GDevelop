@@ -32,7 +32,7 @@ const ProductLimitedTimeOffer = ({
   visibleUntil,
   hideMinutesAndSeconds,
   alignCenter,
-}: Props): null | React.ReactElement<any> => {
+}: Props): null | React.ReactElement => {
   const [timeLeft, setTimeLeft] = React.useState<{
     days: number;
     hours: number;

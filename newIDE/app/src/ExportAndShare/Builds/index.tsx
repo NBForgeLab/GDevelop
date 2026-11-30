@@ -107,7 +107,7 @@ export default class Builds extends Component<Props, State> {
     });
   };
 
-  render(): any {
+  render(): React.ReactNode {
     return (
       <BuildsList
         builds={this.state.builds}

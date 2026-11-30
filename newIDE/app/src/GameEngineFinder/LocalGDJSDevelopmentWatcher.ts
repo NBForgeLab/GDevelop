@@ -50,7 +50,7 @@ export const LocalGDJSDevelopmentWatcher = ({ onGDJSUpdated }: Props): null => {
     );
     ipcRenderer.on(
       'local-gdjs-development-watcher-runtime-updated',
-      (event: any, err: any) => {
+      (_event: unknown, _err: unknown) => {
         onGDJSUpdated();
       }
     );

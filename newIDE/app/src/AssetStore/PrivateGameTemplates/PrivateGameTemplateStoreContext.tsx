@@ -97,7 +97,7 @@ type PrivateGameTemplateStoreStateProviderProps = {
 
 export const PrivateGameTemplateStoreStateProvider = ({
   children,
-}: PrivateGameTemplateStoreStateProviderProps): React.ReactElement<any> => {
+}: PrivateGameTemplateStoreStateProviderProps): React.ReactElement => {
   const shopNavigationState = React.useContext(AssetStoreNavigatorContext);
   const { searchText: shopSearchText, setSearchText: setShopSearchText } =
     shopNavigationState;
@@ -255,7 +255,7 @@ export const PrivateGameTemplateStoreStateProvider = ({
       return null;
     }
     const privateGameTemplateListingDatasById: {
-      [key: string]: any;
+      [key: string]: PrivateGameTemplateListingData;
     } = {};
     if (hidePremiumProducts) return privateGameTemplateListingDatasById;
     privateGameTemplateListingDatas.forEach(

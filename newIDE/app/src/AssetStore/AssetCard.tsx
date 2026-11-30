@@ -47,7 +47,7 @@ export const AssetCard = ({
   id,
   assetShortHeader,
   hideShortDescription,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactNode => {
   const displayShortDescription =
     !hideShortDescription && !!assetShortHeader.shortDescription;
 

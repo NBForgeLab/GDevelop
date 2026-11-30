@@ -22,7 +22,7 @@ import MosaicEditorsDisplayToolbar from './MosaicEditorsDisplay/Toolbar';
 import SwipeableDrawerEditorsDisplayToolbar from './SwipeableDrawerEditorsDisplay/Toolbar';
 import { serializeToJSObject } from '../Utils/Serializer';
 import Clipboard from '../Utils/Clipboard';
-import { SafeExtractor } from '../Utils/SafeExtractor';
+import { SafeExtractor, isPlainRecord } from '../Utils/SafeExtractor';
 import Window from '../Utils/Window';
 import { ResponsiveWindowMeasurer } from '../UI/Responsive/ResponsiveWindowMeasurer';
 import DismissableInfoBar from '../UI/Messages/DismissableInfoBar';
@@ -98,6 +98,7 @@ import { type EditorViewPosition2D } from '../InstancesEditor';
 import {
   changeViewPosition,
   setCameraState,
+  type EditorCameraState,
 } from '../EmbeddedGame/EmbeddedGameFrame';
 import Rectangle from '../Utils/Rectangle';
 import { exceptionallyGuardAgainstDeadObject } from '../Utils/IsNullPtr';
@@ -173,6 +174,40 @@ type InstanceChanges = {
   removedInstances: Array<InstancePersistentUuidData>;
   objectNameToEdit: string | null;
 };
+
+const isTuple3Numbers = (value: unknown): value is [number, number, number] =>
+  Array.isArray(value) &&
+  value.length === 3 &&
+  typeof value[0] === 'number' &&
+  typeof value[1] === 'number' &&
+  typeof value[2] === 'number';
+
+const isEditorCameraState = (value: unknown): value is EditorCameraState =>
+  isPlainRecord(value) &&
+  (value.cameraMode === 'free' || value.cameraMode === 'orbit') &&
+  typeof value.positionX === 'number' &&
+  typeof value.positionY === 'number' &&
+  typeof value.positionZ === 'number' &&
+  typeof value.rotationAngle === 'number' &&
+  typeof value.elevationAngle === 'number' &&
+  typeof value.distance === 'number';
+
+const isInstanceChanges = (value: unknown): value is InstanceChanges =>
+  isPlainRecord(value) &&
+  Array.isArray(value.updatedInstances) &&
+  Array.isArray(value.addedInstances) &&
+  Array.isArray(value.selectedInstances) &&
+  Array.isArray(value.removedInstances);
+
+const isObjectPropertiesChanges = (
+  value: unknown
+): value is {
+  objectName: string;
+  properties: { [propertyName: string]: string };
+} =>
+  isPlainRecord(value) &&
+  typeof value.objectName === 'string' &&
+  isPlainRecord(value.properties);
 
 export type EditorId =
   | 'objects-list'
@@ -415,18 +450,39 @@ export default class SceneEditor extends React.Component<Props, State> {
               return;
             }
             if (parsedMessage.command === 'updateInstances') {
-              this.onReceiveInstanceChanges(parsedMessage.payload);
+              if (isInstanceChanges(parsedMessage.payload)) {
+                this.onReceiveInstanceChanges(parsedMessage.payload);
+              }
             } else if (parsedMessage.command === 'updateObjectProperties') {
-              this.onReceiveObjectPropertiesChanges(parsedMessage.payload);
+              if (isObjectPropertiesChanges(parsedMessage.payload)) {
+                this.onReceiveObjectPropertiesChanges(parsedMessage.payload);
+              }
             } else if (parsedMessage.command === 'setCameraState') {
-              setCameraState(parsedMessage.editorId, parsedMessage.payload);
+              if (
+                typeof parsedMessage.editorId === 'string' &&
+                isEditorCameraState(parsedMessage.payload)
+              ) {
+                setCameraState(parsedMessage.editorId, parsedMessage.payload);
+              }
             } else if (parsedMessage.command === 'openContextMenu') {
-              this._lastEmbeddedGameContextMenuScenePosition =
-                parsedMessage.payload.cursorScenePosition || null;
-              this._onContextMenu(
-                parsedMessage.payload.cursorX,
-                parsedMessage.payload.cursorY
+              const payload = SafeExtractor.extractObject(
+                parsedMessage.payload
               );
+              const cursorX = SafeExtractor.extractNumberProperty(
+                payload,
+                'cursorX'
+              );
+              const cursorY = SafeExtractor.extractNumberProperty(
+                payload,
+                'cursorY'
+              );
+              this._lastEmbeddedGameContextMenuScenePosition =
+                payload && isTuple3Numbers(payload.cursorScenePosition)
+                  ? payload.cursorScenePosition
+                  : null;
+              if (cursorX !== null && cursorY !== null) {
+                this._onContextMenu(cursorX, cursorY);
+              }
             } else if (parsedMessage.command === 'undo') {
               if (canUndo(this.state.history)) {
                 this.undo();
@@ -438,9 +494,14 @@ export default class SceneEditor extends React.Component<Props, State> {
             } else if (parsedMessage.command === 'copy') {
               this.copySelection();
             } else if (parsedMessage.command === 'paste') {
+              const payload = SafeExtractor.extractObject(
+                parsedMessage.payload
+              );
               this.paste({
                 embeddedGameCursorScenePosition:
-                  parsedMessage.payload.cursorScenePosition || null,
+                  payload && isTuple3Numbers(payload.cursorScenePosition)
+                    ? payload.cursorScenePosition
+                    : null,
               });
             } else if (parsedMessage.command === 'cut') {
               this.cutSelection();
@@ -2999,14 +3060,30 @@ export default class SceneEditor extends React.Component<Props, State> {
         const answer = await previewDebuggerServer.sendMessageWithResponse({
           command: 'getSelectionAABB',
         });
-        selectionAABB.set({
-          left: answer.payload.minX,
-          top: answer.payload.minY,
-          right: answer.payload.maxX,
-          bottom: answer.payload.maxY,
-          zMin: answer.payload.minZ,
-          zMax: answer.payload.maxZ,
-        });
+        const payload = SafeExtractor.extractObject(answer.payload);
+        const left = SafeExtractor.extractNumberProperty(payload, 'minX');
+        const top = SafeExtractor.extractNumberProperty(payload, 'minY');
+        const right = SafeExtractor.extractNumberProperty(payload, 'maxX');
+        const bottom = SafeExtractor.extractNumberProperty(payload, 'maxY');
+        const zMin = SafeExtractor.extractNumberProperty(payload, 'minZ');
+        const zMax = SafeExtractor.extractNumberProperty(payload, 'maxZ');
+        if (
+          left !== null &&
+          top !== null &&
+          right !== null &&
+          bottom !== null &&
+          zMin !== null &&
+          zMax !== null
+        ) {
+          selectionAABB.set({
+            left,
+            top,
+            right,
+            bottom,
+            zMin,
+            zMax,
+          });
+        }
       } catch (error) {
         console.error("Can't get the selection AABB.", error);
       }

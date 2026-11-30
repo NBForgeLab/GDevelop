@@ -396,7 +396,7 @@ const isDomBasedTriggerComplete = ({
   return false;
 };
 
-const getInputValue = (element: HTMLElement): any => {
+const getInputValue = (element: HTMLElement): unknown => {
   if (isMuiCheckbox(element)) {
     return getMuiCheckboxValue(element);
   }
@@ -592,7 +592,7 @@ const InAppTutorialOrchestrator = React.forwardRef<
       elementWithValueToWatchIfChanged,
       setElementWithValueToWatchIfChanged,
     ] = React.useState<string | null | undefined>(null);
-    const inputInitialValueRef = React.useRef<string | null>(null);
+    const inputInitialValueRef = React.useRef<unknown>(null);
     const [
       elementWithValueToWatchIfEquals,
       setElementWithValueToWatchIfEquals,

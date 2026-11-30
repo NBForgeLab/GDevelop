@@ -23,7 +23,7 @@ type TutorialStateProviderProps = {
 
 export const TutorialStateProvider = ({
   children,
-}: TutorialStateProviderProps): React.ReactElement<any> => {
+}: TutorialStateProviderProps): React.ReactElement => {
   const [tutorials, setTutorials] = React.useState<
     Tutorial[] | null | undefined
   >(null);
