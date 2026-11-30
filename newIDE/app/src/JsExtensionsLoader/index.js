@@ -8,6 +8,14 @@ const some = require('lodash/some');
 /** @typedef {import('./index').ExtensionLoadingResult} ExtensionLoadingResult */
 
 /**
+ * Normalize a caught value so it conforms to ExtensionLoadingResult['rawError'].
+ * @param {unknown} error
+ * @returns {Error}
+ */
+const normalizeRawError = (error) =>
+  error instanceof Error ? error : new Error(String(error));
+
+/**
  * Run extensions tests and check for any non-empty results.
  * @param {libGDevelop} gd
  * @param {gdPlatformExtension} extension
@@ -70,7 +78,7 @@ const loadExtension = (_, gd, platform, jsExtensionModule) => {
       message: `🚨 Exception caught while running createExtension. 💣 Please fix this error as this will make GDevelop crash at some point.`,
       error: true,
       dangerous: true,
-      rawError: ex,
+      rawError: normalizeRawError(ex),
     };
   }
 
@@ -89,7 +97,7 @@ const loadExtension = (_, gd, platform, jsExtensionModule) => {
       message: `🚨 Exception caught while running runExtensionSanityTests. 💣 Please fix this error as this will make GDevelop crash at some point.`,
       error: true,
       dangerous: true,
-      rawError: ex,
+      rawError: normalizeRawError(ex),
     };
   }
 
@@ -102,8 +110,9 @@ const loadExtension = (_, gd, platform, jsExtensionModule) => {
   };
 };
 
-/** @type {Pick<typeof import('./index'), 'runExtensionSanityTests' | 'loadExtension'>} */
+/** @type {Pick<typeof import('./index'), 'normalizeRawError' | 'runExtensionSanityTests' | 'loadExtension'>} */
 module.exports = {
+  normalizeRawError,
   runExtensionSanityTests,
   loadExtension,
 };

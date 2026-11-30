@@ -139,6 +139,8 @@ export interface JsExtensionsLoader {
   }>;
 }
 
+export declare const normalizeRawError: (error: unknown) => Error;
+
 export declare const runExtensionSanityTests: (
   gd: libGDevelop,
   extension: gdPlatformExtension,

@@ -221,7 +221,7 @@ type Props = {
   directionIndex: number;
   // Changed when the animations are modified from outside this component
   // (an animation added, moved, removed...). See `selectedSpriteIndexes`.
-  animationsChangeTrigger: object;
+  animationsChangeTrigger: Record<string, never>;
   project: gdProject;
   resourcesLoader: typeof ResourcesLoader;
   resourceManagementProps: ResourceManagementProps;

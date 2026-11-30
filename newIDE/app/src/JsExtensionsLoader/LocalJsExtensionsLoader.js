@@ -1,7 +1,7 @@
 // @ts-check
 // Note: this file uses CommonJS syntax so it can be required directly from Node.js (types are in LocalJsExtensionsLoader.d.ts).
 
-const { loadExtension } = require('.');
+const { loadExtension, normalizeRawError } = require('.');
 const optionalRequire = require('../Utils/OptionalRequire');
 const { findJsExtensionModules } = require('./LocalJsExtensionsFinder');
 
@@ -52,7 +52,7 @@ const makeExtensionsLoader = function makeExtensionsLoader({
                     message:
                       'Unable to import extension. Please check for any syntax error or error that would prevent it from being run.',
                     error: true,
-                    rawError: ex,
+                    rawError: normalizeRawError(ex),
                   },
                 };
               }

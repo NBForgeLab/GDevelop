@@ -364,6 +364,19 @@ export default [
     ],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unsafe-function-type': 'error',
+      '@typescript-eslint/no-empty-object-type': 'error',
+      '@typescript-eslint/no-restricted-types': [
+        'error',
+        {
+          types: {
+            object: {
+              message:
+                'Use Record<string, unknown>, unknown, or a specific interface instead of bare object.',
+            },
+          },
+        },
+      ],
     },
   },
 ];

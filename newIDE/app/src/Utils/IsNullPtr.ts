@@ -1,4 +1,4 @@
-const reportedDeadWrappers = new WeakSet<object>();
+const reportedDeadWrappers = new WeakSet<WeakKey>();
 
 const getGdInstance = (): libGDevelop | undefined =>
   (typeof gd !== 'undefined' ? gd : undefined) ||

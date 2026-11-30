@@ -95,7 +95,7 @@ type AnimationItemRowProps = {
   animationRef: React.RefObject<HTMLDivElement> | null;
   // Changed when the animation contents change without any other prop
   // changing, so that this memoized row re-renders.
-  animationsChangeTrigger: object;
+  animationsChangeTrigger: Record<string, never>;
   project: gdProject;
   objectName: string;
   resourceManagementProps: ResourceManagementProps;

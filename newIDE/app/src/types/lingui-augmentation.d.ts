@@ -7,7 +7,7 @@ declare module '@lingui/core/i18n' {
     // and expose Lingui v2 date/number formatters used by GDevelop's fork.
     _(
       id: string | MessageDescriptor,
-      values?: object,
+      values?: Record<string, unknown>,
       messageOptions?: MessageOptions
     ): string;
     date(

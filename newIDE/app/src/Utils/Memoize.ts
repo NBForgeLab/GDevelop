@@ -2,7 +2,7 @@ export default function memoize<Input, Output>(
   func: (input: Input) => Output
 ): (input: Input) => Output {
   const primitives = new Map<Input, Output>();
-  const objects = new WeakMap<object, Output>();
+  const objects = new WeakMap<WeakKey, Output>();
 
   return (input: Input): Output => {
     if (typeof input === 'object' && input !== null) {

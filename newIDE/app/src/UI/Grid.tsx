@@ -99,9 +99,8 @@ const spacerStyle: React.CSSProperties = {
  * Check `Layout` first to see if there is already a layout made
  * specifically for your components (like `TextFieldWithButton`).
  */
-export const Spacer: React.NamedExoticComponent<{}> = React.memo(() => (
-  <span style={spacerStyle} />
-));
+export const Spacer: React.NamedExoticComponent<Record<string, never>> =
+  React.memo(() => <span style={spacerStyle} />);
 
 // Spacing between an icon and a label inside a button. Intentionally tighter
 // than the standard `Spacer` (marginsSize) so the icon and label read as one unit.
@@ -114,9 +113,8 @@ const buttonSpacerStyle: React.CSSProperties = {
 };
 
 /** A small spacer used between an icon and a label inside buttons. */
-export const ButtonSpacer: React.NamedExoticComponent<{}> = React.memo(() => (
-  <span style={buttonSpacerStyle} />
-));
+export const ButtonSpacer: React.NamedExoticComponent<Record<string, never>> =
+  React.memo(() => <span style={buttonSpacerStyle} />);
 
 const largeSpacerStyle: React.CSSProperties = {
   width: 24,
@@ -125,9 +123,8 @@ const largeSpacerStyle: React.CSSProperties = {
 };
 
 /** A large spacer that is 24px width. */
-export const LargeSpacer: React.NamedExoticComponent<{}> = React.memo(() => (
-  <span style={largeSpacerStyle} />
-));
+export const LargeSpacer: React.NamedExoticComponent<Record<string, never>> =
+  React.memo(() => <span style={largeSpacerStyle} />);
 
 export interface FixedHeightFlexContainerProps {
   children: React.ReactNode;

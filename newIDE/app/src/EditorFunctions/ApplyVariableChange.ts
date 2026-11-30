@@ -106,7 +106,7 @@ const parseVariablePath = (
 
 const parseValueAsObjectOrArray = (
   value: string
-): Array<unknown> | object | null => {
+): Array<unknown> | Record<string, unknown> | null => {
   try {
     const parsedValue: unknown = JSON.parse(value);
 
@@ -114,7 +114,7 @@ const parseValueAsObjectOrArray = (
       Array.isArray(parsedValue) ||
       (parsedValue !== null && typeof parsedValue === 'object')
     ) {
-      return parsedValue;
+      return parsedValue as Array<unknown> | Record<string, unknown>;
     }
 
     // Value is a primitive, not an object or array.
