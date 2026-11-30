@@ -114,7 +114,7 @@ export class GlobalEventsSearchEditorContainer extends React.Component<RenderEdi
     // Nothing to do.
   }
 
-  render(): null | React.ReactElement<any> {
+  render(): null | React.ReactElement {
     const { project, onNavigateToEventFromGlobalSearch } = this.props;
 
     if (!project) {

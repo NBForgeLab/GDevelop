@@ -17,7 +17,7 @@ type Props = {
 export const RatingBanner = ({
   onClick,
   disabled,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   return (
     <div className={classes.container}>
       <ResponsiveLineStackLayout

@@ -502,7 +502,7 @@ export default class ExpressionField extends React.Component<Props, State> {
     this._doValidation();
   }, 250);
 
-  _doValidation = (): any => {
+  _doValidation = (): void | null => {
     const {
       project,
       projectScopedContainersAccessor,

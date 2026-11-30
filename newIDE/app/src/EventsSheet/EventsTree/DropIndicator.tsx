@@ -8,6 +8,6 @@ export default function DropIndicator({
   canDrop,
 }: {
   canDrop: boolean;
-}): React.ReactElement<any> {
+}): React.ReactElement {
   return <div className={canDrop ? dropIndicator : cantDropIndicator} />;
 }

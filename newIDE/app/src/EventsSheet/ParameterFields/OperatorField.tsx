@@ -94,8 +94,7 @@ export const renderInlineOperator = ({
   InvalidParameterValue,
   useAssignmentOperators,
   parameterMetadata,
-}: ParameterInlineRendererProps):
-  string | React.ReactElement<any> | React.ReactNode => {
+}: ParameterInlineRendererProps): React.ReactNode => {
   const comparedValueType = parameterMetadata
     ? parameterMetadata.getExtraInfo()
     : 'unknown';

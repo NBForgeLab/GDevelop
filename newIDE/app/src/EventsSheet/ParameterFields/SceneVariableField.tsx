@@ -115,7 +115,7 @@ const getVariableSourceFromIdentifier = (
 
 export const renderInlineSceneVariable = (
   props: ParameterInlineRendererProps
-): any =>
+): React.ReactElement =>
   renderVariableWithIcon(
     props,
     'scene variable',

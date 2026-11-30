@@ -103,7 +103,7 @@ export const isJustBelow = (
 export const getNodeAtPath = (
   path: Array<number>,
   treeData: Array<SortableTreeNode>
-): any | SortableTreeNode => {
+): SortableTreeNode | undefined => {
   if (path.length === 1) return treeData[path[0]];
   return getNodeAtPath(
     path.slice(0, -1),

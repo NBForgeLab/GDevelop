@@ -256,7 +256,7 @@ export const PanesContainer = ({
   hasEditorsInLeftPane,
   hasEditorsInRightPane,
   onRequestDrawerClose,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const { isMobile } = useResponsiveWindowSize();
   const forceUpdate = useForceUpdate();
   const debouncedForceUpdate = useDebounce(forceUpdate, 200);

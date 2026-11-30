@@ -8,11 +8,11 @@ import { type McpServerTool } from './McpServerTool';
  */
 export type McpCallLookupTool = (arg0: {
   name: string;
-  args: Record<string, any>;
+  args: Record<string, unknown>;
   withProjectExtensions: boolean;
 }) => Promise<{
   success: boolean;
-  [key: string]: any;
+  [key: string]: unknown;
 }>;
 
 // The found assets and resources are only useful to change the project.

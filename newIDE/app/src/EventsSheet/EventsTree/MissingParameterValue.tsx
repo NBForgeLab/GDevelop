@@ -4,7 +4,7 @@ import { instructionMissingParameter } from './ClassNames';
 /**
  * Displayed when a parameter is missing (i.e: empty and not optional)
  */
-const MissingParameterValue = (): React.ReactElement<any> => (
+const MissingParameterValue = (): React.ReactElement => (
   <span className={instructionMissingParameter}>
     {/* If span is empty, the browser renders the span with an unwanted vertical offset. */}
     &nbsp;

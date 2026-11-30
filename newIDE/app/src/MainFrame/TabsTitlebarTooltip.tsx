@@ -60,7 +60,7 @@ const TabsTitlebarTooltip = ({
   editorTab,
 }: Props): React.ReactNode => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
-  const [tooltipStyle, setTooltipStyle] = React.useState<Record<string, any>>(
+  const [tooltipStyle, setTooltipStyle] = React.useState<React.CSSProperties>(
     styles.tooltip
   );
 

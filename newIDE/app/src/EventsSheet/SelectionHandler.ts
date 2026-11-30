@@ -1,3 +1,4 @@
+import * as React from 'react';
 import values from 'lodash/values';
 import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/EventsScope';
 import { exceptionallyGuardAgainstDeadObject } from '../Utils/IsNullPtr';
@@ -20,7 +21,7 @@ export type ParameterContext = {
   instruction: gdInstruction;
   indexInList: number;
   parameterIndex: number;
-  domEvent?: any;
+  domEvent?: React.SyntheticEvent<HTMLElement>;
 };
 
 export type VariableDeclarationContext = {
@@ -236,7 +237,7 @@ export const getLastSelectedInstructionsListsContext = (
 
 export const isEventSelected = (
   selection: SelectionState,
-  event: Record<string, any>
+  event: gdBaseEvent
 ): boolean => {
   return selection.selectedEvents.some(
     (selectedEventContext) => selectedEventContext.event.ptr === event.ptr

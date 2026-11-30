@@ -153,7 +153,7 @@ export const HomePageMenu = ({
   activeTab,
   onOpenPreferences,
   onOpenAbout,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   const { limits } = React.useContext(AuthenticatedUserContext);
   const [isHomePageMenuDrawerOpen, setIsHomePageMenuDrawerOpen] =

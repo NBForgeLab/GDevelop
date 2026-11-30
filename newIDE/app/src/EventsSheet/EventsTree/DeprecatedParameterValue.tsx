@@ -8,9 +8,7 @@ type Props = {
 /**
  * Displayed when a parameter uses a deprecated expression
  */
-const DeprecatedParameterValue = ({
-  children,
-}: Props): React.ReactElement<any> => (
+const DeprecatedParameterValue = ({ children }: Props): React.ReactElement => (
   <span className={instructionDeprecatedParameter}>{children}</span>
 );
 

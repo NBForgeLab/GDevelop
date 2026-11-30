@@ -1,5 +1,5 @@
 import * as React from 'react';
-import RouterContext, { type Route } from './RouterContext';
+import RouterContext, { type Route, type Router } from './RouterContext';
 
 const homePageRoutes: Route[] = [
   'play',
@@ -23,7 +23,7 @@ const useHomePageSwitch = ({
   openHomePage: () => void;
   closeDialogs: () => void;
 }): {
-  navigateToRoute: any;
+  navigateToRoute: Router['navigateToRoute'];
 } => {
   const { navigateToRoute, removeRouteArguments, routeArguments } =
     React.useContext(RouterContext);

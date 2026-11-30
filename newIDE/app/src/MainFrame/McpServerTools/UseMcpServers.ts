@@ -123,7 +123,8 @@ export const useMcpServers = ({
         if (ipcRenderer) ipcRenderer.send('mcp-send', text);
       },
     });
-    const onMcpMessageEvent = (event: any, line: string) => onMcpMessage(line);
+    const onMcpMessageEvent = (_event: unknown, line: string) =>
+      onMcpMessage(line);
     ipcRenderer.on('mcp-message', onMcpMessageEvent);
     ipcRenderer.send('mcp-ready');
     return () => ipcRenderer.removeListener('mcp-message', onMcpMessageEvent);
@@ -147,7 +148,7 @@ export const useMcpServers = ({
     if (!ipcRenderer) return;
     const sessionQueues: Map<string, (line: string) => void> = new Map();
     const onLiveMcpMessage = (
-      event: any,
+      _event: unknown,
       {
         sessionId,
         line,
@@ -174,7 +175,7 @@ export const useMcpServers = ({
       onMessage(line);
     };
     const onLiveMcpSessionClosed = (
-      event: any,
+      _event: unknown,
       {
         sessionId,
       }: {

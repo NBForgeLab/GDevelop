@@ -5,7 +5,7 @@ type Props = {
   status: 'success' | 'error' | 'warning';
 };
 
-const StatusIndicator = ({ status }: Props): React.ReactElement<any> => {
+const StatusIndicator = ({ status }: Props): React.ReactElement => {
   const GDevelopTheme = React.useContext(GDevelopThemeContext);
 
   const color =

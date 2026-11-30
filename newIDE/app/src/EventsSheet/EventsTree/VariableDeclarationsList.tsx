@@ -33,7 +33,7 @@ export default function VariableDeclarationsList({
   screenType,
   windowSize,
   idPrefix,
-}: Props): React.ReactElement<any> {
+}: Props): React.ReactElement {
   const instructions = mapFor(0, variablesContainer.count(), (i) => {
     const variable = variablesContainer.getAt(i);
     const variableName = variablesContainer.getNameAt(i);

@@ -69,7 +69,7 @@ export default React.forwardRef<ParameterFieldInterface, ParameterFieldProps>(
 export const renderInlineKey = ({
   value,
   InvalidParameterValue,
-}: ParameterInlineRendererProps): string | React.ReactElement<any> => {
+}: ParameterInlineRendererProps): string | React.ReactElement => {
   if (!value) {
     return (
       <InvalidParameterValue isEmpty>

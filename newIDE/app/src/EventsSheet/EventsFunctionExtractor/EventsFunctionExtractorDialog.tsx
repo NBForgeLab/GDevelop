@@ -35,7 +35,7 @@ type Props = {
   scope: EventsScope;
   globalObjectsContainer: gdObjectsContainer;
   objectsContainer: gdObjectsContainer;
-  serializedEvents: Record<string, any>;
+  serializedEvents: Record<string, unknown> | Array<Record<string, unknown>>;
   onClose: () => void;
   onCreate: (
     extensionName: string,

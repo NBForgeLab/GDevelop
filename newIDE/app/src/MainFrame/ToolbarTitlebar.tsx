@@ -31,7 +31,7 @@ type Props = {
 export default function ToolbarTitlebar({
   renderToolbar,
   onPopIn,
-}: Props): React.ReactElement<any> {
+}: Props): React.ReactElement {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
 
   return (

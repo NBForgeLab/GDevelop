@@ -35,7 +35,9 @@ export const useAuthenticatedPlayer = ({
   );
   const { values: preferencesValues } = React.useContext(PreferencesContext);
   const playerTokensForPreview = React.useRef<PlayerTokensDict>({});
-  const tokenFetchingPromise = React.useRef<Promise<any> | null>(null);
+  const tokenFetchingPromise = React.useRef<Promise<
+    AuthenticatedPlayer | null | undefined
+  > | null>(null);
   const gameId = project ? project.getProjectUuid() : null;
   // We find the game in the list of games the user owns, as a token cannot be
   // generated if it does not exist.

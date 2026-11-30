@@ -701,7 +701,7 @@ export const HomePage = React.memo(
 
 export const renderHomePageContainer = (
   props: RenderEditorContainerPropsWithRef
-): React.ReactElement<any> => (
+): React.ReactElement => (
   <HomePage
     ref={props.ref}
     project={props.project}

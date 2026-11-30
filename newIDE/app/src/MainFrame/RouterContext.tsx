@@ -65,7 +65,7 @@ type Props = {
 
 export const RouterContextProvider = ({
   children,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   // Put value in the state, so we can control when the DOM re-renders.
   const [routeArguments, setRouteArguments] = React.useState<RouteArguments>(
     () => Window.getArguments() as RouteArguments

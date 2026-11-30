@@ -48,7 +48,7 @@ export const renderInstructionOrExpressionTree = <
   initiallyOpenedPath,
   getGroupIconSrc,
   parentGroupIconSrc,
-}: Props<T>): Array<React.ReactElement<any> | null> => {
+}: Props<T>): Array<React.ReactElement | null> => {
   if (!isInstructionTreeMap(instructionTreeNode)) {
     return [];
   }
@@ -98,7 +98,7 @@ export const renderInstructionOrExpressionTree = <
         const groupOfInstructionInformation: TreeNode<T> = instructionOrGroup;
         if (useSubheaders) {
           const iconSrc = getGroupIconSrc(key) || parentGroupIconSrc;
-          const elements: Array<React.ReactElement<any> | null> = [
+          const elements: Array<React.ReactElement | null> = [
             <Subheader key={getSubheaderListItemKey(key)}>{key}</Subheader>,
           ];
           return elements.concat(

@@ -82,35 +82,75 @@ export type MainMenuEvent =
   | 'main-menu-select-all'
   | 'update-status';
 
-const getMainMenuEventCallback = (
+const triggerMainMenuEvent = (
   mainMenuEvent: string,
-  callbacks: MainMenuCallbacks
-): ((...args: Array<any>) => any) => {
-  const mapping: Record<string, (...args: Array<any>) => any> = {
-    'main-menu-open': callbacks.onChooseProject,
-    'main-menu-open-recent': callbacks.onOpenRecentFile,
-    'main-menu-save': callbacks.onSaveProject,
-    'main-menu-save-as': callbacks.onSaveProjectAs,
-    'main-menu-show-version-history': callbacks.onShowVersionHistory,
-    'main-menu-close': callbacks.onCloseProject,
-    'main-menu-close-app': callbacks.onCloseApp,
-    'main-menu-export': callbacks.onExportProject,
-    'main-menu-invite-collaborators': callbacks.onInviteCollaborators,
-    'main-menu-create-project': callbacks.onCreateProject,
-    'main-menu-open-project-manager': callbacks.onOpenProjectManager,
-    'main-menu-open-home-page': callbacks.onOpenHomePage,
-    'main-menu-open-debugger': callbacks.onOpenDebugger,
-    'main-menu-open-global-search': callbacks.onOpenGlobalSearch,
-    'main-menu-open-about': callbacks.onOpenAbout,
-    'main-menu-open-preferences': callbacks.onOpenPreferences,
-    'main-menu-open-language': callbacks.onOpenLanguage,
-    'main-menu-open-profile': callbacks.onOpenProfile,
-    'main-menu-open-ask-ai': callbacks.onOpenAskAi,
-    'main-menu-select-all': callbacks.onSelectAll,
-    'update-status': callbacks.setElectronUpdateStatus,
-  };
-
-  return mapping[mainMenuEvent] || (() => {});
+  callbacks: MainMenuCallbacks,
+  eventArgs?: FileMetadataAndStorageProviderName
+): void => {
+  switch (mainMenuEvent) {
+    case 'main-menu-open':
+      callbacks.onChooseProject();
+      return;
+    case 'main-menu-open-recent':
+      if (eventArgs) callbacks.onOpenRecentFile(eventArgs);
+      return;
+    case 'main-menu-save':
+      callbacks.onSaveProject();
+      return;
+    case 'main-menu-save-as':
+      callbacks.onSaveProjectAs();
+      return;
+    case 'main-menu-show-version-history':
+      callbacks.onShowVersionHistory();
+      return;
+    case 'main-menu-close':
+      callbacks.onCloseProject();
+      return;
+    case 'main-menu-close-app':
+      callbacks.onCloseApp();
+      return;
+    case 'main-menu-export':
+      callbacks.onExportProject();
+      return;
+    case 'main-menu-invite-collaborators':
+      callbacks.onInviteCollaborators();
+      return;
+    case 'main-menu-create-project':
+      callbacks.onCreateProject();
+      return;
+    case 'main-menu-open-project-manager':
+      callbacks.onOpenProjectManager();
+      return;
+    case 'main-menu-open-home-page':
+      callbacks.onOpenHomePage();
+      return;
+    case 'main-menu-open-debugger':
+      callbacks.onOpenDebugger();
+      return;
+    case 'main-menu-open-global-search':
+      callbacks.onOpenGlobalSearch();
+      return;
+    case 'main-menu-open-about':
+      callbacks.onOpenAbout();
+      return;
+    case 'main-menu-open-preferences':
+      callbacks.onOpenPreferences();
+      return;
+    case 'main-menu-open-language':
+      callbacks.onOpenLanguage();
+      return;
+    case 'main-menu-open-profile':
+      callbacks.onOpenProfile();
+      return;
+    case 'main-menu-open-ask-ai':
+      callbacks.onOpenAskAi();
+      return;
+    case 'main-menu-select-all':
+      callbacks.onSelectAll();
+      return;
+    default:
+      return;
+  }
 };
 
 export const buildMainMenuDeclarativeTemplate = ({
@@ -467,7 +507,7 @@ export const adaptFromDeclarativeTemplate = (
       } = menuItemTemplate as MenuDeclarativeItemTemplate & {
         onClickSendEvent?: string;
         onClickOpenLink?: string;
-        eventArgs?: any;
+        eventArgs?: FileMetadataAndStorageProviderName;
       };
 
       const hasOnClick = onClickSendEvent || onClickOpenLink;
@@ -478,13 +518,7 @@ export const adaptFromDeclarativeTemplate = (
         click: hasOnClick
           ? function () {
               if (onClickSendEvent) {
-                const callback = getMainMenuEventCallback(
-                  onClickSendEvent,
-                  callbacks
-                );
-
-                if (eventArgs) callback(eventArgs);
-                else callback();
+                triggerMainMenuEvent(onClickSendEvent, callbacks, eventArgs);
               }
 
               if (onClickOpenLink) {

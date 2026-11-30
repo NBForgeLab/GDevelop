@@ -84,7 +84,7 @@ type Props = {
   openInstructionOrExpression: (type: string) => void;
   i18n: I18nType;
   // Unused
-  anchorEl?: any;
+  anchorEl?: HTMLElement | null;
   // Unused
   canPasteInstructions: boolean;
   // Unused

@@ -36,30 +36,30 @@ const DEFAULT_WAIT_SECONDS = 45;
 const MAX_WAIT_SECONDS = 300;
 
 const getString = (
-  toolArguments: Record<string, any>,
+  toolArguments: Record<string, unknown>,
   name: string
-): string | null =>
-  typeof toolArguments[name] === 'string' && toolArguments[name].trim()
-    ? toolArguments[name].trim()
-    : null;
+): string | null => {
+  const value = toolArguments[name];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+};
 
 const getPositiveNumber = (
-  toolArguments: Record<string, any>,
+  toolArguments: Record<string, unknown>,
   name: string
-): number | null =>
-  typeof toolArguments[name] === 'number' && toolArguments[name] >= 0
-    ? toolArguments[name]
-    : null;
+): number | null => {
+  const value = toolArguments[name];
+  return typeof value === 'number' && value >= 0 ? value : null;
+};
 
 const describeRun = (
   run: AutomatedAiRequestRun,
   getOpenedProject:
     (() => McpOpenedProject | null | undefined) | null | undefined
-): McpServerToolOutput => {
+): McpServerToolOutput<Record<string, unknown>> => {
   const result = run.getResult();
   const openedProject = getOpenedProject ? getOpenedProject() : null;
   const value: {
-    [key: string]: any;
+    [key: string]: unknown;
   } = {
     status: result ? result.status : 'running',
     ai_request_id: run.getAiRequestId(),
@@ -85,7 +85,7 @@ const describeRun = (
 
 export const makeAiRequestTools = (
   aiRequests: McpAiRequests
-): Array<McpServerTool> => [
+): Array<McpServerTool<Record<string, unknown>>> => [
   {
     definition: {
       name: 'start_ai_request',

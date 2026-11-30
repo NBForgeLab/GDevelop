@@ -9,7 +9,7 @@ const gd: libGDevelop = global.gd;
  */
 export const makeEventsList = (
   project: gdProject,
-  serializedEvents: Array<any>
+  serializedEvents: Array<Record<string, unknown>>
 ): gdEventsList => {
   const eventsList = new gd.EventsList();
   unserializeFromJSObject(
@@ -28,7 +28,7 @@ export const makeEventsList = (
 export type SerializerFixture = {
   name: string;
   parsesBack: boolean;
-  serializedEvents: Array<any>;
+  serializedEvents: Array<Record<string, unknown>>;
   expectedEventScript: Array<string>;
 };
 

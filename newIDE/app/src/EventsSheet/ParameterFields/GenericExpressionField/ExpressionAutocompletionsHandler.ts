@@ -4,8 +4,6 @@ import {
   shouldValidate,
   shouldFocusNextField,
 } from '../../../UI/KeyboardShortcuts/InteractionKeys';
-import ListIcon from '../../../UI/ListIcon';
-import SvgIcon from '@material-ui/core/SvgIcon';
 import { type MessageDescriptor } from '../../../Utils/i18n/MessageDescriptor';
 
 import type * as React from 'react';
@@ -13,7 +11,7 @@ import type * as React from 'react';
 export type AutocompletionAction = {
   id: string;
   translatableValue: MessageDescriptor;
-  renderIcon: () => React.ReactElement<any, typeof ListIcon | typeof SvgIcon>;
+  renderIcon: () => React.ReactNode;
   onClick: () => void;
 };
 

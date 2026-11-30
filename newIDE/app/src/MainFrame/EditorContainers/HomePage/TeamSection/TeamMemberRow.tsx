@@ -51,7 +51,7 @@ const TeamMemberRow = ({
   onListUserProjects,
   onDrag,
   onOpenContextMenu,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const { isMobile } = useResponsiveWindowSize();
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   const [emailCopySuccess, setEmailCopySuccess] =

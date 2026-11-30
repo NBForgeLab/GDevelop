@@ -242,7 +242,7 @@ const getVariableSourceFromIdentifier = (
 
 export const renderInlineObjectVariable = (
   props: ParameterInlineRendererProps
-): any =>
+): React.ReactElement =>
   renderVariableWithIcon(
     props,
     'object variable',

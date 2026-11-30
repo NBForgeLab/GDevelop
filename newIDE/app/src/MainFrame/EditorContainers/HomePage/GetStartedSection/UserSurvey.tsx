@@ -323,10 +323,7 @@ type Props = {
   onStarted: () => void;
 };
 
-const UserSurvey = ({
-  onCompleted,
-  onStarted,
-}: Props): React.ReactNode | React.ReactElement<any> => {
+const UserSurvey = ({ onCompleted, onStarted }: Props): React.ReactNode => {
   const persistedState = getRecentPersistedState();
   const [questionId, setQuestionId] = React.useState<string>(
     persistedState ? persistedState.questionId : firstQuestion

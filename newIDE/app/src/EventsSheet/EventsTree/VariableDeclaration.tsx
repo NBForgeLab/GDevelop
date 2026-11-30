@@ -30,7 +30,7 @@ type Props = {
   variableName: string;
   variable: gdVariable;
   isLoopIndexVariable?: boolean;
-  onClick: (...args: Array<any>) => any;
+  onClick: () => void;
   onDoubleClick: () => void;
   selected: boolean;
   disabled: boolean;

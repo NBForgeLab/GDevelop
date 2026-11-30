@@ -16,15 +16,18 @@ import { type AskAiEditorInterface } from '../../AiGeneration/AskAiEditorContain
 import { type HTMLDataset } from '../../Utils/HTMLDataset';
 import { CustomObjectEditorContainer } from '../EditorContainers/CustomObjectEditorContainer';
 import { GameplayTestEditorContainer } from '../EditorContainers/GameplayTestEditorContainer';
+import { GlobalEventsSearchEditorContainer } from '../EditorContainers/GlobalEventsSearchEditorContainer';
 
 // Supported editors
-type EditorRef =
+export type EditorRef =
+  | CustomObjectEditorContainer
   | DebuggerEditorContainer
   | EventsEditorContainer
   | EventsFunctionsExtensionEditorContainer
   | ExternalEventsEditorContainer
   | ExternalLayoutEditorContainer
   | GameplayTestEditorContainer
+  | GlobalEventsSearchEditorContainer
   | ResourcesEditorContainer
   | SceneEditorContainer
   | HomePageEditorInterface

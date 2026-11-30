@@ -88,20 +88,11 @@ import TilemapResourceField from './ParameterFields/TilemapResourceField';
 import TilesetResourceField from './ParameterFields/TilesetResourceField';
 import Model3DResourceField from './ParameterFields/Model3DResourceField';
 import AtlasResourceField from './ParameterFields/AtlasResourceField';
-import {
-  type ParameterFieldProps,
-  type ParameterFieldInterface,
-} from './ParameterFields/ParameterFieldCommons';
+import { type ParameterField } from './ParameterFields/ParameterFieldCommons';
 
 const gd: libGDevelop = global.gd;
 
-export type ParameterField =
-  | React.ForwardRefExoticComponent<
-      ParameterFieldProps & React.RefAttributes<ParameterFieldInterface>
-    >
-  | React.ComponentType<
-      ParameterFieldProps & React.RefAttributes<ParameterFieldInterface>
-    >;
+export type { ParameterField };
 
 const components: {
   [key: string]: ParameterField;

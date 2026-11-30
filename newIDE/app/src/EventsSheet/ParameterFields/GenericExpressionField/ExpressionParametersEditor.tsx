@@ -5,11 +5,12 @@ import { mapFor } from '../../../Utils/MapFor';
 import EmptyMessage from '../../../UI/EmptyMessage';
 import { ColumnStackLayout } from '../../../UI/Layout';
 import { ProjectScopedContainersAccessor } from '../../../InstructionOrExpression/EventsScope';
+import { type ParameterRenderingServiceType } from '../ParameterFieldCommons';
 
 export type ParameterValues = Array<string>;
 
 type Props = {
-  project?: gdProject;
+  project: gdProject;
   scope: EventsScope;
   globalObjectsContainer: gdObjectsContainer;
   objectsContainer: gdObjectsContainer;
@@ -17,13 +18,7 @@ type Props = {
   expressionMetadata: gdExpressionMetadata;
   parameterValues: ParameterValues;
   onChangeParameter: (index: number, value: string) => void;
-  parameterRenderingService?: {
-    components: any;
-    getParameterComponent: (
-      type: string,
-      parameterMetadata?: gdParameterMetadata | null
-    ) => any;
-  };
+  parameterRenderingService?: ParameterRenderingServiceType;
 };
 
 export const hasNonCodeOnlyParameters = (

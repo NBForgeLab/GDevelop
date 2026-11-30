@@ -12,7 +12,7 @@ type Props = {
 const InvalidParameterValue = ({
   children,
   isEmpty,
-}: Props): React.ReactElement<any> =>
+}: Props): React.ReactElement =>
   isEmpty ? (
     <span className={instructionInvalidParameter}>&lt; {children} &gt;</span>
   ) : (

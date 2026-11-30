@@ -16,19 +16,20 @@ const app = remote ? remote.app : null;
 const ipcRenderer = electron ? electron.ipcRenderer : null;
 
 // Custom hook to register and deregister IPC listener
-const useIPCEventListener = ({
+const useIPCEventListener = <TArgs extends Array<unknown>>({
   ipcEvent,
   callback,
   shouldApply,
 }: {
   ipcEvent: MainMenuEvent;
-  callback: (...args: Array<any>) => any;
+  callback: (...args: TArgs) => unknown;
   shouldApply: boolean;
 }) => {
   React.useEffect(() => {
     if (!ipcRenderer || !shouldApply) return;
 
-    const handler = (event: any, ...eventArgs: any[]) => callback(...eventArgs);
+    const handler = (_event: unknown, ...eventArgs: Array<unknown>) =>
+      callback(...(eventArgs as TArgs));
     ipcRenderer.on(ipcEvent, handler);
     return () => ipcRenderer.removeListener(ipcEvent, handler);
   }, [ipcEvent, callback, shouldApply]);
@@ -39,11 +40,14 @@ const useAppEventListener = ({
   callback,
 }: {
   event: string;
-  callback: (...args: Array<any>) => any;
+  callback: (window: { id: number; title: string }) => void;
 }) => {
   React.useEffect(() => {
     if (!app) return;
-    const handler = (event: any, ...eventArgs: any[]) => callback(...eventArgs);
+    const handler = (
+      _event: unknown,
+      focusedWindow: { id: number; title: string }
+    ) => callback(focusedWindow);
     app.on(event, handler);
     return () => app.removeListener(event, handler);
   }, [event, callback]);

@@ -539,7 +539,7 @@ export const initialPreferences = {
     name: EditorMosaicName,
     node: EditorMosaicNode | null | undefined
   ) => {},
-  getRecentProjectFiles: (options?: any): any => [],
+  getRecentProjectFiles: (): Array<FileMetadataAndStorageProviderName> => [],
   insertRecentProjectFile: () => {},
   removeRecentProjectFile: () => {},
   getAutoOpenMostRecentProject: (): boolean => true,
@@ -589,8 +589,9 @@ export const initialPreferences = {
   setAutoDisplayClaimableProductsDialog: () => {},
   setNewFeaturesAcknowledgements: () => {},
   setDisplaySaveReminder: () => {},
-  getEditorStateForProject: (projectId: any): any => {},
-  setEditorStateForProject: (projectId: any, editorState: any) => {},
+  getEditorStateForProject: (): EditorStateForProject | null | undefined =>
+    null,
+  setEditorStateForProject: () => {},
   setFetchPlayerTokenForPreviewAutomatically: (enabled: boolean) => {},
   setPreviewCrashReportUploadLevel: (level: string) => {},
   setGamesDashboardOrderBy: (

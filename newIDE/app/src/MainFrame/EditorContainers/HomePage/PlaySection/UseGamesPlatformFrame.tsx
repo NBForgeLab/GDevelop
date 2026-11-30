@@ -14,6 +14,7 @@ import { delay } from '../../../../Utils/Delay';
 import { useStableUpToDateRef } from '../../../../Utils/UseStableUpToDateCallback';
 import { useSoftKeyboardBottomOffset } from '../../../../UI/MobileSoftKeyboard';
 import { homepageMobileMenuHeight } from '../HomePageMenuBar';
+import { isPlainRecord } from '../../../../Utils/SafeExtractor';
 const electron = optionalRequire('electron');
 
 // If the iframe is displaying a game, it will continue playing its audio as long as the iframe
@@ -22,7 +23,7 @@ const TIMEOUT_TO_UNLOAD_IFRAME_IN_MS = 2000;
 
 let gdevelopGamesMonetization: {
   initialize: (rootElement: HTMLElement) => Promise<void>;
-  sendCommand: (command: any) => Promise<void>;
+  sendCommand: (command: unknown) => Promise<void>;
 } | null = null;
 let gdevelopGamesMonetizationPromise: Promise<void> | null = null;
 
@@ -306,22 +307,26 @@ const useGamesPlatformFrame = ({
   }, [routeArguments, removeRouteArguments]);
 
   const handleIframeMessage = React.useCallback(
-    async (event: any) => {
+    async (event: MessageEvent) => {
       if (
         event.origin !== 'https://gd.games' &&
         event.origin !== 'http://localhost:4000'
       ) {
         return;
       }
-      if (event.data.id === 'pageLoaded') {
+      const data: unknown = event.data;
+      if (!isPlainRecord(data)) {
+        return;
+      }
+      if (data.id === 'pageLoaded') {
         setIframeLoaded(true);
-        const { gameId } = event.data;
+        const gameId = typeof data.gameId === 'string' ? data.gameId : null;
         // If not set, this will reset the gameId, meaning we're on the homepage.
         setLastGameId(gameId || null);
       }
-      if (event.data.id === 'openUserProfile') {
+      if (data.id === 'openUserProfile' && typeof data.userId === 'string') {
         openUserPublicProfile({
-          userId: event.data.userId,
+          userId: data.userId,
           callbacks: {
             // Override the default values as the gd.games iframe will handle
             // those messages instead of the profile frame.
@@ -332,7 +337,7 @@ const useGamesPlatformFrame = ({
           },
         });
       }
-      if (event.data.id === 'openLoginDialog') {
+      if (data.id === 'openLoginDialog') {
         if (profile) {
           // If the user is already logged in, open the profile dialog instead.
           onOpenProfileDialog();
@@ -340,7 +345,7 @@ const useGamesPlatformFrame = ({
           onOpenLoginDialog();
         }
       }
-      if (event.data.id === 'openRegisterDialog') {
+      if (data.id === 'openRegisterDialog') {
         if (profile) {
           // If the user is already logged in, open the profile dialog instead.
           onOpenProfileDialog();
@@ -348,42 +353,48 @@ const useGamesPlatformFrame = ({
           onOpenCreateAccountDialog();
         }
       }
-      if (event.data.id === 'openGameTemplate') {
-        onOpenGameTemplate(event.data.productId);
+      if (
+        data.id === 'openGameTemplate' &&
+        typeof data.productId === 'string'
+      ) {
+        onOpenGameTemplate(data.productId);
       }
-      if (event.data.id === 'openAssetPack') {
-        onOpenAssetPack(event.data.productId);
+      if (data.id === 'openAssetPack' && typeof data.productId === 'string') {
+        onOpenAssetPack(data.productId);
       }
-      if (event.data.id === 'openExample') {
-        if (event.data.exampleSlug) {
-          onOpenExample(event.data.exampleSlug);
+      if (data.id === 'openExample') {
+        if (typeof data.exampleSlug === 'string' && data.exampleSlug) {
+          onOpenExample(data.exampleSlug);
         }
-        if (event.data.exampleShortHeader) {
-          onOpenExample(event.data.exampleShortHeader.slug);
+        if (
+          isPlainRecord(data.exampleShortHeader) &&
+          typeof data.exampleShortHeader.slug === 'string'
+        ) {
+          onOpenExample(data.exampleShortHeader.slug);
         }
       }
-      if (event.data.id === 'openGame') {
-        notifyIframeToChangeGame(event.data.gameId);
+      if (data.id === 'openGame' && typeof data.gameId === 'string') {
+        notifyIframeToChangeGame(data.gameId);
       }
-      if (event.data.id === 'sendGgmCommand') {
+      if (data.id === 'sendGgmCommand') {
         try {
           await ensureGDevelopGamesMonetizationReady();
 
           if (gdevelopGamesMonetization)
-            await gdevelopGamesMonetization.sendCommand(event.data.command);
+            await gdevelopGamesMonetization.sendCommand(data.command);
         } catch (error) {
           console.error('Error while sending GGM command:', error);
         }
       }
-      if (event.data.id === 'openExternalUrl') {
-        if (typeof event.data.url !== 'string') {
+      if (data.id === 'openExternalUrl') {
+        if (typeof data.url !== 'string') {
           console.warn(
             'Received an invalid URL to open from the games platform:',
-            event.data
+            data
           );
           return;
         }
-        Window.openExternalURL(event.data.url);
+        Window.openExternalURL(data.url);
       }
     },
     [

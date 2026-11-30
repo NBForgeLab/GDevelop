@@ -263,7 +263,8 @@ type State = {
   inlineInstructionEditorAnchorEl: HTMLElement | null | undefined;
   inlineEditingPreviousValue: string | null | undefined;
   analyzedEventsContextResult: EventsContextResult | null | undefined;
-  serializedEventsToExtract: Record<string, any> | null | undefined;
+  serializedEventsToExtract:
+    Record<string, unknown> | Array<Record<string, unknown>> | null | undefined;
   textEditedEvent: gdBaseEvent | null | undefined;
   showSearchPanel: boolean;
   searchHighlight: SearchHighlight | null | undefined;

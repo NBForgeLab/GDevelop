@@ -3,8 +3,12 @@ import ResourcesLoader from '../ResourcesLoader';
 import PreferencesContext from './Preferences/PreferencesContext';
 import { type StorageProvider, type FileMetadata } from '../ProjectsStorage';
 
+type ResourceExternallyChangedCallback = (resourceInfo: {
+  identifier: string;
+}) => void;
+
 const callbacks: {
-  [key: string]: (...args: Array<any>) => any;
+  [key: string]: ResourceExternallyChangedCallback;
 } = {};
 
 let callbackId = 1;
@@ -13,7 +17,7 @@ const getNewId = () => {
 };
 
 export const registerOnResourceExternallyChangedCallback = (
-  callback: (...args: Array<any>) => any
+  callback: ResourceExternallyChangedCallback
 ): string => {
   const id = getNewId().toString();
   callbacks[id] = callback;

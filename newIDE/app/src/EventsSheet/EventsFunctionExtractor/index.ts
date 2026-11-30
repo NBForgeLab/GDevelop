@@ -26,7 +26,7 @@ export const setupFunctionFromEvents = ({
   scope: EventsScope;
   globalObjectsContainer: gdObjectsContainer;
   objectsContainer: gdObjectsContainer;
-  serializedEvents: Record<string, any>;
+  serializedEvents: Record<string, unknown> | Array<Record<string, unknown>>;
   eventsFunction: gdEventsFunction;
 }) => {
   // Set up the function

@@ -5,7 +5,9 @@ import SelectOption from '../../UI/SelectOption';
 import { Column } from '../../UI/Grid';
 import Window from '../../Utils/Window';
 import PreferencesContext from './PreferencesContext';
-import LocalesMetadata from '../../locales/LocalesMetadata';
+import LocalesMetadata, {
+  type LocaleMetadata,
+} from '../../locales/LocalesMetadata';
 import ExtensionLocalesMetadata from '../../locales/ExtensionLocalesMetadata';
 import Text from '../../UI/Text';
 import Link from '../../UI/Link';
@@ -16,7 +18,7 @@ type Props = {
   onLanguageChanged: (language: string) => void;
 };
 
-const displayLocaleMetadata = (localeMetadata: any) => {
+const displayLocaleMetadata = (localeMetadata: LocaleMetadata) => {
   if (localeMetadata.languageCode === 'en') return false;
   if (localeMetadata.languageCode === 'pseudo_LOCALE') return Window.isDev();
 
@@ -51,7 +53,7 @@ const incompleteLocales = localesToDisplay.filter(
   (localeMetadata) => localeMetadata.translationRatio < 0.3
 );
 
-const renderLanguageSelectOption = (localeMetadata: any) => {
+const renderLanguageSelectOption = (localeMetadata: LocaleMetadata) => {
   const translationRatio = localeMetadata.translationRatio || 0;
   const percent = (100 * localeMetadata.translationRatio).toFixed(0);
   const isIncomplete = translationRatio < 0.3;

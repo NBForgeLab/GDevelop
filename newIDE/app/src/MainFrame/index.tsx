@@ -467,7 +467,7 @@ export type Props = {
   renderPreviewLauncher?: (
     props: PreviewLauncherProps,
     ref: (previewLauncher: PreviewLauncherInterface | null | undefined) => void
-  ) => React.ReactElement<any, PreviewLauncherComponent>;
+  ) => React.ReactElement<PreviewLauncherProps, PreviewLauncherComponent>;
   onEditObject?: (arg0: gdObject) => void;
   storageProviders: Array<StorageProvider>;
   resourceMover: ResourceMover;
@@ -495,7 +495,7 @@ export type Props = {
   onExportHtml5External?: (project: gdProject, i18n: I18n) => Promise<void>;
 };
 
-const MainFrame = (props: Props): React.ReactElement<any> => {
+const MainFrame = (props: Props): React.ReactElement => {
   const [state, setState]: [
     State,
     (arg0: ((state: State) => State) | State) => Promise<State>,
@@ -959,7 +959,7 @@ const MainFrame = (props: Props): React.ReactElement<any> => {
   );
 
   const setEditorTabs = React.useCallback(
-    (newEditorTabs: any) => {
+    (newEditorTabs: EditorTabsState) => {
       setState((state) => ({
         ...state,
         editorTabs: newEditorTabs,
@@ -2862,7 +2862,11 @@ const MainFrame = (props: Props): React.ReactElement<any> => {
     isPreviewOverriden,
     overridenPreviewLayoutName,
     overridenPreviewExternalLayoutName,
-  }: any) => {
+  }: {
+    isPreviewOverriden: boolean;
+    overridenPreviewLayoutName: string | null | undefined;
+    overridenPreviewExternalLayoutName: string | null | undefined;
+  }) => {
     setPreviewState((previewState) => ({
       ...previewState,
       isPreviewOverriden,
@@ -3185,7 +3189,7 @@ const MainFrame = (props: Props): React.ReactElement<any> => {
   );
 
   const launchNewPreview = React.useCallback(
-    async (options?: any) => {
+    async (options?: { numberOfWindows?: number } | null) => {
       const launchCaptureOptions =
         currentProject && !hasNonEditionPreviewsRunning
           ? // TODO Rename it getPreviewLaunchCaptureOptions
@@ -4455,7 +4459,7 @@ const MainFrame = (props: Props): React.ReactElement<any> => {
     for (const paneIdentifier in state.editorTabs.panes) {
       const currentTab = getCurrentTabForPane(state.editorTabs, paneIdentifier);
       const editorRef = currentTab ? currentTab.editorRef : null;
-      if (editorRef) {
+      if (editorRef && 'selectAllInsideEditor' in editorRef) {
         editorRef.selectAllInsideEditor();
       }
     }

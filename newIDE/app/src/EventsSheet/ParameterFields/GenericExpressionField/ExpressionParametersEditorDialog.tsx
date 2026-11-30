@@ -7,6 +7,7 @@ import Text from '../../../UI/Text';
 import { Column } from '../../../UI/Grid';
 import HelpButton from '../../../UI/HelpButton';
 import { ProjectScopedContainersAccessor } from '../../../InstructionOrExpression/EventsScope';
+import { type ParameterRenderingServiceType } from '../ParameterFieldCommons';
 
 export type ParameterValues = Array<string>;
 
@@ -21,7 +22,7 @@ const styles: { minHeightContainer: React.CSSProperties } = {
 };
 
 type Props = {
-  project?: gdProject;
+  project: gdProject;
   scope: EventsScope;
   globalObjectsContainer: gdObjectsContainer;
   objectsContainer: gdObjectsContainer;
@@ -29,10 +30,7 @@ type Props = {
   expressionMetadata: gdExpressionMetadata;
   onDone: (parameterValues: ParameterValues) => void;
   onRequestClose: () => void;
-  parameterRenderingService?: {
-    components: any;
-    getParameterComponent: (type: string) => any;
-  };
+  parameterRenderingService?: ParameterRenderingServiceType;
 };
 
 const ExpressionParametersEditorDialog = ({

@@ -88,7 +88,7 @@ const getVariableSourceFromIdentifier = (
 
 export const renderInlineGlobalVariable = (
   props: ParameterInlineRendererProps
-): any =>
+): React.ReactElement =>
   renderVariableWithIcon(
     props,
     'global variable',

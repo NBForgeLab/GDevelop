@@ -222,7 +222,9 @@ const EventContainer = (props: EventsContainerProps) => {
       // the events sheet is rendered in a popped-out window, the target comes
       // from that window's realm and would fail an `instanceof` check against
       // the main window's `Element`.
-      const target: any = domEvent.target;
+      const target = domEvent.target as {
+        closest?: (selector: string) => Element | null;
+      } | null;
       if (
         target &&
         typeof target.closest === 'function' &&
@@ -239,7 +241,7 @@ const EventContainer = (props: EventsContainerProps) => {
   const dragDropManager = useDragDropManager();
   const { contextMenuProps: longTouchForContextMenuProps } = useLongTouch(
     React.useCallback(
-      (domEvent: any) => {
+      (domEvent) => {
         // When the context menu opens it intercepts subsequent touch events,
         // so the drag backend never receives touchend/touchcancel and the drag
         // stays active indefinitely. End it explicitly before opening the menu.

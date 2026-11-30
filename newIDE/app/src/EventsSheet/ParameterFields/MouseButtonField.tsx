@@ -164,7 +164,7 @@ export const renderInlineMouseButton = ({
   value,
   expressionIsValid,
   InvalidParameterValue,
-}: ParameterInlineRendererProps): string | React.ReactElement<any> => {
+}: ParameterInlineRendererProps): string | React.ReactElement => {
   if (!value) {
     return (
       <InvalidParameterValue isEmpty>

@@ -37,7 +37,7 @@ const BackgroundHighlighting = ({
   value,
   style,
   highlights,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const sortedHighlights = highlights
     .slice()
     .sort((highlight1, highlight2) => highlight1.begin - highlight2.begin);

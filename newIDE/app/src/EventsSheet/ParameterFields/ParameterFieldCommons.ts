@@ -8,8 +8,11 @@ import { type VariableDialogOpeningProps } from '../../VariablesList/VariablesEd
 import type * as React from 'react';
 
 export type ParameterRenderingServiceType = {
-  components: any;
-  getParameterComponent: (type: string) => any;
+  components: { [key: string]: ParameterField };
+  getParameterComponent: (
+    type: string,
+    parameterMetadata?: gdParameterMetadata | null
+  ) => ParameterField;
   getUserFriendlyTypeName: (
     rawType: string
   ) => MessageDescriptor | null | undefined;
@@ -74,6 +77,14 @@ export type FieldFocusFunction = (
 export type ParameterFieldInterface = {
   focus: FieldFocusFunction;
 };
+
+export type ParameterField =
+  | React.ForwardRefExoticComponent<
+      ParameterFieldProps & React.RefAttributes<ParameterFieldInterface>
+    >
+  | React.ComponentType<
+      ParameterFieldProps & React.RefAttributes<ParameterFieldInterface>
+    >;
 
 /** The parameter long description, followed by the extra helper text, if any. */
 export const getParameterHelperMarkdownText = (

@@ -9,6 +9,7 @@ import {
   type InstructionsListContext,
   type InstructionContext,
   type ParameterContext,
+  type SelectionState,
 } from '../SelectionHandler';
 import DropIndicator from './DropIndicator';
 import { hasClipboardConditions, hasClipboardActions } from '../ClipboardKind';
@@ -56,7 +57,7 @@ type Props = {
     instructionsListContext: InstructionsListContext
   ) => void;
   onParameterClick: (parameterContext: ParameterContext) => void;
-  selection: any;
+  selection: SelectionState;
   addButtonLabel?: React.ReactNode;
   addButtonId?: string;
   className?: string;

@@ -142,7 +142,7 @@ describe('CliEditorFunctions', () => {
       true,
       true,
     ]);
-    expect(report.results[1].output.variables).toEqual([
+    expect(report.results[1].output?.variables).toEqual([
       { variableName: 'Score', type: 'Number', value: '10' },
     ]);
     expect(project.getVariables().get('Score').getValue()).toBe(10);
@@ -166,7 +166,7 @@ describe('CliEditorFunctions', () => {
       true,
       false,
     ]);
-    expect(report.results[1].output.message).toBe(
+    expect(report.results[1].output?.message).toBe(
       `"search_docs" is handled by the GDevelop AI, it can't be called from the CLI.`
     );
     expect(report.notRunCalls).toEqual([
@@ -198,7 +198,7 @@ describe('CliEditorFunctions', () => {
 
     expect(report.success).toBe(true);
     expect(report.didModifyProject).toBe(true);
-    expect(report.results[0].output.returnValue).toEqual(['Lives']);
+    expect(report.results[0].output?.returnValue).toEqual(['Lives']);
   });
 
   it('only exposes the functions not modifying the project to a read-only script', async () => {

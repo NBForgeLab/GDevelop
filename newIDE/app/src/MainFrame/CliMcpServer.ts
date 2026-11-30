@@ -22,6 +22,7 @@ import {
   EVENT_SCRIPT_GUIDE_URI,
   GAMEPLAY_HARNESS_GUIDE_URI,
 } from './McpServerTools/DocTools';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 
 /**
  * A Model Context Protocol server (https://modelcontextprotocol.io) exposing
@@ -47,14 +48,14 @@ type JsonRpcMessage = {
   // Missing (or null) for a notification.
   id?: JsonRpcId | null;
   method?: string;
-  params?: any;
+  params?: Record<string, unknown>;
 };
 
 export type JsonRpcResponse =
   | {
       jsonrpc: '2.0';
       id: JsonRpcId;
-      result: any;
+      result: Record<string, unknown> | McpToolResult;
     }
   | {
       jsonrpc: '2.0';
@@ -310,16 +311,16 @@ const readResource = (
  * and frame only.
  */
 const extractScreenshots = (
-  value: any
+  value: unknown
 ): {
-  value: any;
+  value: unknown;
   images: Array<McpContent>;
 } => {
-  if (!value || typeof value !== 'object' || !Array.isArray(value.screenshots))
+  if (!isPlainRecord(value) || !Array.isArray(value.screenshots))
     return { value, images: [] };
   const images: Array<McpContent> = [];
-  const screenshots = value.screenshots.map((screenshot: any) => {
-    if (!screenshot || typeof screenshot.jpegBase64 !== 'string')
+  const screenshots = value.screenshots.map((screenshot: unknown) => {
+    if (!isPlainRecord(screenshot) || typeof screenshot.jpegBase64 !== 'string')
       return screenshot;
     const { jpegBase64, ...withoutImage } = screenshot;
     images.push({ type: 'image', data: jpegBase64, mimeType: 'image/jpeg' });
@@ -332,12 +333,13 @@ const extractScreenshots = (
  * The calls a script made are given back with their outputs: the arguments of
  * the successful ones are dropped, as the agent wrote them in its script.
  */
-const withoutSuccessfulCallsArguments = (output: any): any => {
-  if (!output || !Array.isArray(output.functionCallRecords)) return output;
+const withoutSuccessfulCallsArguments = (output: unknown): unknown => {
+  if (!isPlainRecord(output) || !Array.isArray(output.functionCallRecords))
+    return output;
   return {
     ...output,
-    functionCallRecords: output.functionCallRecords.map((record: any) => {
-      if (!record || !record.success) return record;
+    functionCallRecords: output.functionCallRecords.map((record: unknown) => {
+      if (!isPlainRecord(record) || !record.success) return record;
       const { args, ...recordWithoutArgs } = record;
       return recordWithoutArgs;
     }),
@@ -345,7 +347,7 @@ const withoutSuccessfulCallsArguments = (output: any): any => {
 };
 
 // Results are re-read by the model at each of its next turns: no indentation.
-const makeToolResult = (value: any, isError: boolean): McpToolResult => {
+const makeToolResult = (value: unknown, isError: boolean): McpToolResult => {
   const { value: valueWithoutImages, images } = extractScreenshots(value);
   return {
     content: [
@@ -403,7 +405,7 @@ const checkOpenedProject = (
 
 const callTool = async (
   name: string,
-  toolArguments: any,
+  toolArguments: unknown,
   handlers: CliMcpServerHandlers,
   session: McpSession
 ): Promise<McpToolResult> => {
@@ -411,6 +413,12 @@ const callTool = async (
     (serverTool) => serverTool.definition.name === name
   );
   if (serverTool) {
+    if (!isPlainRecord(toolArguments)) {
+      return makeToolResult(
+        { message: 'The arguments of the tool call must be an object.' },
+        true
+      );
+    }
     const { value, isError } = await serverTool.call(toolArguments, {
       getOpenedProject: handlers.getOpenedProject,
     });
@@ -450,14 +458,17 @@ const callTool = async (
   if (!result) throw new Error(`No result for the call to ${name}.`);
   // A gameplay test that ran and failed is a result, not a tool error: clients
   // drop the images of an error.
+  const outputRecord = isPlainRecord(result.output) ? result.output : null;
   const isGameplayTestReport =
-    !!result.output && typeof result.output.status === 'string';
+    !!outputRecord && typeof outputRecord.status === 'string';
+  const cleanedOutput =
+    name === 'run_script'
+      ? withoutSuccessfulCallsArguments(result.output)
+      : outputRecord;
   return makeToolResult(
     {
       success: result.success,
-      ...(name === 'run_script'
-        ? withoutSuccessfulCallsArguments(result.output)
-        : result.output),
+      ...(isPlainRecord(cleanedOutput) ? cleanedOutput : null),
     },
     !result.success && !isGameplayTestReport
   );
@@ -481,11 +492,11 @@ export const handleMcpMessage = async (
         params && typeof params.protocolVersion === 'string'
           ? params.protocolVersion
           : '';
+      const clientInfo =
+        params && isPlainRecord(params.clientInfo) ? params.clientInfo : null;
       session.clientName =
-        params &&
-        params.clientInfo &&
-        typeof params.clientInfo.name === 'string'
-          ? params.clientInfo.name
+        clientInfo && typeof clientInfo.name === 'string'
+          ? clientInfo.name
           : null;
       const openedProject = handlers.getOpenedProject
         ? handlers.getOpenedProject()
@@ -495,10 +506,8 @@ export const handleMcpMessage = async (
         handlers.onAgentConnected({
           clientName: session.clientName,
           clientVersion:
-            params &&
-            params.clientInfo &&
-            typeof params.clientInfo.version === 'string'
-              ? params.clientInfo.version
+            clientInfo && typeof clientInfo.version === 'string'
+              ? clientInfo.version
               : null,
           isReadOnly: handlers.isReadOnly,
           hasOpenedProject:

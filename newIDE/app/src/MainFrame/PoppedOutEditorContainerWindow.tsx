@@ -64,15 +64,18 @@ const PoppedOutEditorContainerWindow = (props: Props): React.ReactNode => {
 
   // Store the external window's document for keyboard shortcuts.
   const [externalWindow, setExternalWindow] = React.useState<
-    any | null | undefined
+    globalThis.Window | null | undefined
   >(null);
   const externalWindowDocument = externalWindow
     ? externalWindow.document
     : null;
 
-  const onWindowReady = React.useCallback((externalWindow: any) => {
-    setExternalWindow(externalWindow);
-  }, []);
+  const onWindowReady = React.useCallback(
+    (externalWindow: globalThis.Window | null) => {
+      setExternalWindow(externalWindow);
+    },
+    []
+  );
 
   // Compute adaptive window size based on which pane the tab came from.
   const { popOutWidth, popOutHeight } = React.useMemo(

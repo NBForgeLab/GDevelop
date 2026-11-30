@@ -75,7 +75,7 @@ export const CardWidget = ({
   disabled,
   useDefaultDisabledStyle,
   noBorder,
-}: Props): React.ReactNode | React.ReactElement<any> => {
+}: Props): React.ReactNode => {
   const classes = useStylesForWidget({
     useDefaultDisabledStyle,
     noBorder,

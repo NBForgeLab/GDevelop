@@ -12,7 +12,7 @@ const styles: { columnDropIndicator: React.CSSProperties } = {
   },
 };
 
-export function ColumnDropIndicator(): React.ReactElement<any> {
+export function ColumnDropIndicator(): React.ReactElement {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   return (
     <div

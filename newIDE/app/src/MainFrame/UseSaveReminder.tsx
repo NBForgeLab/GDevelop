@@ -53,7 +53,7 @@ export const getUnsavedChangesAmount = (
 const useSaveReminder = ({
   onSave,
   project,
-}: Props): (() => React.ReactElement<any>) => {
+}: Props): (() => React.ReactElement) => {
   const unsavedChanges = React.useContext(UnsavedChangesContext);
   const { currentlyRunningInAppTutorial } =
     React.useContext(InAppTutorialContext);

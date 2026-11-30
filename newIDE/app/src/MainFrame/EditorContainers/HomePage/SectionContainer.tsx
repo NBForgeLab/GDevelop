@@ -65,7 +65,7 @@ type Props = {
   title?: React.ReactNode;
   titleAdornment?: React.ReactNode;
   subtitleText?: React.ReactNode;
-  customPaperStyle?: Record<string, any>;
+  customPaperStyle?: React.CSSProperties;
   renderSubtitle?: () => React.ReactNode;
   backAction?: () => void | Promise<void>;
   flexBody?: boolean;
@@ -208,7 +208,7 @@ export const SectionRow = ({
 }: {
   children: React.ReactNode;
   expand?: boolean;
-}): React.ReactElement<any> => (
+}): React.ReactElement => (
   <div
     style={{ ...styles.rowContainer, ...(expand ? { flex: 1 } : undefined) }}
   >

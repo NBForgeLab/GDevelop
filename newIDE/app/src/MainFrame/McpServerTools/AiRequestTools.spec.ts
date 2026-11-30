@@ -56,7 +56,10 @@ const makeFakeAiRequests = (): {
   };
 };
 
-const getTool = (tools: Array<McpServerTool>, name: string): McpServerTool => {
+const getTool = <TValue>(
+  tools: Array<McpServerTool<TValue>>,
+  name: string
+): McpServerTool<TValue> => {
   const tool = tools.find((tool) => tool.definition.name === name);
   if (!tool) throw new Error(`No tool named ${name}.`);
   return tool;

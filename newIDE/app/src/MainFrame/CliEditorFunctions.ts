@@ -18,6 +18,7 @@ import {
   type ExampleProjectSetup,
 } from '../ProjectCreation/NewProjectSetupDialog';
 import { type CreateProjectResult } from '../Utils/UseCreateProject';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 import {
   type StorageProvider,
   type SaveAsLocation,
@@ -78,7 +79,7 @@ export const describeCliEditorFunctions =
 export type CliEditorFunctionCall = {
   name: string;
   arguments: {
-    [key: string]: any;
+    [key: string]: unknown;
   };
 };
 
@@ -88,20 +89,20 @@ export type CliEditorFunctionCall = {
  * made by the AI).
  */
 export const parseCliEditorFunctionCalls = (
-  json: any
+  json: unknown
 ): Array<CliEditorFunctionCall> => {
   const calls = Array.isArray(json) ? json : [json];
   return calls.map((call, index) => {
-    if (!call || typeof call !== 'object' || typeof call.name !== 'string') {
+    if (!isPlainRecord(call) || typeof call.name !== 'string') {
       throw new Error(
         `Call #${index} must be an object like { "name": "inspect_variables", "arguments": {...} }.`
       );
     }
-    const callArguments =
+    const callArguments: unknown =
       typeof call.arguments === 'string'
         ? JSON.parse(call.arguments)
         : call.arguments || {};
-    if (typeof callArguments !== 'object' || Array.isArray(callArguments)) {
+    if (!isPlainRecord(callArguments)) {
       throw new Error(`The arguments of call #${index} must be an object.`);
     }
     return { name: call.name, arguments: callArguments };
@@ -111,10 +112,10 @@ export const parseCliEditorFunctionCalls = (
 export type CliEditorFunctionCallReport = {
   name: string;
   arguments: {
-    [key: string]: any;
+    [key: string]: unknown;
   };
   success: boolean;
-  output: any;
+  output: Record<string, unknown> | null;
 };
 
 export type CliEditorFunctionCallsReport = {

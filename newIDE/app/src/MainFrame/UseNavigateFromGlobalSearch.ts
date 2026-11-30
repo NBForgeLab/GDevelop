@@ -1,11 +1,31 @@
 import * as React from 'react';
-import type { EditorTabsState } from './EditorTabs/EditorTabsHandler';
+import type {
+  EditorRef,
+  EditorTabsState,
+} from './EditorTabs/EditorTabsHandler';
+import type { EventsEditorContainer } from './EditorContainers/EventsEditorContainer';
+import type { ExternalEventsEditorContainer } from './EditorContainers/ExternalEventsEditorContainer';
+import type { EventsFunctionsExtensionEditorContainer } from './EditorContainers/EventsFunctionsExtensionEditorContainer';
 import type { EventPath } from '../Utils/EventPath';
 import { type State } from './MainFrameState';
 import type {
   NavigateToEventFromGlobalSearchParams,
   LocationType,
 } from '../Utils/Search';
+
+type EventsGlobalSearchCapableEditorRef =
+  | EventsEditorContainer
+  | ExternalEventsEditorContainer
+  | EventsFunctionsExtensionEditorContainer;
+
+const isEventsGlobalSearchCapableEditorRef = (
+  editorRef: EditorRef | null | undefined
+): editorRef is EventsGlobalSearchCapableEditorRef =>
+  !!editorRef &&
+  'setGlobalSearchResults' in editorRef &&
+  typeof editorRef.setGlobalSearchResults === 'function' &&
+  'clearGlobalSearchResults' in editorRef &&
+  typeof editorRef.clearGlobalSearchResults === 'function';
 
 type Props = {
   editorTabs: EditorTabsState;
@@ -69,13 +89,12 @@ const useNavigateFromGlobalSearch = ({
       for (const paneIdentifier in editorTabs.panes) {
         const pane = editorTabs.panes[paneIdentifier];
         for (const editor of pane.editors) {
-          const editorRef: any = editor.editorRef;
+          const editorRef = editor.editorRef;
           if (
             (editor.kind === 'layout events' ||
               editor.kind === 'external events' ||
               editor.kind === 'events functions extension') &&
-            editorRef &&
-            editorRef.clearGlobalSearchResults
+            isEventsGlobalSearchCapableEditorRef(editorRef)
           ) {
             editorRef.clearGlobalSearchResults();
           }
@@ -212,12 +231,11 @@ const useNavigateFromGlobalSearch = ({
           for (const paneIdentifier in latestState.editorTabs.panes) {
             const pane = latestState.editorTabs.panes[paneIdentifier];
             for (const editor of pane.editors) {
-              const editorRef: any = editor.editorRef;
+              const editorRef = editor.editorRef;
               if (
                 editor.kind === editorKind &&
                 editor.projectItemName === name &&
-                editorRef &&
-                editorRef.setGlobalSearchResults
+                isEventsGlobalSearchCapableEditorRef(editorRef)
               ) {
                 const applySearchResults = () => {
                   editorRef.setGlobalSearchResults(
@@ -239,7 +257,8 @@ const useNavigateFromGlobalSearch = ({
                 if (
                   locationType === 'extension' &&
                   functionName &&
-                  editorRef.selectEventsFunctionByName
+                  'selectEventsFunctionByName' in editorRef &&
+                  typeof editorRef.selectEventsFunctionByName === 'function'
                 ) {
                   editorRef.selectEventsFunctionByName(
                     functionName,

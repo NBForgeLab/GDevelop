@@ -24,6 +24,7 @@ import { type CreateProjectResult } from '../../Utils/UseCreateProject';
 import { type OpenAskAiOptions } from '../../AiGeneration/Utils';
 import { type GameplayTestsCallbacks } from '../../GameplayTests/GameplayTestRunner';
 import type { NavigateToEventFromGlobalSearchParams } from '../../Utils/Search';
+import type { EditorRef } from '../EditorTabs/EditorTabsHandler';
 import type {
   SceneEventsOutsideEditorChanges,
   InstancesOutsideEditorChanges,
@@ -300,6 +301,5 @@ export type RenderEditorContainerProps = {
 };
 
 export type RenderEditorContainerPropsWithRef = RenderEditorContainerProps & {
-  // TODO - improve the typing of this ref.
-  ref: (arg0: any) => any;
+  ref: React.RefCallback<EditorRef>;
 };

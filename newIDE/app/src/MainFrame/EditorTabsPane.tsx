@@ -23,6 +23,7 @@ import {
   saveUiSettings,
 } from './EditorTabs/EditorTabsHandler';
 import { type PreviewState } from './PreviewState';
+import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
 import {
   type SceneEventsOutsideEditorChanges,
   type InstancesOutsideEditorChanges,
@@ -183,7 +184,7 @@ export type EditorTabsPaneCommonProps = {
     courseChapter: CourseChapter,
     templateId?: string
   ) => Promise<void>;
-  previewDebuggerServer: any | null | undefined;
+  previewDebuggerServer: PreviewDebuggerServer | null | undefined;
   hotReloadPreviewButtonProps: HotReloadPreviewButtonProps;
   resourceManagementProps: ResourceManagementProps;
   onCreateEventsFunction: (

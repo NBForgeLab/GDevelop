@@ -17,6 +17,8 @@ import {
 import {
   type InstructionsListContext,
   type InstructionContext,
+  type ParameterContext,
+  type SelectionState,
 } from '../SelectionHandler';
 import InstructionsList from './InstructionsList';
 import DropIndicator from './DropIndicator';
@@ -69,14 +71,14 @@ type Props = {
   platform: gdPlatform;
   instruction: gdInstruction;
   isCondition: boolean;
-  onClick: (...args: Array<any>) => any;
+  onClick: () => void;
   selected: boolean;
   disabled: boolean;
   onDoubleClick: () => void;
   onContextMenu: (x: number, y: number) => void;
   onMoveToInstruction: () => void;
   // For potential sub-instructions list:
-  selection: Record<string, any>;
+  selection: SelectionState;
   onAddNewSubInstruction: (
     instructionsListContext: InstructionsListContext
   ) => void;
@@ -93,13 +95,16 @@ type Props = {
     button: HTMLButtonElement,
     instructionsListContext: InstructionsListContext
   ) => void;
-  onSubParameterClick: (...args: Array<any>) => any;
+  onSubParameterClick: (parameterContext: ParameterContext) => void;
   onSubInstructionContextMenu: (
     x: number,
     y: number,
     instructionContext: InstructionContext
   ) => void;
-  onParameterClick: (event: any, parameterIndex: number) => void;
+  onParameterClick: (
+    event: React.SyntheticEvent<HTMLElement>,
+    parameterIndex: number
+  ) => void;
   renderObjectThumbnail: (arg0: string) => React.ReactNode;
   screenType: ScreenType;
   windowSize: WindowSizeType;
@@ -126,7 +131,10 @@ const formatValue = ({
     ? i18n._(t`Base layer`)
     : value;
 
-const isInstructionVisible = (scope: any, instructionMetadata: any) =>
+const isInstructionVisible = (
+  scope: EventsScope,
+  instructionMetadata: gdInstructionMetadata
+) =>
   (instructionMetadata.isRelevantForLayoutEvents() &&
     (scope.layout || scope.externalEvents)) ||
   (instructionMetadata.isRelevantForFunctionEvents() && scope.eventsFunction) ||

@@ -54,7 +54,7 @@ export const EducationCurriculum = ({
   isLocked,
   onClickSubscribe,
   renderInterstitialCallout,
-}: EducationCurriculumProps): React.ReactElement<any> => {
+}: EducationCurriculumProps): React.ReactElement => {
   const listItems: React.ReactNode[] = React.useMemo(() => {
     const items: React.ReactNode[] = [];
     let currentSection: string | null = null;

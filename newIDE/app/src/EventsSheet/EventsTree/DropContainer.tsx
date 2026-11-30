@@ -228,7 +228,7 @@ export function DropContainer({
   indentScale,
   draggedNodeHeight,
   getNodeAtPath,
-}: DropContainerProps): React.ReactElement<any> {
+}: DropContainerProps): React.ReactElement {
   const isDraggedNodeSibling = isSibling(node, draggedNode);
   const isDraggedNodeJustBelow = isJustBelow(node, draggedNode);
   // We want to allow dropping below if the event has no children OR if the only

@@ -237,4 +237,4 @@ const InlineLeaderboardIdField = ({
 
 export const renderInlineLeaderboardIdField = (
   props: ParameterInlineRendererProps
-): React.ReactElement<any> => <InlineLeaderboardIdField {...props} />;
+): React.ReactElement => <InlineLeaderboardIdField {...props} />;

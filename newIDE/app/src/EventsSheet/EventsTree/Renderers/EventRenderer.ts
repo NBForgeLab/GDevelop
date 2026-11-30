@@ -4,6 +4,7 @@ import {
   type InstructionContext,
   type ParameterContext,
   type VariableDeclarationContext,
+  type SelectionState,
 } from '../../SelectionHandler';
 import {
   type EventsScope,
@@ -45,7 +46,7 @@ export type EventRendererProps = {
   ) => void;
   onParameterClick: (parameterContext: ParameterContext) => void;
   onEndEditingEvent: () => void;
-  selection: any;
+  selection: SelectionState;
   onVariableDeclarationClick: (
     variableDeclarationContext: VariableDeclarationContext
   ) => void;

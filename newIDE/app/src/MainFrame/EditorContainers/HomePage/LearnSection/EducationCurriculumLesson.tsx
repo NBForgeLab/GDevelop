@@ -105,7 +105,7 @@ const EducationCurriculumLesson = ({
   onOpenTemplateFromTutorial,
   isLocked,
   onClickSubscribe,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const { isMobile, isLandscape } = useResponsiveWindowSize();
   const [isImageLoaded, setIsImageLoaded] = React.useState<boolean>(false);
   const isLessonLocked =

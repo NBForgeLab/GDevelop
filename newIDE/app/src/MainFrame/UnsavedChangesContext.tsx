@@ -27,7 +27,7 @@ type Props = {
 
 export const UnsavedChangesContextProvider = (
   props: Props
-): React.ReactElement<any> => {
+): React.ReactElement => {
   const [hasUnsavedChanges, setHasUnsavedChanges] =
     React.useState<boolean>(false);
   const changesCount = React.useRef<number>(0); // Cannot be stored in a state variable, otherwise it re-renders children at each change.

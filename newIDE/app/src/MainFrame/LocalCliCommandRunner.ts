@@ -30,6 +30,7 @@ import {
   type CliProjectCreationCallbacks,
 } from './CliEditorFunctions';
 import optionalRequire from '../Utils/OptionalRequire';
+import { isPlainRecord } from '../Utils/SafeExtractor';
 import { type FileMetadata } from '../ProjectsStorage';
 import { type ResourceManagementProps } from '../ResourcesList/ResourceSource';
 import { useEditorFunctionsServices } from '../AiGeneration/UseEditorFunctionsServices';
@@ -280,7 +281,7 @@ const readCliInput = async (commandArg: string): Promise<string> => {
  */
 const writeCliCommandResult = async (
   cliOptions: CliOptions,
-  result: any
+  result: unknown
 ): Promise<void> => {
   const text = JSON.stringify(result, null, 2);
   if (cliOptions.resultsPath && fs && path) {
@@ -598,19 +599,21 @@ type CliAiRequestInput = {
   localCopyPath: string | null;
 };
 
-const parseCliAiRequestInput = (json: any): CliAiRequestInput => {
-  if (!json || typeof json !== 'object' || Array.isArray(json)) {
+const parseCliAiRequestInput = (json: unknown): CliAiRequestInput => {
+  if (!isPlainRecord(json)) {
     throw new Error('[CLI] The AI request must be a JSON object.');
   }
   if (typeof json.userRequest !== 'string' || !json.userRequest.trim()) {
     throw new Error('[CLI] Missing `userRequest`.');
   }
-  const getString = (name: string): string | null =>
-    typeof json[name] === 'string' && json[name] ? json[name] : null;
-  const getNumber = (name: string, defaultValue: number): number =>
-    typeof json[name] === 'number' && json[name] >= 0
-      ? json[name]
-      : defaultValue;
+  const getString = (name: string): string | null => {
+    const value = json[name];
+    return typeof value === 'string' && value ? value : null;
+  };
+  const getNumber = (name: string, defaultValue: number): number => {
+    const value = json[name];
+    return typeof value === 'number' && value >= 0 ? value : defaultValue;
+  };
   return {
     userRequest: json.userRequest,
     aiConfigurationPresetId: getString('aiConfigurationPresetId') || 'default',
@@ -1162,7 +1165,7 @@ export const useCliCommandRunner = ({
         );
 
         const result: {
-          [key: string]: any;
+          [key: string]: unknown;
         } = { ...requestResult };
         const finalProject = latestStateRef.current.project;
         if (finalProject) {
@@ -1251,7 +1254,7 @@ export const useCliCommandRunner = ({
     if (!ipcRenderer || !project) return;
 
     const onRunCliCommand = (
-      event: any,
+      _event: unknown,
       {
         commandName,
         commandArgs,

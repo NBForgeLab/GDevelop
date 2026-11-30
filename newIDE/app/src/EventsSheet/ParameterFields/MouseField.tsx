@@ -60,7 +60,7 @@ export default React.forwardRef<ParameterFieldInterface, ParameterFieldProps>(
 export const renderInlineMouse = ({
   value,
   InvalidParameterValue,
-}: ParameterInlineRendererProps): string | React.ReactElement<any> => {
+}: ParameterInlineRendererProps): string | React.ReactElement => {
   return value ? (
     value
   ) : (

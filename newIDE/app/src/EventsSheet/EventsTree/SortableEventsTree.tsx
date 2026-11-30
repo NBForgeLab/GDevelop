@@ -13,7 +13,7 @@ const gd: libGDevelop = global.gd;
 // event, except for the buttons at the bottom of the sheet and the tutorial.
 export type SortableTreeNode = {
   title: (node: { node: SortableTreeNode }) => React.ReactNode;
-  children: Array<any>;
+  children: Array<SortableTreeNode>;
   expanded: boolean;
   eventsList: gdEventsList;
   event: gdBaseEvent | null | undefined;
@@ -55,11 +55,11 @@ type Props = {
   rowHeight: (arg0: { node: SortableTreeNode | null | undefined }) => number;
   searchMethod?: (arg0: {
     node: SortableTreeNode;
-    searchQuery: any;
+    searchQuery: Array<gdBaseEvent> | null | undefined;
     path: Array<number | string>;
     treeIndex: number;
   }) => boolean;
-  searchQuery?: any;
+  searchQuery?: Array<gdBaseEvent> | null;
   searchFocusOffset?: number | null;
   searchFocusedEvent?: gdBaseEvent | null;
   className?: string;
@@ -209,11 +209,11 @@ const getSearchMatches = ({
   flatData: Array<FlatDataEntry>;
   searchMethod?: (arg0: {
     node: SortableTreeNode;
-    searchQuery: any;
+    searchQuery: Array<gdBaseEvent> | null | undefined;
     path: Array<number | string>;
     treeIndex: number;
   }) => boolean;
-  searchQuery?: any;
+  searchQuery?: Array<gdBaseEvent> | null;
 }) => {
   if (!searchMethod || !searchQuery) {
     return { matchIndexes: [], matchIndexSet: new Set<number>() };
@@ -382,7 +382,7 @@ const SortableEventsTree = ({
   className,
   eventsSheetWidth,
   reactVirtualizedListProps,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const listRef = React.useRef<VariableSizeListInstance | null>(null);
   const outerRef = React.useRef<HTMLDivElement | null>(null);
   const alignment =

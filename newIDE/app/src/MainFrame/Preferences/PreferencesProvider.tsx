@@ -61,7 +61,9 @@ export const loadPreferencesFromLocalStorage = ():
         initialPreferences.values.hasOwnProperty(key) &&
         typeof values[key] === 'undefined'
       ) {
-        values[key] = (initialPreferences.values as Record<string, any>)[key];
+        values[key] = (initialPreferences.values as Record<string, unknown>)[
+          key
+        ];
       }
     }
 

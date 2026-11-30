@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { type SvgIconProps } from '@material-ui/core/SvgIcon';
 import { I18n } from '@lingui/react';
 import { Trans } from '@lingui/macro';
 import { t } from '@lingui/macro';
@@ -105,7 +106,7 @@ const isRootVariableDeclared = (
 
 export const getVariableSourceIcon = (
   variableSourceType: VariablesContainer_SourceType
-): any => {
+): React.ComponentType<SvgIconProps> => {
   switch (variableSourceType) {
     case gd.VariablesContainer.Global:
     case gd.VariablesContainer.ExtensionGlobal:
@@ -126,7 +127,9 @@ export const getVariableSourceIcon = (
   }
 };
 
-export const getVariableTypeIcon = (variableType: Variable_Type): any => {
+export const getVariableTypeIcon = (
+  variableType: Variable_Type
+): React.ComponentType<SvgIconProps> => {
   switch (variableType) {
     case gd.Variable.Number:
       return VariableNumberIcon;
@@ -473,10 +476,17 @@ export default React.forwardRef<ParameterFieldInterface, Props>(
                       ? gd.Variable.Number
                       : type;
                   })()}
-                  onChange={(e, i, value: any) => {
+                  onChange={(e, i, value) => {
+                    const numericValue = Number(value);
+                    const nextType: Variable_Type =
+                      numericValue === gd.Variable.String
+                        ? gd.Variable.String
+                        : numericValue === gd.Variable.Boolean
+                          ? gd.Variable.Boolean
+                          : gd.Variable.Number;
                     gd.VariableInstructionSwitcher.switchVariableInstructionType(
                       instruction,
-                      value
+                      nextType
                     );
                     onInstructionTypeChanged();
                   }}
@@ -516,7 +526,7 @@ export const renderVariableWithIcon = (
     variableName: string,
     projectScopedContainers: gdProjectScopedContainers
   ) => VariablesContainer_SourceType
-): React.ReactElement<any> => {
+): React.ReactElement => {
   if (!value && !parameterMetadata.isOptional()) {
     return <MissingParameterValue />;
   }

@@ -1,7 +1,7 @@
 export type McpTool = {
   name: string;
   description: string;
-  inputSchema: Record<string, any>;
+  inputSchema: Record<string, unknown>;
   annotations?: {
     readOnlyHint: boolean;
   };
@@ -23,8 +23,8 @@ export const describeProject = (project: McpOpenedProject): string =>
       ? ` (${project.location})`
       : '');
 
-export type McpServerToolOutput = {
-  value: any;
+export type McpServerToolOutput<TValue = unknown> = {
+  value: TValue;
   isError: boolean;
 };
 
@@ -33,17 +33,17 @@ export type McpServerToolOutput = {
  * the tools of the GDevelop AI): the docs, the project creation, the search
  * of the resources... Called even when no project is opened.
  */
-export type McpServerTool = {
+export type McpServerTool<TValue = unknown> = {
   definition: McpTool;
   isAvailable: (arg0: { isReadOnly: boolean }) => boolean;
   call: (
-    toolArguments: Record<string, any>,
+    toolArguments: Record<string, unknown>,
     context: {
       // Absent when the project can't change during the session.
       getOpenedProject:
         (() => McpOpenedProject | null | undefined) | null | undefined;
     }
-  ) => Promise<McpServerToolOutput>;
+  ) => Promise<McpServerToolOutput<TValue>>;
   // A successful call opens another project, which the next calls act on.
   opensProject?: boolean;
   // Told to the agent when a tool needs a project and none is opened.
