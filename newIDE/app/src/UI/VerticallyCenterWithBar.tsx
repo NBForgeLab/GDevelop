@@ -24,7 +24,7 @@ export interface VerticallyCenterWithBarProps {
 const VerticallyCenterWithBar: React.FC<VerticallyCenterWithBarProps> = (
   props: VerticallyCenterWithBarProps
 ) => {
-  const gdevelopTheme: any = React.useContext(GDevelopThemeContext);
+  const gdevelopTheme = React.useContext(GDevelopThemeContext);
 
   return (
     <div style={styles.container}>

@@ -58,7 +58,7 @@ export class TagSearchFilter<
  * This allows a O(n) complexity in most cases, but still a O(n²) in worst
  * cases scenario (when all the values are the same).
  */
-export const partialQuickSort = <Element extends any>(
+export const partialQuickSort = <Element>(
   searchItems: Array<Element>,
   getValue: (a: Element) => number,
   valueMin: number,
@@ -243,7 +243,7 @@ export const useSearchItem = <SearchItem extends SearchableItem>(
   chosenFilters: Set<string> | null | undefined,
   searchFilters?: Array<SearchFilter<SearchItem>>
 ): Array<SearchItem> | null | undefined => {
-  const searchApiRef = React.useRef<any | null>(null);
+  const searchApiRef = React.useRef<SearchApi | null>(null);
   const [searchResults, setSearchResults] = React.useState<
     Array<SearchItem> | null | undefined
   >(null);

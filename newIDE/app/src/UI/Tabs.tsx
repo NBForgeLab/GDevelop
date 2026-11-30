@@ -79,7 +79,7 @@ export function Tabs<TabName>({
   onChange,
   options,
   variant,
-}: TabsProps<TabName>): any {
+}: TabsProps<TabName>): React.ReactElement {
   const { windowSize } = useResponsiveWindowSize();
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
 

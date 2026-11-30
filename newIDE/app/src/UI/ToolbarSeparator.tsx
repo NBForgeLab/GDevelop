@@ -1,8 +1,8 @@
 import * as React from 'react';
 import GDevelopThemeContext from './Theme/GDevelopThemeContext';
 
-const ToolbarSeparator: React.FC<{}> = () => {
-  const theme: any = React.useContext(GDevelopThemeContext);
+const ToolbarSeparator = (): React.ReactElement => {
+  const theme = React.useContext(GDevelopThemeContext);
   return (
     <span
       style={{

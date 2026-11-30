@@ -191,7 +191,7 @@ const SearchBar = React.forwardRef<SearchBarInterface, Props>(
     // --- Autocomplete-specific handlers ---
 
     const handleAutocompleteInput = (
-      event: any,
+      event: React.ChangeEvent<unknown>,
       newValue: string | null | undefined,
       reason:
         'create-option' | 'select-option' | 'remove-option' | 'blur' | 'clear'
@@ -212,7 +212,7 @@ const SearchBar = React.forwardRef<SearchBarInterface, Props>(
     };
 
     const handleAutocompleteInputChange = (
-      event: any,
+      event: React.ChangeEvent<unknown>,
       newValue: string | null | undefined,
       reason: 'reset' | 'input' | 'clear'
     ) => {

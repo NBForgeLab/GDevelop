@@ -37,7 +37,7 @@ type Props = {
 export const CalloutCard = ({
   children,
   renderImage,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   const { windowSize } = useResponsiveWindowSize();
 

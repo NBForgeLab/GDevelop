@@ -27,27 +27,39 @@ const getValidPortalContainer = (
   return portalContainer;
 };
 
-export type ContextMenuInterface = {
-  open: (x: number, y: number, options?: any) => void;
+export type ContextMenuInterface<BuildOptions = undefined> = {
+  open: [BuildOptions] extends [undefined]
+    ? (x: number, y: number) => void
+    : (x: number, y: number, options: BuildOptions) => void;
 };
 
-type ContextMenuWrapperProps = {
-  buildMenuTemplate: (i18n: I18nType, options: any) => Array<MenuItemTemplate>;
+type InternalContextMenuInterface = {
+  open: (x: number, y: number, options?: Record<string, unknown>) => void;
 };
 
-type ContextMenuProps = ContextMenuWrapperProps & {
-  i18n: I18nType;
+type ContextMenuWrapperProps<BuildOptions = undefined> = {
+  buildMenuTemplate: (
+    i18n: I18nType,
+    options: BuildOptions
+  ) => Array<MenuItemTemplate>;
 };
+
+type ContextMenuProps<BuildOptions = undefined> =
+  ContextMenuWrapperProps<BuildOptions> & {
+    i18n: I18nType;
+  };
 
 const MaterialUIContextMenu = React.forwardRef<
-  ContextMenuInterface,
-  ContextMenuProps
+  InternalContextMenuInterface,
+  ContextMenuProps<Record<string, unknown>>
 >((props, ref) => {
   const [anchorPosition, setAnchorPosition] = React.useState<Array<number>>([
     0, 0,
   ]);
   const [openMenu, setOpenMenu] = React.useState<boolean>(false);
-  const [buildOptions, setBuildOptions] = React.useState<any>({});
+  const [buildOptions, setBuildOptions] = React.useState<
+    Record<string, unknown>
+  >({});
   const forceUpdate = useForceUpdate();
   const portalContainer = getValidPortalContainer(
     React.useContext(PortalContainerContext)
@@ -58,7 +70,11 @@ const MaterialUIContextMenu = React.forwardRef<
     portalContainer,
   });
 
-  const open = (x: any, y: any, options: any) => {
+  const open = (
+    x: number,
+    y: number,
+    options: Record<string, unknown> = {}
+  ) => {
     setAnchorPosition([x, y]);
     setBuildOptions(options);
     setOpenMenu(true);
@@ -126,14 +142,22 @@ const MaterialUIContextMenu = React.forwardRef<
       }}
       anchorReference={'anchorPosition'}
       container={portalContainer}
-      onClose={(event: any, reason) => {
+      onClose={(event: unknown, reason) => {
         if (reason === 'backdropClick') {
           // Prevent any side effect of a backdrop click that should only
           // close the context menu.
           // When used in the ElementWithMenu component, there are cases where
           // the event propagates to the element on which the menu is set up and
           // then the event bubbles up, triggering click events on its way up.
-          if (event && event.stopPropagation) event.stopPropagation();
+          const eventWithStopPropagation = event as {
+            stopPropagation?: () => void;
+          } | null;
+          if (
+            eventWithStopPropagation &&
+            typeof eventWithStopPropagation.stopPropagation === 'function'
+          ) {
+            eventWithStopPropagation.stopPropagation();
+          }
         }
         setOpenMenu(false);
       }}
@@ -149,12 +173,16 @@ const MaterialUIContextMenu = React.forwardRef<
 });
 
 const ElectronContextMenu = React.forwardRef<
-  ContextMenuInterface,
-  ContextMenuProps
+  InternalContextMenuInterface,
+  ContextMenuProps<Record<string, unknown>>
 >((props, ref) => {
   const menuImplementation = new ElectronMenuImplementation();
 
-  const open = (x: any, y: any, options: any) => {
+  const open = (
+    x: number,
+    y: number,
+    options: Record<string, unknown> = {}
+  ) => {
     menuImplementation.buildFromTemplate(
       props.buildMenuTemplate(props.i18n, options)
     );
@@ -175,11 +203,19 @@ const ElectronContextMenu = React.forwardRef<
 
 const ContextMenu = electron ? ElectronContextMenu : MaterialUIContextMenu;
 
+type ContextMenuComponent = <BuildOptions = undefined>(
+  props: ContextMenuWrapperProps<BuildOptions> & {
+    readonly ref?: React.Ref<ContextMenuInterface<BuildOptions>>;
+  }
+) => React.ReactNode;
+
 const ContextMenuWrapper = React.forwardRef<
-  ContextMenuInterface,
-  ContextMenuWrapperProps
+  InternalContextMenuInterface,
+  ContextMenuWrapperProps<Record<string, unknown>>
 >((props, ref) => {
-  const contextMenuRef = React.useRef<ContextMenuInterface | null>(null);
+  const contextMenuRef = React.useRef<InternalContextMenuInterface | null>(
+    null
+  );
   React.useImperativeHandle(ref, () => ({
     open: (x, y, options) => {
       if (contextMenuRef.current) contextMenuRef.current.open(x, y, options);
@@ -193,6 +229,6 @@ const ContextMenuWrapper = React.forwardRef<
       )}
     </I18n>
   );
-});
+}) as unknown as ContextMenuComponent;
 
 export default ContextMenuWrapper;

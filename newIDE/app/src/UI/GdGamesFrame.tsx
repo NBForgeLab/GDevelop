@@ -13,7 +13,7 @@ import {
 import { type ExampleShortHeader } from '../Utils/GDevelopServices/Example';
 
 export type GdGamesMessageEventData = Readonly<{
-  id?: string | any;
+  id?: unknown;
   privateAssetPackListingData?: PrivateAssetPackListingData;
   privateGameTemplateListingData?: PrivateGameTemplateListingData;
   exampleShortHeader?: ExampleShortHeader;

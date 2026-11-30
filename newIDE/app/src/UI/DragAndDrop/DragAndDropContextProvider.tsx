@@ -132,7 +132,7 @@ type Props = {
   /**
    * Specify the window when this provider is used in a popped-out window.
    */
-  window?: any | null;
+  window?: globalThis.Window | null;
 };
 
 /**

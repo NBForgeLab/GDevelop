@@ -56,7 +56,7 @@ const styles: {
   },
 };
 
-const SocialShareButtons = ({ url }: Props): React.ReactElement<any> => {
+const SocialShareButtons = ({ url }: Props): React.ReactElement => {
   const classNames = useStyles();
   return (
     <div style={styles.container}>

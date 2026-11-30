@@ -84,7 +84,7 @@ const ResponsiveMediaGallery = ({
   mediaItems,
   altTextTemplate,
   horizontalOuterMarginToEatOnMobile,
-}: Props): React.ReactNode | React.ReactElement<any> => {
+}: Props): React.ReactNode => {
   const [selectedMediaIndex, setSelectedMediaIndex] = React.useState<number>(0);
   const { isMobile } = useResponsiveWindowSize();
 
@@ -168,7 +168,7 @@ const ResponsiveMediaGallery = ({
           {({
             measureRef,
           }: {
-            contentRect: any;
+            contentRect: ContentRect;
             measureRef: React.Ref<HTMLDivElement>;
           }) => (
             <div style={styles.flex} ref={measureRef}>

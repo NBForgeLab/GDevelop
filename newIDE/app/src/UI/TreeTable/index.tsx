@@ -19,9 +19,7 @@ type TreeTableRowProps = {
   alignItems?: 'flex-start' | null;
 };
 
-export const TreeTableRow = (
-  props: TreeTableRowProps
-): React.ReactElement<any> => {
+export const TreeTableRow = (props: TreeTableRowProps): React.ReactElement => {
   return (
     <div
       id={props.id}
@@ -43,7 +41,7 @@ type TreeTableCellProps = {
 
 export const TreeTableCell = (
   props: TreeTableCellProps
-): React.ReactElement<any> => (
+): React.ReactElement => (
   <div
     style={{
       ...styles.cell,

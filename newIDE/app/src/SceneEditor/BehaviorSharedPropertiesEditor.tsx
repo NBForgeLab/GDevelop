@@ -23,9 +23,9 @@ export default class BehaviorSharedPropertiesEditor extends React.Component<Prop
     const propertiesSchema = propertiesMapToSchema({
       properties: behaviorSharedData.getProperties(),
       defaultValueProperties: null,
-      getPropertyValue: (behavior, name) =>
+      getPropertyValue: (behavior: gdBehaviorsSharedData, name) =>
         behavior.getProperties().get(name).getValue(),
-      onUpdateProperty: (behavior, name, value) => {
+      onUpdateProperty: (behavior: gdBehaviorsSharedData, name, value) => {
         behavior.updateProperty(name, value);
       },
       layersContainer,

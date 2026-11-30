@@ -14,7 +14,7 @@ export interface BackgroundTextProps {
 const BackgroundText: React.FC<BackgroundTextProps> = (
   props: BackgroundTextProps
 ) => {
-  const gdevelopTheme: any = React.useContext(GDevelopThemeContext);
+  const gdevelopTheme = React.useContext(GDevelopThemeContext);
   return (
     <Typography
       variant="body2"

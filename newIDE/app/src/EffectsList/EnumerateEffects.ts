@@ -9,7 +9,7 @@ export type EnumeratedEffectMetadata = {
   type: string;
   fullName: string;
   description: string;
-  parametersSchema: Schema;
+  parametersSchema: Schema<gdEffect>;
   isMarkedAsNotWorkingForObjects: boolean;
   isMarkedAsOnlyWorkingFor2D: boolean;
   isMarkedAsOnlyWorkingFor3D: boolean;
@@ -37,9 +37,10 @@ export const enumerateEffectsMetadata = (
           const effectType = effectMetadata.getType();
 
           // Convert the effect type properties to a PropertiesEditor Schema.
-          const parametersSchema: Schema = effectPropertiesMapToSchema({
-            defaultValueProperties: effectMetadata.getProperties(),
-          });
+          const parametersSchema: Schema<gdEffect> =
+            effectPropertiesMapToSchema({
+              defaultValueProperties: effectMetadata.getProperties(),
+            });
           return {
             extension,
             type: effectType,

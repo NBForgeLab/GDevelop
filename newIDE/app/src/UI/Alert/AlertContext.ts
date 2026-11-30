@@ -8,7 +8,7 @@ export type ShowAlertDialogOptions = {
   message: MessageDescriptor;
 };
 export type ShowAlertDialogOptionsWithCallback = ShowAlertDialogOptions & {
-  callback: (...args: Array<any>) => any;
+  callback: () => void;
 };
 export type ShowAlertFunction = (
   showAlertDialogOptions: ShowAlertDialogOptions
@@ -25,7 +25,7 @@ export type ShowConfirmDialogOptions = {
   makeDismissButtonPrimary?: boolean;
 };
 export type ShowConfirmDialogOptionsWithCallback = ShowConfirmDialogOptions & {
-  callback: (...args: Array<any>) => any;
+  callback: (confirmed: boolean) => void;
 };
 export type ShowConfirmFunction = (
   showConfirmDialogOptions: ShowConfirmDialogOptions
@@ -43,7 +43,7 @@ export type ShowConfirmDeleteDialogOptions = {
 };
 export type ShowConfirmDeleteDialogOptionsWithCallback =
   ShowConfirmDeleteDialogOptions & {
-    callback: (...args: Array<any>) => any;
+    callback: (confirmed: boolean) => void;
   };
 export type ShowConfirmDeleteFunction = (
   showConfirmDeleteDialogOptions: ShowConfirmDeleteDialogOptions
@@ -59,7 +59,7 @@ export type ShowYesNoCancelDialogOptions = {
 };
 export type ShowYesNoCancelDialogOptionsWithCallback =
   ShowYesNoCancelDialogOptions & {
-    callback: (...args: Array<any>) => any;
+    callback: (answer: number) => void;
   };
 
 export type ConfirmState = {

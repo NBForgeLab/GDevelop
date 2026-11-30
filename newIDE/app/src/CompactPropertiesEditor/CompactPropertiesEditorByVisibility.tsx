@@ -10,12 +10,10 @@ import Text from '../UI/Text';
 import { Line } from '../UI/Grid';
 import {
   type Schema,
-  type ActionButton,
   type Instances,
   type Field,
   type FieldVisibility,
 } from '../PropertiesEditor/PropertiesEditorSchema';
-import ShareExternal from '../UI/CustomSvgIcons/ShareExternal';
 import { type UnsavedChanges } from '../MainFrame/UnsavedChangesContext';
 import { hasSchemaAnyProperty } from '../PropertiesEditor/PropertiesEditorByVisibility';
 
@@ -43,7 +41,9 @@ const mergeFieldVisibility = (
     )
   ];
 
-const getFieldVisibility = (field: Field): FieldVisibility | '' => {
+const getFieldVisibility = <TInstance,>(
+  field: Field<TInstance>
+): FieldVisibility | '' => {
   if ('children' in field) {
     let visibility: FieldVisibility | '' = '';
     for (const child of field.children) {
@@ -59,11 +59,11 @@ const getFieldVisibility = (field: Field): FieldVisibility | '' => {
   return '';
 };
 
-export const filterSchema = (
-  source: Schema,
+export const filterSchema = <TInstance,>(
+  source: Schema<TInstance>,
   visibility: FieldVisibility
-): Schema => {
-  const destination: Schema = [];
+): Schema<TInstance> => {
+  const destination: Schema<TInstance> = [];
   for (const field of source) {
     if ('children' in field) {
       const children = filterSchema(field.children, visibility);
@@ -85,9 +85,9 @@ export const filterSchema = (
   return destination;
 };
 
-export const isAnyPropertyModified = (
-  schema: Schema,
-  instances: Instances
+export const isAnyPropertyModified = <TInstance,>(
+  schema: Schema<TInstance>,
+  instances: Instances<TInstance>
 ): boolean => {
   for (const field of schema) {
     if ('children' in field) {
@@ -111,42 +111,6 @@ export const isAnyPropertyModified = (
     }
   }
   return false;
-};
-
-export const getSchemaWithOpenFullEditorButton = ({
-  schema,
-  fullEditorLabel,
-  instance,
-  onOpenFullEditor,
-}: {
-  schema: Schema;
-  fullEditorLabel: string | null | undefined;
-  instance: gdBehavior;
-  onOpenFullEditor: () => void;
-}): Schema => {
-  if (!fullEditorLabel) return schema;
-
-  const actionButton: ActionButton = {
-    label: fullEditorLabel,
-    disabled: 'onValuesDifferent',
-    nonFieldType: 'button',
-    showRightIcon: true,
-    getIcon: (style) => <ShareExternal style={style} />,
-    getValue: (instance) => (instance as gdBehavior).getName(),
-    onClick: (instance) => onOpenFullEditor(),
-  };
-
-  let added = false;
-  schema.forEach((field) => {
-    if ('children' in field && field.name === '') {
-      field.children.push(actionButton);
-      added = true;
-    }
-  });
-
-  if (!added) schema.push(actionButton);
-
-  return schema;
 };
 
 export const CompactCollapsibleAdvancedSection = ({
@@ -184,7 +148,7 @@ export const CompactCollapsibleAdvancedSection = ({
   );
 };
 
-export const CompactPropertiesEditorByVisibility = ({
+export const CompactPropertiesEditorByVisibility = <TInstance,>({
   onInstancesModified,
   instances,
   schema,
@@ -199,12 +163,13 @@ export const CompactPropertiesEditorByVisibility = ({
   customizeBasicSchema,
   onRefreshAllFields,
 }: {
-  onInstancesModified?: (instances: Instances) => void;
-  schema: Schema;
-  instances: Instances;
+  onInstancesModified?: (instances: Instances<TInstance>) => void;
+  schema: Schema<TInstance>;
+  instances: Instances<TInstance>;
   preventWrap?: boolean;
   removeSpacers?: boolean;
-  customizeBasicSchema?: ((schema: Schema) => Schema) | null;
+  customizeBasicSchema?:
+    ((schema: Schema<TInstance>) => Schema<TInstance>) | null;
   placeholder: React.ReactNode;
   onRefreshAllFields: () => void;
   // If set, render the "extra" description content from fields

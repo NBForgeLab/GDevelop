@@ -21,7 +21,7 @@ type Props = {
 export default function UserAvatar({
   iconUrl,
   isPremium,
-}: Props): React.ReactElement<any> | React.ReactNode {
+}: Props): React.ReactElement {
   return isPremium ? (
     <div className={classes.premiumContainer}>
       <Avatar src={iconUrl} style={styles.premiumAvatar} />

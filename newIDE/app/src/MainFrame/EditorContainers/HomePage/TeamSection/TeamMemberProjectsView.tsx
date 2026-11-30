@@ -64,7 +64,9 @@ const TeamMemberProjectsView = ({
 }: Props): React.ReactNode => {
   const { isMobile } = useResponsiveWindowSize();
   const skeletonLineHeight = getProjectLineHeight({ isMobile });
-  const contextMenu = React.useRef<ContextMenuInterface | null>(null);
+  const contextMenu = React.useRef<ContextMenuInterface<{
+    file: FileMetadataAndStorageProviderName;
+  }> | null>(null);
 
   const fileMetadataAndStorageProviderNames = projects
     ? transformCloudProjectsIntoFileMetadataWithStorageProviderName(

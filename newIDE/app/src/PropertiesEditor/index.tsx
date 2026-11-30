@@ -43,10 +43,10 @@ import LeaderboardIdPropertyField from './LeaderboardIdPropertyField';
 import SemiControlledAutoComplete from '../UI/SemiControlledAutoComplete';
 import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/EventsScope';
 
-type Props = {
-  onInstancesModified?: (instances: Instances) => void;
-  instances: Instances;
-  schema: Schema;
+type Props<TInstance> = {
+  onInstancesModified?: (instances: Instances<TInstance>) => void;
+  instances: Instances<TInstance>;
+  schema: Schema<TInstance>;
   mode?: 'column' | 'row';
   // If set, render the "extra" description content from fields
   // (see getExtraDescription).
@@ -80,13 +80,13 @@ const styles = {
 
 const textFieldStyle = styles.field as unknown as TextFieldStyleProps;
 
-export const getDisabled = ({
+export const getDisabled = <TInstance,>({
   instances,
   field,
   mixedValues,
 }: {
-  instances: Instances;
-  field: ValueField;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance>;
   mixedValues: boolean;
 }): boolean => {
   const disabled =
@@ -100,12 +100,12 @@ export const getDisabled = ({
   );
 };
 
-export const hasMixedValues = ({
+export const hasMixedValues = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField | Title | ActionButton;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance> | Title<TInstance> | ActionButton<TInstance>;
 }): boolean => {
   if (!instances[0]) {
     console.log(
@@ -127,34 +127,34 @@ export const hasMixedValues = ({
 
 export type FieldValue = string | number | boolean | null | undefined;
 
-export const getFieldStringValue = ({
+export const getFieldStringValue = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField | Title;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance> | Title<TInstance>;
 }): string => {
   const value = getFieldValue({ instances, field });
   return value !== undefined && value !== null ? String(value) : '';
 };
 
-export const getFieldNumberValue = ({
+export const getFieldNumberValue = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField | Title;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance> | Title<TInstance>;
 }): number | '' => {
   const value = getFieldValue({ instances, field });
   return typeof value === 'number' ? value : '';
 };
 
-export const getFieldBitmaskValue = ({
+export const getFieldBitmaskValue = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField | Title;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance> | Title<TInstance>;
 }): number => {
   const value = getFieldValue({ instances, field });
   return typeof value === 'number' ? value : 0;
@@ -166,12 +166,12 @@ export const getFieldBitmaskValue = ({
  * If there is no instances, returns the default value.
  * If the field does not have a `getValue` method, returns `null`.
  */
-export const getFieldValue = ({
+export const getFieldValue = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField | Title;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance> | Title<TInstance>;
 }): FieldValue => {
   if (!instances[0]) {
     console.log(
@@ -192,12 +192,12 @@ export const getFieldValue = ({
   return value;
 };
 
-const getFieldLabel = ({
+const getFieldLabel = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance>;
 }): string => {
   if (!instances[0]) {
     console.log(
@@ -211,7 +211,7 @@ const getFieldLabel = ({
   return field.name;
 };
 
-const PropertiesEditor = ({
+const PropertiesEditor = <TInstance,>({
   onInstancesModified,
   instances,
   schema,
@@ -221,11 +221,11 @@ const PropertiesEditor = ({
   project,
   projectScopedContainersAccessor,
   resourceManagementProps,
-}: Props): React.ReactNode => {
+}: Props<TInstance>): React.ReactNode => {
   const forceUpdate = useForceUpdate();
 
   const _onInstancesModified = React.useCallback(
-    (instances: Instances) => {
+    (instances: Instances<TInstance>) => {
       // This properties editor is dealing with fields that are
       // responsible to update their state (see field.setValue).
 
@@ -237,7 +237,7 @@ const PropertiesEditor = ({
   );
 
   const getFieldDescription = React.useCallback(
-    (field: ValueField): string | null | undefined => {
+    (field: ValueField<TInstance>): string | null | undefined => {
       if (!instances[0]) {
         console.log(
           'PropertiesEditor._getFieldDescription was called with an empty list of instances (or containing undefined). This is a bug that should be fixed'
@@ -259,7 +259,7 @@ const PropertiesEditor = ({
   );
 
   const renderInputField = React.useCallback(
-    (field: ValueField) => {
+    (field: ValueField<TInstance>) => {
       if (field.name === 'PLEASE_ALSO_SHOW_EDIT_BUTTON_THANKS') return null; // This special property was used in GDevelop 4 IDE to ask for a Edit button to be shown, ignore it.
       if (field.valueType === 'enumIcon') return null; // Only supported on compact property editors.
 
@@ -443,7 +443,7 @@ const PropertiesEditor = ({
   );
 
   const renderSelectField = React.useCallback(
-    (field: ValueField) => {
+    (field: ValueField<TInstance>) => {
       if (!('getChoices' in field) || !field.getChoices || !field.getValue)
         return null;
 
@@ -519,7 +519,7 @@ const PropertiesEditor = ({
   );
 
   const renderAutocompletionField = React.useCallback(
-    (field: ValueField) => {
+    (field: ValueField<TInstance>) => {
       if (field.valueType !== 'string' || !field.getChoices || !field.getValue)
         return null;
 
@@ -569,7 +569,7 @@ const PropertiesEditor = ({
   );
 
   const renderButton = React.useCallback(
-    (field: ActionButton) => {
+    (field: ActionButton<TInstance>) => {
       let disabled = false;
       if (field.disabled === 'onValuesDifferent') {
         disabled = hasMixedValues({
@@ -594,7 +594,7 @@ const PropertiesEditor = ({
     [instances]
   );
 
-  const renderResourceField = (field: ResourceField) => {
+  const renderResourceField = (field: ResourceField<TInstance>) => {
     if (
       !project ||
       !resourceManagementProps ||
@@ -633,7 +633,7 @@ const PropertiesEditor = ({
     );
   };
 
-  const renderLeaderboardField = (field: LeaderboardIdField) => {
+  const renderLeaderboardField = (field: LeaderboardIdField<TInstance>) => {
     if (!project) {
       return null;
     }

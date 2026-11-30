@@ -58,10 +58,15 @@ export const ChildObjectPropertiesEditor = ({
     return propertiesMapToSchema({
       properties: childObjectConfigurationAsGd.getProperties(),
       defaultValueProperties: null,
-      getPropertyValue: ({ objectConfiguration }, name) =>
-        objectConfiguration.getProperties().get(name).getValue(),
-      onUpdateProperty: ({ objectConfiguration }, name, value) =>
-        objectConfiguration.updateProperty(name, value),
+      getPropertyValue: (
+        { objectConfiguration }: { objectConfiguration: gdObjectConfiguration },
+        name
+      ) => objectConfiguration.getProperties().get(name).getValue(),
+      onUpdateProperty: (
+        { objectConfiguration }: { objectConfiguration: gdObjectConfiguration },
+        name,
+        value
+      ) => objectConfiguration.updateProperty(name, value),
       visibility: 'All',
       layersContainer: null,
       shouldDisabledFieldsWithMixedValues: false,

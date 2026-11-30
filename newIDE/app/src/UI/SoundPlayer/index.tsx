@@ -1,5 +1,6 @@
 import * as React from 'react';
 import Divider from '@material-ui/core/Divider';
+import type WaveSurfer from 'wavesurfer.js';
 import WaveSurferPlayer from './WaveSurfer';
 import { Column, Line, marginsSize } from '../Grid';
 import { LineStackLayout } from '../Layout';
@@ -81,7 +82,7 @@ const SoundPlayer = React.forwardRef<SoundPlayerInterface, Props>(
     const shouldPlayAfterLoading = React.useRef<boolean>(false);
     const { isMobile } = useResponsiveWindowSize();
     const mobileAudioRef = React.useRef<HTMLAudioElement | null>(null);
-    const waveSurferRef = React.useRef<any | null>(null);
+    const waveSurferRef = React.useRef<WaveSurfer | null>(null);
     const [duration, setDuration] = React.useState<number | null | undefined>(
       null
     );
@@ -89,7 +90,7 @@ const SoundPlayer = React.forwardRef<SoundPlayerInterface, Props>(
     const [isPlaying, setIsPlaying] = React.useState(false);
 
     const onWaveSurferReady = React.useCallback(
-      (ws: any) => {
+      (ws: WaveSurfer) => {
         waveSurferRef.current = ws;
         setDuration(Math.ceil(ws.getDuration()));
         setTime(0);
@@ -250,7 +251,7 @@ const SoundPlayer = React.forwardRef<SoundPlayerInterface, Props>(
               {!isMobile && (
                 <div style={styles.waveSurferContainer}>
                   <WaveSurferPlayer
-                    url={soundSrc}
+                    url={soundSrc || undefined}
                     waveColor={gdevelopTheme.soundPlayer.waveColor}
                     progressColor={gdevelopTheme.soundPlayer.progressColor}
                     barWidth={2}

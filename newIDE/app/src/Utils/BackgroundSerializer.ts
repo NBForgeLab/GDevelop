@@ -109,6 +109,9 @@ export async function serializeInBackground(
   let serializeToEndTime: number;
   let binaryBuffer: Uint8Array;
   try {
+    if (!serializable.serializeTo) {
+      throw new Error('Serializable object does not expose serializeTo.');
+    }
     serializable.serializeTo(element);
     serializeToEndTime = Date.now();
     binaryBuffer = copyBinarySnapshot(element);

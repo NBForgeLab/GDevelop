@@ -29,7 +29,7 @@ export const CompactColorField = ({
   disabled,
   errored,
   placeholder,
-}: CompactColorFieldProps): React.ReactElement<any> => {
+}: CompactColorFieldProps): React.ReactElement => {
   const idToUse = React.useRef<string>(id || makeTimestampedId());
 
   const [colorValue, setColorValue] = React.useState<string>(color);

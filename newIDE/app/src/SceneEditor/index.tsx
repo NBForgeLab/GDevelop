@@ -337,7 +337,10 @@ const editSceneIconReactNode = <EditSceneIcon />;
 
 export default class SceneEditor extends React.Component<Props, State> {
   instancesSelection: InstancesSelection;
-  contextMenu: ContextMenuInterface | null | undefined;
+  contextMenu:
+    | ContextMenuInterface<{ ignoreSelectedObjectsForContextMenu?: boolean }>
+    | null
+    | undefined;
   editorDisplay: SceneEditorsDisplayInterface | null | undefined;
   resourceExternallyChangedCallbackId: string | null | undefined;
   unregisterDebuggerCallback: (() => void) | null = null;

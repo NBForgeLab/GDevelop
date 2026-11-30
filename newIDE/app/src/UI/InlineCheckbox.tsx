@@ -31,7 +31,7 @@ export interface InlineCheckboxProps {
   checked: boolean;
   indeterminate?: boolean;
   onCheck?: (
-    e: React.ChangeEvent<HTMLInputElement> | any,
+    e: React.ChangeEvent<HTMLInputElement>,
     checked: boolean
   ) => void | Promise<void>;
   checkedIcon?: React.ReactNode;

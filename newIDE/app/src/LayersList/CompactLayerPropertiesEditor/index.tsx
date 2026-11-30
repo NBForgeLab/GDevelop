@@ -108,7 +108,7 @@ export const CompactLayerPropertiesEditor = ({
     persistedPanelStateType: 'layer',
   });
 
-  const layerPropertiesSchema = React.useMemo<Schema>(() => {
+  const layerPropertiesSchema = React.useMemo<Schema<gdLayer>>(() => {
     if (schemaRecomputeTrigger) {
       // schemaRecomputeTrigger allows to invalidate the schema when required.
     }

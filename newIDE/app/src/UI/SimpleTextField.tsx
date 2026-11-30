@@ -6,11 +6,15 @@ import classNames from 'classnames';
 type SimpleTextFieldProps = {
   disabled: boolean;
   type: 'number' | 'text';
-  onChange: (newValue: string, context: any, reason: 'change' | 'blur') => void;
+  onChange: (
+    newValue: string,
+    context: string,
+    reason: 'change' | 'blur'
+  ) => void;
   value: string;
   hint?: string;
   id: string;
-  additionalContext?: any;
+  additionalContext?: string;
   italic?: boolean;
   /**
    * Only to be used in the exceptional case where any change
@@ -115,7 +119,7 @@ export const SimpleTextField = React.memo(
             onBlur={(e) => {
               props.onChange(
                 e.currentTarget.value,
-                props.additionalContext,
+                props.additionalContext ?? '',
                 'blur'
               );
             }}
@@ -124,7 +128,7 @@ export const SimpleTextField = React.memo(
                 ? (e) => {
                     props.onChange(
                       e.currentTarget.value,
-                      props.additionalContext,
+                      props.additionalContext ?? '',
                       'change'
                     );
                   }
@@ -134,7 +138,7 @@ export const SimpleTextField = React.memo(
               if (shouldValidate(e)) {
                 props.onChange(
                   e.currentTarget.value,
-                  props.additionalContext,
+                  props.additionalContext ?? '',
                   'blur'
                 );
               }

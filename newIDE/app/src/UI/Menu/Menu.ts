@@ -64,7 +64,7 @@ export type MenuDeclarativeItemTemplate =
       enabled?: boolean;
       accelerator?: string;
       onClickSendEvent?: string;
-      eventArgs?: any;
+      eventArgs?: unknown;
       onClickOpenLink?: string;
     } // A separator
   | {

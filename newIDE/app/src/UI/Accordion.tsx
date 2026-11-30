@@ -143,7 +143,7 @@ type AccordionProps = {
   costlyBody?: boolean;
   // Use accordion in controlled mode
   expanded?: boolean;
-  onChange?: (event: any, open: boolean) => void;
+  onChange?: (event: React.ChangeEvent<unknown>, open: boolean) => void;
   id?: string;
   noMargin?: boolean;
 };

@@ -7,8 +7,8 @@ type Props = {
   /* img elements must have an alt prop, either with meaningful text, or an empty string for decorative images */
   alt: string | null | undefined;
   title?: string | null;
-  onError?: (e: any) => void;
-  onLoad?: (e: any) => void;
+  onError?: React.ReactEventHandler<HTMLImageElement>;
+  onLoad?: React.ReactEventHandler<HTMLImageElement>;
   loading?: 'lazy';
   imageRef?: {
     current: HTMLImageElement | null;
@@ -44,7 +44,7 @@ export const CorsAwareImage = ({
   alt,
   title,
   ...props
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const correctedSrc =
     // To avoid strange/hard to understand CORS issues, we add a dummy parameter.
     // By doing so, we force browser to consider this URL as different than the one traditionally

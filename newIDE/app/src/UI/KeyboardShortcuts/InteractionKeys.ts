@@ -3,7 +3,7 @@
 
 import type * as React from 'react';
 
-type SupportedEvent = KeyboardEvent | React.KeyboardEvent<any>;
+type SupportedEvent = KeyboardEvent | React.KeyboardEvent;
 
 /**
  * Check if the user asked to close/cancel what is being edited.

@@ -177,7 +177,7 @@ const TreeViewRow = <Item extends ItemBaseAttributes>(
 };
 
 // memo does not support having a generic in the props.
-const MemoizedReadOnlyTreeViewRow = React.memo<Props<any>>(
+const MemoizedReadOnlyTreeViewRow = React.memo<Props<ItemBaseAttributes>>(
   TreeViewRow,
   areEqual
 ) as <Item extends ItemBaseAttributes>(props: Props<Item>) => React.ReactNode;

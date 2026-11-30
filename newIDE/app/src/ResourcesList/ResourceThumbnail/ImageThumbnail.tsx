@@ -111,8 +111,8 @@ const ImageThumbnail = (props: Props): React.ReactElement => {
         }}
         alt={resourceName}
         src={resourcesLoader.getResourceFullUrl(project, resourceName, {})}
-        onError={(error) => {
-          setError(error);
+        onError={() => {
+          setError(true);
         }}
         onLoad={() => {
           setError(false);

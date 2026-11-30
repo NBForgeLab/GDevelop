@@ -29,7 +29,9 @@ const useStyles = makeStyles((theme) => {
   };
 });
 
-const Slider = <T extends number | [number, number]>(props: Props<T>): any => {
+const Slider = <T extends number | [number, number]>(
+  props: Props<T>
+): React.ReactElement => {
   const classes = useStyles();
   return (
     <MuiSlider

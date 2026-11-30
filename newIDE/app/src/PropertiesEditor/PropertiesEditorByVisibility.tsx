@@ -20,7 +20,9 @@ import {
   isAnyPropertyModified,
 } from '../CompactPropertiesEditor/CompactPropertiesEditorByVisibility';
 
-export const hasSchemaAnyProperty = (propertiesSchema: Schema): boolean =>
+export const hasSchemaAnyProperty = <TInstance,>(
+  propertiesSchema: Schema<TInstance>
+): boolean =>
   !propertiesSchema.every(
     (property) =>
       'isHiddenWhenOnlyOneChoice' in property &&
@@ -29,10 +31,10 @@ export const hasSchemaAnyProperty = (propertiesSchema: Schema): boolean =>
       property.getChoices().length <= 1
   );
 
-type Props = {
-  onInstancesModified?: (instances: Instances) => void;
-  instances: Instances;
-  schema: Schema;
+type Props<TInstance> = {
+  onInstancesModified?: (instances: Instances<TInstance>) => void;
+  instances: Instances<TInstance>;
+  schema: Schema<TInstance>;
   placeholder: React.ReactNode;
   // If set, render the "extra" description content from fields
   // (see getExtraDescription).
@@ -46,7 +48,7 @@ type Props = {
   isAdvancedSectionInitiallyUncollapsed?: boolean;
 };
 
-const PropertiesEditorByVisibility = ({
+const PropertiesEditorByVisibility = <TInstance,>({
   onInstancesModified,
   instances,
   schema,
@@ -58,7 +60,7 @@ const PropertiesEditorByVisibility = ({
   resourceManagementProps,
   placeholder,
   isAdvancedSectionInitiallyUncollapsed,
-}: Props):
+}: Props<TInstance>):
   false | 0 | '' | React.ReactPortal | React.ReactNode | null | undefined => {
   const [shouldShowDeprecatedProperties, setShouldShowDeprecatedProperties] =
     React.useState<boolean>(false);

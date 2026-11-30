@@ -11,7 +11,6 @@ import propertiesMapToSchema from '../../PropertiesEditor/PropertiesMapToSchema'
 import {
   type Schema,
   type Field,
-  type Instance as SchemaInstance,
 } from '../../PropertiesEditor/PropertiesEditorSchema';
 
 import {
@@ -66,7 +65,7 @@ const coerceToString = (
 const buildCustomPropertyField = (
   config: ResourceCustomPropertyConfig,
   forceUpdate: () => void
-): Field => {
+): Field<gdResource> => {
   const { name, label, description, default: configDefault } = config;
   const defaultValue = configDefault == null ? null : configDefault;
   const getLabel = () => label;
@@ -76,10 +75,10 @@ const buildCustomPropertyField = (
   ): ResourceCustomPropertyValue | null | undefined =>
     getResourceCustomPropertyValue(resource, name, defaultValue);
   const setValue = (
-    instance: SchemaInstance,
+    instance: gdResource,
     newValue: ResourceCustomPropertyValue
   ) => {
-    setResourceCustomPropertyValue(instance as gdResource, name, newValue);
+    setResourceCustomPropertyValue(instance, name, newValue);
     forceUpdate();
   };
 
@@ -89,8 +88,8 @@ const buildCustomPropertyField = (
       getLabel,
       getDescription,
       valueType: 'number',
-      getValue: (instance: SchemaInstance) =>
-        coerceToNumberOrNull(readValue(instance as gdResource)),
+      getValue: (instance: gdResource) =>
+        coerceToNumberOrNull(readValue(instance)),
       setValue,
     };
   }
@@ -101,8 +100,7 @@ const buildCustomPropertyField = (
       getLabel,
       getDescription,
       valueType: 'boolean',
-      getValue: (instance: SchemaInstance) =>
-        coerceToBoolean(readValue(instance as gdResource)),
+      getValue: (instance: gdResource) => coerceToBoolean(readValue(instance)),
       setValue,
     };
   }
@@ -112,8 +110,7 @@ const buildCustomPropertyField = (
     getLabel,
     getDescription,
     valueType: 'string',
-    getValue: (instance: SchemaInstance) =>
-      coerceToString(readValue(instance as gdResource)),
+    getValue: (instance: gdResource) => coerceToString(readValue(instance)),
     setValue,
   };
 };
@@ -122,7 +119,7 @@ const buildCustomPropertiesSchema = (
   resourceCustomPropertyConfigs: Array<ResourceCustomPropertyConfig>,
   resourceKinds: Array<string>,
   forceUpdate: () => void
-): Schema =>
+): Schema<gdResource> =>
   resourceCustomPropertyConfigs
     .filter((config) => {
       const configResourceKinds = config.resourceKinds;
@@ -155,8 +152,11 @@ const getPropertyNamesSharedByAllResources = (
   return sharedPropertyNames || new Set();
 };
 
-const keepOnlyFieldsNamed = (schema: Schema, fieldNames: Set<string>): Schema =>
-  schema.reduce<Schema>((fields, field) => {
+const keepOnlyFieldsNamed = <TInstance,>(
+  schema: Schema<TInstance>,
+  fieldNames: Set<string>
+): Schema<TInstance> =>
+  schema.reduce<Schema<TInstance>>((fields, field) => {
     if ('children' in field && field.children) {
       const filteredChildren = keepOnlyFieldsNamed(field.children, fieldNames);
       if (filteredChildren.length) {
@@ -259,7 +259,7 @@ const ResourcePropertiesEditor = React.forwardRef<
 
     const isMultipleSelection = resources.length > 1;
 
-    const schema: Schema = React.useMemo(
+    const schema: Schema<gdResource> = React.useMemo(
       () =>
         isMultipleSelection
           ? []
@@ -268,18 +268,16 @@ const ResourcePropertiesEditor = React.forwardRef<
                 name: i18n._(t`Resource name`),
                 valueType: 'string',
                 disabled: () => 'always',
-                getValue: (instance: SchemaInstance) =>
-                  (instance as gdResource).getName(),
-                setValue: (instance: SchemaInstance, newValue: string) =>
-                  (instance as gdResource).setName(newValue),
+                getValue: (instance: gdResource) => instance.getName(),
+                setValue: (instance: gdResource, newValue: string) =>
+                  instance.setName(newValue),
               },
               {
                 name: i18n._(t`File`),
                 valueType: 'string',
-                getValue: (instance: SchemaInstance) =>
-                  (instance as gdResource).getFile(),
-                setValue: (instance: SchemaInstance, newValue: string) => {
-                  (instance as gdResource).setFile(newValue);
+                getValue: (instance: gdResource) => instance.getFile(),
+                setValue: (instance: gdResource, newValue: string) => {
+                  instance.setFile(newValue);
                   triggerOnResourceExternallyChanged({
                     identifier: newValue,
                   });
@@ -304,12 +302,12 @@ const ResourcePropertiesEditor = React.forwardRef<
 
     const renderResourcesProperties = React.useCallback(() => {
       const properties = resources[0].getProperties();
-      const fullResourceSchema = propertiesMapToSchema({
+      const fullResourceSchema = propertiesMapToSchema<gdResource>({
         properties,
         defaultValueProperties: null,
-        getPropertyValue: (resource, name) =>
+        getPropertyValue: (resource: gdResource, name) =>
           resource.getProperties().get(name).getValue(),
-        onUpdateProperty: (resource, name, value) => {
+        onUpdateProperty: (resource: gdResource, name, value) => {
           resource.updateProperty(name, value);
           // Properties (like smoothing) change how the resource is displayed:
           // let the editors (scene editors, in-game editor...) reload it.

@@ -934,8 +934,8 @@ type ReadOnlyTreeViewComponent = <Item extends ItemBaseAttributes>(
 
 const ForwardedReadOnlyTreeView = React.forwardRef(
   ReadOnlyTreeView as React.ForwardRefRenderFunction<
-    ReadOnlyTreeViewInterface<any>,
-    Props<any>
+    ReadOnlyTreeViewInterface<ItemBaseAttributes>,
+    Props<ItemBaseAttributes>
   >
 ) as unknown as ReadOnlyTreeViewComponent;
 

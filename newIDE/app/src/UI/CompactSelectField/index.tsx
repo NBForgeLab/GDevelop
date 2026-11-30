@@ -31,7 +31,7 @@ const CompactSelectField = ({
   leftIconTooltip,
   rounded,
   onFocus,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const portalContainer = React.useContext(PortalContainerContext);
   return (
     <div

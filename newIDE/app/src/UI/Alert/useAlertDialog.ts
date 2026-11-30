@@ -13,7 +13,7 @@ const useAlertDialog = (): {
   showDeleteConfirmation: (
     options: ShowConfirmDeleteDialogOptions
   ) => Promise<boolean>;
-  showYesNoCancel: (options: ShowYesNoCancelDialogOptions) => Promise<boolean>;
+  showYesNoCancel: (options: ShowYesNoCancelDialogOptions) => Promise<number>;
 } => {
   const {
     showAlertDialog,
@@ -54,7 +54,7 @@ const useAlertDialog = (): {
    * - 2 for cancel (secondary action)
    */
   const showYesNoCancel = React.useCallback(
-    (options: ShowYesNoCancelDialogOptions): Promise<boolean> =>
+    (options: ShowYesNoCancelDialogOptions): Promise<number> =>
       new Promise((resolve) => {
         showYesNoCancelDialog({ callback: resolve, ...options });
       }),

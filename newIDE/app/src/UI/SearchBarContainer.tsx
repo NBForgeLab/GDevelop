@@ -134,8 +134,8 @@ const getStyles = ({
 
 type Props = {
   renderContent: (arg0: {
-    inputStyle: Record<string, any>;
-    popperContainerStyle: Record<string, any>;
+    inputStyle: React.CSSProperties;
+    popperContainerStyle: React.CSSProperties;
   }) => React.ReactNode;
   disabled?: boolean;
   isSearchBarEmpty: boolean;

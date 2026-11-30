@@ -4,9 +4,13 @@ import { ButtonSpacer } from './Grid';
 import classes from './FlatButton.module.css';
 import classNames from 'classnames';
 
-export interface FlatButtonProps {
+export type FlatButtonProps = Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'color' | 'disabled' | 'onClick' | 'style' | 'children' | 'id'
+> & {
   label?: React.ReactNode;
-  onClick?: (ev: React.MouseEvent<any> | any) => void | Promise<void>;
+  onClick?:
+    ((ev: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>) | null;
   primary?: boolean;
   color?: 'primary' | 'success' | 'danger' | 'premium' | 'ai';
   disabled?: boolean;
@@ -23,8 +27,8 @@ export interface FlatButtonProps {
   id?: string | null;
   className?: string;
   children?: React.ReactNode;
-  [key: string]: any;
-}
+  [key: `data-${string}`]: string | number | boolean | undefined;
+};
 
 /**
  * An "outlined" button based on Material-UI button.
@@ -44,6 +48,7 @@ const FlatButton = React.forwardRef<HTMLButtonElement, FlatButtonProps>(
       style,
       noBackground,
       fullWidth,
+      onClick,
       ...otherProps
     }: FlatButtonProps,
     ref
@@ -77,6 +82,7 @@ const FlatButton = React.forwardRef<HTMLButtonElement, FlatButtonProps>(
           disabled={disabled}
           id={id || undefined}
           fullWidth={fullWidth}
+          onClick={onClick || undefined}
           {...otherProps}
           ref={ref}
         >

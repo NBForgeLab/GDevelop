@@ -9,7 +9,6 @@ export interface CircularProgressProps {
   style?: React.CSSProperties;
   className?: string;
   id?: string;
-  [key: string]: any;
 }
 
 const CircularProgress = React.forwardRef<

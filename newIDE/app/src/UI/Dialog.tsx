@@ -361,7 +361,7 @@ const DialogWithoutWindowSizeProvider = ({
   };
 
   const onCloseDialog = React.useCallback(
-    (event: any, reason: string) => {
+    (_event: unknown, reason: string) => {
       if (!!cannotBeDismissed) return;
       if (reason === 'escapeKeyDown') {
         if (onRequestClose) onRequestClose();

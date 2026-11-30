@@ -55,12 +55,16 @@ type SubMenuItemProps = {
 
 // MenuItem whose `dense` prop adapts to the current screen type.
 // Defined as a function component so useScreenType() can be called properly.
-const DenseMenuItem = React.forwardRef<HTMLLIElement, any>((props, ref) => {
+const DenseMenuItem = React.forwardRef<
+  HTMLLIElement,
+  Omit<React.ComponentProps<typeof MenuItem>, 'button'> & { checked?: boolean }
+>(({ checked: _checked, ...props }, ref) => {
   const screenType = useScreenType();
   return (
     <MenuItem
       dense={!!electron || screenType !== 'touch'}
       ref={ref}
+      button={true}
       {...props}
     />
   );
@@ -347,7 +351,7 @@ export default class MaterialUIMenuImplementation implements ContextMenuImplemen
     // Automatically done by IconMenu
   }
 
-  getMenuProps(): Record<string, any> {
+  getMenuProps(): Record<string, unknown> {
     return {};
   }
 }

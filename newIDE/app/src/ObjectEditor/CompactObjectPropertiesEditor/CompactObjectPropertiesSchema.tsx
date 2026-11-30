@@ -5,20 +5,22 @@ import {
 } from '../../PropertiesEditor/PropertiesEditorSchema';
 import ShareExternal from '../../UI/CustomSvgIcons/ShareExternal';
 
-export const getSchemaWithOpenFullEditorButton = ({
+export const getSchemaWithOpenFullEditorButton = <
+  TInstance extends { object: gdObject },
+>({
   schema,
   fullEditorLabel,
   object,
   onEditObject,
 }: {
-  schema: Schema;
+  schema: Schema<TInstance>;
   fullEditorLabel: string | null | undefined;
   object: gdObject;
   onEditObject: (object: gdObject) => void;
-}): Schema => {
+}): Schema<TInstance> => {
   if (!fullEditorLabel) return schema;
 
-  const actionButton: ActionButton = {
+  const actionButton: ActionButton<TInstance> = {
     label: fullEditorLabel,
     disabled: 'onValuesDifferent',
     nonFieldType: 'button',

@@ -182,7 +182,11 @@ const resourcesPreloadingFieldChoices: Array<FieldChoices> = [
     label: t`Preload with an action`,
   },
 ];
-const getResourcesPreloadingField = ({ i18n }: { i18n: I18nType }): Field => {
+const getResourcesPreloadingField = <TInstance extends { object: gdObject }>({
+  i18n,
+}: {
+  i18n: I18nType;
+}): Field<TInstance> => {
   return {
     name: 'LoadingSettings',
     title: i18n._(t`Loading`),
@@ -511,15 +515,24 @@ export const CompactObjectPropertiesEditor = ({
       // schemaRecomputeTrigger allows to invalidate the schema when required.
     }
     const properties = objectConfigurationAsGd.getProperties();
-    const schema = propertiesMapToSchema({
+    const schema = propertiesMapToSchema<{
+      object: gdObject;
+      objectConfiguration: gdObjectConfiguration;
+    }>({
       properties,
       defaultValueProperties: customObjectEventsBasedObject
         ? customObjectEventsBasedObject.getPropertyDescriptors()
         : // We can't access default values for built-in objects.
           null,
-      getPropertyValue: ({ objectConfiguration }, name) =>
-        objectConfiguration.getProperties().get(name).getValue(),
-      onUpdateProperty: ({ objectConfiguration }, name, value) => {
+      getPropertyValue: (
+        { objectConfiguration }: { objectConfiguration: gdObjectConfiguration },
+        name
+      ) => objectConfiguration.getProperties().get(name).getValue(),
+      onUpdateProperty: (
+        { objectConfiguration }: { objectConfiguration: gdObjectConfiguration },
+        name,
+        value
+      ) => {
         objectConfiguration.updateProperty(name, value);
         onObjectsModified([object]);
       },

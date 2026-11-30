@@ -318,7 +318,7 @@ export default class EventsFunctionsExtensionEditor extends React.Component<
           <IconButton
             size="small"
             color="default"
-            onClick={this._editOptions}
+            onClick={() => this._editOptions()}
             tooltip={t`Open extension settings`}
           >
             <ExtensionEditIcon />

@@ -125,7 +125,7 @@ const moveControlPoint = (
 };
 
 const readSvgPoint = (
-  svg: any,
+  svg: SVGSVGElement,
   clientX: number,
   clientY: number
 ):
@@ -158,7 +158,7 @@ const CubicBezierCurveEditor = ({
   size = 240,
 }: Props): React.ReactNode => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
-  const svgRef = React.useRef<any>(null);
+  const svgRef = React.useRef<SVGSVGElement | null>(null);
   const dragHandleRef = React.useRef<HandleIndex | null>(null);
   const [lockedYRange, setLockedYRange] = React.useState<
     | {

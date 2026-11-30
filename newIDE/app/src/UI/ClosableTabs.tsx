@@ -93,7 +93,7 @@ type ClosableTabsProps = {
 export const ClosableTabs = ({
   hideLabels,
   renderTabs,
-}: ClosableTabsProps): React.ReactElement<any> => {
+}: ClosableTabsProps): React.ReactElement => {
   const forceUpdate = useForceUpdate();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const tabItemContainerStyle: React.CSSProperties = {

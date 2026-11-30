@@ -107,7 +107,9 @@ const VersionHistory: React.ComponentType<Props> = React.memo<Props>(
     >(null);
     const [isLoadingMoreVersions, setIsLoadingMoreVersions] =
       React.useState<boolean>(false);
-    const contextMenuRef = React.useRef<ContextMenuInterface | null>(null);
+    const contextMenuRef = React.useRef<ContextMenuInterface<{
+      version: ExpandedCloudProjectVersion;
+    }> | null>(null);
 
     const userIdsToFetch = React.useMemo(
       () =>

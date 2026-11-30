@@ -11,6 +11,7 @@ import DropIndicator from './DropIndicator';
 import { ResponsiveWindowMeasurer } from '../Responsive/ResponsiveWindowMeasurer';
 import { ScreenTypeMeasurer } from '../Responsive/ScreenTypeMeasurer';
 import { type HTMLDataset } from '../../Utils/HTMLDataset';
+import { type MenuItemTemplate } from '../Menu/Menu';
 
 const OVERSCAN_CELLS_COUNT = 20;
 
@@ -38,7 +39,7 @@ type Props<Item> = {
   erroredItems?: {
     [key: string]: '' | 'error' | 'warning';
   };
-  buildMenuTemplate: (item: Item, index: number) => any;
+  buildMenuTemplate: (item: Item, index: number) => Array<MenuItemTemplate>;
   onMoveSelectionToItem: (destinationItem: Item) => void;
   canMoveSelectionToItem?: ((destinationItem: Item) => boolean) | null;
   reactDndType: string;

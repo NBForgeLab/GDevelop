@@ -70,7 +70,7 @@ it('refreshes instance panels and serializes each edit once across previews', ()
 });
 
 it('avoids a redundant property read for a single instance and detects mixed selections', () => {
-  const field: PrimitiveValueField = {
+  const field: PrimitiveValueField<{ x: number }> = {
     name: 'x',
     valueType: 'number',
     getValue: jest.fn((instance) => instance.x),

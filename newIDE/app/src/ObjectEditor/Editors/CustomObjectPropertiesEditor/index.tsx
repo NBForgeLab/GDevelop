@@ -427,9 +427,9 @@ const CustomObjectPropertiesEditor = (props: Props): React.ReactNode => {
         defaultValueProperties: customObjectEventsBasedObject
           ? customObjectEventsBasedObject.getPropertyDescriptors()
           : null,
-        getPropertyValue: (instance, name) =>
+        getPropertyValue: (instance: gdObjectConfiguration, name) =>
           instance.getProperties().get(name).getValue(),
-        onUpdateProperty: (instance, name, value) => {
+        onUpdateProperty: (instance: gdObjectConfiguration, name, value) => {
           instance.updateProperty(name, value);
         },
         object,

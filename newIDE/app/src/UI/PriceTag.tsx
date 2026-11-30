@@ -44,7 +44,7 @@ const useStyles = makeStyles<Theme, StyleProps>((theme) => {
   };
 });
 
-function PriceTag({ label, withOverlay }: Props): React.ReactElement<any> {
+function PriceTag({ label, withOverlay }: Props): React.ReactElement {
   const classes = useStyles({ withOverlay });
 
   return <div className={classes.container}>{label}</div>;

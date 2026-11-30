@@ -64,7 +64,13 @@ export const makeDropTarget = <DraggedItemType extends unknown>(
     reactDndType,
     targetSpec,
     targetCollect
-  )(({ children, connectDropTarget, isOver, isOverLazy, canDrop }: any) => {
+  )(({
+    children,
+    connectDropTarget,
+    isOver,
+    isOverLazy,
+    canDrop,
+  }: Omit<Props<DraggedItemType>, 'canDrop'> & DropTargetProps) => {
     return children({
       connectDropTarget,
       isOver,

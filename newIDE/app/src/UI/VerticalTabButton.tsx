@@ -30,7 +30,10 @@ const styles = {
 
 type Props = {
   label: React.ReactNode;
-  onClick: ((ev: any) => void | Promise<void>) | null | undefined;
+  onClick:
+    | ((ev: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>)
+    | null
+    | undefined;
   getIcon: (arg0: {
     color: string;
     fontSize: 'inherit' | 'small';

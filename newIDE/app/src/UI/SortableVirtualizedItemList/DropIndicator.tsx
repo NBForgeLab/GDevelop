@@ -21,7 +21,7 @@ type Props = {
 export default function DropIndicator({
   canDrop,
   zIndex,
-}: Props): React.ReactElement<any> {
+}: Props): React.ReactElement {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   return (
     <div

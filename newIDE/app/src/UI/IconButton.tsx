@@ -2,6 +2,7 @@ import * as React from 'react';
 import MUIIconButton from '@material-ui/core/IconButton';
 import Tooltip from '@material-ui/core/Tooltip';
 import { I18n } from '@lingui/react';
+import { type I18n as I18nType } from '@lingui/core';
 import { type MessageDescriptor } from '../Utils/i18n/MessageDescriptor';
 import { adaptAcceleratorString } from './AcceleratorString';
 import { tooltipEnterDelay } from './Tooltip';
@@ -25,26 +26,40 @@ type IconProps =
         | string;
     };
 
-export type IconButtonProps = IconProps & {
-  onClick?: (ev: React.MouseEvent<any> | any) => void | Promise<void>;
-  target?: string;
-  onContextMenu?: (ev: React.MouseEvent<any> | any) => void;
-  disabled?: boolean;
-  selected?: boolean;
-  edge?: 'start' | 'end' | false;
-  id?: string;
-  className?: string;
-  style?: React.CSSProperties;
-  size?: 'small' | 'medium';
-  tooltip?: MessageDescriptor;
-  acceleratorString?: string;
-  'aria-label'?: string;
-  disableRipple?: boolean;
-  disableFocusRipple?: boolean;
-  disableHover?: boolean;
-  color?: 'default' | 'inherit' | 'primary' | 'secondary';
-  [key: string]: any;
-};
+export type IconButtonProps = IconProps &
+  Omit<
+    React.ButtonHTMLAttributes<HTMLButtonElement>,
+    | 'color'
+    | 'disabled'
+    | 'onClick'
+    | 'onContextMenu'
+    | 'style'
+    | 'children'
+    | 'id'
+    | 'className'
+  > & {
+    onClick?:
+      | ((ev: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>)
+      | null;
+    target?: string;
+    onContextMenu?: (ev: React.MouseEvent<HTMLButtonElement>) => void;
+    disabled?: boolean;
+    selected?: boolean;
+    edge?: 'start' | 'end' | false;
+    id?: string;
+    className?: string;
+    style?: React.CSSProperties;
+    size?: 'small' | 'medium';
+    tooltip?:
+      MessageDescriptor | { id: string; default?: string } | React.ReactNode;
+    acceleratorString?: string;
+    'aria-label'?: string;
+    disableRipple?: boolean;
+    disableFocusRipple?: boolean;
+    disableHover?: boolean;
+    color?: 'default' | 'inherit' | 'primary' | 'secondary';
+    [key: `data-${string}`]: string | number | boolean | undefined;
+  };
 
 const useStylesForIconButton = ({
   theme,
@@ -69,23 +84,44 @@ const useStylesForIconButton = ({
   })();
 
 const getTooltipTitle = (
-  i18n: any,
-  tooltip?: MessageDescriptor,
+  i18n: I18nType,
+  tooltip?:
+    MessageDescriptor | { id: string; default?: string } | React.ReactNode,
   acceleratorString?: string
-): string => {
+): NonNullable<React.ReactNode> => {
   if (!tooltip) return '';
+  if (React.isValidElement(tooltip)) {
+    return acceleratorString ? (
+      <>
+        {tooltip} ({adaptAcceleratorString(acceleratorString)})
+      </>
+    ) : (
+      tooltip
+    );
+  }
   let text = '';
-  if (i18n && typeof i18n._ === 'function') {
-    text = i18n._(tooltip);
-  } else if (typeof tooltip === 'string') {
-    text = tooltip;
-  } else if (typeof tooltip === 'object' && tooltip !== null) {
-    text =
-      ('default' in tooltip && typeof tooltip.default === 'string'
-        ? tooltip.default
-        : '') ||
-      tooltip.id ||
-      '';
+  if (typeof tooltip === 'string') {
+    text = i18n && typeof i18n._ === 'function' ? i18n._(tooltip) : tooltip;
+  } else if (typeof tooltip === 'number') {
+    text = String(tooltip);
+  } else if (
+    typeof tooltip === 'object' &&
+    tooltip !== null &&
+    'id' in tooltip &&
+    typeof tooltip.id === 'string'
+  ) {
+    if (i18n && typeof i18n._ === 'function') {
+      text = i18n._(tooltip);
+    } else {
+      text =
+        ('default' in tooltip && typeof tooltip.default === 'string'
+          ? tooltip.default
+          : '') ||
+        tooltip.id ||
+        '';
+    }
+  } else {
+    return '';
   }
   if (acceleratorString) {
     text += ' (' + adaptAcceleratorString(acceleratorString) + ')';
@@ -106,6 +142,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       color,
       style,
       disableHover,
+      onClick,
       ...otherProps
     } = props;
 
@@ -119,6 +156,7 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     const iconButton = (
       <MUIIconButton
         {...otherProps}
+        onClick={onClick || undefined}
         classes={classes}
         style={style}
         color={selected ? 'inherit' : color || 'secondary'}

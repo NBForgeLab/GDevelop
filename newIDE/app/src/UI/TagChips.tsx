@@ -34,7 +34,7 @@ const TagChips = ({
   tags,
   tagsWithLabel,
   onRemove,
-}: Props): null | React.ReactElement<any> => {
+}: Props): null | React.ReactElement => {
   const [focusedTag, setFocusedTag] = React.useState<string | null | undefined>(
     null
   );
@@ -51,26 +51,25 @@ const TagChips = ({
     [focusedTag]
   );
 
-  const handleDeleteTag =
-    (tag: string) => (event: React.SyntheticEvent<any>) => {
-      if (!tags) return;
-      const deletedTagIndex = tags.indexOf(tag);
-      tagsRefs.current.splice(deletedTagIndex, 1);
-      if (event.nativeEvent instanceof KeyboardEvent) {
-        const newIndexToFocus = Math.min(
-          tagsRefs.current.length - 1,
-          deletedTagIndex
-        );
-        const newTagToFocus = tagsRefs.current[newIndexToFocus];
-        if (newTagToFocus && newTagToFocus.current) {
-          newTagToFocus.current.focus();
-        }
+  const handleDeleteTag = (tag: string) => (event: React.SyntheticEvent) => {
+    if (!tags) return;
+    const deletedTagIndex = tags.indexOf(tag);
+    tagsRefs.current.splice(deletedTagIndex, 1);
+    if (event.nativeEvent instanceof KeyboardEvent) {
+      const newIndexToFocus = Math.min(
+        tagsRefs.current.length - 1,
+        deletedTagIndex
+      );
+      const newTagToFocus = tagsRefs.current[newIndexToFocus];
+      if (newTagToFocus && newTagToFocus.current) {
+        newTagToFocus.current.focus();
       }
-      onRemove(tag);
-    };
+    }
+    onRemove(tag);
+  };
 
   const handleDeleteTagWithLabel =
-    (tagValue: string) => (event: React.SyntheticEvent<any>) => {
+    (tagValue: string) => (event: React.SyntheticEvent) => {
       if (!tagsWithLabel) return;
       const deletedTagIndex = tagsWithLabel.findIndex(
         (tagWithLabel) => tagWithLabel.value === tagValue

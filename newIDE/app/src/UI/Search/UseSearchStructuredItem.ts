@@ -52,14 +52,20 @@ type SearchOptions = {
  * Normalize a value (string or array of strings) the same way the search query
  * is normalized, so accents/diacritics are ignored when matching.
  */
-const normalizeSearchableValue = (value: any): any => {
+const normalizeSearchableValue = (
+  value: unknown
+): ReadonlyArray<string> | string | undefined => {
   if (Array.isArray(value)) {
-    return value.map(normalizeSearchableValue);
+    return value.flatMap((item) => {
+      const normalized = normalizeSearchableValue(item);
+      return normalized === undefined ? [] : normalized;
+    });
   }
   if (typeof value === 'string') {
     return normalizeString(value);
   }
-  return value;
+  if (value == null) return undefined;
+  return String(value);
 };
 
 /**
@@ -74,14 +80,14 @@ const normalizeSearchableValue = (value: any): any => {
  * for highlighting.
  */
 export const getNormalizedSearchValue = (
-  obj: any,
+  obj: unknown,
   path: string | Array<string>
-): any => {
+): ReadonlyArray<string> | string | undefined => {
   const keys = Array.isArray(path) ? path : path.split('.');
-  let value = obj;
+  let value: unknown = obj;
   for (const key of keys) {
-    if (value == null) return undefined;
-    value = value[key];
+    if (value == null || typeof value !== 'object') return undefined;
+    value = (value as Record<string, unknown>)[key];
   }
   return normalizeSearchableValue(value);
 };
@@ -93,7 +99,8 @@ export const sharedFuseConfiguration = {
   ignoreLocation: true,
   useExtendedSearch: true,
   findAllMatches: true,
-  getFn: getNormalizedSearchValue,
+  // fuse.d.ts omits `| undefined` on FuseGetFunction's return type even though Fuse.js checks `!isDefined(value)` at runtime.
+  getFn: getNormalizedSearchValue as Fuse.FuseGetFunction<unknown>,
 };
 
 /**
@@ -119,7 +126,7 @@ export const getFuseSearchQueryForMultipleKeys = (
   keys: Array<string>
 ): {
   $or: Array<{
-    $or: Array<any>;
+    $or: Array<Fuse.Expression>;
   }>;
 } => {
   // Normalize the query (lowercase + remove accents) so the search is
@@ -564,7 +571,7 @@ export const useSearchStructuredItem = <SearchItem extends SearchableItem>(
           ignoreLocation: true,
           useExtendedSearch: true,
           findAllMatches: true,
-          getFn: getNormalizedSearchValue,
+          getFn: sharedFuseConfiguration.getFn,
         }
       );
 

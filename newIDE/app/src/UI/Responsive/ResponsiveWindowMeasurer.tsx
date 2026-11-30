@@ -136,7 +136,7 @@ type TopLevelWindowSizeProviderProps = {
  */
 export const TopLevelWindowSizeProvider = ({
   children,
-}: TopLevelWindowSizeProviderProps): React.ReactElement<any> => {
+}: TopLevelWindowSizeProviderProps): React.ReactElement => {
   return (
     <WindowSizeContext.Provider value={null}>
       {children}
@@ -159,7 +159,7 @@ export const SpecificDimensionsWindowSizeProvider = ({
   children,
   innerWidth,
   innerHeight,
-}: SpecificDimensionsWindowSizeProviderProps): React.ReactElement<any> => {
+}: SpecificDimensionsWindowSizeProviderProps): React.ReactElement => {
   const windowSize = React.useMemo(() => {
     if (innerWidth === null || innerHeight === null) {
       return null;

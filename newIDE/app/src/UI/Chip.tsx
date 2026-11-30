@@ -23,7 +23,7 @@ export interface ChipProps {
   onClick?: (() => void) | null;
   onBlur?: (() => void) | null;
   onFocus?: (() => void) | null;
-  onDelete?: ((event: any) => void) | null;
+  onDelete?: ((event: React.SyntheticEvent) => void) | null;
   disableAutoTranslate?: boolean;
 }
 

@@ -6,7 +6,7 @@ import { exceptionallyGuardAgainstDeadObject } from './IsNullPtr';
 const gd = global.gd as libGDevelop;
 
 type Props = {
-  serializableObject: gdSerializable;
+  serializableObject: gdSerializable | null | undefined;
   useProjectToUnserialize?: gdProject | null;
   onCancel: () => void | Promise<void>;
   /**
@@ -26,6 +26,9 @@ const changesBeforeShowingWarning = 1;
 function takeSnapshot(object: gdSerializable): gdSerializerElement {
   const element = new gd.SerializerElement();
   try {
+    if (!object.serializeTo) {
+      throw new Error('Serializable object does not expose serializeTo.');
+    }
     object.serializeTo(element);
     return element;
   } catch (error) {
@@ -37,6 +40,30 @@ function takeSnapshot(object: gdSerializable): gdSerializerElement {
 function releaseSnapshots(elements: Map<string, gdSerializerElement>) {
   for (const element of elements.values()) element.delete();
   elements.clear();
+}
+
+function restoreSnapshot(
+  object: gdSerializable,
+  serializedElement: gdSerializerElement,
+  project: gdProject | null | undefined
+) {
+  if (!object.unserializeFrom) {
+    throw new Error(
+      'Serializable object does not expose unserializeFrom method.'
+    );
+  }
+  if (!project) {
+    (object.unserializeFrom as (element: gdSerializerElement) => void)(
+      serializedElement
+    );
+  } else {
+    (
+      object.unserializeFrom as (
+        project: gdProject,
+        element: gdSerializerElement
+      ) => void
+    )(project, serializedElement);
+  }
 }
 
 /**
@@ -71,9 +98,15 @@ export const useSerializableObjectCancelableEditor = ({
 
     // Guard against the C++ object having been destroyed before this
     // effect fires (in case the parent points to a destroyed object).
-    if (!exceptionallyGuardAgainstDeadObject(serializableObject)) return;
+    if (
+      !serializableObject ||
+      !exceptionallyGuardAgainstDeadObject(serializableObject)
+    )
+      return;
 
-    if (ensurePersistentUuids) serializableObject.ensurePersistentUuids();
+    if (ensurePersistentUuids && serializableObject.ensurePersistentUuids) {
+      serializableObject.ensurePersistentUuids();
+    }
 
     serializedElementRef.current = takeSnapshot(serializableObject);
 
@@ -133,16 +166,17 @@ export const useSerializableObjectCancelableEditor = ({
       serializedElementRef.current !== serializedElement
     )
       return;
-    if (!exceptionallyGuardAgainstDeadObject(serializableObject)) return;
+    if (
+      !serializableObject ||
+      !exceptionallyGuardAgainstDeadObject(serializableObject)
+    )
+      return;
 
-    if (!useProjectToUnserialize) {
-      serializableObject.unserializeFrom(serializedElement);
-    } else {
-      serializableObject.unserializeFrom(
-        useProjectToUnserialize,
-        serializedElement
-      );
-    }
+    restoreSnapshot(
+      serializableObject,
+      serializedElement,
+      useProjectToUnserialize
+    );
 
     onCancel();
   }, [
@@ -210,7 +244,9 @@ export const useSerializableObjectsCancelableEditor = ({
     try {
       for (const [id, object] of serializableObjects) {
         if (!exceptionallyGuardAgainstDeadObject(object)) continue;
-        if (ensurePersistentUuids) object.ensurePersistentUuids();
+        if (ensurePersistentUuids && object.ensurePersistentUuids) {
+          object.ensurePersistentUuids();
+        }
         elements.set(id, takeSnapshot(object));
       }
     } catch (error) {
@@ -284,14 +320,11 @@ export const useSerializableObjectsCancelableEditor = ({
       )
         continue;
 
-      if (useProjectToUnserialize) {
-        serializableObject.unserializeFrom(
-          useProjectToUnserialize,
-          serializedElement
-        );
-      } else {
-        serializableObject.unserializeFrom(serializedElement);
-      }
+      restoreSnapshot(
+        serializableObject,
+        serializedElement,
+        useProjectToUnserialize
+      );
     }
 
     onCancel();

@@ -13,7 +13,8 @@ import ChevronArrowBottom from './CustomSvgIcons/ChevronArrowBottom';
 import IconButton from './IconButton';
 
 const INVALID_VALUE = '';
-const stopPropagation = (event: any) => event.stopPropagation();
+const stopPropagation = (event: React.SyntheticEvent) =>
+  event.stopPropagation();
 
 // Menu item values of the extra options. They are never passed to `onChange`.
 const getExtraOptionValue = (index: number): string =>
@@ -192,7 +193,7 @@ const RichSelectField = React.forwardRef<RichSelectFieldInterface, Props>(
             color="inherit"
             style={{ ...styles.optionAction }}
             tooltip={action.tooltip}
-            onClick={(event: React.MouseEvent<any>) => {
+            onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
               // Don't select the option.
               event.stopPropagation();
               setIsMenuOpen(false);

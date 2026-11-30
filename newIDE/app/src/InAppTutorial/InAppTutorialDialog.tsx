@@ -51,7 +51,7 @@ function InAppTutorialDialog({
         <FlatButton
           key="leave"
           label={<Trans>Leave the tutorial</Trans>}
-          onClick={endTutorial}
+          onClick={() => endTutorial({ reason: 'user-early-exit' })}
         />,
         <DialogPrimaryButton
           primary

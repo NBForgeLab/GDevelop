@@ -45,10 +45,13 @@ const ObjectPropertiesEditor = (props: Props): React.ReactNode => {
   const propertiesSchema = propertiesMapToSchema({
     properties,
     defaultValueProperties: null,
-    getPropertyValue: (object, name) =>
-      object.getProperties().get(name).getValue(),
-    onUpdateProperty: (object, name, value) =>
-      object.updateProperty(name, value),
+    getPropertyValue: (objectConfiguration: gdObjectConfiguration, name) =>
+      objectConfiguration.getProperties().get(name).getValue(),
+    onUpdateProperty: (
+      objectConfiguration: gdObjectConfiguration,
+      name,
+      value
+    ) => objectConfiguration.updateProperty(name, value),
     layersContainer: null,
     shouldDisabledFieldsWithMixedValues: false,
     propertyGroups: objectMetadata.getPropertyGroups(),

@@ -144,33 +144,50 @@ const isEventProp = (key: string) => EVENT_PROP_RE.test(key);
 const getEventName = (key: string) =>
   key.replace(EVENT_PROP_RE, (_, $1) => $1.toLowerCase());
 
-type Props = Record<string, any>;
+type WavesurferEventProps = {
+  [K in keyof WaveSurferEvents as `on${Capitalize<K & string>}`]?: (
+    wavesurfer: WaveSurfer,
+    ...args: WaveSurferEvents[K]
+  ) => void;
+};
+
+type Props = Omit<WaveSurferOptions, 'container'> & WavesurferEventProps;
 
 /**
  * Parse props into wavesurfer options and events
  */
-function useWavesurferProps(props: Props): [any, any] {
+function useWavesurferProps(
+  props: Props
+): [Omit<WaveSurferOptions, 'container'>, WavesurferEventProps] {
   // Props starting with `on` are wavesurfer events, e.g. `onReady`
   // The rest of the props are wavesurfer options
-  return React.useMemo<[any, any]>(() => {
-    const allOptions = { ...props };
-    const allEvents = { ...props };
+  return React.useMemo<
+    [Omit<WaveSurferOptions, 'container'>, WavesurferEventProps]
+  >(() => {
+    const allOptions: Record<string, unknown> = {};
+    const allEvents: Record<string, unknown> = {};
 
-    for (const key in allOptions) {
+    for (const [key, value] of Object.entries(props)) {
       if (isEventProp(key)) {
-        delete allOptions[key];
+        allEvents[key] = value;
       } else {
-        delete allEvents[key];
+        allOptions[key] = value;
       }
     }
-    return [allOptions, allEvents];
+    return [
+      allOptions as Omit<WaveSurferOptions, 'container'>,
+      allEvents as WavesurferEventProps,
+    ];
   }, [props]);
 }
 
 /**
  * Subscribe to wavesurfer events
  */
-function useWavesurferEvents(wavesurfer: WaveSurfer | null, events: any) {
+function useWavesurferEvents(
+  wavesurfer: WaveSurfer | null,
+  events: WavesurferEventProps
+) {
   const flatEvents = React.useMemo(
     () => Object.entries(events).flat(),
     [events]
@@ -186,7 +203,7 @@ function useWavesurferEvents(wavesurfer: WaveSurfer | null, events: any) {
     const unsubscribeFns = eventEntries.map(
       ([name, handler]: [string, unknown]) => {
         const event = getEventName(name) as keyof WaveSurferEvents;
-        return wavesurfer.on(event, (...args: Array<any>) => {
+        return wavesurfer.on(event, (...args: Array<unknown>) => {
           if (typeof handler === 'function') {
             handler(wavesurfer, ...args);
           }
@@ -206,7 +223,7 @@ function useWavesurferEvents(wavesurfer: WaveSurfer | null, events: any) {
  * @public
  */
 const WavesurferPlayer: React.ComponentType<Props> = React.memo<Props>(
-  (props: Props): React.ReactElement<any> => {
+  (props: Props): React.ReactElement => {
     const containerRef = React.useRef<HTMLDivElement | null>(null);
     const [options, events] = useWavesurferProps(props);
     const wavesurfer = useWavesurferInstance(containerRef, options);
@@ -244,11 +261,18 @@ export default WavesurferPlayer;
  *
  * @public
  */
-export function useWavesurfer({ container, ...options }: Props): {
+export function useWavesurfer({
+  container,
+  ...options
+}: Omit<WaveSurferOptions, 'container'> & {
+  container: {
+    current: HTMLDivElement | null;
+  };
+}): {
   currentTime: number;
   isPlaying: boolean;
   isReady: boolean;
-  wavesurfer: any | null;
+  wavesurfer: WaveSurfer | null;
 } {
   const wavesurfer = useWavesurferInstance(container, options);
   const state = useWavesurferState(wavesurfer);

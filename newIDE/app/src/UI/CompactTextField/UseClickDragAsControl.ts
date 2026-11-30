@@ -114,8 +114,13 @@ const useClickDragAsControl = ({
         addDocumentListeners();
         try {
           // Can return a promise (rejected if the lock is denied) in recent browsers.
-          const maybePromise: any = target.requestPointerLock();
-          if (maybePromise && typeof maybePromise.catch === 'function') {
+          const maybePromise: unknown = target.requestPointerLock();
+          if (
+            typeof maybePromise === 'object' &&
+            maybePromise !== null &&
+            'catch' in maybePromise &&
+            typeof maybePromise.catch === 'function'
+          ) {
             maybePromise.catch(() => {});
           }
         } catch {

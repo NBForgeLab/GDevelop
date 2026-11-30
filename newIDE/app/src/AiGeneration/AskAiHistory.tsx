@@ -273,7 +273,10 @@ export const AskAiHistoryContent = ({
   } = React.useContext(AiRequestContext).aiRequestStorage;
   const { isMobile } = useResponsiveWindowSize();
   const { showConfirmation } = useAlertDialog();
-  const contextMenuRef = React.useRef<ContextMenuInterface | null>(null);
+  const contextMenuRef = React.useRef<ContextMenuInterface<{
+    aiRequestId: string;
+    isArchived: boolean;
+  }> | null>(null);
   const [renamedAiRequestId, setRenamedAiRequestId] = React.useState<
     string | null
   >(null);

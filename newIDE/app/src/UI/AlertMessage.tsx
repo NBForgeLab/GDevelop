@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { Spacer, Line, Column } from './Grid';
-import { useTheme } from '@material-ui/styles';
-import { lighten } from '@material-ui/core/styles';
+import { useTheme, lighten } from '@material-ui/core/styles';
 import Text from './Text';
 import GDevelopThemeContext from './Theme/GDevelopThemeContext';
 import { ResponsiveLineStackLayout } from './Layout';
@@ -54,8 +53,8 @@ const AlertMessage: React.FC<AlertMessageProps> = ({
   contentOnly,
   background = 'dark',
 }: AlertMessageProps) => {
-  const gdevelopTheme: any = React.useContext(GDevelopThemeContext);
-  const theme: any = useTheme();
+  const gdevelopTheme = React.useContext(GDevelopThemeContext);
+  const theme = useTheme();
   const paperStyle: React.CSSProperties = {
     ...styles.paper,
   };

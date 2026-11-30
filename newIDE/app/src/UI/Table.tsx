@@ -22,7 +22,7 @@ type TableProps = {
  * See https://material-ui.com/components/tables/
  */
 export class Table extends React.Component<TableProps> {
-  render(): any {
+  render(): React.ReactNode {
     return <MUITable size="small" {...this.props} />;
   }
 }
@@ -36,7 +36,7 @@ type TableBodyProps = {
  * A TableBody based on Material-UI TableBody.
  */
 export class TableBody extends React.Component<TableBodyProps> {
-  render(): any {
+  render(): React.ReactNode {
     return <MUITableBody {...this.props} />;
   }
 }
@@ -50,7 +50,7 @@ type TableHeaderProps = {
  * A TableHeader based on Material-UI TableHead.
  */
 export class TableHeader extends React.Component<TableHeaderProps> {
-  render(): any {
+  render(): React.ReactNode {
     return <MUITableHead {...this.props} />;
   }
 }
@@ -63,7 +63,7 @@ type TableHeaderColumnProps = TableCellCommonProps & {
  * A TableHeaderColumn based on Material-UI TableCell.
  */
 export class TableHeaderColumn extends React.Component<TableHeaderColumnProps> {
-  render(): any {
+  render(): React.ReactNode {
     return <MUITableCell {...this.props} />;
   }
 }
@@ -80,7 +80,7 @@ type TableRowProps = {
  * A TableRow based on Material-UI TableRow.
  */
 export class TableRow extends React.Component<TableRowProps> {
-  render(): any {
+  render(): React.ReactNode {
     return <MUITableRow {...this.props} />;
   }
 }
@@ -93,7 +93,7 @@ type TableRowColumnProps = TableCellCommonProps & {
  * A TableRowColumn based on Material-UI TableRowColumn.
  */
 export class TableRowColumn extends React.Component<TableRowColumnProps> {
-  render(): any {
+  render(): React.ReactNode {
     return <MUITableCell {...this.props} />;
   }
 }

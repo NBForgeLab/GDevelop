@@ -31,7 +31,7 @@ export const IconContainer = ({
   src,
   alt,
   size,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const padding = size > 24 ? 4 : 2;
   return (
     <span style={styles.iconBackground}>

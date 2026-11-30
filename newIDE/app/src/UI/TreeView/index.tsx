@@ -3,6 +3,7 @@ import { FixedSizeList, type ListChildComponentProps } from 'react-window';
 import memoizeOne from 'memoize-one';
 import classes from './TreeView.module.css';
 import ContextMenu, { type ContextMenuInterface } from '../Menu/ContextMenu';
+import { type MenuItemTemplate } from '../Menu/Menu';
 import { useResponsiveWindowSize } from '../Responsive/ResponsiveWindowMeasurer';
 import TreeViewRow, { TREE_VIEW_ROW_HEIGHT } from './TreeViewRow';
 import {
@@ -207,7 +208,7 @@ type Props<Item> = {
   getItemThumbnail?: (item: Item) => string | null | undefined;
   getItemDataset?: (item: Item) => HTMLDataset | null | undefined;
   onEditItem?: (item: Item) => void;
-  buildMenuTemplate: (item: Item, index: number) => any;
+  buildMenuTemplate: (item: Item, index: number) => Array<MenuItemTemplate>;
   getItemRightButton?: (
     item: Item
   ) => MenuButton | null | undefined | Array<MenuButton>;
@@ -326,7 +327,10 @@ const InnerTreeView = <Item extends ItemBaseAttributes>(
   const [renamedItemId, setRenamedItemId] = React.useState<
     string | null | undefined
   >(null);
-  const contextMenuRef = React.useRef<ContextMenuInterface | null>(null);
+  const contextMenuRef = React.useRef<ContextMenuInterface<{
+    item: Item;
+    index: number;
+  }> | null>(null);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const listRef = React.useRef<FixedSizeList<ItemData<Item>> | null>(null);
   const [openedDuringSearchNodeIds, setOpenedDuringSearchNodeIds] =
@@ -1119,7 +1123,7 @@ const InnerTreeView = <Item extends ItemBaseAttributes>(
           )
         }
       </EndOfListDropTarget>
-      <ContextMenu
+      <ContextMenu<{ item: Item; index: number }>
         ref={contextMenuRef}
         buildMenuTemplate={(i18n, options) =>
           buildMenuTemplate(options.item, options.index)
@@ -1138,8 +1142,8 @@ type TreeViewComponent = <Item extends ItemBaseAttributes>(
 
 const TreeView = React.forwardRef(
   InnerTreeView as React.ForwardRefRenderFunction<
-    TreeViewInterface<any>,
-    Props<any>
+    TreeViewInterface<ItemBaseAttributes>,
+    Props<ItemBaseAttributes>
   >
 ) as unknown as TreeViewComponent;
 

@@ -25,14 +25,14 @@ export const getSchemaWithOpenFullEditorButton = ({
   behavior,
   onOpenFullEditor,
 }: {
-  schema: Schema;
+  schema: Schema<gdBehavior>;
   fullEditorLabel: string | null | undefined;
   behavior: gdBehavior;
   onOpenFullEditor: () => void;
-}): Schema => {
+}): Schema<gdBehavior> => {
   if (!fullEditorLabel) return schema;
 
-  const actionButton: ActionButton = {
+  const actionButton: ActionButton<gdBehavior> = {
     label: fullEditorLabel,
     disabled: 'onValuesDifferent',
     nonFieldType: 'button',
@@ -73,7 +73,7 @@ export const CompactBehaviorPropertiesEditor = ({
   // given at each render.
   const behaviorPtr = behavior ? behavior.ptr : null;
 
-  const propertiesSchema: Schema = React.useMemo(
+  const propertiesSchema: Schema<gdBehavior> = React.useMemo(
     () => {
       if (schemaRecomputeTrigger) {
         // schemaRecomputeTrigger allows to invalidate the schema when required.
@@ -85,9 +85,9 @@ export const CompactBehaviorPropertiesEditor = ({
         // visibility...) are properly displayed.
         properties: behavior.getProperties(),
         defaultValueProperties: behaviorMetadata.getProperties(),
-        getPropertyValue: (instance, name) =>
+        getPropertyValue: (instance: gdBehavior, name) =>
           instance.getProperties().get(name).getValue(),
-        onUpdateProperty: (instance, name, value) => {
+        onUpdateProperty: (instance: gdBehavior, name, value) => {
           instance.updateProperty(name, value);
         },
         object,

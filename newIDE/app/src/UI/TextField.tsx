@@ -113,15 +113,7 @@ type Props = ValueProps & {
   margin?: 'none' | 'dense';
   fullWidth?: boolean;
   style?: TextFieldStyleProps;
-  inputStyle?: {
-    // Allow to customize color (replace by color prop?) // TO VERIFY
-    color?: string;
-    WebkitTextFillColor?: string;
-    fontSize?: '1em' | 14;
-    // Allow to display monospaced font
-    fontFamily?: '"Lucida Console", Monaco, monospace';
-    padding?: 0;
-  };
+  inputStyle?: React.CSSProperties;
   underlineShow?: boolean;
 };
 

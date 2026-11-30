@@ -35,7 +35,6 @@ import {
   type Title,
   type ResourceField,
   type LeaderboardIdField,
-  type Instance,
   type Instances,
   type PrimitiveValueField,
   type ToggleButtons,
@@ -50,15 +49,15 @@ import {
   getDisabled,
 } from '../PropertiesEditor';
 
-type Props = {
-  onInstancesModified?: (instances: Instances) => void;
+type Props<TInstance> = {
+  onInstancesModified?: (instances: Instances<TInstance>) => void;
   onRefreshAllFields: () => void;
-  instances: Instances;
-  schema: Schema;
+  instances: Instances<TInstance>;
+  schema: Schema<TInstance>;
   mode?: 'column' | 'row';
   preventWrap?: boolean;
   removeSpacers?: boolean;
-  isHidden?: (arg0: Array<Instance>) => boolean;
+  isHidden?: (arg0: Array<TInstance>) => boolean;
   // If set, render the "extra" description content from fields
   // (see getExtraDescription).
   renderExtraDescriptionText?: (extraDescription: string) => string;
@@ -121,12 +120,12 @@ export const Level2Separator = (): React.ReactElement => {
   );
 };
 
-const getFieldEndAdornmentIcon = ({
+const getFieldEndAdornmentIcon = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance>;
 }): ((className: string) => React.ReactNode) | null | undefined => {
   if (!instances[0]) {
     console.warn(
@@ -144,12 +143,12 @@ const getFieldEndAdornmentIcon = ({
   return null;
 };
 
-const isFieldHighlighted = ({
+const isFieldHighlighted = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance>;
 }): boolean => {
   if (!instances[0]) {
     console.warn(
@@ -163,12 +162,12 @@ const isFieldHighlighted = ({
     : false;
 };
 
-const getFieldLabel = ({
+const getFieldLabel = <TInstance,>({
   instances,
   field,
 }: {
-  instances: Instances;
-  field: ValueField;
+  instances: Instances<TInstance>;
+  field: ValueField<TInstance>;
 }): string => {
   if (!instances[0]) {
     console.warn(
@@ -182,7 +181,7 @@ const getFieldLabel = ({
   return field.name;
 };
 
-const CompactPropertiesEditor = ({
+const CompactPropertiesEditor = <TInstance,>({
   onInstancesModified,
   onRefreshAllFields,
   instances,
@@ -195,7 +194,7 @@ const CompactPropertiesEditor = ({
   preventWrap,
   removeSpacers,
   isHidden,
-}: Props): null | React.ReactNode => {
+}: Props<TInstance>): null | React.ReactNode => {
   const forceUpdate = useForceUpdate();
 
   const onFieldChanged = React.useCallback(
@@ -203,7 +202,7 @@ const CompactPropertiesEditor = ({
       instances,
       hasImpactOnAllOtherFields,
     }: {
-      instances: Instances;
+      instances: Instances<TInstance>;
       hasImpactOnAllOtherFields: boolean | null | undefined;
     }) => {
       // This properties editor is dealing with fields that are
@@ -220,7 +219,7 @@ const CompactPropertiesEditor = ({
   );
 
   const getFieldDescription = React.useCallback(
-    (field: ValueField): string | null | undefined => {
+    (field: ValueField<TInstance>): string | null | undefined => {
       if (!instances[0]) {
         console.warn(
           'getFieldDescription was called with an empty list of instances (or containing undefined). This is a bug that should be fixed.'
@@ -242,7 +241,7 @@ const CompactPropertiesEditor = ({
   );
 
   const renderInputField = React.useCallback(
-    (field: PrimitiveValueField) => {
+    (field: PrimitiveValueField<TInstance>) => {
       if (field.name === 'PLEASE_ALSO_SHOW_EDIT_BUTTON_THANKS') return null; // This special property was used in GDevelop 4 IDE to ask for a Edit button to be shown, ignore it.
 
       if (field.valueType === 'boolean') {
@@ -379,7 +378,11 @@ const CompactPropertiesEditor = ({
           />
         );
       } else if (field.valueType === 'enumIcon') {
-        const value = getFieldValue({ instances, field });
+        const rawValue = getFieldValue({ instances, field });
+        const value: boolean | string =
+          typeof rawValue === 'string' || typeof rawValue === 'boolean'
+            ? rawValue
+            : false;
         const mixedValues = hasMixedValues({ instances, field });
         return (
           <IconButton
@@ -528,7 +531,7 @@ const CompactPropertiesEditor = ({
   );
 
   const renderSelectField = React.useCallback(
-    (field: ValueField) => {
+    (field: ValueField<TInstance>) => {
       if (!('getChoices' in field) || !field.getChoices || !field.getValue)
         return null;
 
@@ -635,7 +638,7 @@ const CompactPropertiesEditor = ({
   );
 
   const renderButton = React.useCallback(
-    (field: ActionButton) => {
+    (field: ActionButton<TInstance>) => {
       let disabled = false;
       if (field.disabled === 'onValuesDifferent') {
         disabled = hasMixedValues({
@@ -675,7 +678,7 @@ const CompactPropertiesEditor = ({
   );
 
   const renderToggleButtons = React.useCallback(
-    (field: ToggleButtons) => {
+    (field: ToggleButtons<TInstance>) => {
       const buttons = field.buttons.map((button) => {
         // Button is toggled if all instances have a truthy value for it.
         const isToggled =
@@ -707,7 +710,7 @@ const CompactPropertiesEditor = ({
     [instances, onFieldChanged]
   );
 
-  const renderResourceField = (field: ResourceField) => {
+  const renderResourceField = (field: ResourceField<TInstance>) => {
     if (!project || !resourceManagementProps) {
       console.error(
         'You tried to display a resource field in a PropertiesEditor that does not support display resources. If you need to display resources, pass additional props (project, resourceManagementProps).'
@@ -753,7 +756,7 @@ const CompactPropertiesEditor = ({
     );
   };
 
-  const renderLeaderboardIdField = (field: LeaderboardIdField) => {
+  const renderLeaderboardIdField = (field: LeaderboardIdField<TInstance>) => {
     if (!project) {
       return null;
     }
@@ -794,7 +797,9 @@ const CompactPropertiesEditor = ({
     );
   };
 
-  const renderVerticalCenterWithBar = (field: VerticalCenterWithBar) =>
+  const renderVerticalCenterWithBar = (
+    field: VerticalCenterWithBar<TInstance>
+  ) =>
     field.child && typeof field.child.getValue === 'function' ? (
       <VerticallyCenterWithBar key={field.name}>
         {renderInputField(field.child)}
@@ -835,7 +840,7 @@ const CompactPropertiesEditor = ({
             );
 
   const renderTitle = React.useCallback(
-    (field: Title) => {
+    (field: Title<TInstance>) => {
       const { getValue, renderLeftIcon } = field;
 
       let additionalText = null;

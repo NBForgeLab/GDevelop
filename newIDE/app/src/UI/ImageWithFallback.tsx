@@ -44,7 +44,7 @@ export const ImageWithFallback = ({
   style,
   loading,
   ...props
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
   const [hasError, setHasError] = React.useState(false);
   const [isLoaded, setIsLoaded] = React.useState(false);

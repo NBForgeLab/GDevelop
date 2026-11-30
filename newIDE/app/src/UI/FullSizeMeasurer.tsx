@@ -1,5 +1,5 @@
 import * as React from 'react';
-import Measure from 'react-measure';
+import Measure, { type ContentRect } from 'react-measure';
 
 const styles = {
   flexContainer: {
@@ -26,7 +26,13 @@ export const FullSizeMeasurer: React.FC<FullSizeMeasurerProps> = ({
   children,
 }: FullSizeMeasurerProps) => (
   <Measure bounds>
-    {({ contentRect, measureRef }: any) => (
+    {({
+      contentRect,
+      measureRef,
+    }: {
+      contentRect: ContentRect;
+      measureRef: React.Ref<HTMLDivElement>;
+    }) => (
       <div style={styles.flexContainer} ref={measureRef}>
         {!!contentRect &&
           !!contentRect.bounds &&

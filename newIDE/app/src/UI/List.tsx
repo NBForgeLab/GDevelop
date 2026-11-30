@@ -102,7 +102,7 @@ type ListItemProps = ListItemRightButtonProps & {
   selected?: boolean;
   // TODO: Rename?
   autoGenerateNestedIndicator?: boolean;
-  renderNestedItems?: () => Array<React.ReactElement<any> | null>;
+  renderNestedItems?: () => Array<React.ReactElement | null>;
   isGreyed?: boolean;
   open?: boolean;
   initiallyOpen?: boolean;
@@ -128,7 +128,7 @@ type ListItemProps = ListItemRightButtonProps & {
   data?: HTMLDataset;
 };
 
-export type ListItemRefType = any; // Should be a material-ui ListItem
+export type ListItemRefType = HTMLDivElement;
 
 const useStylesForGreyedListItem = makeStyles((theme) => {
   return createStyles({

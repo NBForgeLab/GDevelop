@@ -14,24 +14,24 @@ import { keyNames } from '../Utils/KeyboardKeyNames';
 import { getChoiceDisplayLabel } from '../Utils/ChoiceLabel';
 import Restore from '../UI/CustomSvgIcons/Restore';
 
-const createField = (
+const createField = <TInstance,>(
   name: string,
   property: gdPropertyDescriptor,
-  getNumberValue: (instance: Instance, propertyName: string) => number,
-  getStringValue: (instance: Instance, propertyName: string) => string,
-  getBooleanValue: (instance: Instance, propertyName: string) => boolean,
+  getNumberValue: (instance: TInstance, propertyName: string) => number,
+  getStringValue: (instance: TInstance, propertyName: string) => string,
+  getBooleanValue: (instance: TInstance, propertyName: string) => boolean,
   setNumberValue: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     value: number
   ) => void,
   setStringValue: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     value: string
   ) => void,
   setBooleanValue: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     value: boolean
   ) => void,
@@ -41,9 +41,9 @@ const createField = (
   showcaseNonDefaultValues: boolean,
   hideResourceProperties: boolean,
   shouldDisabledFieldsWithMixedValues: boolean
-): Field | null | undefined => {
+): Field<TInstance> | null | undefined => {
   const propertyName = property.getLabel();
-  const getLabel = (instance: Instance) => {
+  const getLabel = (instance: TInstance) => {
     if (propertyName) return propertyName;
     return (
       name.charAt(0).toUpperCase() +
@@ -67,7 +67,7 @@ const createField = (
     elementsWithWords: measurementUnit.getElementsWithWords(),
   };
   const getEndAdornment = (
-    instance: Instance
+    instance: TInstance
   ): {
     label: string;
     tooltipContent: React.ReactNode;
@@ -89,43 +89,43 @@ const createField = (
       ? 'advanced'
       : 'basic';
 
-  const getValueForString = (instance: Instance): string =>
+  const getValueForString = (instance: TInstance): string =>
     getStringValue(instance, name);
-  const getValueForNumber = (instance: Instance): number =>
+  const getValueForNumber = (instance: TInstance): number =>
     getNumberValue(instance, name);
   const defaultValueNumber =
     defaultValue !== null ? parseFloat(defaultValue) || 0 : null;
-  const isHighlightedForNumber = (instance: Instance) => {
+  const isHighlightedForNumber = (instance: TInstance) => {
     return (
       showcaseNonDefaultValues &&
       getValueForNumber(instance) !== defaultValueNumber
     );
   };
-  const isHighlightedForString = (instance: Instance) => {
+  const isHighlightedForString = (instance: TInstance) => {
     return (
       showcaseNonDefaultValues && getValueForString(instance) !== defaultValue
     );
   };
   const disabled = shouldDisabledFieldsWithMixedValues
-    ? (instances: Array<Instance>): FieldDisablingMethod => 'onValuesDifferent'
+    ? (instances: Array<TInstance>): FieldDisablingMethod => 'onValuesDifferent'
     : undefined;
 
   const valueType = property.getType().toLowerCase();
   if (valueType === 'number') {
     const getEndAdornmentIcon =
       defaultValueNumber !== null
-        ? (instance: Instance) => {
+        ? (instance: TInstance) => {
             return getValueForNumber(instance) === defaultValueNumber
               ? null
               : (className: string) => <Restore className={className} />;
           }
         : undefined;
-    const setValue = (instance: Instance, newValue: number) => {
+    const setValue = (instance: TInstance, newValue: number) => {
       setNumberValue(instance, name, newValue);
     };
     const onClickEndAdornment =
       defaultValueNumber !== null
-        ? (instance: Instance) => {
+        ? (instance: TInstance) => {
             setValue(instance, defaultValueNumber);
           }
         : undefined;
@@ -154,7 +154,7 @@ const createField = (
       name,
       valueType: 'string',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       defaultValue,
@@ -167,13 +167,13 @@ const createField = (
     };
   } else if (valueType === 'boolean') {
     const defaultValueBoolean = defaultValue ? defaultValue === 'true' : null;
-    const getValue = (instance: Instance): boolean =>
+    const getValue = (instance: TInstance): boolean =>
       getBooleanValue(instance, name);
     return {
       name,
       valueType,
       getValue,
-      setValue: (instance: Instance, newValue: boolean) => {
+      setValue: (instance: TInstance, newValue: boolean) => {
         setBooleanValue(instance, name, newValue);
       },
       defaultValue: defaultValueBoolean,
@@ -205,7 +205,7 @@ const createField = (
           valueType: 'number',
           getChoices: () => [...choices, ...deprecatedChoices],
           getValue: getValueForNumber,
-          setValue: (instance: Instance, newValue: number) => {
+          setValue: (instance: TInstance, newValue: number) => {
             setNumberValue(instance, name, newValue);
           },
           getLabel,
@@ -220,7 +220,7 @@ const createField = (
           valueType: 'string',
           getChoices: () => [...choices, ...deprecatedChoices],
           getValue: getValueForString,
-          setValue: (instance: Instance, newValue: string) => {
+          setValue: (instance: TInstance, newValue: string) => {
             setStringValue(instance, name, newValue);
           },
           getLabel,
@@ -251,8 +251,8 @@ const createField = (
               .filter((name): name is string => Boolean(name))
               .map((value) => ({ value, label: value }));
       },
-      getValue: (instance: Instance): string => getStringValue(instance, name),
-      setValue: (instance: Instance, newValue: string) => {
+      getValue: (instance: TInstance): string => getStringValue(instance, name),
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -268,7 +268,7 @@ const createField = (
       name,
       valueType: 'leaderboardId',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -291,7 +291,7 @@ const createField = (
       valueType: 'resource',
       resourceKind: kind,
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -306,7 +306,7 @@ const createField = (
       name,
       valueType: 'color',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -331,7 +331,7 @@ const createField = (
       name,
       valueType: 'bitmask',
       getValue: getValueForNumber,
-      setValue: (instance: Instance, newValue: number) => {
+      setValue: (instance: TInstance, newValue: number) => {
         setNumberValue(instance, name, newValue);
       },
       firstBit: getExtraInfoNumber('firstBit', 0),
@@ -349,7 +349,7 @@ const createField = (
       name,
       valueType: 'multilinestring',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -388,7 +388,7 @@ const createField = (
       name,
       valueType: 'string',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -419,7 +419,7 @@ const createField = (
       name,
       valueType: 'string',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -441,7 +441,7 @@ const createField = (
       name,
       valueType: 'string',
       getValue: getValueForString,
-      setValue: (instance: Instance, newValue: string) => {
+      setValue: (instance: TInstance, newValue: string) => {
         setStringValue(instance, name, newValue);
       },
       getLabel,
@@ -552,8 +552,8 @@ export const effectPropertiesMapToSchema = ({
   showcaseNonDefaultValues,
 }: CommonProps & {
   defaultValueProperties: gdMapStringPropertyDescriptor;
-}): Schema => {
-  return adaptablePropertiesMapToSchema({
+}): Schema<gdEffect> => {
+  return adaptablePropertiesMapToSchema<gdEffect>({
     properties: defaultValueProperties,
     defaultValueProperties,
     object,
@@ -562,30 +562,30 @@ export const effectPropertiesMapToSchema = ({
     hideResourceProperties,
     showcaseNonDefaultValues,
     shouldDisabledFieldsWithMixedValues: false,
-    getNumberValue: (instance: Instance, propertyName: string): number =>
+    getNumberValue: (instance: gdEffect, propertyName: string): number =>
       instance.hasDoubleParameter(propertyName)
         ? instance.getDoubleParameter(propertyName)
         : defaultValueProperties.has(propertyName)
           ? parseFloat(defaultValueProperties.get(propertyName).getValue()) || 0
           : 0,
-    getStringValue: (instance: Instance, propertyName: string): string =>
+    getStringValue: (instance: gdEffect, propertyName: string): string =>
       instance.hasStringParameter(propertyName)
         ? instance.getStringParameter(propertyName)
         : defaultValueProperties.has(propertyName)
           ? defaultValueProperties.get(propertyName).getValue()
           : '',
-    getBooleanValue: (instance: Instance, propertyName: string): boolean =>
+    getBooleanValue: (instance: gdEffect, propertyName: string): boolean =>
       instance.hasBooleanParameter(propertyName)
         ? instance.getBooleanParameter(propertyName)
         : defaultValueProperties.has(propertyName)
           ? defaultValueProperties.get(propertyName).getValue() === 'true'
           : false,
-    setNumberValue: (instance: Instance, propertyName: string, value: number) =>
+    setNumberValue: (instance: gdEffect, propertyName: string, value: number) =>
       instance.setDoubleParameter(propertyName, value),
-    setStringValue: (instance: Instance, propertyName: string, value: string) =>
+    setStringValue: (instance: gdEffect, propertyName: string, value: string) =>
       instance.setStringParameter(propertyName, value),
     setBooleanValue: (
-      instance: Instance,
+      instance: gdEffect,
       propertyName: string,
       value: boolean
     ) => instance.setBooleanParameter(propertyName, value),
@@ -603,7 +603,7 @@ export const effectPropertiesMapToSchema = ({
  * @param getProperties The function called to read again the properties
  * @param onUpdateProperty The function called to update a property of an object
  */
-const propertiesMapToSchema = ({
+const propertiesMapToSchema = <TInstance = Instance,>({
   properties,
   defaultValueProperties,
   getPropertyValue,
@@ -616,17 +616,17 @@ const propertiesMapToSchema = ({
   shouldDisabledFieldsWithMixedValues,
   propertyGroups,
 }: CommonProps & {
-  getPropertyValue: (instance: Instance, propertyName: string) => string;
+  getPropertyValue: (instance: TInstance, propertyName: string) => string;
   properties: gdMapStringPropertyDescriptor;
   onUpdateProperty: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     newValue: string
   ) => void;
   layersContainer: gdLayersContainer | null;
   shouldDisabledFieldsWithMixedValues: boolean;
-}): Schema => {
-  return adaptablePropertiesMapToSchema({
+}): Schema<TInstance> => {
+  return adaptablePropertiesMapToSchema<TInstance>({
     properties,
     defaultValueProperties,
     object,
@@ -636,29 +636,35 @@ const propertiesMapToSchema = ({
     hideResourceProperties,
     shouldDisabledFieldsWithMixedValues,
     propertyGroups,
-    getNumberValue: (instance: Instance, propertyName: string): number => {
+    getNumberValue: (instance: TInstance, propertyName: string): number => {
       // Consider a missing value as 0 to avoid propagating NaN.
       return parseFloat(getPropertyValue(instance, propertyName)) || 0;
     },
-    getStringValue: (instance: Instance, propertyName: string): string => {
+    getStringValue: (instance: TInstance, propertyName: string): string => {
       return getPropertyValue(instance, propertyName);
     },
-    getBooleanValue: (instance: Instance, propertyName: string): boolean => {
+    getBooleanValue: (instance: TInstance, propertyName: string): boolean => {
       return getPropertyValue(instance, propertyName) === 'true';
     },
-    setNumberValue: (instance: Instance, propertyName: string, value: number) =>
-      onUpdateProperty(instance, propertyName, '' + value),
-    setStringValue: (instance: Instance, propertyName: string, value: string) =>
-      onUpdateProperty(instance, propertyName, value),
+    setNumberValue: (
+      instance: TInstance,
+      propertyName: string,
+      value: number
+    ) => onUpdateProperty(instance, propertyName, '' + value),
+    setStringValue: (
+      instance: TInstance,
+      propertyName: string,
+      value: string
+    ) => onUpdateProperty(instance, propertyName, value),
     setBooleanValue: (
-      instance: Instance,
+      instance: TInstance,
       propertyName: string,
       value: boolean
     ) => onUpdateProperty(instance, propertyName, value ? '1' : '0'),
   });
 };
 
-const adaptablePropertiesMapToSchema = ({
+const adaptablePropertiesMapToSchema = <TInstance = Instance,>({
   properties,
   defaultValueProperties,
   object,
@@ -676,30 +682,30 @@ const adaptablePropertiesMapToSchema = ({
   propertyGroups,
 }: CommonProps & {
   properties: gdMapStringPropertyDescriptor;
-  getNumberValue: (instance: Instance, propertyName: string) => number;
-  getStringValue: (instance: Instance, propertyName: string) => string;
-  getBooleanValue: (instance: Instance, propertyName: string) => boolean;
+  getNumberValue: (instance: TInstance, propertyName: string) => number;
+  getStringValue: (instance: TInstance, propertyName: string) => string;
+  getBooleanValue: (instance: TInstance, propertyName: string) => boolean;
   setNumberValue: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     value: number
   ) => void;
   setStringValue: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     value: string
   ) => void;
   setBooleanValue: (
-    instance: Instance,
+    instance: TInstance,
     propertyName: string,
     value: boolean
   ) => void;
   layersContainer: gdLayersContainer | null;
   shouldDisabledFieldsWithMixedValues: boolean;
-}): Schema => {
+}): Schema<TInstance> => {
   const propertyNames = properties.keys();
   // Aggregate field by groups to be able to build field groups with a title.
-  const fieldsByGroups = new Map<string, Array<Field>>();
+  const fieldsByGroups = new Map<string, Array<Field<TInstance>>>();
   const alreadyHandledProperties = new Set<string>();
   mapFor(0, propertyNames.size(), (i) => {
     const name = propertyNames.at(i);
@@ -723,7 +729,7 @@ const adaptablePropertiesMapToSchema = ({
     }
 
     // Search a property couple that can be put in a row.
-    let field: Field | null | undefined = null;
+    let field: Field<TInstance> | null | undefined = null;
     for (const propertyKeywords of propertyKeywordCouples) {
       const rowPropertyNames: string[] = [];
       for (let index = 0; index < propertyKeywords.length; index++) {
@@ -773,7 +779,7 @@ const adaptablePropertiesMapToSchema = ({
             (property) => property.getGroup() === rowProperties[0].getGroup()
           )
         ) {
-          const rowFields: Field[] = [];
+          const rowFields: Field<TInstance>[] = [];
           for (
             let index = 0;
             index < rowProperties.length && index < rowPropertyNames.length;
@@ -787,7 +793,7 @@ const adaptablePropertiesMapToSchema = ({
                 : ''
               : null;
 
-            const field = createField(
+            const field = createField<TInstance>(
               rowPropertyName,
               rowProperty,
               getNumberValue,
@@ -834,7 +840,7 @@ const adaptablePropertiesMapToSchema = ({
       }
     }
     if (!field && !alreadyHandledProperties.has(name)) {
-      field = createField(
+      field = createField<TInstance>(
         name,
         property,
         getNumberValue,
@@ -863,7 +869,7 @@ const adaptablePropertiesMapToSchema = ({
   // its fields are shown in a titled section inside the group. Sub-groups keep
   // the order of their first property, after the fields of the group itself
   // (otherwise these fields would look like they belong to the sub-group above them).
-  const fieldsByTopGroups = new Map<string, Array<Field>>();
+  const fieldsByTopGroups = new Map<string, Array<Field<TInstance>>>();
   const groupsThenSubgroups = [...fieldsByGroups].sort(
     ([a], [b]) =>
       Number(a.includes(subgroupSeparator)) -

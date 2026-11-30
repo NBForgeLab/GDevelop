@@ -31,7 +31,7 @@ const TypedReactErrorBoundary =
   >;
 
 type ErrorWithUseAfterFreeContext = Error & {
-  useAfterFreeContext?: any;
+  useAfterFreeContext?: unknown;
 };
 
 const styles: {

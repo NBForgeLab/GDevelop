@@ -14,11 +14,12 @@ export interface RaisedButtonWithSplitMenuProps {
   primary?: boolean;
   disabled?: boolean;
   icon?: React.ReactNode;
-  onClick?: (event?: React.MouseEvent<any> | any) => void | Promise<void>;
+  onClick?:
+    | ((event?: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>)
+    | null;
   buildMenuTemplate: (i18n: I18nType) => MenuItemTemplate[];
   style?: React.CSSProperties;
   fullWidth?: boolean;
-  [key: string]: any;
 }
 
 const shouldNeverBeCalled = () => {
@@ -74,7 +75,7 @@ const RaisedButtonWithSplitMenu: React.FC<RaisedButtonWithSplitMenuProps> = ({
       <Button
         id={id || undefined}
         focusRipple={focusRipple}
-        onClick={onClick}
+        onClick={onClick || undefined}
         style={styles.mainButton}
       >
         {icon}

@@ -32,9 +32,9 @@ const BehaviorPropertiesEditor = ({
       propertiesMapToSchema({
         properties: behavior.getProperties(),
         defaultValueProperties: behaviorMetadata.getProperties(),
-        getPropertyValue: (instance, name) =>
+        getPropertyValue: (instance: gdBehavior, name) =>
           instance.getProperties().get(name).getValue(),
-        onUpdateProperty: (instance, name, value) => {
+        onUpdateProperty: (instance: gdBehavior, name, value) => {
           instance.updateProperty(name, value);
         },
         object,

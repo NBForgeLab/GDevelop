@@ -38,7 +38,6 @@ export interface LinearProgressProps {
   style?: React.CSSProperties;
   className?: string;
   id?: string;
-  [key: string]: any;
 }
 
 const LinearProgress = React.forwardRef<HTMLDivElement, LinearProgressProps>(

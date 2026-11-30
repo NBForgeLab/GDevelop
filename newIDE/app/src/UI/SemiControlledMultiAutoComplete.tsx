@@ -3,7 +3,9 @@ import { I18n } from '@lingui/react';
 import { Trans } from '@lingui/macro';
 import TextField from '@material-ui/core/TextField';
 import { type MessageDescriptor } from '../Utils/i18n/MessageDescriptor';
-import Autocomplete from '@material-ui/lab/Autocomplete';
+import Autocomplete, {
+  type AutocompleteRenderOptionState,
+} from '@material-ui/lab/Autocomplete';
 import { makeStyles, Popper } from '@material-ui/core';
 import {
   AutocompletePaperComponent,
@@ -18,7 +20,7 @@ import PortalContainerContext from './PortalContainerContext';
 
 const renderItem = (
   option: AutocompleteOption,
-  state: Record<string, any>
+  state: AutocompleteRenderOptionState
 ): React.ReactNode => (
   <ListItem dense component={'div'} style={autocompleteStyles.listItem}>
     <ListItemText
@@ -62,13 +64,13 @@ const useChipStyles = makeStyles({
 type Props = {
   value: Array<AutocompleteOption>;
   onChange: (
-    event: React.ChangeEvent<any>,
+    event: React.ChangeEvent<unknown>,
     values: Array<AutocompleteOption>
   ) => void;
   dataSource: DataSource;
   inputValue: string | null | undefined;
   onInputChange: (
-    event: React.ChangeEvent<any>,
+    event: React.ChangeEvent<unknown>,
     value: string,
     reason: string
   ) => void;

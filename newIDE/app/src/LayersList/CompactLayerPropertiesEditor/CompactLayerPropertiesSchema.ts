@@ -214,7 +214,7 @@ export const makeSchema = ({
   forceUpdate: () => void;
   onEditLayer: (layer: gdLayer) => void;
   layersContainer: gdLayersContainer;
-}): Schema => {
+}): Schema<gdLayer> => {
   return [
     getDefaultCameraBehaviorField({ i18n }),
     {

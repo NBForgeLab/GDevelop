@@ -1,4 +1,5 @@
 import { darken, lighten, type ThemeOptions } from '@material-ui/core/styles';
+import type {} from '@material-ui/lab/themeAugmentation';
 import { type PaletteType } from '@material-ui/core';
 
 declare module '@material-ui/core/styles/createPalette' {
@@ -47,7 +48,7 @@ export function getMuiOverrides({
   textDefaultColor: string;
   tooltipBackgroundColor: string;
   tooltipTextColor: string;
-}): Record<string, any> {
+}): ThemeOptions['overrides'] {
   return {
     MuiTypography: {
       h1: {
@@ -313,7 +314,7 @@ export function getMuiOverrides({
     },
     MuiSnackbarContent: {
       root: {
-        flexWrap: 'none', // To prevent action to be put under the text when it's long.
+        flexWrap: 'nowrap', // To prevent action to be put under the text when it's long.
         backgroundColor: snackbarBackgroundColor,
         border: `1px solid ${snackbarBorderColor}`,
       },

@@ -12,7 +12,7 @@ import classes from './TreeView.module.css';
 import { shouldCloseOrCancel } from '../KeyboardShortcuts/InteractionKeys';
 import ThreeDotsMenu from '../CustomSvgIcons/ThreeDotsMenu';
 import { type ItemData, type ItemBaseAttributes, navigationKeys } from '.';
-import { useLongTouch } from '../../Utils/UseLongTouch';
+import { useLongTouch, type ClientCoordinates } from '../../Utils/UseLongTouch';
 import { useDragDropManager } from 'react-dnd';
 import { dataObjectToProps } from '../../Utils/HTMLDataset';
 import { type DraggedItem } from '../DragAndDrop/DragSourceAndDropTarget';
@@ -36,7 +36,12 @@ const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
   }
 };
 
-const memoized = memoizeOne((initialValue: any, callback: any) => callback());
+const memoized = memoizeOne(
+  (
+    _initialValue: number,
+    callback: () => number | null | undefined
+  ): number | null | undefined => callback()
+);
 
 type DragOverReporterProps = {
   isOver: boolean;
@@ -110,7 +115,10 @@ const TreeViewRow = <Item extends ItemBaseAttributes>(
   const hasDragJustEndedRef = React.useRef<boolean>(false);
   const dragDropManager = useDragDropManager();
   const openContextMenu = React.useCallback(
-    ({ clientX, clientY }: any) => {
+    ({
+      clientX,
+      clientY,
+    }: ClientCoordinates | React.MouseEvent<HTMLElement>) => {
       // When the context menu opens it intercepts subsequent touch events,
       // so the drag backend never receives touchend/touchcancel and the drag
       // stays active indefinitely. End it explicitly before opening the menu.
@@ -591,10 +599,9 @@ const TreeViewRow = <Item extends ItemBaseAttributes>(
 };
 
 // memo does not support having a generic in the props.
-const MemoizedTreeViewRow = React.memo<Props<any>>(TreeViewRow, areEqual) as <
-  Item extends ItemBaseAttributes,
->(
-  props: Props<Item>
-) => React.ReactNode;
+const MemoizedTreeViewRow = React.memo<Props<ItemBaseAttributes>>(
+  TreeViewRow,
+  areEqual
+) as <Item extends ItemBaseAttributes>(props: Props<Item>) => React.ReactNode;
 
 export default MemoizedTreeViewRow;

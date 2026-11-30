@@ -69,7 +69,7 @@ const CompactSemiControlledNumberField = ({
   getValueFromDisplayedValue,
   getDisplayedValueFromValue,
   ...otherProps
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const textFieldRef = React.useRef<CompactTextFieldInterface | null>(null);
   const cancelEditionRef = React.useRef<boolean>(false);
   const [focused, setFocused] = React.useState<boolean>(false);

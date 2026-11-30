@@ -8,9 +8,10 @@ import Paper from './Paper';
 import ChevronArrowBottom from './CustomSvgIcons/ChevronArrowBottom';
 
 const INVALID_VALUE = '';
-const stopPropagation = (event: any) => event.stopPropagation();
+const stopPropagation = (event: React.SyntheticEvent) =>
+  event.stopPropagation();
 
-const useSelectStyles = (textAlign: any) =>
+const useSelectStyles = (textAlign?: 'left' | 'center' | 'right') =>
   makeStyles({
     root: {
       textAlign: textAlign || 'left',

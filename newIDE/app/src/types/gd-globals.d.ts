@@ -11,10 +11,16 @@ declare global {
   type libGDevelop = typeof import('../../../../GDevelop.js/types');
 
   // Ambient compatibility types for serialized / Emscripten objects
-  type gdSerializable = any;
   type gdEmscriptenObject = {
     ptr: number;
     delete(): void;
+  };
+  type gdSerializable = gdEmscriptenObject & {
+    serializeTo?: (element: gd.SerializerElement) => void;
+    unserializeFrom?:
+      | ((element: gd.SerializerElement) => void)
+      | ((project: gd.Project, element: gd.SerializerElement) => void);
+    ensurePersistentUuids?: () => void;
   };
 
   // Core C++ Class Aliases

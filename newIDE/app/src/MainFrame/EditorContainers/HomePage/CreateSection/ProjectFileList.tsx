@@ -90,7 +90,9 @@ const ProjectFileList = ({
   disabled,
 }: Props) => {
   const projectFiles = useProjectsListFor(game.id);
-  const contextMenu = React.useRef<ContextMenuInterface | null>(null);
+  const contextMenu = React.useRef<ContextMenuInterface<{
+    file: FileMetadataAndStorageProviderName;
+  }> | null>(null);
   const [loadingProjectId, setLoadingProjectId] = React.useState<
     string | null | undefined
   >(null);

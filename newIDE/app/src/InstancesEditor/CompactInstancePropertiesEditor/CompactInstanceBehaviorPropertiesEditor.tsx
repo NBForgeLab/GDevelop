@@ -1,12 +1,7 @@
 import * as React from 'react';
 import { ColumnStackLayout } from '../../UI/Layout';
 import { Trans } from '@lingui/macro';
-import {
-  type Schema,
-  type ActionButton,
-  type Instance,
-} from '../../PropertiesEditor/PropertiesEditorSchema';
-import ShareExternal from '../../UI/CustomSvgIcons/ShareExternal';
+import { type Schema } from '../../PropertiesEditor/PropertiesEditorSchema';
 import { CompactPropertiesEditorByVisibility } from '../../CompactPropertiesEditor/CompactPropertiesEditorByVisibility';
 import propertiesMapToSchema from '../../PropertiesEditor/PropertiesMapToSchema';
 import { useForceRecompute } from '../../Utils/UseForceUpdate';
@@ -16,42 +11,6 @@ export const styles = {
   icon: {
     fontSize: 18,
   },
-};
-
-export const getSchemaWithOpenFullEditorButton = ({
-  schema,
-  fullEditorLabel,
-  behavior,
-  onOpenFullEditor,
-}: {
-  schema: Schema;
-  fullEditorLabel: string | null | undefined;
-  behavior: gdBehavior;
-  onOpenFullEditor: () => void;
-}): Schema => {
-  if (!fullEditorLabel) return schema;
-
-  const actionButton: ActionButton = {
-    label: fullEditorLabel,
-    disabled: 'onValuesDifferent',
-    nonFieldType: 'button',
-    showRightIcon: true,
-    getIcon: (style) => <ShareExternal style={style} />,
-    getValue: (behavior) => behavior.getName(),
-    onClick: (behavior) => onOpenFullEditor(),
-  };
-
-  let added = false;
-  schema.forEach((field) => {
-    if ('children' in field && field.name === '') {
-      field.children.push(actionButton);
-      added = true;
-    }
-  });
-
-  if (!added) schema.push(actionButton);
-
-  return schema;
 };
 
 export const getPropertyValue = (
@@ -112,7 +71,10 @@ export const CompactInstanceBehaviorPropertiesEditor = ({
 }: CompactInstanceBehaviorPropertiesEditorProps): React.ReactNode => {
   const [schemaRecomputeTrigger, forceRecomputeSchema] = useForceRecompute();
 
-  const propertiesSchema: Schema = React.useMemo(() => {
+  const propertiesSchema: Schema<{
+    behavior: gdBehavior;
+    initialInstance: gdInitialInstance;
+  }> = React.useMemo(() => {
     if (schemaRecomputeTrigger) {
       // schemaRecomputeTrigger allows to invalidate the schema when required.
     }
@@ -121,25 +83,19 @@ export const CompactInstanceBehaviorPropertiesEditor = ({
     }
     const behaviorProperties =
       instancesAndBehaviors[0].behavior.getProperties();
-    return propertiesMapToSchema({
+    return propertiesMapToSchema<{
+      behavior: gdBehavior;
+      initialInstance: gdInitialInstance;
+    }>({
       properties: behaviorProperties,
       defaultValueProperties: behaviorProperties,
-      getPropertyValue: (instance: Instance, propertyName: string) => {
-        const { behavior, initialInstance } = instance as {
-          behavior: gdBehavior;
-          initialInstance: gdInitialInstance;
-        };
-        return getPropertyValue(behavior, propertyName, initialInstance);
-      },
+      getPropertyValue: ({ behavior, initialInstance }, propertyName: string) =>
+        getPropertyValue(behavior, propertyName, initialInstance),
       onUpdateProperty: (
-        instance: Instance,
+        { behavior, initialInstance },
         propertyName: string,
         value: string
       ) => {
-        const { behavior, initialInstance } = instance as {
-          behavior: gdBehavior;
-          initialInstance: gdInitialInstance;
-        };
         updateProperty(project, behavior, propertyName, value, initialInstance);
       },
       object,

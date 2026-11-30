@@ -42,6 +42,24 @@ function withSerializationOptions<T>(
   }
 }
 
+function callSerializableMethod(
+  serializable: gdSerializable,
+  methodName: string,
+  args: Array<gdProject | gdSerializerElement>
+): void {
+  const method = (serializable as unknown as Record<string, unknown>)[
+    methodName
+  ];
+  if (typeof method !== 'function') {
+    throw new Error(
+      `Serialization method "${methodName}" does not exist on object.`
+    );
+  }
+  (
+    method as (...methodArgs: Array<gdProject | gdSerializerElement>) => void
+  ).apply(serializable, args);
+}
+
 function parseSerializedElement<T = Record<string, unknown>>(
   element: gdSerializerElement
 ): T {
@@ -84,7 +102,7 @@ export function serializeToJSObject<T = Record<string, unknown>>(
 ): T {
   return withSerializationOptions(options, () =>
     withTemporaryResource(new gd.SerializerElement(), (element) => {
-      serializable[methodName](element);
+      callSerializableMethod(serializable, methodName, [element]);
       return parseSerializedElement<T>(element);
     })
   );
@@ -141,7 +159,7 @@ export function serializeToJSON(
 ): string {
   return withSerializationOptions(options, () =>
     withTemporaryResource(new gd.SerializerElement(), (element) => {
-      serializable[methodName](element);
+      callSerializableMethod(serializable, methodName, [element]);
       return gd.Serializer.toJSON(element);
     })
   );
@@ -165,15 +183,18 @@ export function addFinalNewline(json: string): string {
  */
 export function unserializeFromJSObject(
   serializable: gdSerializable,
-  object: object,
+  object: unknown,
   methodName: string = 'unserializeFrom',
   optionalProject: gdProject | null | undefined = undefined
 ) {
   withTemporaryResource(gd.Serializer.fromJSObject(object), (element) => {
     if (optionalProject) {
-      serializable[methodName](optionalProject, element);
+      callSerializableMethod(serializable, methodName, [
+        optionalProject,
+        element,
+      ]);
     } else {
-      serializable[methodName](element);
+      callSerializableMethod(serializable, methodName, [element]);
     }
   });
 }

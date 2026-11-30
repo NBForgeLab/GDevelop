@@ -18,7 +18,7 @@ const MiniToolbar = ({
   justifyContent,
   children,
   noPadding,
-}: MiniToolbarProps): React.ReactElement<any> => (
+}: MiniToolbarProps): React.ReactElement => (
   <div
     style={{
       ...style,

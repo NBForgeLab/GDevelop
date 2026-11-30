@@ -4,7 +4,10 @@ import { ButtonSpacer } from './Grid';
 import classes from './RaisedButton.module.css';
 import classNames from 'classnames';
 
-export interface RaisedButtonPropsWithoutOnClick {
+export type RaisedButtonPropsWithoutOnClick = Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'color' | 'disabled' | 'onClick' | 'style' | 'children' | 'id'
+> & {
   label?: React.ReactNode;
   primary?: boolean;
   color?: 'primary' | 'success' | 'danger' | 'premium' | 'ai';
@@ -21,12 +24,14 @@ export interface RaisedButtonPropsWithoutOnClick {
   href?: string;
   rel?: string;
   children?: React.ReactNode;
-  [key: string]: any;
-}
+  [key: `data-${string}`]: string | number | boolean | undefined;
+};
 
-export interface RaisedButtonProps extends RaisedButtonPropsWithoutOnClick {
-  onClick?: (event: React.MouseEvent<any> | any) => void | Promise<void>;
-}
+export type RaisedButtonProps = RaisedButtonPropsWithoutOnClick & {
+  onClick?:
+    | ((event: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>)
+    | null;
+};
 
 /**
  * A raised button based on Material-UI button.
@@ -45,6 +50,7 @@ const RaisedButton = React.forwardRef<HTMLButtonElement, RaisedButtonProps>(
       id,
       style,
       className,
+      onClick,
       ...otherProps
     }: RaisedButtonProps,
     ref
@@ -81,6 +87,7 @@ const RaisedButton = React.forwardRef<HTMLButtonElement, RaisedButtonProps>(
               }
             : undefined
         }
+        onClick={onClick || undefined}
         {...otherProps}
         ref={ref}
       >

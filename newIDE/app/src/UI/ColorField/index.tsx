@@ -44,7 +44,7 @@ const ColorField = ({
   color,
   alpha,
   disabled,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const [colorValue, setColorValue] = React.useState<string>(color);
   // alpha can be equal to 0, so we have to check if it is not undefined
   const [alphaValue, setAlphaValue] = React.useState<number>(

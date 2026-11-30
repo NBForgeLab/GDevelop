@@ -6,6 +6,24 @@ import { type MessageDescriptor } from '../Utils/i18n/MessageDescriptor';
 import classNames from 'classnames';
 import Window from '../Utils/Window';
 
+type MarkdownPositionNode = {
+  position?: {
+    start?: {
+      line?: number;
+      column?: number;
+      offset?: number;
+    };
+  };
+};
+
+const hasLeadingTab = (children: React.ReactNode): boolean => {
+  if (typeof children === 'string') return children[0] === '\t';
+  if (Array.isArray(children) && typeof children[0] === 'string') {
+    return children[0][0] === '\t';
+  }
+  return false;
+};
+
 // Sensible defaults for react-markdown
 const makeMarkdownCustomComponents = (
   isStandaloneText: boolean,
@@ -13,7 +31,9 @@ const makeMarkdownCustomComponents = (
   withTextEllipsis: boolean
 ) => ({
   // Ensure link are opened in a new page
-  a: (props: any) =>
+  a: (
+    props: React.AnchorHTMLAttributes<HTMLAnchorElement> & { node?: unknown }
+  ) =>
     props.href ? (
       <a
         href={props.href}
@@ -21,28 +41,29 @@ const makeMarkdownCustomComponents = (
         rel="noopener noreferrer"
         onClick={(event) => {
           event.preventDefault(); // Avoid triggering the href (avoids a warning on mobile in case of unsaved changes).
-          Window.openExternalURL(props.href);
+          if (props.href) Window.openExternalURL(props.href);
         }}
       >
         {props.children}
       </a>
     ) : (
-      props.children
+      <>{props.children}</>
     ),
   // Add paragraphs only if we explicitly opt in.
-  p: (props: any) => {
+  p: (
+    props: React.HTMLAttributes<HTMLParagraphElement> & {
+      node?: MarkdownPositionNode;
+    }
+  ) => {
     // Hack to make sure an indent is added to isolated piece of markdown
     // that starts with a tab character. Used for the premium courses that include
     // list items with a long indented text separated by an image.
-    const shouldFakeListItem =
-      props.children && props.children[0] && props.children[0][0] === '\t';
+    const shouldFakeListItem = hasLeadingTab(props.children);
+    const start =
+      props.node && props.node.position && props.node.position.start;
     if (
       withTextEllipsis &&
-      !(
-        props.node.position.start.line === 1 &&
-        props.node.position.start.column === 1 &&
-        props.node.position.start.offset === 0
-      )
+      !(start && start.line === 1 && start.column === 1 && start.offset === 0)
     ) {
       // Display first paragraph only if text ellipsis is requested.
       return null;
@@ -58,15 +79,21 @@ const makeMarkdownCustomComponents = (
         <p>{props.children}</p>
       )
     ) : (
-      props.children
+      <>{props.children}</>
     );
   },
   /* eslint-disable jsx-a11y/alt-text */
-  img: ({ node, ...props }: any) => (
+  img: ({
+    node,
+    ...props
+  }: React.ImgHTMLAttributes<HTMLImageElement> & { node?: unknown }) => (
     <img style={{ display: 'flex' }} {...props} />
   ),
   /* eslint-enable jsx-a11y/alt-text */
-  code: ({ node, ...props }: any) => (
+  code: ({
+    node,
+    ...props
+  }: React.HTMLAttributes<HTMLElement> & { node?: unknown }) => (
     <code
       style={{
         backgroundColor: 'rgba(179, 179, 179, 0.24)',
@@ -94,7 +121,7 @@ type Props = {
 /**
  * Display a markdown text
  */
-export const MarkdownText = (props: Props): React.ReactElement<any> => {
+export const MarkdownText = (props: Props): React.ReactElement => {
   const markdownCustomComponents = React.useMemo(
     () =>
       makeMarkdownCustomComponents(

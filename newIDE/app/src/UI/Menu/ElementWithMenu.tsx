@@ -4,12 +4,12 @@ import ReactDOM from 'react-dom';
 import ContextMenu, { type ContextMenuInterface } from './ContextMenu';
 import { type MenuItemTemplate } from './Menu';
 
-type Props = {
-  element: React.ReactElement<any>;
+type Props = Omit<React.HTMLAttributes<HTMLElement>, 'title'> & {
+  element: React.ReactElement;
   buildMenuTemplate: (i18n: I18nType) => Array<MenuItemTemplate>;
   openMenuWithSecondaryClick?: boolean;
   passExtraProps?: boolean;
-  [key: string]: any;
+  [key: `data-${string}`]: string | number | boolean | undefined;
 };
 
 /**
@@ -18,9 +18,9 @@ type Props = {
 
 export default class ElementWithMenu extends React.Component<Props> {
   _contextMenu: ContextMenuInterface | null | undefined;
-  _wrappedElement: any | null | undefined;
+  _wrappedElement: React.ReactInstance | null | undefined;
 
-  open = (event?: React.SyntheticEvent<any> | Event) => {
+  open = (event?: React.SyntheticEvent | Event) => {
     // Prevent the default behavior, notably the browser context menu
     // on the web version, which is otherwise not prevented because
     // `stopPropagation` stops the event before it reaches the global
@@ -55,13 +55,17 @@ export default class ElementWithMenu extends React.Component<Props> {
 
     return (
       <React.Fragment>
-        {React.cloneElement(element, {
-          onContextMenu: this.open,
-          // Flow complaining about using too much spread operators
-          ...(openMenuWithSecondaryClick ? {} : { onClick: this.open }),
-          ref: (wrappedElement: any) => (this._wrappedElement = wrappedElement),
-          ...(passExtraProps ? otherProps : {}),
-        })}
+        {React.cloneElement(
+          element as React.ReactElement<Record<string, unknown>>,
+          {
+            onContextMenu: this.open,
+            // Flow complaining about using too much spread operators
+            ...(openMenuWithSecondaryClick ? {} : { onClick: this.open }),
+            ref: (wrappedElement: React.ReactInstance | null) =>
+              (this._wrappedElement = wrappedElement),
+            ...(passExtraProps ? otherProps : {}),
+          }
+        )}
         <ContextMenu
           ref={(contextMenu: ContextMenuInterface | null) =>
             (this._contextMenu = contextMenu)

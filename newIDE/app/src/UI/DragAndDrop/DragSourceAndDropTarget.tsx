@@ -55,8 +55,12 @@ type DropTargetProps = {
   canDrop: boolean;
 };
 
-type InnerDragSourceAndDropTargetProps<DraggedItemType> =
-  Props<DraggedItemType> & DragSourceProps & DropTargetProps;
+type InnerDragSourceAndDropTargetProps<DraggedItemType> = Omit<
+  Props<DraggedItemType>,
+  'canDrop'
+> &
+  DragSourceProps &
+  DropTargetProps;
 
 // For some reason, defining this type in the `CustomDragLayer` component
 // creates a circular dependency, so we define it here instead.
@@ -189,34 +193,48 @@ const connectMarkedDragSource =
     touchDragStart: TouchDragStart,
     touchHandlers: TouchHandlers | null | undefined
   ): ConnectDragSource =>
-  (element: any, dragSourceOptions) => {
+  (element, dragSourceOptions) => {
+    if (!React.isValidElement(element)) {
+      return connectDragSource(element, dragSourceOptions);
+    }
     // Drag sources are always React elements in this codebase.
     if (!touchHandlers) {
       return connectDragSource(
-        React.cloneElement(element, {
-          [TOUCH_DRAG_START_ATTRIBUTE]: touchDragStart,
-        }),
+        React.cloneElement(
+          element as React.ReactElement<Record<string, unknown>>,
+          {
+            [TOUCH_DRAG_START_ATTRIBUTE]: touchDragStart,
+          }
+        ),
         dragSourceOptions
       );
     }
-    const props = element.props || {};
+    const props = element.props as {
+      onTouchStart?: TouchHandler;
+      onTouchMove?: TouchHandler;
+      onTouchEnd?: TouchHandler;
+      onTouchCancel?: TouchHandler;
+    };
     return connectDragSource(
-      React.cloneElement(element, {
-        [TOUCH_DRAG_START_ATTRIBUTE]: touchDragStart,
-        onTouchStart: chainHandlers(
-          props.onTouchStart,
-          touchHandlers.onTouchStart
-        ),
-        onTouchMove: chainHandlers(
-          props.onTouchMove,
-          touchHandlers.onTouchMove
-        ),
-        onTouchEnd: chainHandlers(props.onTouchEnd, touchHandlers.onTouchEnd),
-        onTouchCancel: chainHandlers(
-          props.onTouchCancel,
-          touchHandlers.onTouchCancel
-        ),
-      }),
+      React.cloneElement(
+        element as React.ReactElement<Record<string, unknown>>,
+        {
+          [TOUCH_DRAG_START_ATTRIBUTE]: touchDragStart,
+          onTouchStart: chainHandlers(
+            props.onTouchStart,
+            touchHandlers.onTouchStart
+          ),
+          onTouchMove: chainHandlers(
+            props.onTouchMove,
+            touchHandlers.onTouchMove
+          ),
+          onTouchEnd: chainHandlers(props.onTouchEnd, touchHandlers.onTouchEnd),
+          onTouchCancel: chainHandlers(
+            props.onTouchCancel,
+            touchHandlers.onTouchCancel
+          ),
+        }
+      ),
       dragSourceOptions
     );
   };
@@ -238,7 +256,10 @@ export const makeDragSourceAndDropTarget = <DraggedItemType extends unknown>(
 ): ((props: Props<DraggedItemType>) => React.ReactNode) => {
   const dragsImmediatelyOnTouch = options.touchDragStart === 'immediate';
   const sourceSpec = {
-    canDrag(props: Props<DraggedItemType>, monitor: DragSourceMonitor) {
+    canDrag(
+      props: InnerDragSourceAndDropTargetProps<DraggedItemType>,
+      monitor: DragSourceMonitor
+    ) {
       // On a touch screen, a finger that just started pressing a row is
       // scrolling, not dragging (unless the source is a dedicated handle).
       if (!dragsImmediatelyOnTouch && !canStartDragFromCurrentGesture())
@@ -255,7 +276,10 @@ export const makeDragSourceAndDropTarget = <DraggedItemType extends unknown>(
       }
       return props.beginDrag();
     },
-    endDrag(props: Props<DraggedItemType>, monitor: DragSourceMonitor) {
+    endDrag(
+      props: InnerDragSourceAndDropTargetProps<DraggedItemType>,
+      monitor: DragSourceMonitor
+    ) {
       if (props.endDrag) props.endDrag();
     },
   };
@@ -318,7 +342,7 @@ export const makeDragSourceAndDropTarget = <DraggedItemType extends unknown>(
         isOver,
         isOverLazy,
         canDrop,
-      }: any) => {
+      }: InnerDragSourceAndDropTargetProps<DraggedItemType>) => {
         const { isHeld, touchHandlers } = useTouchHold(isDragging);
         return children({
           connectDragSource: connectMarkedDragSource(
@@ -328,7 +352,6 @@ export const makeDragSourceAndDropTarget = <DraggedItemType extends unknown>(
           ),
           connectDropTarget,
           connectDragPreview,
-          isDragging,
           isOver,
           isOverLazy,
           canDrop,

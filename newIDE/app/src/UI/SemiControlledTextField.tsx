@@ -37,7 +37,7 @@ type Props = {
   hintText?: string;
   helperMarkdownText?: string | null;
   id?: string;
-  inputStyle?: Record<string, any>;
+  inputStyle?: React.CSSProperties;
   maxLength?: number;
   precision?: number;
   max?: number;

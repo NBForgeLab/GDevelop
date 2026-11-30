@@ -11,7 +11,7 @@ type Props = {
   size?: number;
 };
 
-const QrCode = ({ url, size = 128 }: Props): React.ReactElement<any> => {
+const QrCode = ({ url, size = 128 }: Props): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
 
   const containerRef = React.useRef<HTMLDivElement | null>(null);

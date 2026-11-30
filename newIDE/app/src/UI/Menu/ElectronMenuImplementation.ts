@@ -8,7 +8,9 @@ const remote = optionalRequire('@electron/remote');
  */
 export default class ElectronMenuImplementation implements ContextMenuImplementation {
   menuTemplate: Array<MenuItemTemplate> = [];
-  menu: any; // TODO: Is it necessary to store the menu in a class variable?
+  menu: ReturnType<
+    NonNullable<typeof remote>['Menu']['buildFromTemplate']
+  > | null = null; // TODO: Is it necessary to store the menu in a class variable?
 
   buildFromTemplate(template: Array<MenuItemTemplate>): undefined {
     this.menuTemplate = template;
@@ -27,7 +29,7 @@ export default class ElectronMenuImplementation implements ContextMenuImplementa
     const browserWindow =
       BrowserWindow.getFocusedWindow() || remote.getCurrentWindow();
     this.menu = Menu.buildFromTemplate(this.menuTemplate);
-    this.menu.popup({
+    this.menu?.popup({
       window: browserWindow,
       x: Math.round(dimensions.left),
       y: Math.round(dimensions.top + dimensions.height),
@@ -35,7 +37,7 @@ export default class ElectronMenuImplementation implements ContextMenuImplementa
     });
   }
 
-  getMenuProps(): Record<string, any> {
+  getMenuProps(): Record<string, unknown> {
     return {
       open: false,
     };

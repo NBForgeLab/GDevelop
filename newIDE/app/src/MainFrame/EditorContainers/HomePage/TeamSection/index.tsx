@@ -110,7 +110,9 @@ const TeamSection = React.forwardRef<TeamSectionInterface, Props>(
       React.useState<boolean>(false);
     const forceUpdate = useForceUpdate();
     const { isMobile } = useResponsiveWindowSize();
-    const contextMenu = React.useRef<ContextMenuInterface | null>(null);
+    const contextMenu = React.useRef<ContextMenuInterface<{
+      member: User;
+    }> | null>(null);
 
     React.useImperativeHandle(ref, () => ({
       forceUpdate,

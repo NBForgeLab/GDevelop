@@ -2,9 +2,14 @@ import * as React from 'react';
 import Button from '@material-ui/core/Button';
 import { ButtonSpacer } from './Grid';
 
-export interface TextButtonProps {
+export type TextButtonProps = Omit<
+  React.ButtonHTMLAttributes<HTMLButtonElement>,
+  'color' | 'disabled' | 'onClick' | 'style' | 'children' | 'id'
+> & {
   label?: React.ReactNode;
-  onClick?: (event: React.MouseEvent<any> | any) => void | Promise<void>;
+  onClick?:
+    | ((event: React.MouseEvent<HTMLButtonElement>) => void | Promise<void>)
+    | null;
   primary?: boolean;
   secondary?: boolean;
   allowBrowserAutoTranslate?: boolean;
@@ -20,8 +25,8 @@ export interface TextButtonProps {
   id?: string | null;
   className?: string;
   children?: React.ReactNode;
-  [key: string]: any;
-}
+  [key: `data-${string}`]: string | number | boolean | undefined;
+};
 
 /**
  * A "text" button based on Material-UI button.
@@ -38,6 +43,7 @@ const TextButton = React.forwardRef<HTMLButtonElement, TextButtonProps>(
       disabled,
       id,
       allowBrowserAutoTranslate = true,
+      onClick,
       ...otherProps
     }: TextButtonProps,
     ref
@@ -58,6 +64,7 @@ const TextButton = React.forwardRef<HTMLButtonElement, TextButtonProps>(
         focusRipple={focusRipple}
         disabled={disabled}
         id={id || undefined}
+        onClick={onClick || undefined}
         {...otherProps}
         ref={ref}
       >

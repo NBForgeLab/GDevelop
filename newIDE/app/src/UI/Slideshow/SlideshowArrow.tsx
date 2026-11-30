@@ -20,39 +20,41 @@ const styles: { arrowContainer: React.CSSProperties } = {
 
 // We create the style outside of this component to avoid it
 // being re-created at each render.
-export const useStylesForArrowButtons = (): any =>
-  makeStyles((theme) =>
-    createStyles({
-      root: {
-        '&:hover': {
-          filter:
-            theme.palette.type === 'dark'
-              ? 'brightness(130%)'
-              : 'brightness(90%)',
-        },
-        '&:focus': {
-          filter:
-            theme.palette.type === 'dark'
-              ? 'brightness(130%)'
-              : 'brightness(90%)',
-          outline: 'none',
-        },
-        transition: 'filter 100ms ease',
+const useStyles = makeStyles((theme) =>
+  createStyles({
+    root: {
+      '&:hover': {
+        filter:
+          theme.palette.type === 'dark'
+            ? 'brightness(130%)'
+            : 'brightness(90%)',
       },
-    })
-  )();
+      '&:focus': {
+        filter:
+          theme.palette.type === 'dark'
+            ? 'brightness(130%)'
+            : 'brightness(90%)',
+        outline: 'none',
+      },
+      transition: 'filter 100ms ease',
+    },
+  })
+);
+
+export const useStylesForArrowButtons = (): ReturnType<typeof useStyles> =>
+  useStyles();
 
 type SlideshowArrowProps = {
   onClick: () => void;
   position: 'left' | 'right';
-  classes: Record<string, any>;
+  classes: ReturnType<typeof useStyles>;
 };
 
 const SlideshowArrow = ({
   onClick,
   position,
   classes,
-}: SlideshowArrowProps): React.ReactElement<any> => {
+}: SlideshowArrowProps): React.ReactElement => {
   const gdevelopTheme = React.useContext(GDevelopThemeContext);
 
   return (

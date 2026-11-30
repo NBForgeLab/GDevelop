@@ -33,7 +33,7 @@ type Props = {
   labelColor?: 'primary' | 'secondary';
 };
 
-export const CompactToggleField = (props: Props): React.ReactElement<any> => {
+export const CompactToggleField = (props: Props): React.ReactElement => {
   const portalContainer = React.useContext(PortalContainerContext);
   const title = props.hideTooltip
     ? ''

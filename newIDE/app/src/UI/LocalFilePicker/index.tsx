@@ -52,7 +52,7 @@ const LocalFilePicker = ({
   defaultPath,
   fullWidth,
   filters,
-}: Props): React.ReactElement<any> => {
+}: Props): React.ReactElement => {
   const onChooseFolder = async () => {
     if (!dialog || !electron) return;
 

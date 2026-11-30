@@ -24,7 +24,7 @@ const CompactToggleButtons = ({
   noSeparator,
   buttons,
   expand,
-}: CompactToggleButtonsProps): React.ReactElement<any> => {
+}: CompactToggleButtonsProps): React.ReactElement => {
   return (
     <div
       id={id}

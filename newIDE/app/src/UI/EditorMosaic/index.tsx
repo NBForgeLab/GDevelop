@@ -2,9 +2,11 @@ import { I18n } from '@lingui/react';
 import * as React from 'react';
 import {
   MosaicWindow,
+  type MosaicWindowProps,
   MosaicWithoutDragDropContext,
   getLeaves,
   type MosaicBranch,
+  type MosaicNode,
   type TileRenderer,
 } from 'react-mosaic-component';
 import CloseButton from './CloseButton';
@@ -70,15 +72,21 @@ export const mosaicContainsNode = (
 /**
  * Fill missing `splitPercentage` with `50`.
  */
-const fillMissingSplitPercentage = (currentNode: EditorMosaicNode) => {
+const fillMissingSplitPercentage = (
+  currentNode: MosaicNode<string> | EditorMosaicNode
+): EditorMosaicNode => {
   if (typeof currentNode === 'string') {
-    return;
+    return currentNode;
   }
-  if (currentNode.splitPercentage === undefined) {
-    currentNode.splitPercentage = 50;
-  }
-  fillMissingSplitPercentage(currentNode.first);
-  fillMissingSplitPercentage(currentNode.second);
+  return {
+    ...currentNode,
+    splitPercentage:
+      currentNode.splitPercentage === undefined
+        ? 50
+        : currentNode.splitPercentage,
+    first: fillMissingSplitPercentage(currentNode.first),
+    second: fillMissingSplitPercentage(currentNode.second),
+  };
 };
 
 const resizeNode = (
@@ -216,7 +224,7 @@ const shallowClone = (node: EditorMosaicNode): EditorMosaicNode => {
 
 const defaultToolbarControls = [<CloseButton key="close" />];
 
-const renderMosaicWindowPreview = (props: any) => (
+const renderMosaicWindowPreview = (props: MosaicWindowProps<string>) => (
   <div className="mosaic-preview">
     <div className="mosaic-window-toolbar">
       <div className="mosaic-window-title">{props.title}</div>
@@ -279,13 +287,16 @@ const EditorMosaic = React.forwardRef<EditorMosaicInterface, Props>(
       [hidableMosaicNode]
     );
     const setMosaicNode = React.useCallback(
-      (newMosaicNode: EditorMosaicNode) => {
-        fillMissingSplitPercentage(newMosaicNode);
-        if (!mosaicNode || !haveSameBranches(newMosaicNode, mosaicNode)) {
-          setHidableMosaicNode(newMosaicNode);
+      (newMosaicNode: MosaicNode<string> | EditorMosaicNode) => {
+        const normalizedMosaicNode = fillMissingSplitPercentage(newMosaicNode);
+        if (
+          !mosaicNode ||
+          !haveSameBranches(normalizedMosaicNode, mosaicNode)
+        ) {
+          setHidableMosaicNode(normalizedMosaicNode);
         } else {
-          updateSourceSplit(newMosaicNode);
-          setHidableMosaicNode(newMosaicNode);
+          updateSourceSplit(normalizedMosaicNode);
+          setHidableMosaicNode(normalizedMosaicNode);
         }
       },
       [mosaicNode]
@@ -404,14 +415,14 @@ const EditorMosaic = React.forwardRef<EditorMosaicInterface, Props>(
     }, [mosaicNode, onOpenedEditorsChanged, debouncedPersistNodes]);
 
     const onChange = React.useCallback(
-      (nodes: any) => {
+      (nodes: MosaicNode<string> | null) => {
         if (!isResizing.current) {
           if (onDragOrResizedStarted) {
             onDragOrResizedStarted();
           }
           isResizing.current = true;
         }
-        setMosaicNode(nodes);
+        if (nodes) setMosaicNode(nodes);
       },
       [isResizing, onDragOrResizedStarted, setMosaicNode]
     );

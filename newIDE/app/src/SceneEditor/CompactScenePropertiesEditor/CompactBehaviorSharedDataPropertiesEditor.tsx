@@ -33,9 +33,9 @@ export const CompactBehaviorSharedDataPropertiesEditor = ({
         // visibility...) are properly displayed.
         properties: behaviorSharedData.getProperties(),
         defaultValueProperties: behaviorMetadata.getSharedProperties(),
-        getPropertyValue: (instance, name) =>
+        getPropertyValue: (instance: gdBehaviorsSharedData, name) =>
           instance.getProperties().get(name).getValue(),
-        onUpdateProperty: (instance, name, value) => {
+        onUpdateProperty: (instance: gdBehaviorsSharedData, name, value) => {
           instance.updateProperty(name, value);
         },
         object: null,

@@ -47,7 +47,7 @@ type Props = {
   /** Initial height for the new window. */
   initialHeight: number;
   /** Called when the external window is ready (or null when closing). */
-  onWindowReady: (externalWindow: any) => void;
+  onWindowReady: (externalWindow: globalThis.Window | null) => void;
 };
 
 /**
@@ -71,7 +71,7 @@ const WindowPortal = ({
   onWindowReady,
 }: Props): React.ReactNode => {
   const [container, setContainer] = React.useState<HTMLDivElement | null>(null);
-  const externalWindowRef = React.useRef<any>(null);
+  const externalWindowRef = React.useRef<globalThis.Window | null>(null);
   const onCloseRef = React.useRef(onClose);
   onCloseRef.current = onClose;
   const onWindowReadyRef = React.useRef(onWindowReady);

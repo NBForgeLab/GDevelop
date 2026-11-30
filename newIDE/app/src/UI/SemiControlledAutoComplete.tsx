@@ -4,12 +4,13 @@ import { I18n } from '@lingui/react';
 import { type I18n as I18nType } from '@lingui/core';
 import TextField from '@material-ui/core/TextField';
 import { type MessageDescriptor } from '../Utils/i18n/MessageDescriptor';
-import ListIcon from './ListIcon';
-import SvgIcon from '@material-ui/core/SvgIcon';
 import ListItemIcon from '@material-ui/core/ListItemIcon';
 import ListItemText from '@material-ui/core/ListItemText';
 import { MarkdownText } from './MarkdownText';
-import Autocomplete from '@material-ui/lab/Autocomplete';
+import Autocomplete, {
+  type AutocompleteRenderInputParams,
+  type AutocompleteRenderOptionState,
+} from '@material-ui/lab/Autocomplete';
 import ListItem from '@material-ui/core/ListItem';
 import { computeTextFieldStyleProps } from './TextField';
 import { type FieldFocusFunction } from '../EventsSheet/ParameterFields/ParameterFieldCommons';
@@ -25,10 +26,16 @@ import Popper from '@material-ui/core/Popper';
 import Paper from './Paper';
 import PortalContainerContext from './PortalContainerContext';
 
-export const AutocompletePaperComponent = (props: any): React.ReactNode => (
+export const AutocompletePaperComponent = ({
+  id,
+  style,
+  children,
+}: React.HTMLAttributes<HTMLElement>): React.ReactNode => (
   // Use light background so that it's in contrast with background that
   // is either dark or medium (in dialogs).
-  <Paper {...props} background="light" />
+  <Paper id={id} style={style} background="light">
+    {children}
+  </Paper>
 );
 
 export type AutoCompleteOption =
@@ -44,9 +51,7 @@ export type AutoCompleteOption =
       translatableValue?: MessageDescriptor;
       // If defined, will be called when the item is clicked. onChange/onChoose won't be called.
       onClick?: () => void | Promise<void>;
-      renderIcon?:
-        | (() => React.ReactElement<any, typeof ListIcon | typeof SvgIcon>)
-        | null;
+      renderIcon?: (() => React.ReactElement) | null;
       // If true, the item is disabled and cannot be selected.
       disabled?: boolean;
       id?: string;
@@ -74,10 +79,10 @@ type Props = {
   hintText?: MessageDescriptor | string;
   fullWidth?: boolean;
   margin?: 'none' | 'dense';
-  textFieldStyle?: Record<string, any>;
+  textFieldStyle?: React.CSSProperties;
   openOnFocus?: boolean;
   style?: React.CSSProperties;
-  inputStyle?: Record<string, any>;
+  inputStyle?: React.CSSProperties;
   filterOptionById?: (arg0: string) => boolean;
 };
 
@@ -122,7 +127,10 @@ const useStyles = makeStyles({
 
 const makeRenderItem =
   (i18n: I18nType) =>
-  (option: AutoCompleteOption, state: Record<string, any>): React.ReactNode => {
+  (
+    option: AutoCompleteOption,
+    state: AutocompleteRenderOptionState
+  ): React.ReactNode => {
     if (option.type && option.type === 'separator') {
       return (
         <ListItem
@@ -163,7 +171,7 @@ const isOptionDisabled = (option: AutoCompleteOption) =>
 
 const filterFunction = (
   options: DataSource,
-  state: Record<string, any>,
+  state: unknown,
   value: string,
   filterOptionById: ((arg0: string) => boolean) | null
 ): DataSource => {
@@ -227,21 +235,21 @@ const handleChange = (
 };
 
 const getDefaultStylingProps = (
-  params: Record<string, any>,
+  params: AutocompleteRenderInputParams,
   props: Props
-): Record<string, any> => {
+) => {
   const { InputProps, inputProps, InputLabelProps, ...other } = params;
   return {
     ...other,
     InputProps: {
       ...InputProps,
-      className: null,
+      className: undefined,
       endAdornment: null,
       style: props.inputStyle,
     },
     inputProps: {
       ...inputProps,
-      className: null,
+      className: undefined,
       disabled: props.disabled,
       onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>): void => {
         if (shouldCloseOrCancel(event)) {
@@ -304,7 +312,7 @@ export default React.forwardRef<SemiControlledAutoCompleteInterface, Props>(
     ) : null;
 
     const handleInputChange = (
-      event: React.ChangeEvent<any>,
+      event: React.ChangeEvent<unknown>,
       value: string,
       reason: string
     ): void => {
@@ -330,7 +338,7 @@ export default React.forwardRef<SemiControlledAutoCompleteInterface, Props>(
                 : undefined
             }
             onChange={(
-              event: React.ChangeEvent<any>,
+              event: React.ChangeEvent<unknown>,
               option: AutoCompleteOption | string | null
             ) => {
               if (

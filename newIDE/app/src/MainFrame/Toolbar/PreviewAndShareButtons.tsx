@@ -197,8 +197,10 @@ const PreviewAndShareButtons: React.ComponentType<PreviewAndShareButtonsProps> =
       <LineStackLayout noMargin>
         <FlatButtonWithSplitMenu
           primary
-          onClick={
-            hasPreviewsRunning ? onHotReloadPreview : onPreviewWithoutHotReload
+          onClick={() =>
+            hasPreviewsRunning
+              ? onHotReloadPreview()
+              : onPreviewWithoutHotReload(null)
           }
           disabled={!isPreviewEnabled || isGameplayTestRunInProgress}
           icon={hasPreviewsRunning ? <UpdateIcon /> : <PreviewIcon />}

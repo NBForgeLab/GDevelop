@@ -311,15 +311,13 @@ const getTitleRow = ({ i18n }: { i18n: I18nType }): Field => ({
         ) : (
           <Visibility style={styles.icon} />
         ),
-      isHighlighted: (value: 'hidden' | 'visible') => value === 'hidden',
+      isHighlighted: (value: boolean | string) => value === 'hidden',
       getValue: (instance: SchemaInstance) =>
         (instance as gdInitialInstance).isHidden() ? 'hidden' : 'visible',
-      setValue: (instance: SchemaInstance, newValue: 'hidden' | 'visible') => {
+      setValue: (instance: SchemaInstance, newValue) => {
         (instance as gdInitialInstance).setHidden(newValue === 'hidden');
       },
-      getNextValue: (
-        currentValue: 'hidden' | 'visible'
-      ): 'hidden' | 'visible' =>
+      getNextValue: (currentValue): 'hidden' | 'visible' =>
         currentValue === 'hidden' ? 'visible' : 'hidden',
     },
     {
@@ -341,7 +339,7 @@ const getTitleRow = ({ i18n }: { i18n: I18nType }): Field => ({
         ) : (
           <LockOpen style={styles.icon} />
         ),
-      isHighlighted: (value: 'sealed' | 'locked' | 'free') =>
+      isHighlighted: (value: boolean | string) =>
         value === 'locked' || value === 'sealed',
       getValue: (instance: SchemaInstance) => {
         const initialInstance = instance as gdInitialInstance;
@@ -351,19 +349,14 @@ const getTitleRow = ({ i18n }: { i18n: I18nType }): Field => ({
             ? 'locked'
             : 'free';
       },
-      setValue: (
-        instance: SchemaInstance,
-        newValue: 'sealed' | 'locked' | 'free'
-      ) => {
+      setValue: (instance: SchemaInstance, newValue) => {
         const initialInstance = instance as gdInitialInstance;
         initialInstance.setSealed(newValue === 'sealed' ? true : false);
         initialInstance.setLocked(
           newValue === 'sealed' || newValue === 'locked' ? true : false
         );
       },
-      getNextValue: (
-        currentValue: 'sealed' | 'locked' | 'free'
-      ): 'sealed' | 'locked' | 'free' => {
+      getNextValue: (currentValue): 'sealed' | 'locked' | 'free' => {
         if (currentValue === 'free') return 'locked';
         if (currentValue === 'locked') return 'sealed';
         return 'free';
@@ -568,7 +561,7 @@ const getKeepRatioField = ({
   name: 'Keep ratio',
   getLabel: () => i18n._(t`Keep ratio`),
   valueType: 'enumIcon',
-  isHighlighted: (value) => value,
+  isHighlighted: (value) => Boolean(value),
 
   renderIcon: (value) =>
     value ? <Link style={styles.icon} /> : <Unlink style={styles.icon} />,
@@ -576,10 +569,10 @@ const getKeepRatioField = ({
   getValue: (instance: SchemaInstance) =>
     (instance as gdInitialInstance).shouldKeepRatio(),
 
-  setValue: (instance: SchemaInstance, newValue: boolean) =>
-    (instance as gdInitialInstance).setShouldKeepRatio(newValue),
+  setValue: (instance: SchemaInstance, newValue) =>
+    (instance as gdInitialInstance).setShouldKeepRatio(Boolean(newValue)),
 
-  getNextValue: (currentValue: boolean) => !currentValue,
+  getNextValue: (currentValue) => !currentValue,
 });
 
 const getOpacityField = ({ i18n }: { i18n: I18nType }): Field => ({
