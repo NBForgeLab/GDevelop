@@ -30,6 +30,41 @@ namespace gdjs {
   export interface RuntimeScene {
     physics3DSharedData: gdjs.Physics3DSharedData | null;
   }
+
+  interface Physics3DSharedSettings {
+    gravityX: float;
+    gravityY: float;
+    gravityZ: float;
+    worldScale: float;
+  }
+
+  interface Physics3DBehaviorData extends BehaviorData {
+    bodyType: string;
+    bullet: boolean;
+    fixedRotation: boolean;
+    shape: string;
+    meshShapeResourceName?: string;
+    shapeOrientation: string;
+    shapeDimensionA: float;
+    shapeDimensionB: float;
+    shapeDimensionC: float;
+    shapeOffsetX?: float;
+    shapeOffsetY?: float;
+    shapeOffsetZ?: float;
+    massCenterOffsetX?: float;
+    massCenterOffsetY?: float;
+    massCenterOffsetZ?: float;
+    density: float;
+    massOverride?: float;
+    friction: float;
+    restitution: float;
+    linearDamping: float;
+    angularDamping: float;
+    gravityScale: float;
+    layers: integer;
+    masks: integer;
+  }
+
   interface Physics3DNetworkSyncDataType {
     px: number | undefined;
     py: number | undefined;
@@ -91,7 +126,10 @@ namespace gdjs {
     private _physics3DHooks: Array<gdjs.Physics3DRuntimeBehavior.Physics3DHook> =
       [];
 
-    constructor(instanceContainer: gdjs.RuntimeInstanceContainer, sharedData) {
+    constructor(
+      instanceContainer: gdjs.RuntimeInstanceContainer,
+      sharedData: Physics3DSharedSettings
+    ) {
       this._registeredBehaviors = new Set<Physics3DRuntimeBehavior>();
       this.gravityX = sharedData.gravityX;
       this.gravityY = sharedData.gravityY;
@@ -190,11 +228,13 @@ namespace gdjs {
 
     static getSharedData(
       runtimeScene: gdjs.RuntimeScene,
-      behaviorName: string
+      behaviorName: string | undefined
     ): gdjs.Physics3DSharedData {
       if (!runtimeScene.physics3DSharedData) {
-        const initialData =
-          runtimeScene.getInitialSharedDataForBehavior(behaviorName);
+        // The rigid-body behavior supplies its name when initializing the scene's settings.
+        const initialData = runtimeScene.getInitialSharedDataForBehavior(
+          behaviorName!
+        ) as BehaviorSharedData & Physics3DSharedSettings;
         runtimeScene.physics3DSharedData = new gdjs.Physics3DSharedData(
           runtimeScene,
           initialData
@@ -438,7 +478,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: Physics3DBehaviorData,
       owner: gdjs.RuntimeObject3D
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -499,7 +539,9 @@ namespace gdjs {
       return tempQuat;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<Physics3DBehaviorData> & { vertices?: unknown }
+    ): boolean {
       if (behaviorData.bullet !== undefined) {
         this.setBullet(behaviorData.bullet);
       }

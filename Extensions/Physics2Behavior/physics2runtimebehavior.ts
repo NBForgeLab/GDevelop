@@ -5,11 +5,52 @@ namespace Box2D {
   export interface b2Body {
     gdjsAssociatedBehavior: gdjs.Physics2RuntimeBehavior | null;
   }
+
+  // The bundled Box2D 2.3.1 binding exposes Set for edge shapes.
+  export interface b2EdgeShape {
+    Set(v1: b2Vec2 | number, v2: b2Vec2 | number): void;
+  }
 }
 namespace gdjs {
   export interface RuntimeScene {
     physics2SharedData: gdjs.Physics2SharedData | null;
   }
+
+  interface Physics2SharedSettings {
+    gravityX: float;
+    gravityY: float;
+    worldScale?: float;
+    scaleX?: float;
+    scaleY?: float;
+  }
+
+  interface Physics2PolygonVertex {
+    x: float;
+    y: float;
+  }
+
+  interface Physics2BehaviorData extends BehaviorData {
+    bodyType: string;
+    bullet: boolean;
+    fixedRotation: boolean;
+    canSleep: boolean;
+    shape: string;
+    shapeDimensionA: float;
+    shapeDimensionB: float;
+    shapeOffsetX: float;
+    shapeOffsetY: float;
+    polygonOrigin: string;
+    vertices?: Physics2PolygonVertex[] | null;
+    density: float;
+    friction: float;
+    restitution: float;
+    linearDamping: float;
+    angularDamping: float;
+    gravityScale: float;
+    layers: integer;
+    masks: integer;
+  }
+
   interface Physics2NetworkSyncDataType {
     tpx: number | undefined;
     tpy: number | undefined;
@@ -69,7 +110,10 @@ namespace gdjs {
      */
     _registeredBehaviors: Set<Physics2RuntimeBehavior>;
 
-    constructor(instanceContainer: gdjs.RuntimeInstanceContainer, sharedData) {
+    constructor(
+      instanceContainer: gdjs.RuntimeInstanceContainer,
+      sharedData: Physics2SharedSettings
+    ) {
       this._registeredBehaviors = new Set();
       this.gravityX = sharedData.gravityX;
       this.gravityY = sharedData.gravityY;
@@ -162,8 +206,9 @@ namespace gdjs {
     ): gdjs.Physics2SharedData {
       // Create one if needed
       if (!runtimeScene.physics2SharedData) {
-        const initialData =
-          runtimeScene.getInitialSharedDataForBehavior(behaviorName);
+        const initialData = runtimeScene.getInitialSharedDataForBehavior(
+          behaviorName
+        ) as BehaviorSharedData & Physics2SharedSettings;
         runtimeScene.physics2SharedData = new gdjs.Physics2SharedData(
           runtimeScene,
           initialData
@@ -332,8 +377,8 @@ namespace gdjs {
     fixedRotation: boolean;
     canSleep: boolean;
     shape: string;
-    shapeDimensionA: any;
-    shapeDimensionB: any;
+    shapeDimensionA: float;
+    shapeDimensionB: float;
     shapeOffsetX: float;
     shapeOffsetY: float;
     polygonOrigin: string;
@@ -390,7 +435,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: Physics2BehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -443,7 +488,9 @@ namespace gdjs {
       return tempb2Vec2Sec;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<Physics2BehaviorData>
+    ): boolean {
       if (behaviorData.bullet !== undefined) {
         this.setBullet(behaviorData.bullet);
       }
@@ -627,7 +674,9 @@ namespace gdjs {
       this.onDeActivate();
     }
 
-    static getPolygon(verticesData: Box2D.b2Vec2[]): gdjs.Polygon | null {
+    static getPolygon(
+      verticesData: readonly Physics2PolygonVertex[] | null | undefined
+    ): gdjs.Polygon | null {
       if (!verticesData) {
         return null;
       }
@@ -1089,14 +1138,20 @@ namespace gdjs {
       this._sharedData.timeScale = timeScale;
     }
 
-    static setTimeScaleFromObject(object, behaviorName, timeScale) {
+    static setTimeScaleFromObject(
+      object: gdjs.RuntimeObject | null,
+      behaviorName: string,
+      timeScale: float
+    ): void {
       // Check if the object exist and has the behavior
       if (object === null || !object.hasBehavior(behaviorName)) {
         return;
       }
 
       // Set the time scale
-      object.getBehavior(behaviorName).setTimeScale(timeScale);
+      (
+        object.getBehavior(behaviorName) as Physics2RuntimeBehavior
+      ).setTimeScale(timeScale);
     }
 
     isDynamic(): boolean {
@@ -1264,7 +1319,7 @@ namespace gdjs {
       return this.friction;
     }
 
-    setFriction(friction): void {
+    setFriction(friction: float): void {
       // Non-negative values only
       if (friction < 0) {
         friction = 0;
@@ -2468,7 +2523,7 @@ namespace gdjs {
       return joint.IsMotorEnabled();
     }
 
-    enableRevoluteJointMotor(jointId: integer | string, enable): void {
+    enableRevoluteJointMotor(jointId: integer | string, enable: boolean): void {
       // Get the joint
       const joint = this._sharedData.getJoint(jointId) as Box2D.b2RevoluteJoint;
 
@@ -2494,7 +2549,7 @@ namespace gdjs {
       return gdjs.toDegrees(joint.GetMotorSpeed());
     }
 
-    setRevoluteJointMotorSpeed(jointId: integer | string, speed): void {
+    setRevoluteJointMotorSpeed(jointId: integer | string, speed: float): void {
       // Get the joint
       const joint = this._sharedData.getJoint(jointId) as Box2D.b2RevoluteJoint;
 
@@ -2520,7 +2575,10 @@ namespace gdjs {
       return joint.GetMaxMotorTorque();
     }
 
-    setRevoluteJointMaxMotorTorque(jointId: integer | string, maxTorque): void {
+    setRevoluteJointMaxMotorTorque(
+      jointId: integer | string,
+      maxTorque: float
+    ): void {
       // Invalid value
       if (maxTorque < 0) {
         return;
@@ -2861,7 +2919,7 @@ namespace gdjs {
       return joint.GetMotorSpeed() * this._sharedData.worldScale;
     }
 
-    setPrismaticJointMotorSpeed(jointId: integer | string, speed): void {
+    setPrismaticJointMotorSpeed(jointId: integer | string, speed: float): void {
       // Get the joint
       const joint = this._sharedData.getJoint(
         jointId
@@ -2891,7 +2949,10 @@ namespace gdjs {
       return joint.GetMaxMotorForce();
     }
 
-    setPrismaticJointMaxMotorForce(jointId: integer | string, maxForce): void {
+    setPrismaticJointMaxMotorForce(
+      jointId: integer | string,
+      maxForce: float
+    ): void {
       // Invalid value
       if (maxForce < 0) {
         return;
@@ -3119,7 +3180,13 @@ namespace gdjs {
     }
 
     // Gear joint
-    addGearJoint(jointId1, jointId2, ratio, collideConnected, variable) {
+    addGearJoint(
+      jointId1: integer | string,
+      jointId2: integer | string,
+      ratio: float,
+      collideConnected: boolean,
+      variable: gdjs.Variable
+    ): void {
       // If there is no body, set a new one
       if (this._body === null) {
         if (!this.createBody()) return;
@@ -3546,7 +3613,7 @@ namespace gdjs {
       return joint.IsMotorEnabled();
     }
 
-    enableWheelJointMotor(jointId: integer | string, enable): void {
+    enableWheelJointMotor(jointId: integer | string, enable: boolean): void {
       // Get the joint
       const joint = this._sharedData.getJoint(jointId) as Box2D.b2WheelJoint;
 
@@ -3572,7 +3639,7 @@ namespace gdjs {
       return gdjs.toDegrees(joint.GetMotorSpeed());
     }
 
-    setWheelJointMotorSpeed(jointId: integer | string, speed): void {
+    setWheelJointMotorSpeed(jointId: integer | string, speed: float): void {
       // Get the joint
       const joint = this._sharedData.getJoint(jointId) as Box2D.b2WheelJoint;
 
@@ -3645,7 +3712,7 @@ namespace gdjs {
       return joint.GetSpringFrequencyHz();
     }
 
-    setWheelJointFrequency(jointId: integer | string, frequency): void {
+    setWheelJointFrequency(jointId: integer | string, frequency: float): void {
       // Invalid value
       if (frequency < 0) {
         return;
@@ -3676,7 +3743,10 @@ namespace gdjs {
       return joint.GetSpringDampingRatio();
     }
 
-    setWheelJointDampingRatio(jointId: integer | string, dampingRatio): void {
+    setWheelJointDampingRatio(
+      jointId: integer | string,
+      dampingRatio: float
+    ): void {
       // Invalid value
       if (dampingRatio < 0) {
         return;

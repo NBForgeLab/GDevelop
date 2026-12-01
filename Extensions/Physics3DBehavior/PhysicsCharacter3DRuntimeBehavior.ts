@@ -1,6 +1,25 @@
 /// <reference path="./jolt-physics.d.ts" />
 
 namespace gdjs {
+  interface PhysicsCharacter3DBehaviorData extends BehaviorData {
+    physics3D: string;
+    Physics3D?: string;
+    slopeMaxAngle: float;
+    forwardAcceleration: float;
+    forwardDeceleration: float;
+    forwardSpeedMax: float;
+    sidewaysAcceleration: float;
+    sidewaysDeceleration: float;
+    sidewaysSpeedMax: float;
+    gravity: float;
+    fallingSpeedMax: float;
+    jumpSustainTime: float;
+    jumpHeight: float;
+    shouldBindObjectAndForwardAngle: boolean;
+    stairHeightMax?: float;
+    canBePushed?: boolean;
+  }
+
   interface PhysicsCharacter3DNetworkSyncDataType {
     sma: float;
     shm: float;
@@ -131,7 +150,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: PhysicsCharacter3DBehaviorData,
       owner: gdjs.RuntimeObject3D
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -263,7 +282,11 @@ namespace gdjs {
       return this._physics3D;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<PhysicsCharacter3DBehaviorData> & {
+        maxFallingSpeed?: float;
+      }
+    ): boolean {
       if (behaviorData.gravity !== undefined) {
         this.setGravity(behaviorData.gravity);
       }
@@ -1481,8 +1504,9 @@ namespace gdjs {
       // The implementation jumps from one quadratic resolution to another
       // to find the right formula to use as the time is unknown.
 
-      const sustainCase = (jumpHeight) => Math.sqrt(-jumpHeight * gravity * 2);
-      const maxFallingCase = (jumpHeight) =>
+      const sustainCase = (jumpHeight: float) =>
+        Math.sqrt(-jumpHeight * gravity * 2);
+      const maxFallingCase = (jumpHeight: float) =>
         -gravity * jumpSustainTime +
         maxFallingSpeed +
         Math.sqrt(

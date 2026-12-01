@@ -1,6 +1,43 @@
 /// <reference path="./jolt-physics.d.ts" />
 
 namespace gdjs {
+  interface PhysicsCar3DBehaviorData extends BehaviorData {
+    physics3D: string;
+    Physics3D?: string;
+    steerAngleMax: float;
+    beginningSteerSpeed: float;
+    endSteerSpeed: float;
+    engineTorqueMax: float;
+    engineSpeedMax: float;
+    engineInertia: float;
+    reverseGearRatio1: float;
+    gearRatio1: float;
+    gearRatio2: float;
+    gearRatio3: float;
+    gearRatio4: float;
+    gearRatio5: float;
+    gearRatio6: float;
+    backWheelOffsetX: float;
+    frontWheelOffsetX: float;
+    wheelOffsetY: float;
+    wheelOffsetZ: float;
+    wheelRadius: float;
+    wheelWidth: float;
+    brakeTorqueMax: float;
+    handBrakeTorqueMax: float;
+    hasBackWheelDrive: boolean;
+    hasFrontWheelDrive: boolean;
+    pitchRollAngleMax: float;
+    steerReturnSpeed?: float;
+    corneringForceMax?: float;
+    suspensionTravel?: float;
+    suspensionFrequency?: float;
+    suspensionDamping?: float;
+    gearSwitchDuration?: float;
+    gearShiftUpEngineSpeed?: float;
+    gearShiftDownEngineSpeed?: float;
+  }
+
   interface PhysicsCar3DNetworkSyncDataType {
     lek: boolean;
     rik: boolean;
@@ -131,7 +168,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: PhysicsCar3DBehaviorData,
       owner: gdjs.RuntimeObject3D
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -251,7 +288,9 @@ namespace gdjs {
       return this._physics3D;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<PhysicsCar3DBehaviorData>
+    ): boolean {
       if (behaviorData.steerAngleMax !== undefined) {
         this.setSteerAngleMax(behaviorData.steerAngleMax);
       }

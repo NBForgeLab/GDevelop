@@ -48,8 +48,14 @@ namespace gdjs {
       );
     };
 
-    export const setTimeScale = function (objectsLists, behavior, timeScale) {
-      const lists = gdjs.staticArray(gdjs.physics2.setTimeScale);
+    export const setTimeScale = function (
+      objectsLists: Hashtable<Array<gdjs.RuntimeObject>>,
+      behavior: string,
+      timeScale: float
+    ): void {
+      const lists: Array<Array<gdjs.RuntimeObject>> = gdjs.staticArray(
+        gdjs.physics2.setTimeScale
+      );
       objectsLists.values(lists);
       for (let i = 0, len = lists.length; i < len; i++) {
         const list = lists[i];
