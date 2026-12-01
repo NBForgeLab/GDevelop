@@ -46,9 +46,13 @@ namespace gdjs {
     material: THREE.Material,
     callback: (texture: THREE.Texture) => void
   ) => {
+    // Concrete material classes can expose texture properties beyond the base type.
+    const properties = material as unknown as Record<string, unknown>;
     for (const key in material) {
-      const value = material[key];
-      if (value && value.isTexture) callback(value);
+      const value = properties[key];
+      if (value && (value as Partial<THREE.Texture>).isTexture) {
+        callback(value as THREE.Texture);
+      }
     }
   };
 

@@ -662,17 +662,21 @@ namespace gdjs {
     private _preloadAudioFile(
       resource: ResourceData,
       isMusic: boolean
-    ): Promise<number> {
+    ): Promise<void> {
       const file = resource.file;
       const url = this._getDefaultSoundUrl(resource);
+      const cache = isMusic ? this._loadedMusics : this._loadedSounds;
       return new Promise((resolve, reject) => {
-        const container = isMusic ? this._loadedMusics : this._loadedSounds;
-        container[file] = new Howl(
+        const howl = new Howl(
           Object.assign({}, getHowlParameters(url), {
             src: this._getSoundUrlsFromResource(resource),
-            onload: resolve,
-            onloaderror: (soundId: number, error?: string) =>
-              reject(describeHowlLoadError(url, error)),
+            onload: () => resolve(),
+            onloaderror: (_soundId: number, error?: string) => {
+              if (cache.get(resource) === howl) {
+                cache.delete(resource);
+              }
+              reject(describeHowlLoadError(url, error));
+            },
             html5: isMusic,
             xhr: {
               withCredentials:
@@ -683,6 +687,7 @@ namespace gdjs {
             volume: 0,
           })
         );
+        cache.set(resource, howl);
       });
     }
 

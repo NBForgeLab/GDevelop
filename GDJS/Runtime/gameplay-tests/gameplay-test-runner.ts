@@ -4763,7 +4763,7 @@ namespace gdjs {
       /** Add the helpers of the registered harness extensions. */
       _installHarnessExtensions(): void {
         for (const [name, factory] of harnessExtensionFactories) {
-          this[name] = factory(this);
+          Object.assign(this, { [name]: factory(this) });
         }
       }
 
