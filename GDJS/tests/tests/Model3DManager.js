@@ -1,6 +1,9 @@
 // @ts-check
 describe('gdjs.Model3DManager', () => {
-  /** @returns {ResourceData} */
+  /**
+   * @param {string} name
+   * @returns {ResourceData}
+   */
   const makeResource = (name) => ({
     kind: 'model3D',
     name,
@@ -31,17 +34,27 @@ describe('gdjs.Model3DManager', () => {
     objectUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
   });
 
+  /** @param {THREE_ADDONS.GLTF} model */
   const getMaterial = (model) => {
-    /** @type {any} */
-    let material = null;
+    let material = /** @type {THREE.MeshStandardMaterial | null} */ (null);
     model.scene.traverse((object) => {
-      if (object.material) material = object.material;
+      if (
+        object instanceof THREE.Mesh &&
+        object.material instanceof THREE.MeshStandardMaterial
+      ) {
+        material = object.material;
+      }
     });
+    if (!material) throw new Error('Expected the model to have a material');
     return material;
   };
 
-  /** @returns {THREE.Texture} */
-  const getBaseColorTexture = (model) => getMaterial(model).map;
+  /** @param {THREE_ADDONS.GLTF} model */
+  const getBaseColorTexture = (model) => {
+    const texture = getMaterial(model).map;
+    if (!texture) throw new Error('Expected the material to have a color map');
+    return texture;
+  };
 
   const createManager = (resources = resourceNames.map(makeResource)) => {
     const runtimeGame = new gdjs.RuntimeGame(
@@ -52,6 +65,10 @@ describe('gdjs.Model3DManager', () => {
     return manager;
   };
 
+  /**
+   * @param {gdjs.Model3DManager} manager
+   * @param {string} name
+   */
   const loadModel = async (manager, name) => {
     await manager.loadResource(name);
     await manager.processResource(name);
@@ -129,6 +146,7 @@ describe('gdjs.Model3DManager', () => {
 
   it('keeps the image and GPU allocation until the last model unloads', async () => {
     const manager = await loadModels();
+    /** @param {number} index */
     const unload = (index) =>
       manager.unloadResource(makeResource(resourceNames[index]));
     const red1 = getBaseColorTexture(manager.getModel(resourceNames[0]));
@@ -179,6 +197,8 @@ describe('gdjs.Model3DManager', () => {
       const dataMap = getMaterial(
         manager.getModel(roughness.name)
       ).roughnessMap;
+      if (!dataMap)
+        throw new Error('Expected the material to have a roughness map');
       expect(colorMap.colorSpace).to.be(THREE.SRGBColorSpace);
       expect(dataMap.colorSpace).to.be(THREE.NoColorSpace);
       expect(colorMap.source).to.be(dataMap.source);
@@ -223,7 +243,7 @@ describe('gdjs.Model3DManager', () => {
       binary.fill(0, image.byteOffset, image.byteOffset + image.byteLength);
     });
     const manager = createManager([resource]);
-    expect(getBaseColorTexture(await loadModel(manager, resource.name))).to.be(
+    expect(getMaterial(await loadModel(manager, resource.name)).map).to.be(
       null
     );
     manager.dispose();
@@ -242,11 +262,18 @@ describe('gdjs.Model3DManager', () => {
       });
     });
     const manager = createManager([resource]);
+    /** @param {THREE_ADDONS.GLTF} model */
     const getTextures = (model) => {
       /** @type {THREE.Texture[]} */
       const textures = [];
       model.scene.traverse((object) => {
-        if (object.material) textures.push(object.material.map);
+        if (
+          object instanceof THREE.Mesh &&
+          object.material instanceof THREE.MeshStandardMaterial &&
+          object.material.map
+        ) {
+          textures.push(object.material.map);
+        }
       });
       return textures;
     };
@@ -279,9 +306,9 @@ describe('gdjs.Model3DManager', () => {
       };
       return { name: 'test_fail_first_image', beforeRoot: () => null };
     });
-    expect(
-      getBaseColorTexture(await loadModel(manager, resourceNames[0]))
-    ).to.be(null);
+    expect(getMaterial(await loadModel(manager, resourceNames[0])).map).to.be(
+      null
+    );
     expect(
       getBaseColorTexture(await loadModel(manager, resourceNames[1]))
     ).to.be.ok();

@@ -75,6 +75,7 @@ describe('gdjs.CustomRuntimeObject', function () {
     return sprite;
   };
 
+  /** @param {gdjs.RuntimeGame} runtimeGame */
   const createSceneWithLayer = (runtimeGame) => {
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.addLayer({
@@ -99,6 +100,7 @@ describe('gdjs.CustomRuntimeObject', function () {
     /** @type {gdjs.RuntimeObject} */
     let rightSprite;
 
+    /** @param {gdjs.RuntimeInstanceContainer} instanceContainer */
     const makeCustomObjectWith2Children = (instanceContainer) => {
       customObject = createCustomObject(instanceContainer);
 
@@ -606,6 +608,7 @@ describe('gdjs.CustomRuntimeObject', function () {
     /** @type {gdjs.RuntimeObject} */
     let bottomRightSprite;
 
+    /** @param {gdjs.RuntimeInstanceContainer} instanceContainer */
     const makeCustomObjectWith2ChildrenAt2Levels = (instanceContainer) => {
       rootCustomObject = createCustomObject(instanceContainer);
       topCustomObject = createCustomObject(rootCustomObject._instanceContainer);

@@ -23,6 +23,7 @@ describe('gdjs.CustomRuntimeObject', function () {
     return customObject;
   };
 
+  /** @param {gdjs.RuntimeGame} runtimeGame */
   const createSceneWithLayer = (runtimeGame) => {
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.addLayer({
@@ -407,7 +408,12 @@ describe('gdjs.CustomRuntimeObject', function () {
     });
 
     describe('transformation freshness', function () {
-      /** The point the object puts its local (x ; y) at, as it is now. */
+      /**
+       * The point the object puts its local (x ; y) at, as it is now.
+       * @param {gdjs.CustomRuntimeObject2D} customObject
+       * @param {number} x
+       * @param {number} y
+       */
       const convert = (customObject, x, y) => {
         /** @type {FloatPoint} */
         const point = [0, 0];
@@ -415,7 +421,12 @@ describe('gdjs.CustomRuntimeObject', function () {
         return point;
       };
 
-      /** The same point, from a transformation recomputed on the spot. */
+      /**
+       * The same point, from a transformation recomputed on the spot.
+       * @param {gdjs.CustomRuntimeObject2D} customObject
+       * @param {number} x
+       * @param {number} y
+       */
       const convertAfterRecomputing = (customObject, x, y) => {
         customObject._updateLocalTransformation();
         return convert(customObject, x, y);
@@ -425,6 +436,7 @@ describe('gdjs.CustomRuntimeObject', function () {
        * Every mutator must leave the transformation of the object to
        * recompute: a value read before it (the cache is warmed here, as a
        * frame being rendered would) must never survive the change.
+       * @param {(customObject: gdjs.CustomRuntimeObject2D) => void} changeCustomObject
        */
       const expectFreshAfter = async (changeCustomObject) => {
         const { customObject } = await makeCustomObjectWith2Children();
@@ -505,12 +517,22 @@ describe('gdjs.CustomRuntimeObject', function () {
         return made;
       };
 
+      /**
+       * @param {number} actual
+       * @param {number} expected
+       */
       const expectNear = (actual, expected) =>
         expect(actual).to.be.within(expected - tolerance, expected + tolerance);
 
-      /** How many times `run` used the given methods. */
+      /**
+       * How many times `run` used the given methods.
+       * @param {Array<[object, string]>} spied
+       * @param {() => void} run
+       */
       const countCalls = (spied, run) => {
-        const spies = spied.map(([holder, name]) => sinon.spy(holder, name));
+        const spies = spied.map(([holder, name]) =>
+          sinon.spy(/** @type {Record<string, unknown>} */ (holder), name)
+        );
         try {
           run();
           return spies.map((spy) => spy.callCount);
@@ -550,6 +572,7 @@ describe('gdjs.CustomRuntimeObject', function () {
        * Every mutator must leave the conversion back from the parent to
        * recompute too: a point converted to the parent and back must land
        * where it started, with the values the object has now.
+       * @param {(customObject: gdjs.CustomRuntimeObject2D) => void} changeCustomObject
        */
       const expectRoundTripAfter = async (changeCustomObject) => {
         const { customObject } = await makeTransformedCustomObject();
@@ -606,7 +629,12 @@ describe('gdjs.CustomRuntimeObject', function () {
         }
       });
 
-      /** Where the renderer draws a point of the inside of the object. */
+      /**
+       * Where the renderer draws a point of the inside of the object.
+       * @param {gdjs.CustomRuntimeObject2D} customObject
+       * @param {number} x
+       * @param {number} y
+       */
       const drawn = (customObject, x, y) => {
         customObject.getRenderer().ensureUpToDate();
         const container = customObject.getRendererObject();
@@ -791,8 +819,14 @@ describe('gdjs.CustomRuntimeObject', function () {
         const pixiSprite = /** @type {PIXI.Sprite} */ (
           cannon.getRendererObject()
         );
+        /** @param {gdjs.RuntimeInstanceContainer} container */
         const getLayerContainer = (container) =>
           container.getLayer('').getRenderer().getRendererObject();
+        /**
+         * @param {gdjs.RuntimeInstanceContainer} container
+         * @param {number} x
+         * @param {number} y
+         */
         const drawnIn = (container, x, y) =>
           getLayerContainer(container).toLocal(
             pixiSprite.toGlobal(

@@ -22,6 +22,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
     return customObject;
   };
 
+  /** @param {gdjs.RuntimeGame} runtimeGame */
   const createSceneWithLayer = (runtimeGame) => {
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.addLayer({
@@ -157,6 +158,10 @@ describe('gdjs.CustomRuntimeObject3D', function () {
   describe('toParent / fromParent', function () {
     const tolerance = 1e-3;
 
+    /**
+     * @param {number} value
+     * @param {number} expected
+     */
     const expectNear = (value, expected) =>
       expect(value).to.be.within(expected - tolerance, expected + tolerance);
 
@@ -415,6 +420,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
       );
       const deltaZ = plane.getCenterZInScene();
 
+      /** @param {number} distance */
       const isWithin = (distance) =>
         gdjs.evtTools.object.distanceTest3D(
           Hashtable.newFrom({ Plane: [plane] }),
@@ -684,12 +690,22 @@ describe('gdjs.CustomRuntimeObject3D', function () {
   describe('transformation cost', function () {
     const tolerance = 1e-3;
 
+    /**
+     * @param {number} actual
+     * @param {number} expected
+     */
     const expectNear = (actual, expected) =>
       expect(actual).to.be.within(expected - tolerance, expected + tolerance);
 
-    /** How many times `run` used the given methods. */
+    /**
+     * How many times `run` used the given methods.
+     * @param {Array<[object, string]>} spied
+     * @param {() => void} run
+     */
     const countCalls = (spied, run) => {
-      const spies = spied.map(([holder, name]) => sinon.spy(holder, name));
+      const spies = spied.map(([holder, name]) =>
+        sinon.spy(/** @type {Record<string, unknown>} */ (holder), name)
+      );
       try {
         run();
         return spies.map((spy) => spy.callCount);
@@ -732,6 +748,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
      * Every mutator must leave the conversion back from the parent to
      * recompute too: a point converted to the parent and back must land where
      * it started, with the values the object has now.
+     * @param {(customObject: gdjs.CustomRuntimeObject3D) => void} changeCustomObject
      */
     const expectRoundTripAfter = async (changeCustomObject) => {
       const customObject = await makeTransformedCustomObject3D();
