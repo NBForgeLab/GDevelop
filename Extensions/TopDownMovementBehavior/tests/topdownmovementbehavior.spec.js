@@ -58,38 +58,54 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
     return runtimeScene;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {boolean} allowDiagonals
+   */
   const addPlayer = (runtimeScene, allowDiagonals) => {
+    /** @type {gdjs.TopDownMovementBehaviorData} */
+    const behaviorData = {
+      type: 'TopDownMovementBehavior::TopDownMovementBehavior',
+      name: topDownName,
+      allowDiagonals,
+      acceleration: 400,
+      deceleration: 800,
+      maxSpeed: 200,
+      angularMaxSpeed: 180,
+      rotateObject: false,
+      angleOffset: 0,
+      ignoreDefaultControls: true,
+      movementAngleOffset: 0,
+      viewpoint: 'TopDown',
+      customIsometryAngle: 30,
+    };
     const player = new gdjs.TestRuntimeObject(runtimeScene, {
       name: 'player',
       type: '',
       effects: [],
-      behaviors: [
-        {
-          type: 'TopDownMovementBehavior::TopDownMovementBehavior',
-          name: 'auto1',
-          // @ts-ignore - properties are not typed
-          allowDiagonals: allowDiagonals,
-          acceleration: 400,
-          deceleration: 800,
-          maxSpeed: 200,
-          angularMaxSpeed: 180,
-          rotateObject: false,
-          angleOffset: 0,
-          ignoreDefaultControls: true,
-          movementAngleOffset: 0,
-          viewpoint: 'TopDown',
-          customIsometryAngle: 30,
-        },
-      ],
+      behaviors: [behaviorData],
     });
     player.setCustomWidthAndHeight(100, 100);
     runtimeScene.addObject(player);
     return player;
   };
 
+  /** @param {gdjs.TestRuntimeObject} object */
+  const getTopDownMovement = (object) => {
+    const behavior = object.getBehavior(topDownName);
+    if (!(behavior instanceof gdjs.TopDownMovementRuntimeBehavior)) {
+      throw new Error(
+        'Expected the player to have the Top Down Movement behavior'
+      );
+    }
+    return behavior;
+  };
+
   [true, false].forEach((allowDiagonals) => {
     describe(`(allowDiagonals: ${allowDiagonals},`, function () {
+      /** @type {gdjs.RuntimeScene} */
       let runtimeScene;
+      /** @type {gdjs.TestRuntimeObject} */
       let player;
       beforeEach(function () {
         runtimeScene = createScene();
@@ -104,19 +120,17 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
             for (let i = 0; i < 20; i++) {
               if (inputMethod === 'stick') {
-                player.getBehavior(topDownName).simulateStick(0, 1);
+                getTopDownMovement(player).simulateStick(0, 1);
               } else if (inputMethod === '1key') {
-                player.getBehavior(topDownName).simulateRightKey();
+                getTopDownMovement(player).simulateRightKey();
               } else if (inputMethod === '3keys') {
-                player.getBehavior(topDownName).simulateRightKey();
-                player.getBehavior(topDownName).simulateUpKey();
-                player.getBehavior(topDownName).simulateDownKey();
+                getTopDownMovement(player).simulateRightKey();
+                getTopDownMovement(player).simulateUpKey();
+                getTopDownMovement(player).simulateDownKey();
               }
               runtimeScene.renderAndStep(1000 / 60);
-              expect(
-                player.getBehavior(topDownName).getXVelocity()
-              ).to.be.above(0);
-              expect(player.getBehavior(topDownName).getYVelocity()).to.be(0);
+              expect(getTopDownMovement(player).getXVelocity()).to.be.above(0);
+              expect(getTopDownMovement(player).getYVelocity()).to.be(0);
             }
 
             expect(player.getX()).to.be.above(200 + 20);
@@ -129,19 +143,17 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
             for (let i = 0; i < 20; i++) {
               if (inputMethod === 'stick') {
-                player.getBehavior(topDownName).simulateStick(180, 1);
+                getTopDownMovement(player).simulateStick(180, 1);
               } else if (inputMethod === '1key') {
-                player.getBehavior(topDownName).simulateLeftKey();
+                getTopDownMovement(player).simulateLeftKey();
               } else if (inputMethod === '3keys') {
-                player.getBehavior(topDownName).simulateLeftKey();
-                player.getBehavior(topDownName).simulateDownKey();
-                player.getBehavior(topDownName).simulateUpKey();
+                getTopDownMovement(player).simulateLeftKey();
+                getTopDownMovement(player).simulateDownKey();
+                getTopDownMovement(player).simulateUpKey();
               }
               runtimeScene.renderAndStep(1000 / 60);
-              expect(
-                player.getBehavior(topDownName).getXVelocity()
-              ).to.be.below(0);
-              expect(player.getBehavior(topDownName).getYVelocity()).to.be(0);
+              expect(getTopDownMovement(player).getXVelocity()).to.be.below(0);
+              expect(getTopDownMovement(player).getYVelocity()).to.be(0);
             }
 
             expect(player.getX()).to.be.below(200 - 20);
@@ -154,19 +166,17 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
             for (let i = 0; i < 20; i++) {
               if (inputMethod === 'stick') {
-                player.getBehavior(topDownName).simulateStick(90, 1);
+                getTopDownMovement(player).simulateStick(90, 1);
               } else if (inputMethod === '1key') {
-                player.getBehavior(topDownName).simulateDownKey();
+                getTopDownMovement(player).simulateDownKey();
               } else if (inputMethod === '3keys') {
-                player.getBehavior(topDownName).simulateDownKey();
-                player.getBehavior(topDownName).simulateRightKey();
-                player.getBehavior(topDownName).simulateLeftKey();
+                getTopDownMovement(player).simulateDownKey();
+                getTopDownMovement(player).simulateRightKey();
+                getTopDownMovement(player).simulateLeftKey();
               }
               runtimeScene.renderAndStep(1000 / 60);
-              expect(player.getBehavior(topDownName).getXVelocity()).to.be(0);
-              expect(
-                player.getBehavior(topDownName).getYVelocity()
-              ).to.be.above(0);
+              expect(getTopDownMovement(player).getXVelocity()).to.be(0);
+              expect(getTopDownMovement(player).getYVelocity()).to.be.above(0);
             }
 
             expect(player.getX()).to.be(200);
@@ -179,19 +189,17 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
             for (let i = 0; i < 20; i++) {
               if (inputMethod === 'stick') {
-                player.getBehavior(topDownName).simulateStick(270, 1);
+                getTopDownMovement(player).simulateStick(270, 1);
               } else if (inputMethod === '1key') {
-                player.getBehavior(topDownName).simulateUpKey();
+                getTopDownMovement(player).simulateUpKey();
               } else if (inputMethod === '3keys') {
-                player.getBehavior(topDownName).simulateUpKey();
-                player.getBehavior(topDownName).simulateRightKey();
-                player.getBehavior(topDownName).simulateLeftKey();
+                getTopDownMovement(player).simulateUpKey();
+                getTopDownMovement(player).simulateRightKey();
+                getTopDownMovement(player).simulateLeftKey();
               }
               runtimeScene.renderAndStep(1000 / 60);
-              expect(player.getBehavior(topDownName).getXVelocity()).to.be(0);
-              expect(
-                player.getBehavior(topDownName).getYVelocity()
-              ).to.be.below(0);
+              expect(getTopDownMovement(player).getXVelocity()).to.be(0);
+              expect(getTopDownMovement(player).getYVelocity()).to.be.below(0);
             }
 
             expect(player.getX()).to.be(200);
@@ -203,7 +211,9 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
   });
 
   describe('(allowDiagonals: true,', function () {
+    /** @type {gdjs.RuntimeScene} */
     let runtimeScene;
+    /** @type {gdjs.TestRuntimeObject} */
     let player;
     beforeEach(function () {
       runtimeScene = createScene();
@@ -217,10 +227,10 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           for (let i = 0; i < 20; i++) {
             if (inputMethod === 'stick') {
-              player.getBehavior(topDownName).simulateStick(45, 1);
+              getTopDownMovement(player).simulateStick(45, 1);
             } else if (inputMethod === '2keys') {
-              player.getBehavior(topDownName).simulateRightKey();
-              player.getBehavior(topDownName).simulateDownKey();
+              getTopDownMovement(player).simulateRightKey();
+              getTopDownMovement(player).simulateDownKey();
             }
             runtimeScene.renderAndStep(1000 / 60);
           }
@@ -235,10 +245,10 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           for (let i = 0; i < 20; i++) {
             if (inputMethod === 'stick') {
-              player.getBehavior(topDownName).simulateStick(315, 1);
+              getTopDownMovement(player).simulateStick(315, 1);
             } else if (inputMethod === '2keys') {
-              player.getBehavior(topDownName).simulateRightKey();
-              player.getBehavior(topDownName).simulateUpKey();
+              getTopDownMovement(player).simulateRightKey();
+              getTopDownMovement(player).simulateUpKey();
             }
             runtimeScene.renderAndStep(1000 / 60);
           }
@@ -253,10 +263,10 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           for (let i = 0; i < 20; i++) {
             if (inputMethod === 'stick') {
-              player.getBehavior(topDownName).simulateStick(135, 1);
+              getTopDownMovement(player).simulateStick(135, 1);
             } else if (inputMethod === '2keys') {
-              player.getBehavior(topDownName).simulateLeftKey();
-              player.getBehavior(topDownName).simulateDownKey();
+              getTopDownMovement(player).simulateLeftKey();
+              getTopDownMovement(player).simulateDownKey();
             }
             runtimeScene.renderAndStep(1000 / 60);
           }
@@ -271,10 +281,10 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           for (let i = 0; i < 20; i++) {
             if (inputMethod === 'stick') {
-              player.getBehavior(topDownName).simulateStick(225, 1);
+              getTopDownMovement(player).simulateStick(225, 1);
             } else if (inputMethod === '2keys') {
-              player.getBehavior(topDownName).simulateLeftKey();
-              player.getBehavior(topDownName).simulateUpKey();
+              getTopDownMovement(player).simulateLeftKey();
+              getTopDownMovement(player).simulateUpKey();
             }
             runtimeScene.renderAndStep(1000 / 60);
           }
@@ -287,7 +297,9 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
   });
 
   describe('(allowDiagonals: false,', function () {
+    /** @type {gdjs.RuntimeScene} */
     let runtimeScene;
+    /** @type {gdjs.TestRuntimeObject} */
     let player;
     beforeEach(function () {
       runtimeScene = createScene();
@@ -301,7 +313,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           // first only press one key
-          player.getBehavior(topDownName).simulateControl(firstKey);
+          getTopDownMovement(player).simulateControl(firstKey);
           runtimeScene.renderAndStep(1000 / 60);
 
           const playerX = player.getX();
@@ -309,8 +321,8 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           // then also right
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateRightKey();
-            player.getBehavior(topDownName).simulateControl(firstKey);
+            getTopDownMovement(player).simulateRightKey();
+            getTopDownMovement(player).simulateControl(firstKey);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -325,7 +337,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           // first only press one key
-          player.getBehavior(topDownName).simulateControl(firstKey);
+          getTopDownMovement(player).simulateControl(firstKey);
           runtimeScene.renderAndStep(1000 / 60);
 
           const playerX = player.getX();
@@ -333,8 +345,8 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           // then also left
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateLeftKey();
-            player.getBehavior(topDownName).simulateControl(firstKey);
+            getTopDownMovement(player).simulateLeftKey();
+            getTopDownMovement(player).simulateControl(firstKey);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -351,7 +363,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           // first only press one key
-          player.getBehavior(topDownName).simulateControl(firstKey);
+          getTopDownMovement(player).simulateControl(firstKey);
           runtimeScene.renderAndStep(1000 / 60);
 
           const playerX = player.getX();
@@ -359,8 +371,8 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           // then also down
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateDownKey();
-            player.getBehavior(topDownName).simulateControl(firstKey);
+            getTopDownMovement(player).simulateDownKey();
+            getTopDownMovement(player).simulateControl(firstKey);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -375,7 +387,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           // first only press one key
-          player.getBehavior(topDownName).simulateControl(firstKey);
+          getTopDownMovement(player).simulateControl(firstKey);
           runtimeScene.renderAndStep(1000 / 60);
 
           const playerX = player.getX();
@@ -383,8 +395,8 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
           // then also up
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateUpKey();
-            player.getBehavior(topDownName).simulateControl(firstKey);
+            getTopDownMovement(player).simulateUpKey();
+            getTopDownMovement(player).simulateControl(firstKey);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -403,7 +415,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateStick(angle, 1);
+            getTopDownMovement(player).simulateStick(angle, 1);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -418,7 +430,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateStick(angle, 1);
+            getTopDownMovement(player).simulateStick(angle, 1);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -433,7 +445,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateStick(angle, 1);
+            getTopDownMovement(player).simulateStick(angle, 1);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -448,7 +460,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
           runtimeScene.renderAndStep(1000 / 60);
 
           for (let i = 0; i < 20; i++) {
-            player.getBehavior(topDownName).simulateStick(angle, 1);
+            getTopDownMovement(player).simulateStick(angle, 1);
             runtimeScene.renderAndStep(1000 / 60);
           }
 
@@ -461,7 +473,9 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
 
   [20, 30, 60, 120].forEach((framesPerSecond) => {
     describe(`(frames per second: ${framesPerSecond})`, function () {
+      /** @type {gdjs.RuntimeScene} */
       let runtimeScene;
+      /** @type {gdjs.TestRuntimeObject} */
       let player;
       beforeEach(function () {
         runtimeScene = createScene(1000 / framesPerSecond);
@@ -475,7 +489,7 @@ describe('gdjs.TopDownMovementRuntimeBehavior', function () {
         // It takes 0,5 second to reach the maximum speed because
         // the acceleration is 400 and maxSpeed is 200.
         for (let i = 0; i < framesPerSecond / 2; i++) {
-          player.getBehavior(topDownName).simulateRightKey();
+          getTopDownMovement(player).simulateRightKey();
           runtimeScene.renderAndStep(1000 / framesPerSecond);
         }
         expect(player.getX()).to.be.within(250 - epsilon, 250 + epsilon);

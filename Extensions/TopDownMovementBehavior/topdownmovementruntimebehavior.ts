@@ -4,6 +4,21 @@ Copyright (c) 2010-2016 Florian Rival (Florian.Rival@gmail.com)
  */
 
 namespace gdjs {
+  export type TopDownMovementBehaviorData = BehaviorData & {
+    allowDiagonals: boolean;
+    acceleration: float;
+    deceleration: float;
+    maxSpeed: float;
+    angularMaxSpeed: float;
+    rotateObject: boolean;
+    angleOffset: float;
+    ignoreDefaultControls: boolean;
+    movementAngleOffset?: float;
+    useLegacyTurnBack?: boolean;
+    viewpoint?: string;
+    customIsometryAngle?: float;
+  };
+
   interface TopDownMovementNetworkSyncDataType {
     a: float;
     xv: float;
@@ -87,7 +102,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: TopDownMovementBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -183,7 +198,11 @@ namespace gdjs {
       this._ignoreDefaultControlsAsSyncedByNetwork = !options.keepControl;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<TopDownMovementBehaviorData> & {
+        platformType?: string;
+      }
+    ): boolean {
       if (behaviorData.allowDiagonals !== undefined) {
         this._allowDiagonals = behaviorData.allowDiagonals;
       }
@@ -223,7 +242,10 @@ namespace gdjs {
       return true;
     }
 
-    setViewpoint(viewpoint: string, customIsometryAngle: float): void {
+    setViewpoint(
+      viewpoint: string | undefined,
+      customIsometryAngle: float | undefined
+    ): void {
       if (viewpoint === 'PixelIsometry') {
         this._basisTransformation =
           new gdjs.TopDownMovementRuntimeBehavior.IsometryTransformation(
@@ -237,7 +259,7 @@ namespace gdjs {
       } else if (viewpoint === 'CustomIsometry') {
         this._basisTransformation =
           new gdjs.TopDownMovementRuntimeBehavior.IsometryTransformation(
-            (customIsometryAngle * Math.PI) / 180
+            (Number(customIsometryAngle) * Math.PI) / 180
           );
       } else {
         this._basisTransformation = null;
