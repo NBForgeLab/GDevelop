@@ -19,6 +19,15 @@ namespace gdjs {
     WindowCenter,
   }
 
+  interface AnchorBehaviorData extends BehaviorData {
+    relativeToOriginalWindowSize: boolean;
+    leftEdgeAnchor: HorizontalAnchor;
+    rightEdgeAnchor: HorizontalAnchor;
+    topEdgeAnchor: VerticalAnchor;
+    bottomEdgeAnchor: VerticalAnchor;
+    useLegacyBottomAndRightAnchors?: boolean;
+  }
+
   /**
    * @category Behaviors > Anchor
    */
@@ -52,7 +61,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: AnchorBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -68,7 +77,11 @@ namespace gdjs {
           : behaviorData.useLegacyBottomAndRightAnchors;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<AnchorBehaviorData> & {
+        useLegacyTrajectory?: unknown;
+      }
+    ): boolean {
       if (behaviorData.leftEdgeAnchor !== undefined) {
         this._leftEdgeAnchor = behaviorData.leftEdgeAnchor;
       }
@@ -83,7 +96,7 @@ namespace gdjs {
       }
       if (behaviorData.useLegacyTrajectory !== undefined) {
         this._useLegacyBottomAndRightAnchors =
-          behaviorData.useLegacyBottomAndRightAnchors;
+          !!behaviorData.useLegacyBottomAndRightAnchors;
       }
       if (behaviorData.relativeToOriginalWindowSize !== undefined) {
         return false;

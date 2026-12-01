@@ -29,7 +29,10 @@ namespace gdjs {
       this.onCreated();
     }
 
-    updateFromObjectData(oldObjectData, newObjectData): boolean {
+    updateFromObjectData(
+      oldObjectData: ObjectData,
+      newObjectData: ObjectData
+    ): boolean {
       // Nothing to update.
       return true;
     }

@@ -7,11 +7,11 @@ namespace gdjs {
 
     constructor(runtimeObject: gdjs.TextEntryRuntimeObject) {
       this._object = runtimeObject;
-      this._pressHandler = function (evt) {
+      this._pressHandler = function (evt: KeyboardEvent) {
         if (!runtimeObject.isActivated()) {
           return;
         }
-        evt = evt || window.event;
+        evt = evt || (window.event as KeyboardEvent);
         const charCode = evt.which || evt.keyCode;
         const charTyped = String.fromCharCode(charCode);
         if (
@@ -27,11 +27,11 @@ namespace gdjs {
         }
         return false;
       };
-      this._upHandler = function (evt) {
+      this._upHandler = function (evt: KeyboardEvent) {
         if (!runtimeObject.isActivated()) {
           return;
         }
-        evt = evt || window.event;
+        evt = evt || (window.event as KeyboardEvent);
         const charCode = evt.which || evt.keyCode;
         if (charCode === 8) {
           //Backspace
@@ -43,8 +43,8 @@ namespace gdjs {
         return false;
       };
       // @ts-expect-error ts-migrate(7030) FIXME: Not all code paths return a value.
-      this._downHandler = function (evt) {
-        evt = evt || window.event;
+      this._downHandler = function (evt: KeyboardEvent) {
+        evt = evt || (window.event as KeyboardEvent);
         const charCode = evt.which || evt.keyCode;
 
         //Prevent backspace from going to the previous page
@@ -70,7 +70,7 @@ namespace gdjs {
       //Nothing to do.
     }
 
-    activate(enable) {
+    activate(enable: boolean) {
       //Nothing to do.
     }
   }

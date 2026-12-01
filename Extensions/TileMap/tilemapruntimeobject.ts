@@ -236,7 +236,9 @@ namespace gdjs {
       }
     }
 
-    extraInitializationFromInitialInstance(initialInstanceData): void {
+    extraInitializationFromInitialInstance(
+      initialInstanceData: InstanceData
+    ): void {
       if (initialInstanceData.customSize) {
         this.setWidth(initialInstanceData.width);
         this.setHeight(initialInstanceData.height);

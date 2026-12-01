@@ -3,6 +3,26 @@ GDevelop - Platform Behavior Extension
 Copyright (c) 2013-2016 Florian Rival (Florian.Rival@gmail.com)
  */
 namespace gdjs {
+  interface PlatformerObjectBehaviorData extends BehaviorData {
+    gravity: float;
+    maxFallingSpeed: float;
+    ladderClimbingSpeed?: float;
+    acceleration: float;
+    deceleration: float;
+    maxSpeed: float;
+    jumpSpeed: float;
+    canGrabPlatforms?: boolean;
+    canGrabWithoutMoving: boolean;
+    yGrabOffset?: float;
+    xGrabTolerance?: float;
+    jumpSustainTime?: float;
+    ignoreDefaultControls: boolean;
+    useLegacyTrajectory?: boolean;
+    useRepeatedJump?: boolean;
+    canGoDownFromJumpthru: boolean;
+    slopeMaxAngle: float;
+  }
+
   /**
    * Returned by _findHighestFloorAndMoveOnTop
    */
@@ -186,7 +206,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: PlatformerObjectBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -367,7 +387,9 @@ namespace gdjs {
       this._ignoreDefaultControlsAsSyncedByNetwork = !options.keepControl;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<PlatformerObjectBehaviorData>
+    ): boolean {
       if (behaviorData.gravity !== undefined) {
         this.setGravity(behaviorData.gravity);
       }

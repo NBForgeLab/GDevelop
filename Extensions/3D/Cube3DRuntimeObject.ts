@@ -206,12 +206,12 @@ namespace gdjs {
     }
 
     /** @internal */
-    isFaceAtIndexVisible(faceIndex): boolean {
+    isFaceAtIndexVisible(faceIndex: integer): boolean {
       return (this._visibleFacesBitmask & (1 << faceIndex)) !== 0;
     }
 
     /** @internal */
-    shouldRepeatTextureOnFaceAtIndex(faceIndex): boolean {
+    shouldRepeatTextureOnFaceAtIndex(faceIndex: integer): boolean {
       return (this._textureRepeatFacesBitmask & (1 << faceIndex)) !== 0;
     }
 

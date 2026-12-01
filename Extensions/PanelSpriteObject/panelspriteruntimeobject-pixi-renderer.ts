@@ -269,7 +269,7 @@ namespace gdjs {
       this._textureWidth = texture.width;
       this._textureHeight = texture.height;
 
-      function makeInsideTexture(rect) {
+      function makeInsideTexture(rect: PIXI.Rectangle): PIXI.Rectangle {
         if (rect.width < 0) {
           rect.width = 0;
         }

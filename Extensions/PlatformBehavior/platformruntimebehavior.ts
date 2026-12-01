@@ -105,6 +105,12 @@ namespace gdjs {
     }
   }
 
+  interface PlatformBehaviorData extends BehaviorData {
+    platformType: string;
+    canBeGrabbed?: boolean;
+    yGrabOffset?: float;
+  }
+
   /**
    * PlatformRuntimeBehavior represents a behavior allowing objects to be
    * considered as a platform by objects having PlatformerObject Behavior.
@@ -129,11 +135,10 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: PlatformBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
-      this._platformType = behaviorData.platformType;
       if (behaviorData.platformType === 'Ladder') {
         this._platformType = PlatformRuntimeBehavior.LADDER;
       } else if (behaviorData.platformType === 'Jumpthru') {
@@ -146,7 +151,9 @@ namespace gdjs {
       this._manager = PlatformObjectsManager.getManager(instanceContainer);
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<PlatformBehaviorData>
+    ): boolean {
       if (behaviorData.platformType !== undefined) {
         this.changePlatformType(behaviorData.platformType);
       }

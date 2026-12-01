@@ -227,7 +227,7 @@ namespace gdjs {
     /**
      * Set the current time of the video.
      */
-    setCurrentTime(number): void {
+    setCurrentTime(number: float): void {
       const source = this._getHTMLVideoElementSource();
       if (!source) {
         return;
@@ -316,7 +316,7 @@ namespace gdjs {
     /**
      * Set the playback speed (1 = 100%)
      */
-    setPlaybackSpeed(playbackRate): void {
+    setPlaybackSpeed(playbackRate: float): void {
       const source = this._getHTMLVideoElementSource();
       if (!source) {
         return;

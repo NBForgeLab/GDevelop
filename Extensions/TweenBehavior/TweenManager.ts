@@ -671,7 +671,7 @@ namespace gdjs {
         }
 
         getNetworkSyncData(): TweenManagerNetworkSyncData {
-          const syncData = {
+          const syncData: TweenManagerNetworkSyncData = {
             tweens: {},
           };
           this._tweens.forEach((tween, identifier) => {

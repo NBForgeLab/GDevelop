@@ -82,7 +82,10 @@ namespace gdjs {
       this.onCreated();
     }
 
-    updateFromObjectData(oldObjectData, newObjectData): boolean {
+    updateFromObjectData(
+      oldObjectData: TiledSpriteObjectData,
+      newObjectData: TiledSpriteObjectData
+    ): boolean {
       this._objectData = newObjectData;
       if (oldObjectData.texture !== newObjectData.texture) {
         this.setTexture(newObjectData.texture, this.getRuntimeScene());

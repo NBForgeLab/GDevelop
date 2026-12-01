@@ -198,13 +198,13 @@ namespace gdjs {
           new THREE.Vector3(
             this._model3DRuntimeObject._originPoint[0] === null
               ? 0
-              : boundingBox.min[0],
+              : boundingBox.min.x,
             this._model3DRuntimeObject._originPoint[1] === null
               ? 0
-              : boundingBox.min[1],
+              : boundingBox.min.y,
             this._model3DRuntimeObject._originPoint[2] === null
               ? 0
-              : boundingBox.min[2]
+              : boundingBox.min.z
           )
         );
       }

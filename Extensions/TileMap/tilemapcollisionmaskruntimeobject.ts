@@ -8,9 +8,14 @@ namespace gdjs {
       tilemapJsonFile: string;
       tilesetJsonFile: string;
       collisionMaskTag: string;
+      useAllLayers?: boolean;
+      layerIndex?: integer;
       debugMode: boolean;
       fillColor: string;
       outlineColor: string;
+      fillOpacity: float;
+      outlineOpacity: float;
+      outlineSize: float;
     };
     fillOpacity: float;
     outlineOpacity: float;
@@ -90,7 +95,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      objectData,
+      objectData: TilemapCollisionMaskObjectData,
       instanceData?: InstanceData
     ) {
       super(instanceContainer, objectData, instanceData);
@@ -101,7 +106,8 @@ namespace gdjs {
         objectData.content.useAllLayers ||
         objectData.content.useAllLayers === undefined
           ? null
-          : Number.isFinite(objectData.content.layerIndex)
+          : typeof objectData.content.layerIndex === 'number' &&
+              Number.isFinite(objectData.content.layerIndex)
             ? objectData.content.layerIndex
             : 1;
       this._debugMode = objectData.content.debugMode;
@@ -259,7 +265,9 @@ namespace gdjs {
       }
     }
 
-    extraInitializationFromInitialInstance(initialInstanceData): void {
+    extraInitializationFromInitialInstance(
+      initialInstanceData: InstanceData
+    ): void {
       if (initialInstanceData.customSize) {
         this.setWidth(initialInstanceData.width);
         this.setHeight(initialInstanceData.height);

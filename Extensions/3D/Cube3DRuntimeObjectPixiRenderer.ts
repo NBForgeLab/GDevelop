@@ -1,7 +1,7 @@
 namespace gdjs {
   // Three.js materials for a cube and the order of faces in the object is different,
   // so we keep the mapping from one to the other.
-  const faceIndexToMaterialIndex = {
+  const faceIndexToMaterialIndex: Record<number, number> = {
     3: 0, // right
     2: 1, // left
     5: 2, // bottom
@@ -9,7 +9,7 @@ namespace gdjs {
     0: 4, // front
     1: 5, // back
   };
-  const materialIndexToFaceIndex = {
+  const materialIndexToFaceIndex: Record<number, number> = {
     0: 3,
     1: 2,
     2: 5,
@@ -18,14 +18,20 @@ namespace gdjs {
     5: 1,
   };
 
-  const noRepeatTextureVertexIndexToUvMapping = {
+  const noRepeatTextureVertexIndexToUvMapping: Record<
+    number,
+    [number, number]
+  > = {
     0: [0, 0],
     1: [1, 0],
     2: [0, 1],
     3: [1, 1],
   };
 
-  const noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ = {
+  const noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ: Record<
+    number,
+    [number, number]
+  > = {
     0: [0, 1],
     1: [0, 0],
     2: [1, 1],
@@ -127,10 +133,12 @@ namespace gdjs {
       const materialIndex = faceIndexToMaterialIndex[faceIndex];
       if (materialIndex === undefined) return;
 
-      this._boxMesh.material[materialIndex] = getFaceMaterial(
-        this._cube3DRuntimeObject,
-        faceIndex
-      );
+      if (Array.isArray(this._boxMesh.material)) {
+        this._boxMesh.material[materialIndex] = getFaceMaterial(
+          this._cube3DRuntimeObject,
+          faceIndex
+        );
+      }
       if (this._cube3DRuntimeObject.isFaceAtIndexVisible(faceIndex)) {
         this.updateTextureUvMapping(faceIndex);
       }
@@ -172,10 +180,22 @@ namespace gdjs {
             // Each face of the cube has 4 points
             4
         );
-        const material = this._boxMesh.material[materialIndex];
-        if (!material || !material.map) {
+        const material = Array.isArray(this._boxMesh.material)
+          ? this._boxMesh.material[materialIndex]
+          : this._boxMesh.material;
+        if (
+          !(
+            material instanceof THREE.MeshBasicMaterial ||
+            material instanceof THREE.MeshStandardMaterial
+          ) ||
+          !material.map
+        ) {
           continue;
         }
+        const textureData = material.map.source.data as {
+          width: number;
+          height: number;
+        };
 
         const shouldRepeatTexture =
           this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(
@@ -192,17 +212,17 @@ namespace gdjs {
             if (shouldRepeatTexture) {
               if (shouldOrientateFacesTowardsY) {
                 x =
-                  -(this._boxMesh.scale.z / material.map.source.data.width) *
+                  -(this._boxMesh.scale.z / textureData.width) *
                   (pos.getZ(vertexIndex) - 0.5);
                 y =
-                  -(this._boxMesh.scale.y / material.map.source.data.height) *
+                  -(this._boxMesh.scale.y / textureData.height) *
                   (pos.getY(vertexIndex) + 0.5);
               } else {
                 x =
-                  -(this._boxMesh.scale.y / material.map.source.data.width) *
+                  -(this._boxMesh.scale.y / textureData.width) *
                   (pos.getY(vertexIndex) - 0.5);
                 y =
-                  (this._boxMesh.scale.z / material.map.source.data.height) *
+                  (this._boxMesh.scale.z / textureData.height) *
                   (pos.getZ(vertexIndex) - 0.5);
               }
             } else {
@@ -221,17 +241,17 @@ namespace gdjs {
             if (shouldRepeatTexture) {
               if (shouldOrientateFacesTowardsY) {
                 x =
-                  (this._boxMesh.scale.z / material.map.source.data.width) *
+                  (this._boxMesh.scale.z / textureData.width) *
                   (pos.getZ(vertexIndex) + 0.5);
                 y =
-                  -(this._boxMesh.scale.y / material.map.source.data.height) *
+                  -(this._boxMesh.scale.y / textureData.height) *
                   (pos.getY(vertexIndex) + 0.5);
               } else {
                 x =
-                  (this._boxMesh.scale.y / material.map.source.data.width) *
+                  (this._boxMesh.scale.y / textureData.width) *
                   (pos.getY(vertexIndex) + 0.5);
                 y =
-                  (this._boxMesh.scale.z / material.map.source.data.height) *
+                  (this._boxMesh.scale.z / textureData.height) *
                   (pos.getZ(vertexIndex) - 0.5);
               }
             } else {
@@ -251,10 +271,10 @@ namespace gdjs {
             // Bottom face
             if (shouldRepeatTexture) {
               x =
-                (this._boxMesh.scale.x / material.map.source.data.width) *
+                (this._boxMesh.scale.x / textureData.width) *
                 (pos.getX(vertexIndex) + 0.5);
               y =
-                (this._boxMesh.scale.z / material.map.source.data.height) *
+                (this._boxMesh.scale.z / textureData.height) *
                 (pos.getZ(vertexIndex) - 0.5);
             } else {
               [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
@@ -265,17 +285,17 @@ namespace gdjs {
             if (shouldRepeatTexture) {
               if (shouldOrientateFacesTowardsY) {
                 x =
-                  (this._boxMesh.scale.x / material.map.source.data.width) *
+                  (this._boxMesh.scale.x / textureData.width) *
                   (pos.getX(vertexIndex) + 0.5);
                 y =
-                  -(this._boxMesh.scale.z / material.map.source.data.height) *
+                  -(this._boxMesh.scale.z / textureData.height) *
                   (pos.getZ(vertexIndex) + 0.5);
               } else {
                 x =
-                  -(this._boxMesh.scale.x / material.map.source.data.width) *
+                  -(this._boxMesh.scale.x / textureData.width) *
                   (pos.getX(vertexIndex) - 0.5);
                 y =
-                  (this._boxMesh.scale.z / material.map.source.data.height) *
+                  (this._boxMesh.scale.z / textureData.height) *
                   (pos.getZ(vertexIndex) - 0.5);
               }
             } else {
@@ -290,10 +310,10 @@ namespace gdjs {
             // Front face
             if (shouldRepeatTexture) {
               x =
-                (this._boxMesh.scale.x / material.map.source.data.width) *
+                (this._boxMesh.scale.x / textureData.width) *
                 (pos.getX(vertexIndex) + 0.5);
               y =
-                -(this._boxMesh.scale.y / material.map.source.data.height) *
+                -(this._boxMesh.scale.y / textureData.height) *
                 (pos.getY(vertexIndex) + 0.5);
             } else {
               [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
@@ -308,12 +328,12 @@ namespace gdjs {
             if (shouldRepeatTexture) {
               x =
                 (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                (this._boxMesh.scale.x / material.map.source.data.width) *
+                (this._boxMesh.scale.x / textureData.width) *
                 (pos.getX(vertexIndex) +
                   (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) * 0.5);
               y =
                 (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                (this._boxMesh.scale.y / material.map.source.data.height) *
+                (this._boxMesh.scale.y / textureData.height) *
                 (pos.getY(vertexIndex) +
                   (shouldBackFaceBeUpThroughXAxisRotation ? -1 : 1) * 0.5);
             } else {

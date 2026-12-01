@@ -1,5 +1,5 @@
 namespace gdjs {
-  const userFriendlyToHtmlInputTypes = {
+  const userFriendlyToHtmlInputTypes: Record<string, string> = {
     text: 'text',
     email: 'email',
     password: 'password',

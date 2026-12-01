@@ -607,9 +607,13 @@ namespace gdjs {
 
         const antialiasingFilter = this._antialiasingFilter;
         antialiasingFilter.enabled = true;
+        const antialiasing = this._object.getAntialiasing();
         antialiasingFilter.multisample =
-          PIXI.MSAA_QUALITY[this._object.getAntialiasing().toUpperCase()] ||
-          PIXI.MSAA_QUALITY.LOW;
+          antialiasing === 'high'
+            ? PIXI.MSAA_QUALITY.HIGH
+            : antialiasing === 'medium'
+              ? PIXI.MSAA_QUALITY.MEDIUM
+              : PIXI.MSAA_QUALITY.LOW;
 
         if (!this._graphics.filters) {
           this._graphics.filters = [];
