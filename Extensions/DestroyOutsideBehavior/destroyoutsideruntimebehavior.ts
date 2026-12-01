@@ -4,6 +4,11 @@ Copyright (c) 2013-2016 Florian Rival (Florian.Rival@gmail.com)
  */
 
 namespace gdjs {
+  type DestroyOutsideBehaviorData = BehaviorData & {
+    extraBorder?: float;
+    unseenGraceDistance?: float;
+  };
+
   /**
    * The DestroyOutsideRuntimeBehavior represents a behavior that destroys the object when it leaves the screen.
    * @category Behaviors > Destroy Outside
@@ -15,8 +20,8 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
-      owner
+      behaviorData: DestroyOutsideBehaviorData,
+      owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
       this._extraBorder = behaviorData.extraBorder || 0;
@@ -24,7 +29,9 @@ namespace gdjs {
       this._hasBeenOnScreen = false;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: DestroyOutsideBehaviorData
+    ): boolean {
       if (behaviorData.extraBorder !== undefined) {
         this._extraBorder = behaviorData.extraBorder;
       }

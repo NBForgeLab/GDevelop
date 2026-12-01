@@ -70,7 +70,7 @@ namespace gdjs {
       this.onCreated();
     }
 
-    static hexToRGBColor(hex) {
+    static hexToRGBColor(hex: string) {
       const hexNumber = parseInt(hex.replace('#', ''), 16);
       return [(hexNumber >> 16) & 255, (hexNumber >> 8) & 255, hexNumber & 255];
     }

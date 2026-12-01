@@ -4,6 +4,10 @@ Copyright (c) 2013-2021 Florian Rival (Florian.Rival@gmail.com)
  */
 
 namespace gdjs {
+  type DraggableBehaviorData = BehaviorData & {
+    checkCollisionMask?: boolean;
+  };
+
   /**
    * The DraggableRuntimeBehavior represents a behavior allowing objects to be
    * moved using the mouse.
@@ -20,14 +24,14 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
-      owner
+      behaviorData: DraggableBehaviorData,
+      owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
       this._checkCollisionMask = behaviorData.checkCollisionMask ? true : false;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(behaviorData: BehaviorData): boolean {
       // Nothing to update.
       return true;
     }

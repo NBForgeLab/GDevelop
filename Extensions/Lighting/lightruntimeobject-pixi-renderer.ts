@@ -139,7 +139,10 @@ namespace gdjs {
       // We dot not destroy the texture, as it is managed by the PixiImageManager.
     }
 
-    static _verticesWithAngleComparator(vertexWithAngleA, vertexWithAngleB) {
+    static _verticesWithAngleComparator(
+      vertexWithAngleA: { angle: float },
+      vertexWithAngleB: { angle: float }
+    ) {
       if (vertexWithAngleA.angle < vertexWithAngleB.angle) {
         return -1;
       }

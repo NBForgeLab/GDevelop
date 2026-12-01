@@ -88,7 +88,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: BehaviorData,
       owner: gdjs.RuntimeObject & TileMap
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -99,7 +99,7 @@ namespace gdjs {
       return false;
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(behaviorData: BehaviorData): boolean {
       // Nothing to update.
       return true;
     }
