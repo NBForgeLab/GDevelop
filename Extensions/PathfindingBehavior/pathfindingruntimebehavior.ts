@@ -5,6 +5,21 @@ Copyright (c) 2010-2016 Florian Rival (Florian.Rival@gmail.com)
 namespace gdjs {
   const logger = new gdjs.Logger('Pathfinding behavior');
 
+  interface PathfindingBehaviorProperties {
+    allowDiagonals: boolean;
+    acceleration: float;
+    maxSpeed: float;
+    angularMaxSpeed: float;
+    rotateObject: boolean;
+    angleOffset: float;
+    cellWidth: float;
+    cellHeight: float;
+    gridOffsetX?: float;
+    gridOffsetY?: float;
+    extraBorder: float;
+    smoothingMaxCellGap?: float;
+  }
+
   interface PathfindingNetworkSyncDataType {
     // Syncing the path and its position on it should be enough to have a good prediction.
     path: FloatPoint[];
@@ -64,7 +79,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: BehaviorData & PathfindingBehaviorProperties,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -93,7 +108,9 @@ namespace gdjs {
       );
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: BehaviorData & Partial<PathfindingBehaviorProperties>
+    ): boolean {
       if (behaviorData.allowDiagonals !== undefined) {
         this.allowDiagonals(behaviorData.allowDiagonals);
       }
@@ -274,7 +291,7 @@ namespace gdjs {
       return this._angleOffset;
     }
 
-    setExtraBorder(extraBorder): void {
+    setExtraBorder(extraBorder: float): void {
       this._extraBorder = extraBorder;
     }
 

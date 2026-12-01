@@ -94,6 +94,11 @@ namespace gdjs {
     }
   }
 
+  interface PathfindingObstacleBehaviorProperties {
+    impassable: boolean;
+    cost: float;
+  }
+
   /**
    * PathfindingObstacleRuntimeBehavior represents a behavior allowing objects to be
    * considered as a obstacle by objects having Pathfinding Behavior.
@@ -113,7 +118,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: BehaviorData & PathfindingObstacleBehaviorProperties,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -125,7 +130,10 @@ namespace gdjs {
       //The owner is not yet fully constructed.
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: BehaviorData &
+        Partial<PathfindingObstacleBehaviorProperties>
+    ): boolean {
       if (behaviorData.impassable !== undefined) {
         this.setImpassable(behaviorData.impassable);
       }

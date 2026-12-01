@@ -3,12 +3,26 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
   // limit tests cases on the legacy collision methods.
   // Note that the legacy collision mode is still the only mode that exists
   // because the new one were never merged.
+  /**
+   * @param {number} cellSize
+   * @param {boolean} objectCenteredOnCells
+   * @param {string} direction
+   */
   let doLegacyPathFindingTests = (
     cellSize,
     objectCenteredOnCells,
     direction
   ) => {
     const pathFindingName = 'auto1';
+
+    /** @param {gdjs.RuntimeObject} object */
+    const getPathfindingBehavior = (object) => {
+      const behavior = object.getBehavior(pathFindingName);
+      if (!(behavior instanceof gdjs.PathfindingRuntimeBehavior)) {
+        throw new Error('Expected the object to have a Pathfinding behavior');
+      }
+      return behavior;
+    };
 
     let createScene = () => {
       const runtimeGame = gdjs.getPixiRuntimeGame();
@@ -65,6 +79,7 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       return runtimeScene;
     };
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     let addPlayer = (runtimeScene) => {
       const player = new gdjs.SpriteRuntimeObject(runtimeScene, {
         name: 'player',
@@ -132,6 +147,7 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       return player;
     };
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     let addObstacle = (runtimeScene) => {
       const obstacle = new gdjs.SpriteRuntimeObject(runtimeScene, {
         name: 'obstacle',
@@ -247,7 +263,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
     const playerX = 480;
     const playerY = 320;
 
+    /** @type {gdjs.RuntimeScene} */
     let runtimeScene;
+    /** @type {gdjs.SpriteRuntimeObject} */
     let player;
     beforeEach(function () {
       runtimeScene = createScene();
@@ -297,11 +315,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
 
       // move away from the obstacle
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
-      expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
-      expect(player.getBehavior(pathFindingName).getNodeCount()).to.be(3);
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
+      expect(getPathfindingBehavior(player).pathFound()).to.be(true);
+      expect(getPathfindingBehavior(player).getNodeCount()).to.be(3);
     });
 
     it('can find a path when an obstacle is overlapping only at the start', function () {
@@ -368,11 +384,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
 
       // move away from the obstacle
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
-      expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
-      expect(player.getBehavior(pathFindingName).getNodeCount()).to.be(3);
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
+      expect(getPathfindingBehavior(player).pathFound()).to.be(true);
+      expect(getPathfindingBehavior(player).getNodeCount()).to.be(3);
     });
 
     it("mustn't find a path when an obstacle is slightly overlapping the only first cell to go", function () {
@@ -443,16 +457,12 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
 
       // move away from the obstacle
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
       if (cellSize == 160) {
         // The obstacle is the size of the cell so the player can bypass it.
-        expect(player.getBehavior(pathFindingName).getNodeCount()).to.be.above(
-          3
-        );
+        expect(getPathfindingBehavior(player).getNodeCount()).to.be.above(3);
       } else {
-        expect(player.getBehavior(pathFindingName).pathFound()).to.be(false);
+        expect(getPathfindingBehavior(player).pathFound()).to.be(false);
       }
     });
 
@@ -503,11 +513,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
 
       // move as close as possible to the obstacle
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
-      expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
-      expect(player.getBehavior(pathFindingName).getNodeCount()).to.be(3);
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
+      expect(getPathfindingBehavior(player).pathFound()).to.be(true);
+      expect(getPathfindingBehavior(player).getNodeCount()).to.be(3);
     });
 
     it("mustn't find a path with an obstacle slightly overlapping to the target", function () {
@@ -572,10 +580,8 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
 
       // move as close as possible to the obstacle
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
-      expect(player.getBehavior(pathFindingName).pathFound()).to.be(false);
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
+      expect(getPathfindingBehavior(player).pathFound()).to.be(false);
     });
 
     it('can find a path between 2 obstacles making a path perfectly adjusted to the object', function () {
@@ -662,11 +668,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       runtimeScene.renderAndStep(1000 / 60);
 
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
-      expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
-      expect(player.getBehavior(pathFindingName).getNodeCount()).to.be(
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
+      expect(getPathfindingBehavior(player).pathFound()).to.be(true);
+      expect(getPathfindingBehavior(player).getNodeCount()).to.be(
         straightLineCellCount
       );
     });
@@ -771,12 +775,10 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       runtimeScene.renderAndStep(1000 / 60);
 
       player.setPosition(playerX, playerY);
-      player
-        .getBehavior(pathFindingName)
-        .moveTo(runtimeScene, targetX, targetY);
-      expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
+      getPathfindingBehavior(player).moveTo(runtimeScene, targetX, targetY);
+      expect(getPathfindingBehavior(player).pathFound()).to.be(true);
       // had to do a little detour
-      expect(player.getBehavior(pathFindingName).getNodeCount()).to.be.above(
+      expect(getPathfindingBehavior(player).getNodeCount()).to.be.above(
         straightLineCellCount
       );
     });

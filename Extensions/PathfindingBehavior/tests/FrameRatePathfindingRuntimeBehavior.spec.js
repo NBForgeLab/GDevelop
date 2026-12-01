@@ -2,8 +2,18 @@
 describe('gdjs.PathfindingRuntimeBehavior', function () {
   const epsilon = 1 / (2 << 16);
   // tests cases where every collisionMethod has the same behavior.
+  /** @param {string} collisionMethod */
   let doCommonPathFindingTests = (collisionMethod) => {
     const pathFindingName = 'auto1';
+
+    /** @param {gdjs.RuntimeObject} object */
+    const getPathfindingBehavior = (object) => {
+      const behavior = object.getBehavior(pathFindingName);
+      if (!(behavior instanceof gdjs.PathfindingRuntimeBehavior)) {
+        throw new Error('Expected the object to have a Pathfinding behavior');
+      }
+      return behavior;
+    };
 
     const createScene = (framePerSecond = 60) => {
       const runtimeGame = gdjs.getPixiRuntimeGame();
@@ -57,12 +67,20 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       setFramePerSecond(runtimeScene, framePerSecond);
       return runtimeScene;
     };
+    /**
+     * @param {gdjs.RuntimeScene} runtimeScene
+     * @param {number} framePerSecond
+     */
     const setFramePerSecond = (runtimeScene, framePerSecond) => {
       runtimeScene._timeManager.getElapsedTime = function () {
         return 1000 / framePerSecond;
       };
     };
 
+    /**
+     * @param {gdjs.RuntimeScene} runtimeScene
+     * @param {boolean} allowDiagonals
+     */
     const addPlayer = (runtimeScene, allowDiagonals) => {
       const player = new gdjs.RuntimeObject(
         runtimeScene,
@@ -101,6 +119,7 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       return player;
     };
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const addObstacle = (runtimeScene) => {
       const obstacle = new gdjs.RuntimeObject(
         runtimeScene,
@@ -130,9 +149,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
       return obstacle;
     };
 
+    /** @param {gdjs.RuntimeObject} player */
     const getPathLength = (player) => {
-      /** @type gdjs.PathfindingRuntimeBehavior */
-      const behavior = player.getBehavior(pathFindingName);
+      const behavior = getPathfindingBehavior(player);
       if (behavior.getNodeCount() < 2) {
         return 0;
       }
@@ -150,7 +169,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
     };
 
     describe(`(allowDiagonals: true)`, function () {
+      /** @type {gdjs.RuntimeScene} */
       let runtimeScene;
+      /** @type {gdjs.RuntimeObject} */
       let player;
 
       beforeEach(function () {
@@ -170,16 +191,16 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
             runtimeScene.renderAndStep(1000 / framePerSecond);
 
             player.setPosition(480, 300);
-            player.getBehavior(pathFindingName).moveTo(runtimeScene, 720, 300);
-            expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
+            getPathfindingBehavior(player).moveTo(runtimeScene, 720, 300);
+            expect(getPathfindingBehavior(player).pathFound()).to.be(true);
             expect(getPathLength(player)).to.be.above(720 - 480 + 50);
 
             // Move on the path and stop before the last 1/10 of second.
             for (let i = 0; i < (framePerSecond * 17) / 10; i++) {
               runtimeScene.renderAndStep(1000 / framePerSecond);
-              expect(
-                player.getBehavior(pathFindingName).destinationReached()
-              ).to.be(false);
+              expect(getPathfindingBehavior(player).destinationReached()).to.be(
+                false
+              );
             }
             // The position is the same no matter the frame rate.
             expect(player.getX()).to.be(720);
@@ -196,15 +217,17 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
             // The destination is reached for every frame rate within 1/10 of second.
             expect(player.getX()).to.be(720);
             expect(player.getY()).to.be(300);
-            expect(
-              player.getBehavior(pathFindingName).destinationReached()
-            ).to.be(true);
+            expect(getPathfindingBehavior(player).destinationReached()).to.be(
+              true
+            );
           });
         });
       });
     });
     describe(`(allowDiagonals: false)`, function () {
+      /** @type {gdjs.RuntimeScene} */
       let runtimeScene;
+      /** @type {gdjs.RuntimeObject} */
       let player;
 
       beforeEach(function () {
@@ -224,16 +247,16 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
             runtimeScene.renderAndStep(1000 / framePerSecond);
 
             player.setPosition(480, 300);
-            player.getBehavior(pathFindingName).moveTo(runtimeScene, 720, 300);
-            expect(player.getBehavior(pathFindingName).pathFound()).to.be(true);
+            getPathfindingBehavior(player).moveTo(runtimeScene, 720, 300);
+            expect(getPathfindingBehavior(player).pathFound()).to.be(true);
             expect(getPathLength(player)).to.be.above(720 - 480 + 100);
 
             // Move on the path and stop before the last 1/10 of second.
             for (let i = 0; i < (framePerSecond * 20) / 10; i++) {
               runtimeScene.renderAndStep(1000 / framePerSecond);
-              expect(
-                player.getBehavior(pathFindingName).destinationReached()
-              ).to.be(false);
+              expect(getPathfindingBehavior(player).destinationReached()).to.be(
+                false
+              );
             }
             expect(player.getX()).to.be(710);
             expect(player.getY()).to.be.within(300 - epsilon, 300 + epsilon);
@@ -246,9 +269,9 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
             // The destination is reached for every frame rate within 1/10 of second.
             expect(player.getX()).to.be(720);
             expect(player.getY()).to.be(300);
-            expect(
-              player.getBehavior(pathFindingName).destinationReached()
-            ).to.be(true);
+            expect(getPathfindingBehavior(player).destinationReached()).to.be(
+              true
+            );
           });
         });
       });
