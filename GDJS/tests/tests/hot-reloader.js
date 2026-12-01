@@ -965,6 +965,54 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
     expect(variablesContainer.getFromIndex(1).getAsNumber()).to.be(789);
   });
 
+  it('can change a variable override on an initial instance at hot-reload', async () => {
+    const createProjectWithInstanceVariable = (value) =>
+      createProjectData({
+        layouts: [
+          createSceneData({
+            instances: [
+              {
+                persistentUuid: '1',
+                initialVariables: [
+                  { name: 'MyVariable', value, type: 'number' },
+                ],
+              },
+            ],
+            objects: [
+              createSpriteData({
+                name: 'MyObject',
+                variables: [
+                  { name: 'MyVariable', value: '123', type: 'number' },
+                ],
+              }),
+            ],
+          }),
+        ],
+      });
+    const oldProjectData = createProjectWithInstanceVariable('456');
+    const newProjectData = createProjectWithInstanceVariable('789');
+    const runtimeGame = new gdjs.RuntimeGame(oldProjectData);
+    const hotReloader = new gdjs.HotReloader(runtimeGame);
+    await runtimeGame.loadFirstAssetsAndStartBackgroundLoading(
+      'Scene1',
+      () => {}
+    );
+    runtimeGame._sceneStack.push('Scene1');
+    const scene = runtimeGame.getSceneStack().getCurrentScene();
+    if (!scene) throw new Error("Couldn't set a current scene for testing.");
+    const variables = scene.getInstancesOf('MyObject')[0].getVariables();
+    expect(variables.get('MyVariable').getAsNumber()).to.be(456);
+
+    await hotReloader._hotReloadRuntimeGame(
+      oldProjectData,
+      newProjectData,
+      [],
+      runtimeGame
+    );
+
+    expect(variables.get('MyVariable').getAsNumber()).to.be(789);
+  });
+
   it('can change variable values of instances created at runtime at hot-reload', async () => {
     const oldProjectData = createProjectData({
       layouts: [

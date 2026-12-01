@@ -35,6 +35,13 @@ namespace gdjs {
     error: console.error,
   };
 
+  // Debugger paths are supplied at runtime and may refer to properties on any
+  // object reachable from the game, including extension-defined properties.
+  type DebuggerPathTarget = Record<string, unknown>;
+  type DebuggerPathMethod = {
+    apply(receiver: DebuggerPathTarget, args: unknown[]): unknown;
+  };
+
   /**
    * A function used to replace circular references with a new value.
    * @param key - The key corresponding to the value.
@@ -132,12 +139,13 @@ namespace gdjs {
   };
 
   /** Replacer function for JSON.stringify to convert Error objects into plain objects that can be logged. */
-  const errorReplacer = (_, value: any) => {
+  const errorReplacer = (_: string, value: unknown) => {
     if (value instanceof Error) {
       // See https://stackoverflow.com/questions/18391212/is-it-not-possible-to-stringify-an-error-using-json-stringify
-      const errorObject = {};
+      const error = value as Error & Record<string, unknown>;
+      const errorObject: Record<string, unknown> = {};
       Object.getOwnPropertyNames(value).forEach((prop) => {
-        errorObject[prop] = value[prop];
+        errorObject[prop] = error[prop];
       });
 
       return errorObject;
@@ -491,9 +499,10 @@ namespace gdjs {
           }
         } else if (data.command === 'addInstances') {
           if (inGameEditor) {
-            inGameEditor.addInstances(data.payload.instances);
+            const instances: InstanceData[] = data.payload.instances;
+            inGameEditor.addInstances(instances);
             inGameEditor.setSelectedObjects(
-              data.payload.instances.map((instance) => instance.persistentUuid)
+              instances.map((instance) => instance.persistentUuid)
             );
             if (data.payload.moveUnderCursor) {
               inGameEditor.moveSelectionUnderCursor();
@@ -817,7 +826,7 @@ namespace gdjs {
         logger.warn('No path specified, set operation from debugger aborted');
         return false;
       }
-      let object = this._runtimegame;
+      let object = this._runtimegame as unknown as DebuggerPathTarget;
       let currentIndex = 0;
       while (currentIndex < path.length - 1) {
         const key = path[currentIndex];
@@ -825,7 +834,7 @@ namespace gdjs {
           logger.error('Incorrect path specified. No ' + key + ' in ', object);
           return false;
         }
-        object = object[key];
+        object = object[key] as DebuggerPathTarget;
         currentIndex++;
       }
 
@@ -855,7 +864,7 @@ namespace gdjs {
         logger.warn('No path specified, call operation from debugger aborted');
         return false;
       }
-      let object = this._runtimegame;
+      let object = this._runtimegame as unknown as DebuggerPathTarget;
       let currentIndex = 0;
       while (currentIndex < path.length - 1) {
         const key = path[currentIndex];
@@ -863,7 +872,7 @@ namespace gdjs {
           logger.error('Incorrect path specified. No ' + key + ' in ', object);
           return false;
         }
-        object = object[key];
+        object = object[key] as DebuggerPathTarget;
         currentIndex++;
       }
       if (!object[path[currentIndex]]) {
@@ -871,7 +880,7 @@ namespace gdjs {
         return false;
       }
       logger.log('Calling', path, 'with', args);
-      object[path[currentIndex]].apply(object, args);
+      (object[path[currentIndex]] as DebuggerPathMethod).apply(object, args);
       return true;
     }
 

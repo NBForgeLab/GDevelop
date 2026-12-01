@@ -40,6 +40,38 @@ namespace gdjs {
     return node;
   }
 
+  type TransformControlsGizmo =
+    import('three/examples/jsm/controls/TransformControls').TransformControlsGizmo &
+      Pick<THREE_ADDONS.TransformControls, 'axis' | 'enabled'> & {
+        _originalUpdateMatrixWorld?: THREE.Object3D['updateMatrixWorld'];
+        _customHighlightColor?: number;
+      };
+
+  type GizmoHandle<Material = THREE.Material | THREE.Material[]> =
+    THREE.Object3D & {
+      geometry?: THREE.BufferGeometry;
+      material?: Material;
+    };
+
+  type GizmoColorMaterial = (
+    THREE.MeshBasicMaterial | THREE.LineBasicMaterial
+  ) & {
+    _color?: THREE.Color;
+    _opacity?: number;
+  };
+
+  const gizmoModes = ['translate', 'rotate', 'scale'] as const;
+
+  // Three.js keeps the gizmo on a private property of TransformControls.
+  const getTransformControlsGizmo = (
+    controls: THREE_ADDONS.TransformControls
+  ) =>
+    (
+      controls as THREE_ADDONS.TransformControls & {
+        _gizmo?: TransformControlsGizmo;
+      }
+    )._gizmo;
+
   /**
    * Adapt the Three.js TransformControls gizmos so that the axis are in the same direction as in GDevelop.
    * This does not change the way the controls work (notably when dragged), it's only a visual adaptation.
@@ -47,11 +79,11 @@ namespace gdjs {
   const patchAxesOnTransformControlsGizmos = (
     controls: THREE_ADDONS.TransformControls
   ) => {
-    const gizmoRoot = controls && (controls as any)._gizmo;
+    const gizmoRoot = controls && getTransformControlsGizmo(controls);
     if (!gizmoRoot) return;
 
     // Flip gizmo (visual), picker (raycast), and helper (guide lines)
-    const groupsToFlip = ['gizmo', 'picker', 'helper'];
+    const groupsToFlip = ['gizmo', 'picker', 'helper'] as const;
 
     // Bake axis reflections into geometry so per-frame handle scaling
     // inside TransformControlsGizmo.updateMatrixWorld() won't undo it.
@@ -59,11 +91,11 @@ namespace gdjs {
     const flipX = new THREE.Matrix4().makeScale(-1, 1, 1);
 
     // For translate mode: flip Y-axis handles
-    const shouldFlipYByName = (name) =>
+    const shouldFlipYByName = (name: string) =>
       name === 'Y' || name === 'XY' || name === 'YZ';
 
     // For scale mode: flip X-axis handles
-    const shouldFlipXByName = (name) =>
+    const shouldFlipXByName = (name: string) =>
       name === 'X' || name === 'XY' || name === 'XZ';
 
     // Process translate mode (flip Y)
@@ -71,7 +103,7 @@ namespace gdjs {
       const root = gizmoRoot[group] && gizmoRoot[group]['translate'];
       if (!root) continue;
 
-      root.traverse((obj) => {
+      root.traverse((obj: GizmoHandle) => {
         if (!obj || !obj.geometry) return;
         const name = obj.name || '';
         if (!shouldFlipYByName(name)) return;
@@ -94,7 +126,7 @@ namespace gdjs {
       const root = gizmoRoot[group] && gizmoRoot[group]['scale'];
       if (!root) continue;
 
-      root.traverse((obj) => {
+      root.traverse((obj: GizmoHandle) => {
         if (!obj || !obj.geometry) return;
         const name = obj.name || '';
         if (!shouldFlipXByName(name)) return;
@@ -116,7 +148,7 @@ namespace gdjs {
   const patchColorsOnTransformControlsGizmos = (
     controls: THREE_ADDONS.TransformControls
   ) => {
-    const gizmoRoot = controls && (controls as any)._gizmo;
+    const gizmoRoot = controls && getTransformControlsGizmo(controls);
     if (!gizmoRoot) return;
 
     const colorMap = {
@@ -128,11 +160,10 @@ namespace gdjs {
       xyze: 0x787878,
       highlight: 0xeeeeee,
     };
-    const modes = ['translate', 'rotate', 'scale'];
-    const groups = ['gizmo', 'helper'];
+    const groups = ['gizmo', 'helper'] as const;
 
     // Helper to determine which color to use based on handle name
-    const getColorForHandle = (name) => {
+    const getColorForHandle = (name: string) => {
       const nameLower = (name || '').toLowerCase();
 
       if (nameLower === 'xyze') return colorMap.xyze;
@@ -153,12 +184,12 @@ namespace gdjs {
     };
 
     // Apply colors to all gizmo materials
-    for (const mode of modes) {
+    for (const mode of gizmoModes) {
       for (const group of groups) {
         const root = gizmoRoot[group] && gizmoRoot[group][mode];
         if (!root) continue;
 
-        root.traverse((obj) => {
+        root.traverse((obj: GizmoHandle<GizmoColorMaterial>) => {
           if (!obj || !obj.material) return;
 
           const color = getColorForHandle(obj.name);
@@ -178,31 +209,32 @@ namespace gdjs {
         gizmoRoot.updateMatrixWorld.bind(gizmoRoot);
       gizmoRoot._customHighlightColor = colorMap.highlight;
 
-      gizmoRoot.updateMatrixWorld = function (force) {
+      gizmoRoot.updateMatrixWorld = function (
+        this: TransformControlsGizmo,
+        force?: boolean
+      ) {
         // Call original update first
-        this._originalUpdateMatrixWorld(force);
+        this._originalUpdateMatrixWorld!(force);
 
         // Override the highlight color if an axis is selected
-        if (this.enabled && this.axis) {
-          const modes = ['translate', 'rotate', 'scale'];
-          const groups = ['gizmo', 'helper'];
-
-          for (const mode of modes) {
+        const axis = this.axis;
+        if (this.enabled && axis) {
+          for (const mode of gizmoModes) {
             for (const group of groups) {
               const root = this[group] && this[group][mode];
               if (!root) continue;
 
-              root.traverse((obj) => {
+              root.traverse((obj: GizmoHandle<GizmoColorMaterial>) => {
                 if (!obj || !obj.material) return;
 
                 // Check if this handle should be highlighted
                 const shouldHighlight =
-                  obj.name === this.axis ||
-                  this.axis.split('').some((a) => obj.name === a);
+                  obj.name === axis ||
+                  axis.split('').some((a) => obj.name === a);
 
                 if (shouldHighlight) {
                   // Apply custom highlight color
-                  obj.material.color.setHex(this._customHighlightColor);
+                  obj.material.color.setHex(this._customHighlightColor!);
                   obj.material.opacity = 1.0;
                 }
               });
@@ -219,15 +251,22 @@ namespace gdjs {
   function patchNegativeAxisHandlesOnTransformControlsGizmos(
     controls: THREE_ADDONS.TransformControls
   ) {
-    const gizmo = (controls as any)._gizmo;
+    const gizmo = getTransformControlsGizmo(controls);
     if (!gizmo) return;
 
     // Helper function to remove specific children from gizmo groups
-    function removeNegativeHandles(gizmoGroup, mode) {
+    function removeNegativeHandles(
+      gizmoGroup: THREE.Object3D,
+      mode: 'translate' | 'scale'
+    ) {
       if (!gizmoGroup || !gizmoGroup.children) return;
 
-      const toRemove: Array<THREE.Mesh> = [];
-      const seenAxes = { X: [], Y: [], Z: [] };
+      const toRemove: GizmoHandle[] = [];
+      const seenAxes: Record<'X' | 'Y' | 'Z', GizmoHandle[]> = {
+        X: [],
+        Y: [],
+        Z: [],
+      };
 
       // First pass: catalog all children by axis
       gizmoGroup.children.forEach((child) => {
@@ -237,9 +276,7 @@ namespace gdjs {
       });
 
       // Second pass: mark negative handles for removal
-      Object.keys(seenAxes).forEach((axisName) => {
-        const axisChildren = seenAxes[axisName];
-
+      Object.values(seenAxes).forEach((axisChildren) => {
         if (mode === 'translate' && axisChildren.length >= 2) {
           // In translate: [positive arrow at index 0, negative arrow at index 1, line at index 2]
           // Remove the negative arrow (index 1)
@@ -284,7 +321,7 @@ namespace gdjs {
   function patchAxisGuideLinesOnTransformControlsGizmos(
     controls: THREE_ADDONS.TransformControls
   ) {
-    const gizmo = (controls as any)._gizmo;
+    const gizmo = getTransformControlsGizmo(controls);
     if (!gizmo || !gizmo.helper) return;
 
     // Only the axis guide lines are removed: the other helpers (START/END/DELTA,
@@ -295,15 +332,15 @@ namespace gdjs {
       scale: ['X', 'Y', 'Z'],
     };
 
-    Object.keys(guideLineNamesByMode).forEach((mode) => {
+    for (const mode of gizmoModes) {
       const helperGroup = gizmo.helper[mode];
-      if (!helperGroup || !helperGroup.children) return;
+      if (!helperGroup || !helperGroup.children) continue;
 
       const guideLines = helperGroup.children.filter((child) =>
         guideLineNamesByMode[mode].includes(child.name)
       );
 
-      guideLines.forEach((guideLine) => {
+      guideLines.forEach((guideLine: GizmoHandle) => {
         helperGroup.remove(guideLine);
         // Geometries and materials are cloned per handle by TransformControls,
         // so they can safely be disposed.
@@ -314,7 +351,7 @@ namespace gdjs {
           guideLine.material.dispose();
         }
       });
-    });
+    }
   }
 
   const getSvgIconUrl = (game: RuntimeGame, resourceName: string) => {
@@ -2258,7 +2295,7 @@ namespace gdjs {
 
       this._getEditorCamera().step();
 
-      const layerNames = [];
+      const layerNames: string[] = [];
       currentScene.getAllLayerNames(layerNames);
       layerNames.forEach((layerName) => {
         const layer = currentScene.getLayer(layerName);

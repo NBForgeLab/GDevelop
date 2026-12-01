@@ -1129,23 +1129,28 @@ namespace gdjs {
       }
 
       // Copy the properties from the old behavior to the new one.
-      for (let behaviorProperty in oldRuntimeBehavior) {
-        if (!oldRuntimeBehavior.hasOwnProperty(behaviorProperty)) {
+      // Behavior implementations can define their own runtime state fields.
+      type BehaviorState = RuntimeBehavior &
+        Record<string, unknown> & {
+          _behaviorData?: Record<string, unknown>;
+        };
+      const oldState = oldRuntimeBehavior as BehaviorState;
+      const newState = newRuntimeBehavior as BehaviorState;
+      for (const behaviorProperty in oldState) {
+        if (!oldState.hasOwnProperty(behaviorProperty)) {
           continue;
         }
         if (behaviorProperty === '_behaviorData') {
           // For property "_behaviorData"  that we know to be an object,
           // do a copy of each property of
           // this object so that we keep the new ones (useful if a new property was added).
-          newRuntimeBehavior[behaviorProperty] =
-            newRuntimeBehavior[behaviorProperty] || {};
-          for (let property in oldRuntimeBehavior[behaviorProperty]) {
-            newRuntimeBehavior[behaviorProperty][property] =
-              oldRuntimeBehavior[behaviorProperty][property];
+          newState._behaviorData = newState._behaviorData || {};
+          const oldBehaviorData = oldState._behaviorData;
+          for (const property in oldBehaviorData) {
+            newState._behaviorData[property] = oldBehaviorData[property];
           }
         } else {
-          newRuntimeBehavior[behaviorProperty] =
-            oldRuntimeBehavior[behaviorProperty];
+          newState[behaviorProperty] = oldState[behaviorProperty];
         }
       }
       return;
@@ -2081,7 +2086,7 @@ namespace gdjs {
       }
       const variablesData = [...objectVariablesData];
       for (const instanceVariableData of instanceVariablesData) {
-        const index = variablesData.indexOf(
+        const index = variablesData.findIndex(
           (variableData) => variableData.name === instanceVariableData.name
         );
         if (index >= 0) {
