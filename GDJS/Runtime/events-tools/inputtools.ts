@@ -133,10 +133,12 @@ namespace gdjs {
         Pause: 19,
       };
 
-      const keysCodeToName = {};
+      type KeyName = keyof typeof keysNameToCode;
+
+      const keysCodeToName: Record<number, string> = {};
       for (const p in keysNameToCode) {
         if (keysNameToCode.hasOwnProperty(p)) {
-          keysCodeToName[keysNameToCode[p]] = p;
+          keysCodeToName[keysNameToCode[p as KeyName]] = p;
         }
       }
 
@@ -152,6 +154,8 @@ namespace gdjs {
         Forward: gdjs.InputManager.MOUSE_FORWARD_BUTTON,
       };
 
+      type MouseButtonName = keyof typeof mouseButtonsNameToCode;
+
       /**
        * Return true if the specified key is pressed (i.e: just pressed or held down).
        *
@@ -164,7 +168,7 @@ namespace gdjs {
           return instanceContainer
             .getGame()
             .getInputManager()
-            .isKeyPressed(gdjs.evtTools.input.keysNameToCode[key]);
+            .isKeyPressed(gdjs.evtTools.input.keysNameToCode[key as KeyName]);
         }
         return false;
       };
@@ -180,7 +184,9 @@ namespace gdjs {
         return instanceContainer
           .getGame()
           .getInputManager()
-          .wasKeyJustPressed(gdjs.evtTools.input.keysNameToCode[key]);
+          .wasKeyJustPressed(
+            gdjs.evtTools.input.keysNameToCode[key as KeyName]
+          );
       };
 
       /**
@@ -195,7 +201,7 @@ namespace gdjs {
           return instanceContainer
             .getGame()
             .getInputManager()
-            .wasKeyReleased(gdjs.evtTools.input.keysNameToCode[key]);
+            .wasKeyReleased(gdjs.evtTools.input.keysNameToCode[key as KeyName]);
         }
         return false;
       };
@@ -237,7 +243,9 @@ namespace gdjs {
             .getGame()
             .getInputManager()
             .isMouseButtonPressed(
-              gdjs.evtTools.input.mouseButtonsNameToCode[button]
+              gdjs.evtTools.input.mouseButtonsNameToCode[
+                button as MouseButtonName
+              ]
             );
         }
         return false;
@@ -252,7 +260,9 @@ namespace gdjs {
             .getGame()
             .getInputManager()
             .isMouseButtonReleased(
-              gdjs.evtTools.input.mouseButtonsNameToCode[button]
+              gdjs.evtTools.input.mouseButtonsNameToCode[
+                button as MouseButtonName
+              ]
             );
         }
         return false;

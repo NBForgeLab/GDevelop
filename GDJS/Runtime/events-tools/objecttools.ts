@@ -664,7 +664,11 @@ namespace gdjs {
         );
       };
 
-      export const _distanceBetweenObjects = function (obj1, obj2, distance) {
+      export const _distanceBetweenObjects = function (
+        obj1: gdjs.RuntimeObject,
+        obj2: gdjs.RuntimeObject,
+        distance: float
+      ) {
         return obj1.getSqDistanceToObject(obj2) <= distance;
       };
 
@@ -717,7 +721,11 @@ namespace gdjs {
         );
       };
 
-      export const _movesToward = function (obj1, obj2, tolerance) {
+      export const _movesToward = function (
+        obj1: gdjs.RuntimeObject,
+        obj2: gdjs.RuntimeObject,
+        tolerance: float
+      ) {
         if (obj1.hasNoForces()) {
           return false;
         }
@@ -757,7 +765,11 @@ namespace gdjs {
       };
 
       // Deprecated
-      export const _turnedToward = function (obj1, obj2, tolerance) {
+      export const _turnedToward = function (
+        obj1: gdjs.RuntimeObject,
+        obj2: gdjs.RuntimeObject,
+        tolerance: float
+      ) {
         let objAngle = Math.atan2(
           obj2.getDrawableY() +
             obj2.getCenterY() -
@@ -777,10 +789,10 @@ namespace gdjs {
 
       // Deprecated
       export const turnedTowardTest = function (
-        objectsLists1,
-        objectsLists2,
-        tolerance,
-        inverted
+        objectsLists1: ObjectsLists,
+        objectsLists2: ObjectsLists,
+        tolerance: float,
+        inverted: boolean
       ) {
         return gdjs.evtTools.object.twoListsTest(
           gdjs.evtTools.object._turnedToward,

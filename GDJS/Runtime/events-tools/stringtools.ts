@@ -19,7 +19,7 @@ namespace gdjs {
       /**
        * Return a character from its codepoint.
        */
-      export const fromCodePoint = function (codePoint) {
+      export const fromCodePoint = function (codePoint: integer) {
         return String.fromCodePoint(codePoint);
       };
 

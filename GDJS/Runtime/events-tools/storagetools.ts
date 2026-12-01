@@ -39,8 +39,14 @@ namespace gdjs {
         );
       }
 
+      // The legacy format stores the element's data alongside its children.
+      type StorageElement = { [pathSegment: string]: StorageElement } & {
+        value?: number;
+        str?: string;
+      };
+
       /** The stored objects that are loaded in memory */
-      const loadedObjects = new Hashtable();
+      const loadedObjects = new Hashtable<StorageElement>();
 
       /**
        * Load into memory a JSON serialized object, from the local storage
@@ -69,7 +75,7 @@ namespace gdjs {
             'Unable to load data from localStorage for "' + name + '": ' + error
           );
         }
-        let jsObject = {};
+        let jsObject: StorageElement = {};
         try {
           if (serializedString) {
             jsObject = JSON.parse(serializedString);
@@ -115,7 +121,10 @@ namespace gdjs {
         }
         loadedObjects.remove(name);
       };
-      const loadObject = (name: string, cb: Function) => {
+      const loadObject = (
+        name: string,
+        cb: (jsObject: StorageElement) => boolean
+      ) => {
         let notPermanentlyLoaded = false;
         if (!loadedObjects.containsKey(name)) {
           notPermanentlyLoaded = true;
@@ -238,7 +247,7 @@ namespace gdjs {
               i === pathSegments.length - 1 &&
               typeof currentElem[pathSegments[i]].value !== 'undefined'
             ) {
-              variable.setNumber(currentElem[pathSegments[i]].value);
+              variable.setNumber(currentElem[pathSegments[i]].value!);
             } else {
               currentElem = currentElem[pathSegments[i]];
             }
@@ -264,7 +273,7 @@ namespace gdjs {
               i === pathSegments.length - 1 &&
               typeof currentElem[pathSegments[i]].str !== 'undefined'
             ) {
-              variable.setString(currentElem[pathSegments[i]].str);
+              variable.setString(currentElem[pathSegments[i]].str!);
             } else {
               currentElem = currentElem[pathSegments[i]];
             }

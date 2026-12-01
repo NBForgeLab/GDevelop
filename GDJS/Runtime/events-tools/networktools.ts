@@ -27,7 +27,7 @@ namespace gdjs {
         responseVar: gdjs.Variable,
         errorVar: gdjs.Variable
       ) {
-        const onError = (err) => {
+        const onError = (err: unknown) => {
           if (
             err instanceof ProgressEvent &&
             err.currentTarget &&
@@ -123,12 +123,12 @@ namespace gdjs {
        * @deprecated
        */
       export const sendDeprecatedSynchronousRequest = function (
-        host,
-        uri,
-        body,
-        method,
-        contentType,
-        responseVar
+        host: string,
+        uri: string,
+        body: string,
+        method: string,
+        contentType: string,
+        responseVar: gdjs.Variable
       ) {
         try {
           let xhr;
