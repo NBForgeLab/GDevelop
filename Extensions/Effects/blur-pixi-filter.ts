@@ -1,4 +1,8 @@
 namespace gdjs {
+  interface BlurFilterWithKernelSize extends PIXI.BlurFilter {
+    kernelSize: number;
+  }
+
   interface BlurFilterNetworkSyncData {
     b: number;
     q: number;
@@ -33,7 +37,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Blur',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const blur = new PIXI.BlurFilter();
         clampBlurredPixels(blur.blurXFilter);
         clampBlurredPixels(blur.blurYFilter);
@@ -56,10 +60,14 @@ namespace gdjs {
         if (parameterName === 'kernelSize') {
           value = gdjs.PixiFiltersTools.clampKernelSize(value, 5, 15);
         }
-        filter[parameterName] = value;
+        const blurFilter = filter as BlurFilterWithKernelSize;
+        blurFilter[parameterName] = value;
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        return filter[parameterName] || 0;
+        const value = (filter as unknown as Record<string, unknown>)[
+          parameterName
+        ];
+        return typeof value === 'number' ? value || 0 : 0;
       }
       updateStringParameter(
         filter: PIXI.Filter,
@@ -80,21 +88,23 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): BlurFilterNetworkSyncData {
+        const blurFilter = filter as BlurFilterWithKernelSize;
         return {
-          b: filter['blur'],
-          q: filter['quality'],
-          ks: filter['kernelSize'],
-          res: filter['resolution'],
+          b: blurFilter.blur,
+          q: blurFilter.quality,
+          ks: blurFilter.kernelSize,
+          res: blurFilter.resolution,
         };
       }
       updateFromNetworkSyncData(
         filter: PIXI.Filter,
         data: BlurFilterNetworkSyncData
       ) {
-        filter['blur'] = data.b;
-        filter['quality'] = data.q;
-        filter['kernelSize'] = data.ks;
-        filter['resolution'] = data.res;
+        const blurFilter = filter as BlurFilterWithKernelSize;
+        blurFilter.blur = data.b;
+        blurFilter.quality = data.q;
+        blurFilter.kernelSize = data.ks;
+        blurFilter.resolution = data.res;
       }
     })()
   );

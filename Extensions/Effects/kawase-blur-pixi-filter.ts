@@ -1,4 +1,12 @@
 namespace gdjs {
+  // The effect stores pixelizeX and pixelizeY in indexed slots on the Point.
+  interface KawaseBlurFilterWithIndexedPixelSize
+    extends
+      PIXI.Filter,
+      Pick<PIXI.filters.KawaseBlurFilter, 'blur' | 'quality'> {
+    readonly pixelSize: PIXI.Point & { 0: number; 1: number };
+  }
+
   interface KawaseBlurFilterNetworkSyncData {
     px: number;
     py: number;
@@ -8,7 +16,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'KawaseBlur',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         // Clamp the texture coordinates, so that the blur never reads the empty
         // area that PixiJS can leave around what is rendered (which would show
         // up as a seam on the right and bottom edges).
@@ -22,8 +30,7 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
         if (parameterName === 'pixelizeX') {
           kawaseBlurFilter.pixelSize[0] = value;
         } else if (parameterName === 'pixelizeY') {
@@ -35,8 +42,7 @@ namespace gdjs {
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
         if (parameterName === 'pixelizeX') {
           return kawaseBlurFilter.pixelSize[0];
         }
@@ -70,8 +76,7 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): KawaseBlurFilterNetworkSyncData {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
         return {
           px: kawaseBlurFilter.pixelSize[0],
           py: kawaseBlurFilter.pixelSize[1],
@@ -83,8 +88,7 @@ namespace gdjs {
         filter: PIXI.Filter,
         data: KawaseBlurFilterNetworkSyncData
       ) {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
         kawaseBlurFilter.pixelSize[0] = data.px;
         kawaseBlurFilter.pixelSize[1] = data.py;
         kawaseBlurFilter.blur = data.b;

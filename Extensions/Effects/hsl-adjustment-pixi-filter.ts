@@ -9,7 +9,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'HslAdjustment',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const hslAdjustmentFilter = new PIXI.filters.HslAdjustmentFilter();
         return hslAdjustmentFilter;
       }

@@ -6,7 +6,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Displacement',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const displacementMapTexture = target
           .getRuntimeScene()
           .getGame()

@@ -5,7 +5,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Sepia',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const colorMatrixFilter = new PIXI.ColorMatrixFilter();
         colorMatrixFilter.sepia(false);
         return colorMatrixFilter;

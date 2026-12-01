@@ -1,4 +1,12 @@
 namespace gdjs {
+  // The bundled filter uses an array for the default center.
+  interface BulgePinchFilterWithArrayCenter
+    extends
+      PIXI.Filter,
+      Pick<PIXI.filters.BulgePinchFilter, 'radius' | 'strength'> {
+    center: [number, number];
+  }
+
   interface BulgePinchFilterNetworkSyncData {
     cx: number;
     cy: number;
@@ -8,7 +16,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'BulgePinch',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const bulgePinchFilter = new PIXI.filters.BulgePinchFilter();
         return bulgePinchFilter;
       }
@@ -18,8 +26,7 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const bulgePinchFilter =
-          filter as unknown as PIXI.filters.BulgePinchFilter;
+        const bulgePinchFilter = filter as BulgePinchFilterWithArrayCenter;
         if (parameterName === 'centerX') {
           bulgePinchFilter.center[0] = value;
         } else if (parameterName === 'centerY') {
@@ -35,8 +42,7 @@ namespace gdjs {
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const bulgePinchFilter =
-          filter as unknown as PIXI.filters.BulgePinchFilter;
+        const bulgePinchFilter = filter as BulgePinchFilterWithArrayCenter;
         if (parameterName === 'centerX') {
           return bulgePinchFilter.center[0];
         }
@@ -70,8 +76,7 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): BulgePinchFilterNetworkSyncData {
-        const bulgePinchFilter =
-          filter as unknown as PIXI.filters.BulgePinchFilter;
+        const bulgePinchFilter = filter as BulgePinchFilterWithArrayCenter;
         return {
           cx: bulgePinchFilter.center[0],
           cy: bulgePinchFilter.center[1],
@@ -83,8 +88,7 @@ namespace gdjs {
         filter: PIXI.Filter,
         data: BulgePinchFilterNetworkSyncData
       ) {
-        const bulgePinchFilter =
-          filter as unknown as PIXI.filters.BulgePinchFilter;
+        const bulgePinchFilter = filter as BulgePinchFilterWithArrayCenter;
         bulgePinchFilter.center[0] = data.cx;
         bulgePinchFilter.center[1] = data.cy;
         bulgePinchFilter.radius = data.r;

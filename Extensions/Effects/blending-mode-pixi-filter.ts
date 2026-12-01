@@ -6,7 +6,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'BlendingMode',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const blendingModeFilter = new PIXI.AlphaFilter();
         return blendingModeFilter;
       }

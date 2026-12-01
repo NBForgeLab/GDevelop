@@ -5,7 +5,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Noise',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const noiseFilter = new PIXI.NoiseFilter();
         return noiseFilter;
       }

@@ -14,7 +14,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'ZoomBlur',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const zoomBlurFilter = new PIXI.filters.ZoomBlurFilter();
         return zoomBlurFilter;
       }
@@ -22,12 +22,9 @@ namespace gdjs {
         const zoomBlurFilter =
           filter as unknown as PIXI.filters.ZoomBlurFilter &
             ZoomBlurFilterExtra;
-        zoomBlurFilter.center[0] = Math.round(
-          zoomBlurFilter._centerX * target.getWidth()
-        );
-        zoomBlurFilter.center[1] = Math.round(
-          zoomBlurFilter._centerY * target.getHeight()
-        );
+        const center = zoomBlurFilter.center as [number, number];
+        center[0] = Math.round(zoomBlurFilter._centerX * target.getWidth());
+        center[1] = Math.round(zoomBlurFilter._centerY * target.getHeight());
       }
       updateDoubleParameter(
         filter: PIXI.Filter,

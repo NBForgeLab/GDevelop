@@ -21,7 +21,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'CRT',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(layer, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const filter = new PIXI.filters.CRTFilter();
         gdjs.PixiFiltersTools.applyFilterOnlyOnContentBounds(filter);
         gdjs.PixiFiltersTools.useHighPrecisionFragmentShader(filter);

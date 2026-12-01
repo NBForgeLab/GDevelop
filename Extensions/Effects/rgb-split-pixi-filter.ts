@@ -10,7 +10,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'RGBSplit',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const rgbSplitFilter = new PIXI.filters.RGBSplitFilter();
         return rgbSplitFilter;
       }

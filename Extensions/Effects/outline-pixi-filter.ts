@@ -7,7 +7,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Outline',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const outlineFilter = new PIXI.filters.OutlineFilter();
         return outlineFilter;
       }

@@ -18,7 +18,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'OldFilm',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(layer, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const filter = new PIXI.filters.OldFilmFilter();
         gdjs.PixiFiltersTools.applyFilterOnlyOnContentBounds(filter);
         gdjs.PixiFiltersTools.useHighPrecisionFragmentShader(filter);

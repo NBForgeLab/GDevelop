@@ -15,7 +15,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'RadialBlur',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const radialBlurFilter = new PIXI.filters.RadialBlurFilter();
         return radialBlurFilter;
       }
@@ -23,12 +23,9 @@ namespace gdjs {
         const radialBlurFilter =
           filter as unknown as PIXI.filters.RadialBlurFilter &
             RadialBlurFilterExtra;
-        radialBlurFilter.center[0] = Math.round(
-          radialBlurFilter._centerX * target.getWidth()
-        );
-        radialBlurFilter.center[1] = Math.round(
-          radialBlurFilter._centerY * target.getHeight()
-        );
+        const center = radialBlurFilter.center as number[];
+        center[0] = Math.round(radialBlurFilter._centerX * target.getWidth());
+        center[1] = Math.round(radialBlurFilter._centerY * target.getHeight());
       }
       updateDoubleParameter(
         filter: PIXI.Filter,

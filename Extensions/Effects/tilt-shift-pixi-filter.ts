@@ -6,7 +6,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'TiltShift',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const tiltShiftFilter = new PIXI.filters.TiltShiftFilter();
         return tiltShiftFilter;
       }

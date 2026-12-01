@@ -19,7 +19,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Godray',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(layer, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const godrayFilter = new PIXI.filters.GodrayFilter();
         return godrayFilter;
       }

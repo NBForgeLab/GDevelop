@@ -18,7 +18,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Reflection',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(layer, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         let time = 0;
         const reflectionFilter = new PIXI.filters.ReflectionFilter({
           mirror: effectData.booleanParameters.mirror,

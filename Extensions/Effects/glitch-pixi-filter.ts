@@ -22,7 +22,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Glitch',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(layer, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const filter = new PIXI.filters.GlitchFilter();
         const glitchFilter = filter as unknown as PIXI.filters.GlitchFilter &
           GlitchFilterExtra;

@@ -11,7 +11,7 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Glow',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData) {
+      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
         const glowFilter = new PIXI.filters.GlowFilter();
         return glowFilter;
       }
