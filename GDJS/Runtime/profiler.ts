@@ -484,7 +484,7 @@ namespace gdjs {
           : '100%';
       const time = profilerSection.time.toFixed(2);
       outputs.push(sectionName + ': ' + time + 'ms (' + percent + ')');
-      const subsectionsOutputs = [];
+      const subsectionsOutputs: string[] = [];
       for (const subsectionName in profilerSection.subsections) {
         if (profilerSection.subsections.hasOwnProperty(subsectionName)) {
           Profiler.getProfilerSectionTexts(

@@ -458,7 +458,7 @@ namespace gdjs {
         this._pixiContainer.addChild(this._profilerText);
       }
       const average = profiler.getFramesAverageMeasures();
-      const outputs = [];
+      const outputs: string[] = [];
       gdjs.Profiler.getProfilerSectionTexts('All', average, outputs);
       this._profilerText.text = outputs.join('\n');
     }

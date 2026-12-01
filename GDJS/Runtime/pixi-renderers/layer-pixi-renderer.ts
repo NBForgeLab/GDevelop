@@ -1498,7 +1498,7 @@ namespace gdjs {
      * @param pixiChild The child (PIXI object) to be added.
      * @param zOrder The z order of the associated object.
      */
-    addRendererObject(pixiChild, zOrder: float): void {
+    addRendererObject(pixiChild: RendererObjectInterface, zOrder: float): void {
       const child = pixiChild as PIXI.DisplayObject;
       child.zIndex = zOrder || LayerPixiRenderer.zeroZOrderForPixi;
       this._pixiContainer.addChild(child);
@@ -1510,7 +1510,10 @@ namespace gdjs {
      * @param pixiChild The child (PIXI object) to be modified.
      * @param newZOrder The z order of the associated object.
      */
-    changeRendererObjectZOrder(pixiChild, newZOrder: float): void {
+    changeRendererObjectZOrder(
+      pixiChild: RendererObjectInterface,
+      newZOrder: float
+    ): void {
       const child = pixiChild as PIXI.DisplayObject;
       child.zIndex = newZOrder;
     }
@@ -1521,8 +1524,8 @@ namespace gdjs {
      *
      * @param child The child (PIXI object) to be removed.
      */
-    removeRendererObject(child): void {
-      this._pixiContainer.removeChild(child);
+    removeRendererObject(child: RendererObjectInterface): void {
+      this._pixiContainer.removeChild(child as PIXI.DisplayObject);
     }
 
     has3DObjects(): boolean {

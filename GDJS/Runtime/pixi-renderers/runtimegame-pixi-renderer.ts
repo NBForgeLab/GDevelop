@@ -53,10 +53,10 @@ namespace gdjs {
     _canvasHeight: float = 0;
 
     _keepRatio: boolean = true;
-    _marginLeft: any;
-    _marginTop: any;
-    _marginRight: any;
-    _marginBottom: any;
+    _marginLeft: number;
+    _marginTop: number;
+    _marginRight: number;
+    _marginBottom: number;
 
     _nextFrameId: integer = 0;
 
@@ -223,7 +223,7 @@ namespace gdjs {
       // Prevent magnifying glass on iOS with a long press.
       // Note that there are related bugs on iOS 15 (see https://bugs.webkit.org/show_bug.cgi?id=231161)
       // but it seems not to affect us as the `domElementsContainer` has `pointerEvents` set to `none`.
-      domElementsContainer.style['-webkit-user-select'] = 'none';
+      domElementsContainer.style.setProperty('-webkit-user-select', 'none');
 
       gameCanvas.parentNode?.appendChild(domElementsContainer);
       this._domElementsContainer = domElementsContainer;
@@ -232,10 +232,10 @@ namespace gdjs {
 
       // Handle scale mode.
       if (this._game.getScaleMode() === 'nearest') {
-        gameCanvas.style['image-rendering'] = '-moz-crisp-edges';
-        gameCanvas.style['image-rendering'] = '-webkit-optimize-contrast';
-        gameCanvas.style['image-rendering'] = '-webkit-crisp-edges';
-        gameCanvas.style['image-rendering'] = 'pixelated';
+        gameCanvas.style.imageRendering = '-moz-crisp-edges';
+        gameCanvas.style.imageRendering = '-webkit-optimize-contrast';
+        gameCanvas.style.imageRendering = '-webkit-crisp-edges';
+        gameCanvas.style.imageRendering = 'pixelated';
       }
 
       // Handle pixels rounding.
@@ -391,7 +391,7 @@ namespace gdjs {
      * Set if the aspect ratio must be kept when the game canvas is resized to fill
      * the page.
      */
-    keepAspectRatio(enable) {
+    keepAspectRatio(enable: boolean): void {
       if (this._keepRatio === enable) {
         return;
       }
@@ -402,7 +402,7 @@ namespace gdjs {
     /**
      * Change the margin that must be preserved around the game canvas.
      */
-    setMargins(top, right, bottom, left): void {
+    setMargins(top: number, right: number, bottom: number, left: number): void {
       this._throwIfDisposed();
       if (
         this._marginTop === top &&
@@ -467,7 +467,7 @@ namespace gdjs {
     /**
      * De/activate fullscreen for the game.
      */
-    setFullScreen(enable): void {
+    setFullScreen(enable: boolean): void {
       this._throwIfDisposed();
       if (this._forceFullscreen) {
         return;
@@ -1012,7 +1012,7 @@ namespace gdjs {
       );
     }
 
-    setWindowTitle(title): void {
+    setWindowTitle(title: string): void {
       if (typeof document !== 'undefined') {
         document.title = title;
       }
@@ -1022,7 +1022,7 @@ namespace gdjs {
       return typeof document !== 'undefined' ? document.title : '';
     }
 
-    startGameLoop(fn) {
+    startGameLoop(fn: (elapsedTime: float) => boolean): void {
       this._throwIfDisposed();
       let oldTime = 0;
       const gameLoop = (time: float) => {

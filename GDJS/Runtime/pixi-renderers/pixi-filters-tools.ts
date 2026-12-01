@@ -5,11 +5,19 @@ namespace gdjs {
    * @category Core Engine > Effects
    */
   export namespace PixiFiltersTools {
-    export const clampValue = function (value, min, max) {
+    export const clampValue = function (
+      value: number,
+      min: number,
+      max: number
+    ) {
       return Math.max(min, Math.min(max, value));
     };
 
-    export const clampKernelSize = function (value, min, max) {
+    export const clampKernelSize = function (
+      value: number,
+      min: number,
+      max: number
+    ) {
       const len = Math.round((max - min) / 2 + 1);
       const arr = new Array(len);
       for (let i = 0; i < len; i++) {
