@@ -1,11 +1,15 @@
 namespace gdjs {
   const logger = new gdjs.Logger('Facebook instant games');
+  type FBInstantError = Pick<Error, 'message'>;
+  // Read the browser window before entering the evtTools namespace.
+  const browserWindow = typeof window === 'undefined' ? undefined : window;
+
   export namespace evtTools {
     export namespace facebookInstantGames {
-      export let _preloadedInterstitial: any = null;
+      export let _preloadedInterstitial: FBInstantAd | null = null;
       export let _preloadedInterstitialLoading = false;
       export let _preloadedInterstitialLoaded = false;
-      export let _preloadedRewardedVideo: any = null;
+      export let _preloadedRewardedVideo: FBInstantAd | null = null;
       export let _preloadedRewardedVideoLoading = false;
       export let _preloadedRewardedVideoLoaded = false;
 
@@ -35,9 +39,9 @@ namespace gdjs {
       };
 
       export const loadPlayerData = function (
-        key,
-        successVariable,
-        errorVariable
+        key: string,
+        successVariable: gdjs.Variable,
+        errorVariable: gdjs.Variable
       ) {
         if (typeof FBInstant === 'undefined') {
           return;
@@ -47,42 +51,43 @@ namespace gdjs {
         FBInstant.player
           .getDataAsync([key])
           .then(function (data) {
-            successVariable.fromJSON(data[key]);
+            // Let Variable.fromJSON handle missing or invalid data.
+            successVariable.fromJSON(data[key]!);
           })
-          .catch(function (error) {
+          .catch(function (error: FBInstantError) {
             errorVariable.setString(error.message || 'Unknown error');
           });
       };
 
       export const setPlayerData = function (
-        key,
-        variable,
-        successVariable,
-        errorVariable
+        key: string,
+        variable: gdjs.Variable,
+        successVariable: gdjs.Variable,
+        errorVariable: gdjs.Variable
       ) {
         if (typeof FBInstant === 'undefined') {
           return;
         }
         errorVariable.setString('');
         successVariable.setString('');
-        const data = {};
+        const data: FBInstantPlayerData = {};
         data[key] = JSON.stringify(variable.toJSObject());
         FBInstant.player
           .setDataAsync(data)
           .then(function () {
             successVariable.setString('Player data saved');
           })
-          .catch(function (error) {
+          .catch(function (error: FBInstantError) {
             errorVariable.setString(error.message || 'Unknown error');
           });
       };
 
       export const setPlayerScore = function (
-        leaderboardName,
-        score,
-        extraDataVariable,
-        successVariable,
-        errorVariable
+        leaderboardName: string,
+        score: number,
+        extraDataVariable: gdjs.Variable,
+        successVariable: gdjs.Variable,
+        errorVariable: gdjs.Variable
       ) {
         if (typeof FBInstant === 'undefined') {
           return;
@@ -97,17 +102,17 @@ namespace gdjs {
           .then(function () {
             successVariable.setString('Player score saved');
           })
-          .catch(function (error) {
+          .catch(function (error: FBInstantError) {
             errorVariable.setString(error.message || 'Unknown error');
           });
       };
 
       export const getPlayerEntry = function (
-        leaderboardName,
-        rankVariable,
-        scoreVariable,
-        extraDataVariable,
-        errorVariable
+        leaderboardName: string,
+        rankVariable: gdjs.Variable,
+        scoreVariable: gdjs.Variable,
+        extraDataVariable: gdjs.Variable,
+        errorVariable: gdjs.Variable
       ) {
         if (typeof FBInstant === 'undefined') {
           return;
@@ -118,23 +123,23 @@ namespace gdjs {
           .then(function (leaderboard) {
             return leaderboard.getPlayerEntryAsync();
           })
-          .then(function (entry) {
-            rankVariable.setNumber(
-              entry.getRank() === null ? -1 : entry.getRank()
-            );
-            scoreVariable.setNumber(
-              entry.getScore() === null ? -1 : entry.getScore()
-            );
-            extraDataVariable.fromJSON(entry.getExtraData());
+          .then(function (playerEntry) {
+            // A missing SDK entry follows the promise's error path.
+            const entry = playerEntry!;
+            const rank = entry.getRank();
+            rankVariable.setNumber(rank === null ? -1 : rank);
+            const score = entry.getScore();
+            scoreVariable.setNumber(score === null ? -1 : score);
+            extraDataVariable.fromJSON(entry.getExtraData()!);
           })
-          .catch(function (error) {
+          .catch(function (error: FBInstantError) {
             errorVariable.setString(error.message || 'Unknown error');
           });
       };
 
       export const loadInterstitialAd = function (
-        adPlacementId,
-        errorVariable
+        adPlacementId: string,
+        errorVariable: gdjs.Variable
       ) {
         if (typeof FBInstant === 'undefined') {
           return;
@@ -157,7 +162,7 @@ namespace gdjs {
             gdjs.evtTools.facebookInstantGames._preloadedInterstitialLoaded = true;
             logger.info('Facebook Instant Games interstitial preloaded.');
           })
-          .catch(function (err) {
+          .catch(function (err: FBInstantError) {
             gdjs.evtTools.facebookInstantGames._preloadedInterstitialLoading = false;
             gdjs.evtTools.facebookInstantGames._preloadedInterstitialLoaded = false;
             logger.error('Interstitial failed to preload: ' + err.message);
@@ -165,19 +170,21 @@ namespace gdjs {
           });
       };
 
-      export const showInterstitialAd = function (errorVariable) {
+      export const showInterstitialAd = function (
+        errorVariable: gdjs.Variable
+      ) {
         if (typeof FBInstant === 'undefined') {
           return;
         }
         if (!gdjs.evtTools.facebookInstantGames._preloadedInterstitialLoaded) {
           return;
         }
-        gdjs.evtTools.facebookInstantGames._preloadedInterstitial
-          .showAsync()
+        gdjs.evtTools.facebookInstantGames
+          ._preloadedInterstitial!.showAsync()
           .then(function () {
             logger.info('Facebook Instant Games interstitial shown.');
           })
-          .catch(function (err) {
+          .catch(function (err: FBInstantError) {
             logger.error('Interstitial failed to show: ' + err.message);
             errorVariable.setString(err.message || 'Unknown error');
           })
@@ -190,7 +197,10 @@ namespace gdjs {
         return gdjs.evtTools.facebookInstantGames._preloadedInterstitialLoaded;
       };
 
-      export const loadRewardedVideo = function (adPlacementId, errorVariable) {
+      export const loadRewardedVideo = function (
+        adPlacementId: string,
+        errorVariable: gdjs.Variable
+      ) {
         if (typeof FBInstant === 'undefined') {
           return;
         }
@@ -212,7 +222,7 @@ namespace gdjs {
             gdjs.evtTools.facebookInstantGames._preloadedRewardedVideoLoaded = true;
             logger.info('Facebook Instant Games rewarded video preloaded.');
           })
-          .catch(function (err) {
+          .catch(function (err: FBInstantError) {
             gdjs.evtTools.facebookInstantGames._preloadedRewardedVideoLoading = false;
             gdjs.evtTools.facebookInstantGames._preloadedRewardedVideoLoaded = false;
             logger.error('Rewarded video failed to preload: ' + err.message);
@@ -220,19 +230,19 @@ namespace gdjs {
           });
       };
 
-      export const showRewardedVideo = function (errorVariable) {
+      export const showRewardedVideo = function (errorVariable: gdjs.Variable) {
         if (typeof FBInstant === 'undefined') {
           return;
         }
         if (!gdjs.evtTools.facebookInstantGames._preloadedRewardedVideoLoaded) {
           return;
         }
-        gdjs.evtTools.facebookInstantGames._preloadedRewardedVideo
-          .showAsync()
+        gdjs.evtTools.facebookInstantGames
+          ._preloadedRewardedVideo!.showAsync()
           .then(function () {
             logger.info('Facebook Instant Games rewarded video shown.');
           })
-          .catch(function (err) {
+          .catch(function (err: FBInstantError) {
             logger.error('Rewarded video failed to show: ' + err.message);
             errorVariable.setString(err.message || 'Unknown error');
           })
@@ -244,19 +254,19 @@ namespace gdjs {
       export const isRewardedVideoReady = function () {
         return gdjs.evtTools.facebookInstantGames._preloadedRewardedVideoLoaded;
       };
-      if (typeof FBInstant === 'undefined' && typeof window !== 'undefined') {
+      if (typeof FBInstant === 'undefined' && browserWindow) {
         logger.log('Creating a mocked version of Facebook Instant Games.');
 
         /**
          * A mocked Leaderboard, part of the mock of FBInstant.
          * @ignore
          */
-        class MockedLeaderboard {
-          _playerScore: any = null;
-          _playerRank: any = null;
-          _playerExtraData: any = null;
+        class MockedLeaderboard implements FBInstantLeaderboard {
+          _playerScore: number | null = null;
+          _playerRank: number | null = null;
+          _playerExtraData: string | null = null;
 
-          setScoreAsync(score, extraData): Promise<void> {
+          setScoreAsync(score: number, extraData: string): Promise<void> {
             const that = this;
             return new Promise(function (resolve) {
               that._playerScore = score;
@@ -266,7 +276,7 @@ namespace gdjs {
             });
           }
 
-          getPlayerEntryAsync() {
+          getPlayerEntryAsync(): Promise<FBInstantLeaderboardEntry> {
             const that = this;
             return new Promise(function (resolve) {
               resolve({
@@ -288,7 +298,7 @@ namespace gdjs {
          * A mocked RewardedVideo, part of the mock of FBInstant.
          * @ignore
          */
-        class MockedRewardedVideo {
+        class MockedRewardedVideo implements FBInstantAd {
           _isLoaded: boolean = false;
 
           loadAsync() {
@@ -311,7 +321,7 @@ namespace gdjs {
          * A mocked MockedInterstitial, part of the mock of FBInstant.
          * @ignore
          */
-        class MockedInterstitial {
+        class MockedInterstitial implements FBInstantAd {
           _isLoaded: boolean = false;
 
           loadAsync() {
@@ -330,7 +340,10 @@ namespace gdjs {
           }
         }
         const supportedAPIs: Array<string> = [];
-        const FBInstantMock = {
+        const FBInstantMock: FBInstantSdk & {
+          _mockedPlayerData: FBInstantPlayerData;
+          _mockedLeaderboards: Partial<Record<string, MockedLeaderboard>>;
+        } = {
           _mockedPlayerData: {},
           _mockedLeaderboards: {},
           player: {
@@ -340,7 +353,7 @@ namespace gdjs {
             getID: function () {
               return '12345678';
             },
-            getDataAsync: function (key) {
+            getDataAsync: function (_keys) {
               return new Promise(function (resolve) {
                 resolve(FBInstantMock._mockedPlayerData);
               });
@@ -354,10 +367,11 @@ namespace gdjs {
           },
           getLeaderboardAsync: function (leaderboardName) {
             return new Promise(function (resolve) {
-              FBInstantMock._mockedLeaderboards[leaderboardName] =
+              const leaderboard =
                 FBInstantMock._mockedLeaderboards[leaderboardName] ||
                 new MockedLeaderboard();
-              resolve(FBInstantMock._mockedLeaderboards[leaderboardName]);
+              FBInstantMock._mockedLeaderboards[leaderboardName] = leaderboard;
+              resolve(leaderboard);
             });
           },
           getInterstitialAdAsync: function () {
@@ -372,21 +386,21 @@ namespace gdjs {
         };
 
         // Retrieve the name of the supported APIs in our mock.
-        for (const property in FBInstantMock) {
-          if (typeof FBInstantMock[property] == 'object') {
-            for (const subProperty in FBInstantMock[property]) {
-              if (typeof FBInstantMock[property][subProperty] == 'function') {
+        const mockProperties: Record<string, unknown> = FBInstantMock;
+        for (const property in mockProperties) {
+          const value = mockProperties[property];
+          if (value !== null && typeof value === 'object') {
+            const nestedProperties = value as Record<string, unknown>;
+            for (const subProperty in nestedProperties) {
+              if (typeof nestedProperties[subProperty] === 'function') {
                 supportedAPIs.push(property + '.' + subProperty);
               }
             }
-          } else {
-            if (typeof FBInstantMock[property] == 'function') {
-              supportedAPIs.push(property);
-            }
+          } else if (typeof value === 'function') {
+            supportedAPIs.push(property);
           }
         }
-        // @ts-expect-error
-        window.FBInstant = FBInstantMock;
+        browserWindow.FBInstant = FBInstantMock;
       }
     }
   }
