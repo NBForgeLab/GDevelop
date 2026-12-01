@@ -6,20 +6,22 @@ namespace gdjs {
    * Children can be arrays, and empty children (null, false) are skipped.
    * Also copied in InGameDebugger.tsx and InGameEditor.tsx.
    */
-  function h<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    attrs: {
-      style?: Partial<CSSStyleDeclaration>;
-      onClick?: () => void;
-    } | null,
+  function h(
+    tag: keyof HTMLElementTagNameMap,
+    attrs: gdjs.PreviewElementAttributes | null,
     ...nodes: (HChild | HChild[])[]
   ): HTMLElement {
-    const node = document.createElement(tag);
+    const node: HTMLElement = document.createElement(tag);
     const attributes = attrs || {};
-    Object.keys(attributes).forEach((key) => {
+    (Object.keys(attributes) as (keyof typeof attributes)[]).forEach((key) => {
       if (key === 'style') {
-        for (const [styleName, value] of Object.entries(attributes.style!)) {
-          node.style[styleName] = value;
+        for (const [styleName, value] of Object.entries<string | undefined>(
+          attributes.style!
+        )) {
+          (
+            node.style as CSSStyleDeclaration &
+              Record<string, string | undefined>
+          )[styleName] = value;
         }
       } else if (key === 'onClick') {
         node.addEventListener('click', attributes[key]!);
