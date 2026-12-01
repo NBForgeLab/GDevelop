@@ -3,6 +3,22 @@ namespace gdjs {
     navMeshObstaclesManager: gdjs.NavMeshObstaclesManager;
   }
 
+  interface NavMeshCharacterSharedData extends BehaviorSharedData {
+    cellSize: number;
+    cellDepth: number;
+    slopeMaxAngle: number;
+    stairHeightMax: number;
+    walkableDepth: number;
+    walkableRadius: number;
+    speedScaleY: number;
+  }
+
+  interface NavMeshObstacleBehaviorData extends BehaviorData {
+    shape: string;
+    meshShapeResourceName: string;
+    obstacleOnly?: boolean;
+  }
+
   const cubePositions = [
     0.5, 0.5, 0.5, 0.5, -0.5, 0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5,
     -0.5, -0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5,
@@ -58,7 +74,10 @@ namespace gdjs {
     hasStepped = false;
     debuggerRenderer: gdjs.NavMeshDebuggerRenderer | null = null;
 
-    constructor(instanceContainer: gdjs.RuntimeInstanceContainer, sharedData) {
+    constructor(
+      instanceContainer: gdjs.RuntimeInstanceContainer,
+      sharedData: NavMeshCharacterSharedData | null
+    ) {
       this.instanceContainer = instanceContainer;
       if (!sharedData) {
         // It can happens when there is no object with the character behavior.
@@ -83,8 +102,9 @@ namespace gdjs {
     ): gdjs.NavMeshObstaclesManager {
       if (!instanceContainer.navMeshObstaclesManager) {
         // Create the shared manager if necessary.
-        const initialData =
-          instanceContainer.getInitialSharedDataForBehavior('NavMeshCharacter');
+        const initialData = instanceContainer.getInitialSharedDataForBehavior(
+          'NavMeshCharacter'
+        ) as NavMeshCharacterSharedData | null;
         instanceContainer.navMeshObstaclesManager =
           new gdjs.NavMeshObstaclesManager(instanceContainer, initialData);
       }
@@ -819,7 +839,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: NavMeshObstacleBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -832,7 +852,9 @@ namespace gdjs {
       //The owner is not yet fully constructed.
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<NavMeshObstacleBehaviorData>
+    ): boolean {
       if (behaviorData.shape !== undefined) {
         this._shape = behaviorData.shape;
         this._manager.invalidateNavMesh();

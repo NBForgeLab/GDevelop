@@ -77,6 +77,11 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
     return runtimeScene;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {string} name
+   * @param {BehaviorData[]} behaviors
+   */
   const addCube = (runtimeScene, name, behaviors) => {
     const object = new gdjs.Cube3DRuntimeObject(runtimeScene, {
       name,
@@ -91,6 +96,7 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
     return object;
   };
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const addObstacle = (runtimeScene, { obstacleOnly = false } = {}) =>
     addCube(runtimeScene, 'Obstacle', [
       {
@@ -103,6 +109,7 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
       },
     ]);
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const addCharacter = (runtimeScene) =>
     addCube(runtimeScene, 'Character', [
       {
@@ -181,16 +188,22 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
     return surface;
   };
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   const getHillZ = (x, y) =>
     200 * Math.exp(-(Math.pow(x - 500, 2) + Math.pow(y - 500, 2)) / 40000);
 
-  /** @returns {gdjs.NavMeshCharacterRuntimeBehavior} */
+  /** @param {gdjs.Cube3DRuntimeObject} character */
   const getCharacterBehavior = (character) =>
-    // @ts-ignore - the behavior is from this extension.
-    character.getBehavior(characterBehaviorName);
+    /** @type {gdjs.NavMeshCharacterRuntimeBehavior} */ (
+      character.getBehavior(characterBehaviorName)
+    );
 
   /**
    * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {gdjs.Cube3DRuntimeObject} character
    * @param {(stepIndex: number) => void} [onStep]
    */
   const stepUntilDestinationIsReached = (runtimeScene, character, onStep) => {
@@ -205,7 +218,10 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
     }
   };
 
-  /** Let the nav mesh be built (it's rebuilt at most every second). */
+  /**
+   * Let the nav mesh be built (it's rebuilt at most every second).
+   * @param {gdjs.RuntimeScene} runtimeScene
+   */
   const stepOneSecond = (runtimeScene) => {
     for (let stepIndex = 0; stepIndex < 62; stepIndex++) {
       runtimeScene.renderAndStep(1000 / 60);
@@ -303,6 +319,7 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
         character.setPosition(100, 500);
         stepOneSecond(runtimeScene);
 
+        /** @param {number} destinationX */
         const walkAcross = (destinationX) => {
           getCharacterBehavior(character).moveTo(destinationX, 500, 0);
           let minZ = Infinity;

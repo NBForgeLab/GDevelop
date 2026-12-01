@@ -75,12 +75,17 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
     setFramePerSecond(runtimeScene, framePerSecond);
     return runtimeScene;
   };
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {number} framePerSecond
+   */
   const setFramePerSecond = (runtimeScene, framePerSecond) => {
     runtimeScene._timeManager.getElapsedTime = function () {
       return 1000 / framePerSecond;
     };
   };
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const addCharacter = (runtimeScene) => {
     const character = new gdjs.RuntimeObject(
       runtimeScene,
@@ -117,6 +122,7 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
     return character;
   };
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const addObstacle = (runtimeScene, width = 100, height = 100) => {
     const obstacle = new gdjs.RuntimeObject(
       runtimeScene,
@@ -151,6 +157,7 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
    * Add obstacles far in 2 corners to define the walkable area:
    * the ground used by the nav mesh covers the bounding box of all
    * the obstacles.
+   * @param {gdjs.RuntimeScene} runtimeScene
    */
   const addGroundDelimiters = (runtimeScene) => {
     const topLeftObstacle = addObstacle(runtimeScene);
@@ -159,15 +166,17 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
     bottomRightObstacle.setPosition(1000, 700);
   };
 
-  /** @returns {gdjs.NavMeshCharacterRuntimeBehavior} */
+  /** @param {gdjs.RuntimeObject} character */
   const getCharacterBehavior = (character) =>
-    // @ts-ignore - the behavior is from this extension.
-    character.getBehavior(characterBehaviorName);
+    /** @type {gdjs.NavMeshCharacterRuntimeBehavior} */ (
+      character.getBehavior(characterBehaviorName)
+    );
 
   /**
    * The path nodes are the remaining corners of the path (not including
    * the current character position), so the path length is measured
    * from the character position.
+   * @param {gdjs.RuntimeObject} character
    */
   const getPathLength = (character) => {
     const behavior = getCharacterBehavior(character);
@@ -187,6 +196,10 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
     return pathLength;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {gdjs.RuntimeObject} character
+   */
   const stepUntilDestinationIsReached = (runtimeScene, character) => {
     const behavior = getCharacterBehavior(character);
     for (
@@ -198,7 +211,9 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
     }
   };
 
+  /** @type {gdjs.RuntimeScene} */
   let runtimeScene;
+  /** @type {gdjs.RuntimeObject} */
   let character;
   beforeEach(function () {
     runtimeScene = createScene();

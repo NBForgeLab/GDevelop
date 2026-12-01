@@ -21,6 +21,16 @@ namespace gdjs {
   };
   gdjs.registerAsynchronouslyLoadingLibraryPromise(loadRecast());
 
+  interface NavMeshCharacterBehaviorData extends BehaviorData {
+    acceleration: number;
+    maxSpeed: number;
+    angularMaxSpeed: number;
+    rotateObject: boolean;
+    angleOffset: number;
+    radius: number;
+    avoidanceSightRange: number;
+  }
+
   interface NavMeshCharacterNetworkSyncDataType {
     // Syncing the path and its position on it should be enough to have a good prediction.
     d: RecastNav.Vector3;
@@ -71,7 +81,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: NavMeshCharacterBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -93,7 +103,9 @@ namespace gdjs {
       this._manager.addCharacter(this);
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<NavMeshCharacterBehaviorData>
+    ): boolean {
       if (behaviorData.acceleration !== undefined) {
         this.setAcceleration(behaviorData.acceleration);
       }
