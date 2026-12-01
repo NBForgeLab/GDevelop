@@ -374,7 +374,9 @@ describe('Scene benchmarks', function () {
     this.timeout(120000);
     const random = makeSeededRandom(1);
     const area = { width: 10, height: 10, areaWidth: 640, areaHeight: 480 };
+    /** @type {gdjs.RuntimeObject[]} */
     const enemies = [];
+    /** @type {gdjs.RuntimeObject[]} */
     const obstacles = [];
     const enemiesLists = Hashtable.newFrom({ Enemy: enemies });
     const obstaclesLists = Hashtable.newFrom({ Obstacle: obstacles });

@@ -4,6 +4,7 @@ describe('gdjs.SpriteRuntimeObject', function () {
   const runtimeGame = gdjs.getPixiRuntimeGame();
   var runtimeScene = new gdjs.RuntimeScene(runtimeGame);
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const makeSpriteRuntimeObjectWithCustomHitBox = (runtimeScene) =>
     new gdjs.SpriteRuntimeObject(runtimeScene, {
       name: 'obj1',

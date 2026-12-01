@@ -44,7 +44,9 @@ describe('gdjs.evtTools.object.hitBoxesCollisionTest', function () {
 
     // Like the code generated for events, lists are refilled before each
     // condition, as the condition removes the objects not picked.
+    /** @type {gdjs.RuntimeObject[]} */
     const enemies = [];
+    /** @type {gdjs.RuntimeObject[]} */
     const bullets = [];
     const enemiesLists = Hashtable.newFrom({ Enemy: enemies });
     const bulletsLists =

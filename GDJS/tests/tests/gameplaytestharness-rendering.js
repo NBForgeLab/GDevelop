@@ -294,6 +294,7 @@ describe('gdjs.gameplayTests rendering', () => {
     });
 
     it('keeps the seeded random numbers of the game logic away from the drawing', async () => {
+      /** @param {boolean} shouldDraw */
       const getFirstRandomNumberAfterSeeding = async (shouldDraw) => {
         const result = await runTestScript(
           makeRuntimeGameWithIsland(),

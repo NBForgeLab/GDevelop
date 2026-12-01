@@ -15,6 +15,7 @@ gdjs.MockedResourceManager = class MockedResourceManager {
   waitingForProcessing = new Set();
   readyResources = new Set();
 
+  /** @param {string} resourceName */
   loadResource(resourceName) {
     if (
       this.loadedResources.has(resourceName) ||
@@ -35,6 +36,7 @@ gdjs.MockedResourceManager = class MockedResourceManager {
     return promise;
   }
 
+  /** @param {string} resourceName */
   async processResource(resourceName) {
     // Mark resource as fully processed
     this.readyResources.add(resourceName);
@@ -67,6 +69,7 @@ gdjs.MockedResourceManager = class MockedResourceManager {
 
   /**
    * Check if a resource is loaded (but maybe not yet processed)
+   * @param {string} resourceName
    */
   isResourceLoaded(resourceName) {
     return this.loadedResources.has(resourceName);
@@ -74,6 +77,7 @@ gdjs.MockedResourceManager = class MockedResourceManager {
 
   /**
    * Check if a resource has been disposed
+   * @param {string} resourceName
    */
   isResourceDisposed(resourceName) {
     return this.disposedResources.has(resourceName);
@@ -93,6 +97,7 @@ gdjs.MockedResourceManager = class MockedResourceManager {
 
   /**
    * Dispose specific resource
+   * @param {ResourceData} resource
    */
   unloadResource(resource) {
     this.disposedResources.add(resource.name);

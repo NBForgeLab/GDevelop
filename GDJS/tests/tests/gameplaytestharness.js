@@ -4,6 +4,7 @@
  * Tests for gdjs.gameplayTests (the gameplay test harness).
  */
 describe('gdjs.gameplayTests', () => {
+  /** @param {string} name */
   const createSceneData = (name) =>
     /** @type {any} */ ({
       r: 0,
@@ -49,6 +50,7 @@ describe('gdjs.gameplayTests', () => {
     return harness;
   };
 
+  /** @param {string} name */
   const createSceneDataWithPlatformerObject = (name) => {
     const sceneData = createSceneData(name);
     sceneData.objects.push({
@@ -78,6 +80,7 @@ describe('gdjs.gameplayTests', () => {
     return sceneData;
   };
 
+  /** @param {string} name */
   const createSceneDataWithInitialPlayerInstance = (name) => {
     const sceneData = createSceneDataWithPlatformerObject(name);
     sceneData.instances.push(
@@ -2032,6 +2035,11 @@ describe('gdjs.gameplayTests', () => {
         gdjs.registerObject(
           type,
           class extends gdjs.CustomRuntimeObject2D {
+            /**
+             * @param {gdjs.RuntimeInstanceContainer} parent
+             * @param {ObjectData & gdjs.CustomObjectConfiguration} objectData
+             * @param {InstanceData} [instanceData]
+             */
             constructor(parent, objectData, instanceData) {
               super(parent, objectData, instanceData);
               // The generated code calls onCreated at the constructor end.
@@ -2052,6 +2060,11 @@ describe('gdjs.gameplayTests', () => {
         gdjs.registerObject(
           type,
           class extends gdjs.CustomRuntimeObject3D {
+            /**
+             * @param {gdjs.RuntimeInstanceContainer} parent
+             * @param {gdjs.Object3DData & gdjs.CustomObjectConfiguration} objectData
+             * @param {InstanceData} [instanceData]
+             */
             constructor(parent, objectData, instanceData) {
               super(parent, objectData, instanceData);
               // The generated code calls onCreated at the constructor end.
@@ -2479,6 +2492,11 @@ describe('gdjs.gameplayTests', () => {
       // `CustomRuntimeObject3DRenderer._updateThreeGroup`) - the fallback
       // used when the object has no THREE object (no 3D rendering).
       const parentObject = /** @type {any} */ ({
+        /**
+         * @param {number} x
+         * @param {number} y
+         * @param {FloatPoint} destination
+         */
         applyObjectTransformation: (x, y, destination) => {
           destination[0] = x + 1000;
           destination[1] = y + 2000;
@@ -2501,6 +2519,11 @@ describe('gdjs.gameplayTests', () => {
     it('applies the transformation of every level to the children of a nested parent', () => {
       const harness = makeStartedHarness(makeRuntimeGame());
       const outerParentObject = /** @type {any} */ ({
+        /**
+         * @param {number} x
+         * @param {number} y
+         * @param {FloatPoint} destination
+         */
         applyObjectTransformation: (x, y, destination) => {
           destination[0] = x + 1000;
           destination[1] = y + 2000;
@@ -2510,6 +2533,11 @@ describe('gdjs.gameplayTests', () => {
         getLayer: () => 'UI',
       });
       const innerParentObject = /** @type {any} */ ({
+        /**
+         * @param {number} x
+         * @param {number} y
+         * @param {FloatPoint} destination
+         */
         applyObjectTransformation: (x, y, destination) => {
           destination[0] = x * 2;
           destination[1] = y * 3;
