@@ -1,15 +1,32 @@
 namespace gdjs {
+  type ShopifyClientConfig = {
+    accessToken: string;
+    domain: string;
+    appId: string;
+  };
+
+  type ShopifyProduct = {
+    variants: { checkoutUrl(quantity?: number): string }[];
+  };
+
+  type ShopifyClient = {
+    fetchProduct(productId: string): Promise<ShopifyProduct>;
+  };
+
   export interface RuntimeGame {
-    shopifyClients: { [name: string]: any };
+    shopifyClients: { [name: string]: ShopifyClient };
   }
-  declare var ShopifyBuy: any;
+  declare var ShopifyBuy: {
+    Config: new (options: ShopifyClientConfig) => ShopifyClientConfig;
+    buildClient(config: ShopifyClientConfig): ShopifyClient;
+  };
 
   /** @category Other extensions > Shopify */
   export class ShopifyClientsManager {
     static set(
       instanceContainer: gdjs.RuntimeInstanceContainer,
       name: string,
-      shopifyClient
+      shopifyClient: ShopifyClient
     ) {
       const game = instanceContainer.getGame();
       if (!game.shopifyClients) {
@@ -73,7 +90,7 @@ namespace gdjs {
             const checkoutURL = variant.checkoutUrl(quantity);
             successVariable.setString(checkoutURL);
           },
-          function (error) {
+          function (error: unknown) {
             errorVariable.setString(
               'Unable to get the product that was requested.'
             );

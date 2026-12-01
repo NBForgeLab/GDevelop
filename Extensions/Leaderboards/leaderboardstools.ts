@@ -193,7 +193,7 @@ namespace gdjs {
           score: number;
         }): {
           closeSaving: (leaderboardEntry: PublicLeaderboardEntry) => void;
-          closeSavingWithError(errorCode: string);
+          closeSavingWithError(errorCode: string): void;
         } {
           if (this._isAlreadySavingThisScore({ playerName, playerId, score })) {
             logger.warn(
@@ -394,7 +394,13 @@ namespace gdjs {
           : 'https://api.gdevelop.io';
         const baseUrl = `${rootApi}/play`;
         const game = runtimeScene.getGame();
-        const payloadObject = {
+        const payloadObject: {
+          score: number;
+          sessionId: string | null;
+          clientPlayerId: string | null;
+          location: string;
+          playerName?: string;
+        } = {
           score: score,
           sessionId: game.getSessionId(),
           clientPlayerId: game.getPlayerId(),
@@ -403,7 +409,7 @@ namespace gdjs {
               ? (window as any).location.href
               : '',
         };
-        const headers = {
+        const headers: Record<string, string> = {
           'Content-Type': 'application/json',
         };
         let leaderboardEntryCreationUrl = `${baseUrl}/game/${gdjs.projectData.properties.projectUuid}/leaderboard/${leaderboardId}/entry`;

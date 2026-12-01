@@ -593,7 +593,7 @@ namespace gdjs {
       const getObjectNamesToRestoreForRuntimeScene = (
         runtimeScene: RuntimeScene
       ): Set<string> => {
-        const allObjectData = [];
+        const allObjectData: ObjectData[] = [];
         runtimeScene._objects.values(allObjectData);
         return getObjectNamesIncludedInProfiles(
           allObjectData,

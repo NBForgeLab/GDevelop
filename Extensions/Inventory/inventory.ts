@@ -1,10 +1,17 @@
 namespace gdjs {
+  type InventoryItem = {
+    count: number;
+    maxCount: number;
+    unlimited: boolean;
+    equipped: boolean;
+  };
+
   /**
    * @category Other extensions > Inventory
    * @deprecated use the extension from the extension store instead.
    */
   export class Inventory {
-    _items: any = {};
+    _items: Record<string, InventoryItem> = {};
 
     constructor() {
       return this;
@@ -14,27 +21,27 @@ namespace gdjs {
       this._items = {};
     }
 
-    has(itemName): boolean {
+    has(itemName: string): boolean {
       return (
         this._items.hasOwnProperty(itemName) && this._items[itemName].count > 0
       );
     }
 
-    count(itemName) {
+    count(itemName: string) {
       if (!this._items.hasOwnProperty(itemName)) {
         return 0;
       }
       return this._items[itemName].count;
     }
 
-    maximum(itemName) {
+    maximum(itemName: string) {
       if (!this._items.hasOwnProperty(itemName)) {
         return 0;
       }
       return this._items[itemName].maxCount;
     }
 
-    add(itemName) {
+    add(itemName: string) {
       if (!this._items.hasOwnProperty(itemName)) {
         this._makeItemEntry(itemName);
       }
@@ -46,7 +53,7 @@ namespace gdjs {
       return false;
     }
 
-    setCount(itemName, count): void {
+    setCount(itemName: string, count: number): boolean {
       if (!this._items.hasOwnProperty(itemName)) {
         this._makeItemEntry(itemName);
       }
@@ -56,7 +63,7 @@ namespace gdjs {
       return item.unlimited || count <= item.maxCount;
     }
 
-    isFull(itemName): boolean {
+    isFull(itemName: string): boolean {
       if (!this._items.hasOwnProperty(itemName)) {
         return false;
       }
@@ -64,7 +71,7 @@ namespace gdjs {
       return !item.unlimited && item.count >= item.maxCount;
     }
 
-    remove(itemName) {
+    remove(itemName: string) {
       if (!this._items.hasOwnProperty(itemName)) {
         return false;
       }
@@ -79,7 +86,7 @@ namespace gdjs {
       return false;
     }
 
-    setMaximum(itemName, maxCount): void {
+    setMaximum(itemName: string, maxCount: number): void {
       if (!this._items.hasOwnProperty(itemName)) {
         this._makeItemEntry(itemName);
       }
@@ -87,7 +94,7 @@ namespace gdjs {
       this._items[itemName].unlimited = false;
     }
 
-    setUnlimited(itemName, enable): void {
+    setUnlimited(itemName: string, enable: boolean): void {
       if (!this._items.hasOwnProperty(itemName)) {
         this._makeItemEntry(itemName);
       }
@@ -95,7 +102,7 @@ namespace gdjs {
       this._items[itemName].unlimited = enable;
     }
 
-    _makeItemEntry(itemName) {
+    _makeItemEntry(itemName: string) {
       this._items[itemName] = {
         count: 0,
         maxCount: 0,
@@ -104,7 +111,7 @@ namespace gdjs {
       };
     }
 
-    equip(itemName, equip) {
+    equip(itemName: string, equip: boolean) {
       if (!this._items.hasOwnProperty(itemName)) {
         return false;
       }
@@ -121,7 +128,7 @@ namespace gdjs {
       return false;
     }
 
-    isEquipped(itemName): boolean {
+    isEquipped(itemName: string): boolean {
       if (!this._items.hasOwnProperty(itemName)) {
         return false;
       }
