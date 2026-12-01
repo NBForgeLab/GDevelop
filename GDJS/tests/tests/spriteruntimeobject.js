@@ -5,6 +5,7 @@
  */
 describe('gdjs.SpriteRuntimeObject', () => {
   const firstAnimationTimeBetweenFrames = 0.23;
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const createObjectWithAnimationInScene = (runtimeScene) => {
     const frames = [
       {

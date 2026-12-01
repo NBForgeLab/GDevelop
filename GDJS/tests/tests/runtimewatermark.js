@@ -9,6 +9,7 @@ describe('gdjs.RuntimeWatermark integration tests', () => {
     const changeTextDelay = 7000;
     const fadeTransitionDuration = 300;
 
+    /** @type {sinon.SinonFakeTimers} */
     let clock;
 
     beforeEach(() => {

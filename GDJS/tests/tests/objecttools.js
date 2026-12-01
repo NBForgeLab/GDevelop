@@ -93,6 +93,7 @@ describe('gdjs.evtTools.object', function () {
     ).to.be(0);
   });
 
+  /** @param {Array<gdjs.RuntimeObject | null>} instances */
   const getInstancesIds = (instances) =>
     instances.map((instance) => instance && instance.id);
 

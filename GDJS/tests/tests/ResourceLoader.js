@@ -4,6 +4,7 @@
  * Tests for gdjs.ResourceLoader.
  */
 describe('gdjs.ResourceLoader', () => {
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
   /** @typedef {{name: string, usedResources: Array<ResourceReference>}} ResourcesContainer */

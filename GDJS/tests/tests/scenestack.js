@@ -4,8 +4,14 @@
  * Tests for gdjs.SceneStack.
  */
 describe('gdjs.SceneStack', () => {
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
+  /**
+   * @param {string} name
+   * @param {ResourceReference[]} usedResources
+   * @returns {LayoutData}
+   */
   const createSceneData = (name, usedResources) => {
     return {
       r: 0,
@@ -80,18 +86,23 @@ describe('gdjs.SceneStack', () => {
     /** @type gdjs.RuntimeScene | null  */
     let lastResumedScene = null;
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onFirstRuntimeSceneLoaded = (runtimeScene) => {
       firstLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeSceneLoaded = (runtimeScene) => {
       lastLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeSceneUnloaded = (runtimeScene) => {
       lastUnloadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeScenePaused = (runtimeScene) => {
       lastPausedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeSceneResumed = (runtimeScene) => {
       lastResumedScene = runtimeScene;
     };
@@ -226,12 +237,15 @@ describe('gdjs.SceneStack', () => {
     /** @type gdjs.RuntimeScene | null  */
     let lastPausedScene = null;
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onFirstRuntimeSceneLoaded = (runtimeScene) => {
       firstLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeSceneLoaded = (runtimeScene) => {
       lastLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeScenePaused = (runtimeScene) => {
       lastPausedScene = runtimeScene;
     };
@@ -336,12 +350,15 @@ describe('gdjs.SceneStack', () => {
     /** @type gdjs.RuntimeScene | null  */
     let lastPausedScene = null;
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onFirstRuntimeSceneLoaded = (runtimeScene) => {
       firstLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeSceneLoaded = (runtimeScene) => {
       lastLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeScenePaused = (runtimeScene) => {
       lastPausedScene = runtimeScene;
     };
@@ -440,12 +457,15 @@ describe('gdjs.SceneStack', () => {
     /** @type gdjs.RuntimeScene | null  */
     let lastPausedScene = null;
 
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onFirstRuntimeSceneLoaded = (runtimeScene) => {
       firstLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeSceneLoaded = (runtimeScene) => {
       lastLoadedScene = runtimeScene;
     };
+    /** @param {gdjs.RuntimeScene} runtimeScene */
     const onRuntimeScenePaused = (runtimeScene) => {
       lastPausedScene = runtimeScene;
     };

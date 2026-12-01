@@ -20,10 +20,17 @@ describe('gdjs.RuntimeBehavior', () => {
      * so tests can verify what was forwarded by updateFromBehaviorData.
      */
     class RecordingRuntimeBehavior extends gdjs.RuntimeBehavior {
+      /**
+       * @param {gdjs.RuntimeScene} runtimeScene
+       * @param {BehaviorData} behaviorData
+       * @param {gdjs.RuntimeObject} owner
+       */
       constructor(runtimeScene, behaviorData, owner) {
         super(runtimeScene, behaviorData, owner);
+        /** @type {BehaviorData | null} */
         this.lastOverriding = null;
       }
+      /** @param {BehaviorData} behaviorOverriding */
       applyBehaviorOverriding(behaviorOverriding) {
         this.lastOverriding = behaviorOverriding;
         return true;
@@ -34,7 +41,7 @@ describe('gdjs.RuntimeBehavior', () => {
       RecordingRuntimeBehavior
     );
 
-    /** @returns {RecordingRuntimeBehavior} */
+    /** @param {BehaviorData} behaviorData */
     const makeBehavior = (behaviorData) => {
       const object = new gdjs.TestRuntimeObject(runtimeScene, {
         name: 'obj1',
