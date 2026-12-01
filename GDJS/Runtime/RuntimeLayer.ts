@@ -134,7 +134,7 @@ namespace gdjs {
     }
 
     getNetworkSyncData(): LayerNetworkSyncData {
-      const effectsNetworkSyncData = {};
+      const effectsNetworkSyncData: LayerNetworkSyncData['effects'] = {};
       for (const effectName in this._rendererEffects) {
         effectsNetworkSyncData[effectName] =
           this._rendererEffects[effectName].getNetworkSyncData();

@@ -631,7 +631,8 @@ namespace gdjs {
     getNetworkSyncData(
       syncOptions: GetNetworkSyncDataOptions
     ): ObjectNetworkSyncData {
-      const behaviorNetworkSyncData = {};
+      const behaviorNetworkSyncData: Record<string, BehaviorNetworkSyncData> =
+        {};
       this._behaviors.forEach((behavior) => {
         if (!behavior.isSyncedOverNetwork() && !syncOptions.syncAllBehaviors) {
           return;
@@ -645,13 +646,15 @@ namespace gdjs {
         // No need to send the player number, as the owner of the object syncs all its variables.
       });
 
-      const effectsNetworkSyncData = {};
+      const effectsNetworkSyncData: NonNullable<ObjectNetworkSyncData['eff']> =
+        {};
       for (const effectName in this._rendererEffects) {
         effectsNetworkSyncData[effectName] =
           this._rendererEffects[effectName].getNetworkSyncData();
       }
 
-      const timersNetworkSyncData = {};
+      const timersNetworkSyncData: NonNullable<ObjectNetworkSyncData['tim']> =
+        {};
       for (const timerName in this._timers.items) {
         timersNetworkSyncData[timerName] =
           this._timers.items[timerName].getNetworkSyncData();

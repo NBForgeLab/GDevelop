@@ -718,7 +718,7 @@ namespace gdjs {
     }
 
     //Visibility and display :
-    setBlendMode(newMode): void {
+    setBlendMode(newMode: integer): void {
       if (this._blendMode === newMode) {
         return;
       }

@@ -369,11 +369,21 @@ namespace gdjs {
      * @param sceneData The scene data, used to find where the code was generated.
      */
     setEventsGeneratedCodeFunction(sceneData: LayoutData): void {
-      const module = gdjs[sceneData.mangledName + 'Code'];
+      // The exporter installs each scene's compiled code on the gdjs namespace.
+      const generatedCode = gdjs as typeof gdjs &
+        Partial<
+          Record<
+            `${string}Code`,
+            {
+              func?: (runtimeScene: RuntimeScene) => void;
+              idToCallbackMap: RuntimeScene['_idToCallbackMap'];
+            }
+          >
+        >;
+      const module = generatedCode[`${sceneData.mangledName}Code`];
       if (module && module.func) {
         this._eventsFunction = module.func;
-        this._idToCallbackMap =
-          gdjs[sceneData.mangledName + 'Code'].idToCallbackMap;
+        this._idToCallbackMap = module.idToCallbackMap;
       } else {
         setupWarningLogger.warn(
           'No function found for running logic of scene ' + this._name
@@ -874,7 +884,9 @@ namespace gdjs {
       const syncedPlayerNumber = syncOptions.playerNumber;
       const variablesNetworkSyncData =
         this._variables.getNetworkSyncData(syncOptions);
-      const extensionsVariablesSyncData = {};
+      const extensionsVariablesSyncData: NonNullable<
+        LayoutNetworkSyncData['extVar']
+      > = {};
       this._variablesByExtensionName.forEach((variables, extensionName) => {
         const extensionVariablesSyncData =
           variables.getNetworkSyncData(syncOptions);
@@ -905,7 +917,7 @@ namespace gdjs {
         networkSyncData.color = this._backgroundColor;
       }
       if (syncOptions.syncLayers) {
-        const layersSyncData = {};
+        const layersSyncData: NonNullable<LayoutNetworkSyncData['layers']> = {};
         for (const layerName in this._layers.items) {
           layersSyncData[layerName] =
             this._layers.items[layerName].getNetworkSyncData();

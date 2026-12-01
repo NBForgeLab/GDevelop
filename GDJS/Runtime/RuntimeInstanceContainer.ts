@@ -721,13 +721,13 @@ namespace gdjs {
       // and the stored object's data:
       const cache = this._instancesCache.get(objectName);
       const ctor = this._objectsCtor.get(objectName);
-      let obj;
+      let obj: RuntimeObject;
       if (!cache || cache.length === 0) {
         obj = new ctor(this, objectData, instanceData);
       } else {
         // Reuse an objet destroyed before. If there is an object in the cache,
         // then it means it does support reinitialization.
-        obj = cache.pop();
+        obj = cache.pop()!;
         obj.reinitialize(objectData);
       }
       this.addObject(obj);
@@ -792,7 +792,7 @@ namespace gdjs {
      * Add a layer.
      * @param layerData The data to construct the layer
      */
-    abstract addLayer(layerData: LayerData);
+    abstract addLayer(layerData: LayerData): void;
 
     /**
      * Remove a layer. All {@link gdjs.RuntimeObject} on this layer will

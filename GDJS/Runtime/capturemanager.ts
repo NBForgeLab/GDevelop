@@ -24,7 +24,7 @@ namespace gdjs {
   /**
    * Helper function to convert a base64 string to a Blob, which can be uploaded to a server.
    */
-  const base64ToBlob = (base64) => {
+  const base64ToBlob = (base64: string) => {
     const byteString = atob(base64.split(',')[1]);
     const mimeString = base64.split(',')[0].split(':')[1].split(';')[0];
 

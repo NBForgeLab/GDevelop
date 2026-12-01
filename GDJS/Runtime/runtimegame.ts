@@ -1333,7 +1333,7 @@ namespace gdjs {
         let lastFrameSceneName: string | null = null;
         let accumulatedElapsedTime = 0;
         this._hasJustResumed = false;
-        this._renderer.startGameLoop((lastCallElapsedTime) => {
+        this._renderer.startGameLoop((lastCallElapsedTime: number) => {
           try {
             // Watch the scene name to automatically update debugger when a scene is changed.
             if (this._debuggerClient) {
@@ -1861,7 +1861,9 @@ namespace gdjs {
       };
 
       if (syncOptions.syncGameVariables !== false) {
-        const extensionsVariablesSyncData = {};
+        const extensionsVariablesSyncData: NonNullable<
+          GameNetworkSyncData['extVar']
+        > = {};
         this._variablesByExtensionName.forEach((variables, extensionName) => {
           const extensionVariablesSyncData =
             variables.getNetworkSyncData(syncOptions);

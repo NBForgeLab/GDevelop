@@ -279,7 +279,7 @@ namespace gdjs {
       syncOptions: GetNetworkSyncDataOptions
     ): VariableNetworkSyncData[] {
       const networkSyncData: VariableNetworkSyncData[] = [];
-      const variableNames = [];
+      const variableNames: string[] = [];
       this._variables.keys(variableNames);
       variableNames.forEach((variableName) => {
         const variable = this._variables.get(variableName);

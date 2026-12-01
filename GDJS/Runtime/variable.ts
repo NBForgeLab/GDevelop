@@ -402,7 +402,7 @@ namespace gdjs {
         case 'boolean':
           return this.getAsBoolean();
         case 'structure':
-          const obj = {};
+          const obj: Record<string, unknown> = {};
           for (const name in this._children)
             obj[name] = this._children[name].toJSObject();
           return obj;
