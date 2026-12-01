@@ -338,10 +338,12 @@ namespace gdjs {
       });
       return textResult;
     }
-    export function getLineOptionsTextHorizontal(optionSelectionCursor) {
+    export function getLineOptionsTextHorizontal(
+      optionSelectionCursor: string
+    ) {
       return gdjs.dialogueTree.getLineOptionsText(optionSelectionCursor, false);
     }
-    export function getLineOptionsTextVertical(optionSelectionCursor) {
+    export function getLineOptionsTextVertical(optionSelectionCursor: string) {
       return gdjs.dialogueTree.getLineOptionsText(optionSelectionCursor, true);
     }
 

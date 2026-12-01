@@ -705,7 +705,7 @@ namespace gdjs {
       gameId: string,
       onOpenAuthenticationWindow: (options: {
         connectionId: string;
-        resolve: (AuthenticationWindowStatus) => void;
+        resolve: (status: AuthenticationWindowStatus) => void;
       }) => void
     ) =>
       new Promise<AuthenticationWindowStatus>((resolve) => {

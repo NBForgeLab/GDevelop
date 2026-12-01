@@ -2068,12 +2068,13 @@ namespace gdjs {
 
             // Save the players info received from the host.
             for (const playerNumber in messageData.playersInfo) {
-              _playersInfo[playerNumber] =
-                messageData.playersInfo[playerNumber];
+              const parsedPlayerNumber = parseInt(playerNumber, 10);
+              _playersInfo[parsedPlayerNumber] =
+                messageData.playersInfo[parsedPlayerNumber];
             }
             for (const playerNumber in _playersInfo) {
               if (!messageData.playersInfo.hasOwnProperty(playerNumber)) {
-                delete _playersInfo[playerNumber];
+                delete _playersInfo[parseInt(playerNumber, 10)];
               }
             }
 
@@ -2329,10 +2330,13 @@ namespace gdjs {
     };
 
     const getConnectedPlayers = () => {
-      return Object.keys(_playersInfo).map((playerNumber) => ({
-        playerNumber: parseInt(playerNumber, 10),
-        playerId: _playersInfo[playerNumber].playerId,
-      }));
+      return Object.keys(_playersInfo).map((playerNumber) => {
+        const parsedPlayerNumber = parseInt(playerNumber, 10);
+        return {
+          playerNumber: parsedPlayerNumber,
+          playerId: _playersInfo[parsedPlayerNumber].playerId,
+        };
+      });
     };
     const getNumberOfConnectedPlayers = () => {
       // Look at the player info as a way to know how many players are in the lobby.

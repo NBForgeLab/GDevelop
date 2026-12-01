@@ -28,8 +28,10 @@ namespace gdjs {
     ): message is NetworkMessage =>
       typeof message === 'object' &&
       message !== null &&
-      typeof message['messageName'] === 'string' &&
-      typeof message['data'] === 'object';
+      'messageName' in message &&
+      typeof message.messageName === 'string' &&
+      'data' in message &&
+      typeof message.data === 'object';
 
     export interface IMessageData {
       readonly data: any; // The data sent with the message, an object with unknown content.

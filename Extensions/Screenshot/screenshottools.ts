@@ -22,7 +22,7 @@ namespace gdjs {
           if (savePath.toLowerCase().indexOf('.png') == -1) {
             savePath += '.png';
           }
-          fs.writeFile(savePath, content, 'base64', (err) => {
+          fs.writeFile(savePath, content, 'base64', (err: Error | null) => {
             if (err) {
               logger.error(
                 'Unable to save the screenshot at path: ' + savePath

@@ -26,7 +26,9 @@ namespace gdjs {
       logger.log('DummyRuntimeBehavior was created for object:', owner);
     }
 
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: BehaviorData & { property1?: string }
+    ): boolean {
       if (behaviorData.property1 !== undefined) {
         this._textToSet = behaviorData.property1;
       }

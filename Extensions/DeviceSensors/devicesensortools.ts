@@ -37,8 +37,10 @@ namespace gdjs {
       /**
        * Orientation sensor event callback function.
        */
-      export const _handleOrientation = function (event) {
-        _absolute = event.absolute ? event.absolute : 0;
+      export const _handleOrientation = function (
+        event: DeviceOrientationEvent
+      ) {
+        _absolute = event.absolute ? 1 : 0;
         _alpha = event.alpha ? event.alpha : 0;
         _beta = event.beta ? event.beta : 0;
         _gamma = event.gamma ? event.gamma : 0;
@@ -135,7 +137,7 @@ namespace gdjs {
       /**
        * Motion sensor event callback function.
        */
-      export const _handleMotion = function (event) {
+      export const _handleMotion = function (event: DeviceMotionEvent) {
         if (event.accelerationIncludingGravity) {
           _accelerationX = event.accelerationIncludingGravity.x
             ? event.accelerationIncludingGravity.x

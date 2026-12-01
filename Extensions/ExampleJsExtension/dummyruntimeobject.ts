@@ -1,6 +1,12 @@
 namespace gdjs {
   const logger = new gdjs.Logger('Dummy object');
 
+  type DummyObjectData = ObjectData & {
+    content: {
+      property1: string;
+    };
+  };
+
   /**
    * A dummy object doing showing a text on screen.
    * @internal This is an example extension.
@@ -17,7 +23,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      objectData,
+      objectData: DummyObjectData,
       instanceData?: InstanceData
     ) {
       // *ALWAYS* call the base gdjs.RuntimeObject constructor.
@@ -36,7 +42,10 @@ namespace gdjs {
       return this._renderer.getRendererObject();
     }
 
-    updateFromObjectData(oldObjectData, newObjectData): boolean {
+    updateFromObjectData(
+      oldObjectData: DummyObjectData,
+      newObjectData: DummyObjectData
+    ): boolean {
       // Compare previous and new data for the object and update it accordingly.
       // This is useful for "hot-reloading".
       if (oldObjectData.content.property1 !== newObjectData.content.property1) {
@@ -105,7 +114,7 @@ namespace gdjs {
     /**
      * Set object opacity.
      */
-    setOpacity(opacity): void {
+    setOpacity(opacity: float): void {
       if (opacity < 0) {
         opacity = 0;
       }

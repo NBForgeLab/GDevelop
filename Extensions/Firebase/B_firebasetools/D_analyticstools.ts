@@ -45,7 +45,7 @@ namespace gdjs {
           propertyData: string
         ): void => {
           if (!analytics) return;
-          let properties = {};
+          const properties: Record<string, unknown> = {};
           try {
             properties[propertyName] = JSON.parse(propertyData);
           } catch {

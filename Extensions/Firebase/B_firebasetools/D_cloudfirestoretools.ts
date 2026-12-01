@@ -591,10 +591,13 @@ namespace gdjs {
           else return str;
         };
 
-        const replaceTimestampsInObject = (object: object): object => {
+        const replaceTimestampsInObject = (
+          object: Record<string, unknown>
+        ): Record<string, unknown> => {
           for (const i in object) {
             const item = object[i];
-            if (typeof item === 'object') replaceTimestampsInObject(item);
+            if (item !== null && typeof item === 'object')
+              replaceTimestampsInObject(item as Record<string, unknown>);
             else if (item === '[{__FIREBASE_SERVERSIDE_TIMESTAMP}]')
               object[i] = firebase.firestore.FieldValue.serverTimestamp();
           }

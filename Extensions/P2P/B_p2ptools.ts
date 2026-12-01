@@ -17,8 +17,10 @@ namespace gdjs {
       const isValidNetworkEvent = (event: unknown): event is NetworkEvent =>
         typeof event === 'object' &&
         event !== null &&
-        typeof event['eventName'] === 'string' &&
-        typeof event['data'] === 'string';
+        'eventName' in event &&
+        typeof event.eventName === 'string' &&
+        'data' in event &&
+        typeof event.data === 'string';
 
       export interface IEventData {
         readonly data: string;

@@ -530,7 +530,7 @@ namespace gdjs {
 
     export function workshopItemState(
       itemId: string,
-      state: keyof WorkshopItemStates
+      state: keyof typeof WorkshopItemStates
     ): boolean {
       return (
         !!steamAPI &&

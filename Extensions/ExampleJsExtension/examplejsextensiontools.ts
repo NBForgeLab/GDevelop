@@ -11,7 +11,10 @@ namespace gdjs {
      * @internal This is an example extension.
      */
     export namespace exampleJsExtension {
-      export const myConditionFunction = function (number, text) {
+      export const myConditionFunction = function (
+        number: float,
+        text: string
+      ) {
         return number <= 10 && text.length < 5;
       };
 

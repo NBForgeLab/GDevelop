@@ -2,30 +2,30 @@
 namespace gdjs {
   const logger = new gdjs.Logger('Dummy effect');
 
-  const DummyPixiFilter = function () {
-    var vertexShader = undefined;
-    var fragmentShader = [
-      'precision mediump float;',
-      '',
-      'varying vec2 vTextureCoord;',
-      'uniform sampler2D uSampler;',
-      'uniform float opacity;',
-      '',
-      'void main(void)',
-      '{',
-      '   mat3 nightMatrix = mat3(0.6, 0, 0, 0, 0.7, 0, 0, 0, 1.3);',
-      '   gl_FragColor = texture2D(uSampler, vTextureCoord);',
-      '   gl_FragColor.rgb = mix(gl_FragColor.rgb, nightMatrix * gl_FragColor.rgb, opacity);',
-      '}',
-    ].join('\n');
-    var uniforms = {
-      opacity: { type: '1f', value: 1 },
-    };
+  class DummyPixiFilter extends PIXI.Filter {
+    constructor() {
+      const vertexShader = undefined;
+      const fragmentShader = [
+        'precision mediump float;',
+        '',
+        'varying vec2 vTextureCoord;',
+        'uniform sampler2D uSampler;',
+        'uniform float opacity;',
+        '',
+        'void main(void)',
+        '{',
+        '   mat3 nightMatrix = mat3(0.6, 0, 0, 0, 0.7, 0, 0, 0, 1.3);',
+        '   gl_FragColor = texture2D(uSampler, vTextureCoord);',
+        '   gl_FragColor.rgb = mix(gl_FragColor.rgb, nightMatrix * gl_FragColor.rgb, opacity);',
+        '}',
+      ].join('\n');
+      const uniforms = {
+        opacity: { type: '1f', value: 1 },
+      };
 
-    PIXI.Filter.call(this, vertexShader, fragmentShader, uniforms);
-  };
-  DummyPixiFilter.prototype = Object.create(PIXI.Filter.prototype);
-  DummyPixiFilter.prototype.constructor = DummyPixiFilter;
+      super(vertexShader, fragmentShader, uniforms);
+    }
+  }
 
   // Register the effect type and associate it with a "filter creator" object, containing
   // functions to create and manipulate the filter.
@@ -35,7 +35,10 @@ namespace gdjs {
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       // MakePIXIFilter should return a PIXI.Filter, that will be applied on the PIXI.Container (for layers)
       // or the PIXI.DisplayObject (for objects).
-      makePIXIFilter(layer, effectData) {
+      makePIXIFilter(
+        layer: gdjs.EffectsTarget,
+        effectData: EffectData
+      ): PIXI.Filter {
         const filter = new DummyPixiFilter();
 
         // If you need to store the time or some state, you can set it up now:
@@ -60,7 +63,7 @@ namespace gdjs {
         return filter;
       }
       // Function called at every frame, after events and before the frame is rendered.
-      updatePreRender(filter, layer) {
+      updatePreRender(filter: PIXI.Filter, layer: gdjs.EffectsTarget) {
         // If your filter depends on the time, you can get the elapsed time
         // with `layer.getElapsedTime()`.
         // You can update the uniforms or other state of the filter.

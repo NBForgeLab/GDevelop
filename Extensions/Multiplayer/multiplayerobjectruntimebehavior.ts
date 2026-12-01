@@ -11,6 +11,11 @@ namespace gdjs {
       ? window.performance.now.bind(window.performance)
       : Date.now;
 
+  interface MultiplayerObjectBehaviorData extends BehaviorData {
+    playerNumber: string;
+    actionOnPlayerDisconnect: string;
+  }
+
   /**
    * The MultiplayerObjectRuntimeBehavior represents a behavior that can be added to objects
    * to make them synchronized over the network.
@@ -73,7 +78,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData,
+      behaviorData: MultiplayerObjectBehaviorData,
       owner: RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -121,7 +126,7 @@ namespace gdjs {
 
     private _sendDataToPeersWithIncreasedClock = async (
       messageName: string,
-      data: Object
+      data: Record<string, unknown>
     ) => {
       this._clock++;
       data['_clock'] = this._clock;

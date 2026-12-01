@@ -96,7 +96,7 @@ namespace gdjs {
           value: string | number,
           callbackStateVariable?: gdjs.Variable
         ) => {
-          const updateObject = {};
+          const updateObject: Record<string, string | number> = {};
           updateObject[field] = value;
           firebase
             .database()
@@ -146,7 +146,7 @@ namespace gdjs {
           field: string,
           callbackStateVariable?: gdjs.Variable
         ) => {
-          const updateObject = {};
+          const updateObject: Record<string, null> = {};
           updateObject[field] = null;
           firebase
             .database()

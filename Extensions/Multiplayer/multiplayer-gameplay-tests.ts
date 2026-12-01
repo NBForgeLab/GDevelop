@@ -238,7 +238,10 @@ namespace gdjs {
           }));
         }
       } else {
-        const playersInfo = {};
+        const playersInfo: Record<
+          number,
+          { ping: number; playerId: string; username: string }
+        > = {};
         for (const player of lobby.players) {
           playersInfo[player.playerNumber] = {
             ping: 0,
@@ -710,12 +713,21 @@ namespace gdjs {
         disconnectFromAllPeers: () => {},
         isReady: () => true,
       };
-      const originalPeerJsHelperFunctions = {};
-      for (const functionName in simulatedPeerJsHelper) {
-        originalPeerJsHelperFunctions[functionName] =
-          peerJsHelper[functionName];
-        peerJsHelper[functionName] = simulatedPeerJsHelper[functionName];
-      }
+      const originalPeerJsHelperFunctions: Pick<
+        typeof peerJsHelper,
+        keyof typeof simulatedPeerJsHelper
+      > = {
+        getCurrentId: peerJsHelper.getCurrentId,
+        getAllPeers: peerJsHelper.getAllPeers,
+        getJustDisconnectedPeers: peerJsHelper.getJustDisconnectedPeers,
+        getOrCreateMessagesList: peerJsHelper.getOrCreateMessagesList,
+        getAllMessagesMap: peerJsHelper.getAllMessagesMap,
+        sendDataTo: peerJsHelper.sendDataTo,
+        connect: peerJsHelper.connect,
+        disconnectFromAllPeers: peerJsHelper.disconnectFromAllPeers,
+        isReady: peerJsHelper.isReady,
+      };
+      Object.assign(peerJsHelper, simulatedPeerJsHelper);
 
       const originalMessageManager = gdjs.multiplayerMessageManager;
       const originalVariablesManager = gdjs.multiplayerVariablesManager;
@@ -775,10 +787,7 @@ namespace gdjs {
         playerAuthentication.getUserId = originalGetUserId;
         gdjs.multiplayerMessageManager = originalMessageManager;
         gdjs.multiplayerVariablesManager = originalVariablesManager;
-        for (const functionName in originalPeerJsHelperFunctions) {
-          peerJsHelper[functionName] =
-            originalPeerJsHelperFunctions[functionName];
-        }
+        Object.assign(peerJsHelper, originalPeerJsHelperFunctions);
       });
     }
   }

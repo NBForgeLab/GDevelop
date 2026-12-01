@@ -1434,10 +1434,11 @@ namespace gdjs {
         const playersInfo = gdjs.multiplayerMessageManager.getPlayersInfo();
         const playersInfoForHostChange = Object.keys(playersInfo).map(
           (playerNumber) => {
+            const parsedPlayerNumber = parseInt(playerNumber, 10);
             return {
-              playerNumber: parseInt(playerNumber, 10),
-              playerId: playersInfo[playerNumber].playerId,
-              ping: playersInfo[playerNumber].ping,
+              playerNumber: parsedPlayerNumber,
+              playerId: playersInfo[parsedPlayerNumber].playerId,
+              ping: playersInfo[parsedPlayerNumber].ping,
             };
           }
         );
