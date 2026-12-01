@@ -1,7 +1,50 @@
 namespace gdjs {
-  declare var admob: any;
-  declare var cordova: any;
-  declare var consent: any;
+  type AdMobEvent =
+    'load' | 'loadfail' | 'show' | 'showfail' | 'dismiss' | 'reward';
+
+  interface AdMobAd {
+    on(event: AdMobEvent, listener: () => void): void;
+    show(): Promise<void>;
+  }
+
+  interface AdMobBanner extends AdMobAd {
+    hide(): Promise<void>;
+  }
+
+  interface AdMobFullscreenAd extends AdMobAd {
+    load(): Promise<void>;
+  }
+
+  interface AdMobAdOptions {
+    adUnitId: string;
+    npa?: string;
+  }
+
+  declare var admob: {
+    start(): Promise<void>;
+    BannerAd: new (
+      options: AdMobAdOptions & {
+        position: 'top' | 'bottom';
+        size: number;
+        offset: number;
+      }
+    ) => AdMobBanner;
+    AppOpenAd: new (
+      options: AdMobAdOptions & { orientation: number }
+    ) => AdMobFullscreenAd;
+    InterstitialAd: new (options: AdMobAdOptions) => AdMobFullscreenAd;
+    RewardedInterstitialAd: new (options: AdMobAdOptions) => AdMobFullscreenAd;
+    RewardedAd: new (options: AdMobAdOptions) => AdMobFullscreenAd;
+  };
+  declare var cordova: { platformId: string };
+  declare var consent: {
+    trackingAuthorizationStatus(): Promise<number>;
+    requestTrackingAuthorization(): Promise<number>;
+    getConsentStatus(): Promise<number>;
+    ConsentStatus: { Required: number };
+    requestInfoUpdate(): Promise<void>;
+    loadAndShowIfRequired(): Promise<void>;
+  };
 
   /**
    * @category Other extensions > AdMob
@@ -75,7 +118,7 @@ namespace gdjs {
     let isUsingTestAds = false;
 
     // Banner
-    let banner;
+    let banner: AdMobBanner | undefined;
     let bannerRequestedAdSizeType: AdSizeType = AdSizeType.SMART_BANNER;
     let bannerConfigured = false; // Becomes true when the user configures the ad id and the position of the banner.
     let bannerLoaded = false; // Becomes true when the banner is loaded by loaded.
@@ -83,21 +126,21 @@ namespace gdjs {
     let bannerErrored = false; // Becomes true when the banner fails to load.
 
     // Interstitial
-    let interstitial;
+    let interstitial: AdMobFullscreenAd | undefined;
     let interstitialLoading = false; // Becomes true when the interstitial is loading.
     let interstitialReady = false; // Becomes true when the interstitial is loaded and ready to be shown.
     let interstitialShowing = false; // Becomes true when the interstitial is showing.
     let interstitialErrored = false; // Becomes true when the interstitial fails to load.
 
     // App Open
-    let appOpen;
+    let appOpen: AdMobFullscreenAd | undefined;
     let appOpenLoading = false; // Becomes true when the appOpen is loading.
     let appOpenReady = false; // Becomes true when the appOpen is loaded and ready to be shown.
     let appOpenShowing = false; // Becomes true when the appOpen is showing.
     let appOpenErrored = false; // Becomes true when the appOpen fails to load.
 
     // Rewarded interstitial
-    let rewardedInterstitial;
+    let rewardedInterstitial: AdMobFullscreenAd | undefined;
     let rewardedInterstitialLoading = false; // Becomes true when the interstitial is loading.
     let rewardedInterstitialReady = false; // Becomes true when the interstitial is loaded and ready to be shown.
     let rewardedInterstitialShowing = false; // Becomes true when the interstitial is showing.
@@ -105,7 +148,7 @@ namespace gdjs {
     let rewardedInterstitialErrored = false; // Becomes true when the interstitial fails to load.
 
     // Rewarded video
-    let rewardedVideo;
+    let rewardedVideo: AdMobFullscreenAd | undefined;
     let rewardedVideoLoading = false; // Becomes true when the video is loading.
     let rewardedVideoReady = false; // Becomes true when the video is loaded and ready to be shown.
     let rewardedVideoShowing = false; // Becomes true when the video is showing.
@@ -260,7 +303,11 @@ namespace gdjs {
     /**
      * Helper to get the correct ad id depending on the platform. Android and iOS use different ids.
      */
-    const getAdUnitId = (androidAdUnitId, iosAdUnitId, type) => {
+    const getAdUnitId = (
+      androidAdUnitId: string,
+      iosAdUnitId: string,
+      type: keyof typeof testAdIds
+    ) => {
       if (typeof cordova === 'undefined') {
         logger.warn('Cordova is not available.');
         return;
@@ -301,10 +348,10 @@ namespace gdjs {
 
     /** Load an AppOpen. */
     export const loadAppOpen = async (
-      androidAdUnitId,
-      iosAdUnitId,
-      displayLandscape,
-      displayWhenLoaded
+      androidAdUnitId: string,
+      iosAdUnitId: string,
+      displayLandscape: boolean,
+      displayWhenLoaded: boolean
     ) => {
       if (!(await checkIfAdMobIsAvailable())) return;
       // If an appOpen is already loading or showing, we don't stop it.
@@ -413,7 +460,11 @@ namespace gdjs {
      * Set up a banner that can then be displayed by calling `showBanner`.
      * If a banner is already set up, it will be hidden and replaced by the new one.
      */
-    export const setupBanner = async (androidAdUnitId, iosAdUnitId, atTop) => {
+    export const setupBanner = async (
+      androidAdUnitId: string,
+      iosAdUnitId: string,
+      atTop: boolean
+    ) => {
       if (!(await checkIfAdMobIsAvailable())) return;
       const adUnitId = getAdUnitId(androidAdUnitId, iosAdUnitId, 'banner');
       if (!adUnitId) return;
@@ -500,9 +551,9 @@ namespace gdjs {
 
     /** Load an interstitial. */
     export const loadInterstitial = async (
-      androidAdUnitId,
-      iosAdUnitId,
-      displayWhenLoaded
+      androidAdUnitId: string,
+      iosAdUnitId: string,
+      displayWhenLoaded: boolean
     ) => {
       if (!(await checkIfAdMobIsAvailable())) return;
       // If an interstitial is already loading or showing, we don't stop it.
@@ -603,7 +654,7 @@ namespace gdjs {
 
     /** Check if the reward of the rewarded interstitial was received. */
     export const wasRewardedInterstitialRewardReceived = function (
-      markAsClaimed
+      markAsClaimed: boolean
     ) {
       const reward = rewardedInterstitialRewardReceived;
       if (markAsClaimed) {
@@ -614,9 +665,9 @@ namespace gdjs {
 
     /** Load a rewarded interstitial. */
     export const loadRewardedInterstitial = async (
-      androidAdUnitID,
-      iosAdUnitID,
-      displayWhenLoaded
+      androidAdUnitID: string,
+      iosAdUnitID: string,
+      displayWhenLoaded: boolean
     ) => {
       if (!(await checkIfAdMobIsAvailable())) return;
       if (rewardedInterstitialLoading || rewardedInterstitialShowing) {
@@ -723,7 +774,9 @@ namespace gdjs {
     export const isRewardedVideoErrored = () => rewardedVideoErrored;
 
     /** Check if the reward of the rewarded video was received. */
-    export const wasRewardedVideoRewardReceived = function (markAsClaimed) {
+    export const wasRewardedVideoRewardReceived = function (
+      markAsClaimed: boolean
+    ) {
       const reward = rewardedVideoRewardReceived;
       if (markAsClaimed) {
         rewardedVideoRewardReceived = false;
@@ -733,9 +786,9 @@ namespace gdjs {
 
     /** Load a rewarded video. */
     export const loadRewardedVideo = async (
-      androidAdUnitID,
-      iosAdUnitID,
-      displayWhenLoaded
+      androidAdUnitID: string,
+      iosAdUnitID: string,
+      displayWhenLoaded: boolean
     ) => {
       if (!(await checkIfAdMobIsAvailable())) return;
       if (rewardedVideoLoading || rewardedVideoShowing) {
