@@ -257,6 +257,18 @@ declare type ObjectEditorConfiguration<
   helpPagePath: string;
 };
 
+declare interface ResourcesLoader {
+  getResourceFullUrl(
+    project: gd.Project,
+    resourceName: string,
+    disableCheckbox?: Record<string, unknown>
+  ): string;
+  getModel3DPreviewUrl?: (
+    project: gd.Project,
+    resourceName: string
+  ) => string | null;
+}
+
 declare type InstanceRendererConstructor = (new (
   project: gd.Project,
   instance: gd.InitialInstance,
@@ -267,7 +279,7 @@ declare type InstanceRendererConstructor = (new (
 ) => RenderedInstance<any>) & {
   getThumbnail: (
     project: gd.Project,
-    resourcesLoader: any,
+    resourcesLoader: ResourcesLoader,
     objectConfiguration: gd.ObjectConfiguration
   ) => string;
 };

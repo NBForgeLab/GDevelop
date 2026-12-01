@@ -478,7 +478,10 @@ module.exports = {
     const RenderedInstance = objectsRenderingService.RenderedInstance;
     const PIXI = objectsRenderingService.PIXI;
 
-    /** The bitmap font used in case another font can't be loaded. */
+    /**
+     * The bitmap font used in case another font can't be loaded.
+     * @type {PIXI.BitmapFont | null}
+     */
     let defaultBitmapFont = null;
 
     const defaultBitmapFontInstallKey = 'GD-DEFAULT-BITMAP-FONT';
@@ -486,6 +489,7 @@ module.exports = {
     /**
      * Map counting the number of "reference" to a bitmap font. This is useful
      * to uninstall a bitmap font when not used anymore.
+     * @type {Record<string, number>}
      */
     const bitmapFontUsageCount = {};
 
@@ -495,10 +499,12 @@ module.exports = {
      * font name used by Pixi is the one inside the font data, but this name is not necessarily unique.
      * For example, 2 resources can use the same font, or we can have multiple objects with the same
      * font data and different textures).
+     * @param {PIXI.BitmapFont} bitmapFont
+     * @param {string} bitmapFontInstallKey
      */
     const patchBitmapFont = (bitmapFont, bitmapFontInstallKey) => {
       const defaultName = bitmapFont.font;
-      bitmapFont.font = bitmapFontInstallKey;
+      Object.assign(bitmapFont, { font: bitmapFontInstallKey });
       PIXI.BitmapFont.available[bitmapFontInstallKey] = bitmapFont;
 
       delete PIXI.BitmapFont.available[defaultName];
@@ -541,6 +547,8 @@ module.exports = {
      * Ideally bitmap font resources would declare their image dependency via
      * `embeddedResourcesMapping` so that `reloadResource` can cascade the
      * invalidation automatically. Until then, we detect stale textures here.
+     * @param {PIXI.BitmapFont} bitmapFont
+     * @param {PIXI.Texture} currentTexture
      */
     const isBitmapFontTextureStale = (bitmapFont, currentTexture) => {
       const pageTextures = bitmapFont.pageTextures;
@@ -560,10 +568,11 @@ module.exports = {
      * The font must be released with `releaseBitmapFont` when not used anymore - so that it can be removed
      * from memory when not used by any instance.
      *
-     * @param pixiResourcesLoader
-     * @param project
-     * @param bitmapFontResourceName
-     * @param textureAtlasResourceName
+     * @param {PixiResourcesLoader} pixiResourcesLoader
+     * @param {gd.Project} project
+     * @param {string} bitmapFontResourceName
+     * @param {string} textureAtlasResourceName
+     * @returns {Promise<PIXI.BitmapFont>}
      */
     const obtainBitmapFont = (
       pixiResourcesLoader,
@@ -601,23 +610,28 @@ module.exports = {
       const loadBitmapFont = () =>
         pixiResourcesLoader
           .getBitmapFontData(project, bitmapFontResourceName)
-          .then((fontData) => {
-            if (!texture.valid)
-              throw new Error(
-                'Tried to install a BitmapFont with an invalid texture.'
+          .then(
+            /** @param {string | XMLDocument | PIXI.BitmapFontData} fontData */
+            (fontData) => {
+              if (!texture.valid)
+                throw new Error(
+                  'Tried to install a BitmapFont with an invalid texture.'
+                );
+
+              const bitmapFont = patchBitmapFont(
+                PIXI.BitmapFont.install(fontData, texture),
+                bitmapFontInstallKey
               );
+              bitmapFontUsageCount[bitmapFontInstallKey] =
+                (bitmapFontUsageCount[bitmapFontInstallKey] || 0) + 1;
 
-            const bitmapFont = patchBitmapFont(
-              PIXI.BitmapFont.install(fontData, texture),
-              bitmapFontInstallKey
-            );
-            bitmapFontUsageCount[bitmapFontInstallKey] =
-              (bitmapFontUsageCount[bitmapFontInstallKey] || 0) + 1;
-
-            return bitmapFont;
-          })
-          .catch((err) => {
-            console.warn('Unable to load font data:', err);
+              return bitmapFont;
+            }
+          )
+          .catch(
+            /** @param {unknown} err */
+            (err) => {
+              console.warn('Unable to load font data:', err);
             console.info(
               'Is the texture atlas properly set for the Bitmap Text object? The default font will be used instead.'
             );
@@ -647,6 +661,7 @@ module.exports = {
      * call this function to decrease the internal count of objects using the font.
      *
      * Fonts are unloaded when not used anymore.
+     * @param {string} bitmapFontInstallKey
      */
     const releaseBitmapFont = (bitmapFontInstallKey) => {
       if (bitmapFontInstallKey === defaultBitmapFontInstallKey) {
@@ -677,10 +692,24 @@ module.exports = {
      * This is called to update the PIXI object on the scene editor
      */
     class RenderedBitmapTextInstance extends RenderedInstance {
+      /**
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
+       */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'JsPlatform/Extensions/bitmapfont24.png';
       }
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       * @param {(() => Map<string, string>) | null} [getPropertyOverridings]
+       */
       constructor(
         project,
         instance,

@@ -13,6 +13,9 @@
  * More information on https://github.com/4ian/GDevelop/blob/master/newIDE/README-extensions.md
  */
 
+/**
+ * @param {string[]} options
+ */
 const stringifyOptions = (options) => '["' + options.join('","') + '"]';
 
 /** @type {ExtensionModule} */
@@ -182,6 +185,23 @@ module.exports = {
     /**
      * Utility function to add both a setter and a getter to a property from a list.
      * Useful for setting multiple generic properties.
+     * @typedef {{
+     *   functionName: string;
+     *   iconPath: string;
+     *   type: string;
+     *   instructionLabel: string;
+     *   paramLabel: string;
+     *   conditionDescription: string;
+     *   conditionSentence: string;
+     *   actionDescription: string;
+     *   actionSentence: string;
+     *   expressionLabel: string;
+     *   expressionDescription: string;
+     *   options?: string[];
+     * }} BBTextSetterAndGetterProperty
+     * @param {gd.ObjectMetadata} gdObject
+     * @param {BBTextSetterAndGetterProperty[]} properties
+     * @param {string} objectName
      */
     const addSettersAndGettersToObject = (gdObject, properties, objectName) => {
       properties.forEach((property) => {
@@ -528,6 +548,14 @@ module.exports = {
      * @constructor
      */
     class RenderedBBTextInstance extends RenderedInstance {
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       * @param {(() => Map<string, string>) | null} [getPropertyOverridings]
+       */
       constructor(
         project,
         instance,
@@ -566,18 +594,21 @@ module.exports = {
         const originalUpdateText = this._pixiObject.updateText.bind(
           this._pixiObject
         );
-        this._pixiObject.updateText = (...args) => {
-          try {
-            originalUpdateText(...args);
-          } catch (error) {
-            console.warn(
-              'Error rendering BBText (invalid color or style in BBCode):',
-              error
-            );
-            // Mark as not dirty to prevent retrying every frame.
-            this._pixiObject.dirty = false;
+        this._pixiObject.updateText = (
+          /** @param {Parameters<typeof originalUpdateText>} args */
+          (...args) => {
+            try {
+              originalUpdateText(...args);
+            } catch (error) {
+              console.warn(
+                'Error rendering BBText (invalid color or style in BBCode):',
+                error
+              );
+              // Mark as not dirty to prevent retrying every frame.
+              this._pixiObject.dirty = false;
+            }
           }
-        };
+        );
 
         this._pixiObject.anchor.x = 0.5;
         this._pixiObject.anchor.y = 0.5;
@@ -587,6 +618,10 @@ module.exports = {
 
       /**
        * Return the path to the thumbnail of the specified object.
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
        */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'JsPlatform/Extensions/bbcode24.png';

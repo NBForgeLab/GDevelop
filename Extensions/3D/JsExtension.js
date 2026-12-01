@@ -2857,6 +2857,7 @@ module.exports = {
     const THREE = objectsRenderingService.THREE;
     const THREE_ADDONS = objectsRenderingService.THREE_ADDONS;
 
+    /** @type {Record<number, number>} */
     const materialIndexToFaceIndex = {
       0: 3,
       1: 2,
@@ -2866,6 +2867,7 @@ module.exports = {
       5: 1,
     };
 
+    /** @type {Record<number, [number, number]>} */
     const noRepeatTextureVertexIndexToUvMapping = {
       0: [0, 0],
       1: [1, 0],
@@ -2873,6 +2875,7 @@ module.exports = {
       3: [1, 1],
     };
 
+    /** @type {Record<number, [number, number]>} */
     const noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ = {
       0: [0, 1],
       1: [0, 0],
@@ -2951,6 +2954,13 @@ module.exports = {
       _renderedResourceName = undefined;
       _renderFallbackObject = false;
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -2990,10 +3000,20 @@ module.exports = {
         this._pixiObject.destroy({ children: true });
       }
 
+      /**
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string | null}
+       */
       static _getResourceNameToDisplay(objectConfiguration) {
         return getFirstVisibleFaceResourceName(objectConfiguration);
       }
 
+      /**
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
+       */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         const textureResourceName =
           RenderedCube3DObject2DInstance._getResourceNameToDisplay(
@@ -3190,6 +3210,14 @@ module.exports = {
       _materialType = '';
       _tint = '';
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {THREE.Group | null} threeGroup
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -3229,6 +3257,10 @@ module.exports = {
       }
 
       async _updateThreeObjectMaterials() {
+        /**
+         * @param {gd.Project} project
+         * @param {number} faceIndex
+         */
         const getFaceMaterial = async (project, faceIndex) => {
           if (!this._faceVisibilities[faceIndex]) {
             return getTransparentMaterial();
@@ -3286,6 +3318,10 @@ module.exports = {
         );
       }
 
+      /**
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string | null}
+       */
       static _getResourceNameToDisplay(objectConfiguration) {
         return getFirstVisibleFaceResourceName(objectConfiguration);
       }
@@ -3695,6 +3731,13 @@ module.exports = {
       /** @type {[number, number, number]} */
       _modelOriginPoint = [0, 0, 0];
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -3759,6 +3802,12 @@ module.exports = {
         this._pixiObject.destroy({ children: true });
       }
 
+      /**
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
+       */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         const modelResourceName = gd
           .castObject(objectConfiguration, gd.Model3DObjectConfiguration)
@@ -3817,6 +3866,16 @@ module.exports = {
         ];
       }
 
+      /**
+       * @param {THREE.Group} threeObject
+       * @param {number} rotationX
+       * @param {number} rotationY
+       * @param {number} rotationZ
+       * @param {number} originalWidth
+       * @param {number} originalHeight
+       * @param {number} originalDepth
+       * @param {boolean} keepAspectRatio
+       */
       _updateDefaultTransformation(
         threeObject,
         rotationX,
@@ -3848,9 +3907,9 @@ module.exports = {
           // It also avoids to have the origin outside of the object box.
           boundingBox.expandByPoint(
             new THREE.Vector3(
-              this._originPoint[0] === null ? 0 : boundingBox.min[0],
-              this._originPoint[1] === null ? 0 : boundingBox.min[1],
-              this._originPoint[2] === null ? 0 : boundingBox.min[2]
+              this._originPoint[0] === null ? 0 : boundingBox.min.x,
+              this._originPoint[1] === null ? 0 : boundingBox.min.y,
+              this._originPoint[2] === null ? 0 : boundingBox.min.z
             )
           );
         }
@@ -4042,6 +4101,17 @@ module.exports = {
       /** @type {THREE.Object3D | null} */
       _clonedModel3D = null;
 
+      /** @type {string | undefined} */
+      _modelResourceName = undefined;
+
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {THREE.Group | null} threeGroup
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -4166,9 +4236,9 @@ module.exports = {
           // It also avoids to have the origin outside of the object box.
           boundingBox.expandByPoint(
             new THREE.Vector3(
-              this._originPoint[0] === null ? 0 : boundingBox.min[0],
-              this._originPoint[1] === null ? 0 : boundingBox.min[1],
-              this._originPoint[2] === null ? 0 : boundingBox.min[2]
+              this._originPoint[0] === null ? 0 : boundingBox.min.x,
+              this._originPoint[1] === null ? 0 : boundingBox.min.y,
+              this._originPoint[2] === null ? 0 : boundingBox.min.z
             )
           );
         }

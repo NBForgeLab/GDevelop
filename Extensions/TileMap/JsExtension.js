@@ -1970,6 +1970,7 @@ module.exports = {
       'helper/TileMapHelper'
     );
 
+    /** @param {gd.Project} project */
     const clearCaches = (
       project /* InstanceHolder - gdProject in the editor */
     ) => {
@@ -2056,6 +2057,13 @@ module.exports = {
       /** @type {HitTestableContainer | null} */
       _pixiObject = null;
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -2152,6 +2160,10 @@ module.exports = {
 
       /**
        * Return the path to the thumbnail of the specified object.
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
        */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'JsPlatform/Extensions/tile_map.svg';
@@ -2172,6 +2184,7 @@ module.exports = {
           .getResourcesManager()
           .getResource(tilemapJsonFile);
 
+        /** @type {{ embeddedResourcesMapping?: Record<string, string> }} */
         let metadata = {};
         try {
           const tilemapMetadataAsString = tilemapResource.getMetadata();
@@ -2275,6 +2288,7 @@ module.exports = {
           .getResourcesManager()
           .getResource(tilemapJsonFile);
 
+        /** @type {{ embeddedResourcesMapping?: Record<string, string> }} */
         let metadata = {};
         try {
           const tilemapMetadataAsString = tilemapResource.getMetadata();
@@ -2328,10 +2342,19 @@ module.exports = {
       }
 
       // GDJS doesn't use Promise to avoid allocation.
+      /**
+       * @param {string} tilemapJsonFile
+       * @param {string} tilesetJsonFile
+       * @param {(tileMap: TileMapHelper.EditableTileMap | null) => void} callback
+       */
       _loadTileMapWithCallback(tilemapJsonFile, tilesetJsonFile, callback) {
         this._loadTileMap(tilemapJsonFile, tilesetJsonFile).then(callback);
       }
 
+      /**
+       * @param {string} tilemapJsonFile
+       * @param {string} tilesetJsonFile
+       */
       async _loadTileMap(tilemapJsonFile, tilesetJsonFile) {
         try {
           const tileMapJsonData =
@@ -2505,6 +2528,13 @@ module.exports = {
       );
       _placeholderPixiObject = new PIXI.Container();
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -2621,6 +2651,10 @@ module.exports = {
 
       /**
        * Return the path to the thumbnail of the specified object.
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
        */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         const object = gd.castObject(
@@ -2910,6 +2944,13 @@ module.exports = {
       _fillOpacity = 0;
       _outlineSize = 1;
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -3001,6 +3042,10 @@ module.exports = {
 
       /**
        * Return the path to the thumbnail of the specified object.
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
        */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'JsPlatform/Extensions/tile_map_collision_mask24.svg';
@@ -3055,10 +3100,19 @@ module.exports = {
       }
 
       // GDJS doesn't use Promise to avoid allocation.
+      /**
+       * @param {string} tilemapJsonFile
+       * @param {string} tilesetJsonFile
+       * @param {(tileMap: TileMapHelper.EditableTileMap | null) => void} callback
+       */
       _loadTiledMapWithCallback(tilemapJsonFile, tilesetJsonFile, callback) {
         this._loadTileMap(tilemapJsonFile, tilesetJsonFile).then(callback);
       }
 
+      /**
+       * @param {string} tilemapJsonFile
+       * @param {string} tilesetJsonFile
+       */
       async _loadTileMap(tilemapJsonFile, tilesetJsonFile) {
         try {
           const tileMapJsonData =
