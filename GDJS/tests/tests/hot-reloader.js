@@ -966,6 +966,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
   });
 
   it('can change a variable override on an initial instance at hot-reload', async () => {
+    /** @param {string} value */
     const createProjectWithInstanceVariable = (value) =>
       createProjectData({
         layouts: [
