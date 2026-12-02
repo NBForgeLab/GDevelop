@@ -765,4 +765,28 @@ describe('gdjs.AnchorRuntimeBehavior', () => {
     expect(object.getWidth()).to.equal(2000);
     expect(object.getHeight()).to.equal(3000);
   });
+
+  it('updates useLegacyBottomAndRightAnchors on hot reload overriding', () => {
+    const object = createObject({
+      useLegacyBottomAndRightAnchors: false,
+    });
+    const behavior = /** @type {gdjs.AnchorRuntimeBehavior} */ (
+      object.getBehavior(anchorBehaviorName)
+    );
+    expect(behavior._useLegacyBottomAndRightAnchors).to.be(false);
+
+    expect(
+      behavior.applyBehaviorOverriding({
+        useLegacyBottomAndRightAnchors: true,
+      })
+    ).to.be(true);
+    expect(behavior._useLegacyBottomAndRightAnchors).to.be(true);
+
+    expect(
+      behavior.applyBehaviorOverriding({
+        useLegacyBottomAndRightAnchors: false,
+      })
+    ).to.be(true);
+    expect(behavior._useLegacyBottomAndRightAnchors).to.be(false);
+  });
 });

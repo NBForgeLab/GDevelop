@@ -183,8 +183,6 @@ module.exports = {
       .addDefaultBehavior('OpacityCapability::OpacityBehavior');
 
     /**
-     * Utility function to add both a setter and a getter to a property from a list.
-     * Useful for setting multiple generic properties.
      * @typedef {{
      *   functionName: string;
      *   iconPath: string;
@@ -199,6 +197,11 @@ module.exports = {
      *   expressionDescription: string;
      *   options?: string[];
      * }} BBTextSetterAndGetterProperty
+     */
+
+    /**
+     * Utility function to add both a setter and a getter to a property from a list.
+     * Useful for setting multiple generic properties.
      * @param {gd.ObjectMetadata} gdObject
      * @param {BBTextSetterAndGetterProperty[]} properties
      * @param {string} objectName

@@ -261,12 +261,12 @@ declare interface ResourcesLoader {
   getResourceFullUrl(
     project: gd.Project,
     resourceName: string,
-    disableCheckbox?: Record<string, unknown>
+    options: { isResourceForPixi?: boolean; disableCacheBurst?: boolean }
   ): string;
   getModel3DPreviewUrl?: (
     project: gd.Project,
     resourceName: string
-  ) => string | null;
+  ) => string | null | undefined;
 }
 
 declare type InstanceRendererConstructor = (new (

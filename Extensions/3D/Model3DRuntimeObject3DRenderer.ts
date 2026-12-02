@@ -194,19 +194,23 @@ namespace gdjs {
         // For instance, a model can be 1 face of a cube and we want to keep the
         // inside as part of the object even if it's just void.
         // It also avoids to have the origin outside of the object box.
-        boundingBox.expandByPoint(
-          new THREE.Vector3(
-            this._model3DRuntimeObject._originPoint[0] === null
-              ? 0
-              : boundingBox.min.x,
-            this._model3DRuntimeObject._originPoint[1] === null
-              ? 0
-              : boundingBox.min.y,
-            this._model3DRuntimeObject._originPoint[2] === null
-              ? 0
-              : boundingBox.min.z
-          )
-        );
+        if (boundingBox.isEmpty()) {
+          boundingBox.expandByPoint(new THREE.Vector3(0, 0, 0));
+        } else {
+          boundingBox.expandByPoint(
+            new THREE.Vector3(
+              this._model3DRuntimeObject._originPoint[0] === null
+                ? 0
+                : boundingBox.min.x,
+              this._model3DRuntimeObject._originPoint[1] === null
+                ? 0
+                : boundingBox.min.y,
+              this._model3DRuntimeObject._originPoint[2] === null
+                ? 0
+                : boundingBox.min.z
+            )
+          );
+        }
       }
       const modelWidth = boundingBox.max.x - boundingBox.min.x;
       const modelHeight = boundingBox.max.y - boundingBox.min.y;

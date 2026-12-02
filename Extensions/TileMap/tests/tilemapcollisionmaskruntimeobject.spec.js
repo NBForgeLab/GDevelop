@@ -111,9 +111,6 @@ describe('gdjs.TileMapCollisionMaskRuntimeObject', function () {
         outlineOpacity: 1,
         outlineSize: 1,
       },
-      fillOpacity: 1,
-      outlineOpacity: 1,
-      outlineSize: 1,
     });
     runtimeScene.addObject(tileMap);
     return tileMap;
@@ -382,6 +379,46 @@ describe('gdjs.TileMapCollisionMaskRuntimeObject', function () {
       const x = 116;
       const y = 208;
       expect(tileMap.isCollidingWithPoint(x + 3, y + 7)).to.be(true);
+    });
+
+    it('updates fillOpacity, outlineOpacity, and outlineSize from content on hot reload', function () {
+      /** @type {gdjs.TilemapCollisionMaskObjectData} */
+      const oldObjectData = {
+        name: 'tilemap',
+        type: 'TileMap::CollisionMask',
+        behaviors: [],
+        effects: [],
+        variables: [],
+        content: {
+          tilemapJsonFile: 'SmallTiledMap.json',
+          tilesetJsonFile: 'MiniTiledSet.json',
+          layerIndex: 0,
+          collisionMaskTag: 'obstacle',
+          debugMode: false,
+          fillColor: '#ffffff',
+          outlineColor: '#ffffff',
+          fillOpacity: 1,
+          outlineOpacity: 1,
+          outlineSize: 1,
+        },
+      };
+      /** @type {gdjs.TilemapCollisionMaskObjectData} */
+      const newObjectData = {
+        ...oldObjectData,
+        content: {
+          ...oldObjectData.content,
+          fillOpacity: 120,
+          outlineOpacity: 200,
+          outlineSize: 4,
+        },
+      };
+
+      expect(tileMap.updateFromObjectData(oldObjectData, newObjectData)).to.be(
+        true
+      );
+      expect(tileMap.getFillOpacity()).to.be(120);
+      expect(tileMap.getOutlineOpacity()).to.be(200);
+      expect(tileMap.getOutlineSize()).to.be(4);
     });
   });
 });

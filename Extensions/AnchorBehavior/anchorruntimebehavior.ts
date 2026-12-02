@@ -78,9 +78,7 @@ namespace gdjs {
     }
 
     override applyBehaviorOverriding(
-      behaviorData: Partial<AnchorBehaviorData> & {
-        useLegacyTrajectory?: unknown;
-      }
+      behaviorData: Partial<AnchorBehaviorData>
     ): boolean {
       if (behaviorData.leftEdgeAnchor !== undefined) {
         this._leftEdgeAnchor = behaviorData.leftEdgeAnchor;
@@ -94,9 +92,9 @@ namespace gdjs {
       if (behaviorData.bottomEdgeAnchor !== undefined) {
         this._bottomEdgeAnchor = behaviorData.bottomEdgeAnchor;
       }
-      if (behaviorData.useLegacyTrajectory !== undefined) {
+      if (behaviorData.useLegacyBottomAndRightAnchors !== undefined) {
         this._useLegacyBottomAndRightAnchors =
-          !!behaviorData.useLegacyBottomAndRightAnchors;
+          behaviorData.useLegacyBottomAndRightAnchors;
       }
       if (behaviorData.relativeToOriginalWindowSize !== undefined) {
         return false;

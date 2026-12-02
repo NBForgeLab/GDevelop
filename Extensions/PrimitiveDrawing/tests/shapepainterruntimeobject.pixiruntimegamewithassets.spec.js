@@ -236,4 +236,35 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     expect(object.transformToScene(10, 20)).to.eql([68, 98]);
     expect(object.transformToDrawing(68, 98)).to.eql([10, 20]);
   });
+
+  it('applies antialiasing quality case-insensitively', async () => {
+    const runtimeGame = await gdjs.getPixiRuntimeGameWithAssets();
+    const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
+    loadScene(runtimeScene);
+
+    const object = makeShapePainterRuntimeObject(runtimeScene);
+
+    object.setAntialiasing('high');
+    expect(object._renderer._antialiasingFilter?.multisample).to.be(
+      PIXI.MSAA_QUALITY.HIGH
+    );
+
+    Reflect.apply(object.setAntialiasing, object, ['HIGH']);
+    expect(object._renderer._antialiasingFilter?.multisample).to.be(
+      PIXI.MSAA_QUALITY.HIGH
+    );
+
+    Reflect.apply(object.setAntialiasing, object, ['Medium']);
+    expect(object._renderer._antialiasingFilter?.multisample).to.be(
+      PIXI.MSAA_QUALITY.MEDIUM
+    );
+
+    object.setAntialiasing('low');
+    expect(object._renderer._antialiasingFilter?.multisample).to.be(
+      PIXI.MSAA_QUALITY.LOW
+    );
+
+    object.setAntialiasing('none');
+    expect(object._renderer._graphics.filters).to.eql([]);
+  });
 });

@@ -2069,12 +2069,16 @@ namespace gdjs {
             // Save the players info received from the host.
             for (const playerNumber in messageData.playersInfo) {
               const parsedPlayerNumber = parseInt(playerNumber, 10);
+              if (Number.isNaN(parsedPlayerNumber)) continue;
               _playersInfo[parsedPlayerNumber] =
                 messageData.playersInfo[parsedPlayerNumber];
             }
             for (const playerNumber in _playersInfo) {
               if (!messageData.playersInfo.hasOwnProperty(playerNumber)) {
-                delete _playersInfo[parseInt(playerNumber, 10)];
+                const parsedPlayerNumber = parseInt(playerNumber, 10);
+                if (!Number.isNaN(parsedPlayerNumber)) {
+                  delete _playersInfo[parsedPlayerNumber];
+                }
               }
             }
 
