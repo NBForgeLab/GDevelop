@@ -1,5 +1,6 @@
 // @ts-check
 describe('gdjs.PhysicsCar3DRuntimeBehavior', () => {
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
   const frameDuration = 1000 / 60;
 
@@ -87,6 +88,7 @@ describe('gdjs.PhysicsCar3DRuntimeBehavior', () => {
     return runtimeScene;
   };
 
+  /** @param {string} bodyType */
   const physics3DBehaviorData = (bodyType) => ({
     name: 'Physics3D',
     type: 'Physics3D::Physics3DBehavior',
@@ -166,6 +168,12 @@ describe('gdjs.PhysicsCar3DRuntimeBehavior', () => {
     canBePushed: true,
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {string} name
+   * @param {Array<BehaviorData & Record<string, unknown>>} behaviors
+   * @param {{ width: number, height: number, depth: number }} size
+   */
   const addCube = (runtimeScene, name, behaviors, size) => {
     const object = new gdjs.Cube3DRuntimeObject(runtimeScene, {
       name,
@@ -180,7 +188,10 @@ describe('gdjs.PhysicsCar3DRuntimeBehavior', () => {
     return object;
   };
 
-  /** A 3000x1000 platform, with its top at Z = 100. */
+  /**
+   * A 3000x1000 platform, with its top at Z = 100.
+   * @param {gdjs.RuntimeScene} runtimeScene
+   */
   const addPlatform = (runtimeScene) => {
     const platform = addCube(
       runtimeScene,
@@ -216,27 +227,38 @@ describe('gdjs.PhysicsCar3DRuntimeBehavior', () => {
     return car;
   };
 
+  /** @param {gdjs.RuntimeObject} object */
   const getPhysics3D = (object) =>
     /** @type {gdjs.Physics3DRuntimeBehavior} */ (
       object.getBehavior('Physics3D')
     );
 
+  /** @param {gdjs.RuntimeObject} object */
   const getPhysicsCar3D = (object) =>
     /** @type {gdjs.PhysicsCar3DRuntimeBehavior} */ (
       object.getBehavior('PhysicsCar3D')
     );
 
+  /** @param {gdjs.RuntimeObject} object */
   const getPhysicsCharacter3D = (object) =>
     /** @type {gdjs.PhysicsCharacter3DRuntimeBehavior} */ (
       object.getBehavior('PhysicsCharacter3D')
     );
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {number} seconds
+   */
   const stepSeconds = (runtimeScene, seconds) => {
     for (let index = 0; index < seconds * 60; index++) {
       runtimeScene.renderAndStep(frameDuration);
     }
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {gdjs.RuntimeObject} car
+   */
   const expectToDriveForward = (runtimeScene, car) => {
     expect(getPhysicsCar3D(car).isOnFloor()).to.be(true);
     const xBeforeDriving = car.getCenterXInScene();
@@ -248,17 +270,28 @@ describe('gdjs.PhysicsCar3DRuntimeBehavior', () => {
     expect(getPhysicsCar3D(car).isOnFloor()).to.be(true);
   };
 
+  /** @param {gdjs.RuntimeObject} car */
   const getVehicleController = (car) =>
     /** @type {Jolt.WheeledVehicleController} */ (
       getPhysicsCar3D(car)._vehicleController
     );
 
+  /**
+   * @param {gdjs.RuntimeObject} car
+   * @param {number} wheelIndex
+   */
   const getWheelSettings = (car, wheelIndex) =>
     Jolt.castObject(
       getVehicleController(car).GetConstraint().GetWheel(wheelIndex),
       Jolt.WheelWV
     ).GetSettings();
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {gdjs.RuntimeObject} car
+   * @param {number} stickForce
+   * @param {number} frameCount
+   */
   const simulateSteeringStick = (runtimeScene, car, stickForce, frameCount) => {
     for (let index = 0; index < frameCount; index++) {
       getPhysicsCar3D(car).simulateSteeringStick(stickForce);

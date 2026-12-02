@@ -12,25 +12,28 @@ describe('Multiplayer gameplay test helpers (harness.multiplayer)', () => {
     eventsLog = { receivedCustomMessages: [], lobbyGameJustStartedCount: 0 };
     gdjs.multiplayer.disableMultiplayerForTesting = false;
     // The events of the scene.
-    gdjs['MultiplayerTestSceneCode'] = {
-      func: () => {
-        if (
-          gdjs.multiplayerMessageManager.hasCustomMessageBeenReceived('Hello')
-        ) {
-          eventsLog.receivedCustomMessages.push(
-            gdjs.multiplayerMessageManager.getCustomMessageData('Hello')
-          );
-        }
-        if (gdjs.multiplayer.hasLobbyGameJustStarted()) {
-          eventsLog.lobbyGameJustStartedCount++;
-        }
-      },
-    };
+    /** @type {Record<string, unknown>} */ (gdjs)['MultiplayerTestSceneCode'] =
+      {
+        func: () => {
+          if (
+            gdjs.multiplayerMessageManager.hasCustomMessageBeenReceived('Hello')
+          ) {
+            eventsLog.receivedCustomMessages.push(
+              gdjs.multiplayerMessageManager.getCustomMessageData('Hello')
+            );
+          }
+          if (gdjs.multiplayer.hasLobbyGameJustStarted()) {
+            eventsLog.lobbyGameJustStartedCount++;
+          }
+        },
+      };
   });
 
   afterEach(() => {
     gdjs.multiplayer.disableMultiplayerForTesting = true;
-    delete gdjs['MultiplayerTestSceneCode'];
+    delete (
+      /** @type {Record<string, unknown>} */ (gdjs)['MultiplayerTestSceneCode']
+    );
   });
 
   /**

@@ -78,18 +78,27 @@ describe('gdjs.TileMapCollisionMaskRuntimeObject', function () {
     setFramesPerSecond(runtimeScene, framePerSecond);
     return runtimeScene;
   };
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {number} framePerSecond
+   */
   const setFramesPerSecond = (runtimeScene, framePerSecond) => {
     runtimeScene._timeManager.getElapsedTime = function () {
       return 1000 / framePerSecond;
     };
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {string} tileMapJsonFile
+   */
   const addTileMapCollisionMask = (runtimeScene, tileMapJsonFile) => {
     const tileMap = new gdjs.TileMapCollisionMaskRuntimeObject(runtimeScene, {
       name: 'tilemap',
       type: 'TileMap::CollisionMask',
       behaviors: [],
       effects: [],
+      variables: [],
       content: {
         tilemapJsonFile: tileMapJsonFile,
         tilesetJsonFile: 'MiniTiledSet.json',
@@ -102,11 +111,15 @@ describe('gdjs.TileMapCollisionMaskRuntimeObject', function () {
         outlineOpacity: 1,
         outlineSize: 1,
       },
+      fillOpacity: 1,
+      outlineOpacity: 1,
+      outlineSize: 1,
     });
     runtimeScene.addObject(tileMap);
     return tileMap;
   };
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const addObject = (runtimeScene) => {
     const object = new gdjs.TestRuntimeObject(runtimeScene, {
       name: 'obj1',
@@ -120,9 +133,11 @@ describe('gdjs.TileMapCollisionMaskRuntimeObject', function () {
     return object;
   };
 
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
   describe('Basic cases', function () {
+    /** @type {gdjs.RuntimeScene} */
     let runtimeScene;
     /**
      * @type {gdjs.TileMapCollisionMaskRuntimeObject}

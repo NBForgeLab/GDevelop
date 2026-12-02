@@ -1,5 +1,6 @@
 // @ts-check
 describe('gdjs.Physics3DRuntimeBehavior', () => {
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
   const frameDuration = 1000 / 60;
 
@@ -87,6 +88,7 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
     runtimeScenes.length = 0;
   });
 
+  /** @param {string} bodyType */
   const physics3DBehaviorData = (bodyType) => ({
     name: 'Physics3D',
     type: 'Physics3D::Physics3DBehavior',
@@ -116,6 +118,12 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
     masks: (1 << 4) | (1 << 0),
   });
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {string} name
+   * @param {string} bodyType
+   * @param {{ width: number, height: number, depth: number }} size
+   */
   const addCube = (runtimeScene, name, bodyType, size) => {
     const object = new gdjs.Cube3DRuntimeObject(runtimeScene, {
       name,
@@ -197,6 +205,9 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
   /**
    * A static ground of 1000 x 1000 x 200 pixels, with its bottom at Z = 0,
    * giving its surface.
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {gdjs.Surface} surface
+   * @param {string} [bodyType]
    */
   const addGround = (runtimeScene, surface, bodyType = 'Static') => {
     const ground = addCube(runtimeScene, 'Ground', bodyType, {
@@ -208,6 +219,11 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
     return ground;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {number} x
+   * @param {number} y
+   */
   const dropBox = (runtimeScene, x, y) => {
     const box = addCube(runtimeScene, 'Box', 'Dynamic', {
       width: 20,
@@ -220,6 +236,10 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
     return box;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {number} seconds
+   */
   const stepSeconds = (runtimeScene, seconds) => {
     for (let index = 0; index < seconds * 60; index++) {
       runtimeScene.renderAndStep(frameDuration);
@@ -227,6 +247,7 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
   };
 
   // A slope going up to the right, from Z = 50 to Z = 150.
+  /** @param {number} x */
   const getSlopeHeight = (x) => 0.25 + 0.5 * x;
 
   /** @type {Array<'triangles' | 'heightField'>} */
@@ -326,7 +347,11 @@ describe('gdjs.Physics3DRuntimeBehavior', () => {
   });
 
   describe('changing the body type', () => {
-    /** A box in the air, at Z = 250. */
+    /**
+     * A box in the air, at Z = 250.
+     * @param {gdjs.RuntimeScene} runtimeScene
+     * @param {string} bodyType
+     */
     const addBox = (runtimeScene, bodyType) => {
       const box = addCube(runtimeScene, 'Box', bodyType, {
         width: 20,

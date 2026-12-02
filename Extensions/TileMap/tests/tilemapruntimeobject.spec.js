@@ -78,6 +78,7 @@ describe('gdjs.TileMapRuntimeObject', function () {
     return runtimeScene;
   };
 
+  /** @param {gdjs.RuntimeScene} runtimeScene */
   const addTileMap = (runtimeScene) => {
     const tileMap = new gdjs.TileMapRuntimeObject(runtimeScene, {
       name: 'tilemap',
@@ -102,9 +103,11 @@ describe('gdjs.TileMapRuntimeObject', function () {
     return tileMap;
   };
 
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
   describe('Renderer', function () {
+    /** @type {gdjs.RuntimeScene} */
     let runtimeScene;
     /**
      * @type {gdjs.TileMapRuntimeObject}

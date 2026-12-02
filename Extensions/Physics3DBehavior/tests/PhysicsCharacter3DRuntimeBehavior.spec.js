@@ -1,5 +1,6 @@
 // @ts-check
 describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
   const frameDuration = 1000 / 60;
 
@@ -76,6 +77,7 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
     return runtimeScene;
   };
 
+  /** @param {Record<string, unknown>} [overrides] */
   const physics3DBehaviorData = (overrides) => ({
     name: 'Physics3D',
     type: 'Physics3D::Physics3DBehavior',
@@ -106,6 +108,12 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
     ...overrides,
   });
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {string} name
+   * @param {Array<BehaviorData & Record<string, unknown>>} behaviors
+   * @param {{ width: number, height: number, depth: number }} size
+   */
   const addCube = (runtimeScene, name, behaviors, size) => {
     const object = new gdjs.Cube3DRuntimeObject(runtimeScene, {
       name,
@@ -124,6 +132,10 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
     return object;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {{ x: number, y: number, z: number, width: number, height: number, depth: number }} options
+   */
   const addPlatform = (runtimeScene, { x, y, z, width, height, depth }) => {
     const platform = addCube(
       runtimeScene,
@@ -136,6 +148,10 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
     return platform;
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {{ x: number, y: number, z: number }} position
+   */
   const addCharacter = (runtimeScene, { x, y, z }) => {
     const character = addCube(
       runtimeScene,
@@ -200,6 +216,11 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
     return { runtimeScene, character, behavior };
   };
 
+  /**
+   * @param {gdjs.RuntimeScene} runtimeScene
+   * @param {gdjs.RuntimeObject} character
+   * @param {gdjs.PhysicsCharacter3DRuntimeBehavior} behavior
+   */
   const walkOffThePlatform = (runtimeScene, character, behavior) => {
     for (let i = 0; i < 120 && behavior.isOnFloor(); i++) {
       behavior.simulateForwardKey();

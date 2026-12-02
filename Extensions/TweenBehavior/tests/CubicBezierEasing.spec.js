@@ -1,8 +1,17 @@
 // @ts-check
 describe('gdjs.evtTools.tween cubic-bezier easing', () => {
   const tween = gdjs.evtTools.tween;
-  // @ts-ignore - loaded as a global script before the specs.
-  const testCases = cubicBezierEasingTestCases;
+  /**
+   * @type {{
+   *   validIdentifiers: Array<[string, [number, number, number, number]]>,
+   *   invalidIdentifiers: string[],
+   *   easingSamples: Array<[[number, number, number, number], Array<[number, number]>]>,
+   *   sampleTolerance: number,
+   * }}
+   */
+  const testCases =
+    // @ts-ignore - loaded as a global script before the specs.
+    cubicBezierEasingTestCases;
   // Matches CUSTOM_EASING_CACHE_MAX_ENTRIES in TweenManager.ts.
   const customEasingCacheMaxEntries = 256;
 
@@ -13,11 +22,15 @@ describe('gdjs.evtTools.tween cubic-bezier easing', () => {
   const newUnknownIdentifier = () =>
     `unknown-easing-${++uniqueIdentifierCount}`;
 
+  /**
+   * @param {{ getCalls: () => Array<{ args: unknown[] }> }} log
+   * @returns {string[]}
+   */
   const getWarningMessages = (log) =>
     log
       .getCalls()
       .filter((call) => call.args[0] === 'Tween' && call.args[2] === 'warning')
-      .map((call) => call.args[1]);
+      .map((call) => String(call.args[1]));
 
   it('parses a valid cubic-bezier value', () => {
     testCases.validIdentifiers.forEach(([identifier, points]) => {

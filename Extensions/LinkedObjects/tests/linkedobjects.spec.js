@@ -1,5 +1,11 @@
 // @ts-check
 describe('gdjs.LinksManager', function () {
+  /**
+   * @param {string[]} object1Names
+   * @param {string[]} object2Names
+   * @param {string[]} object3Names
+   * @param {EventsFunctionContext | null} eventsFunctionContext
+   */
   const doTest = (
     object1Names,
     object2Names,
@@ -331,7 +337,7 @@ describe('gdjs.LinksManager', function () {
     {
       caseName: 'extension',
       // The implementation only check it exists.
-      eventsFunctionContext: {},
+      eventsFunctionContext: /** @type {EventsFunctionContext} */ ({}),
       object1Names: ['SceneObj1', 'SceneObj1', 'SceneObj1'],
       object2Names: ['SceneObj2', 'SceneObj2', 'SceneObj2'],
       object3Names: ['SceneObj3', 'SceneObj3', 'SceneObj3'],
@@ -341,7 +347,7 @@ describe('gdjs.LinksManager', function () {
     {
       caseName: 'extension with groups',
       // The implementation only checks it exists.
-      eventsFunctionContext: {},
+      eventsFunctionContext: /** @type {EventsFunctionContext} */ ({}),
       object1Names: ['SceneObj1', 'SceneObj1p', 'SceneObj1p'],
       object2Names: ['SceneObj2p', 'SceneObj2p', 'SceneObj2'],
       object3Names: ['SceneObj3p', 'SceneObj3p', 'SceneObj3'],

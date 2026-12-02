@@ -61,6 +61,10 @@ describe('gdjs.AnchorRuntimeBehavior', () => {
     layer = runtimeScene.getLayer('');
   });
 
+  /**
+   * @param {number} width
+   * @param {number} height
+   */
   const setGameResolutionSizeAndStep = (width, height) => {
     runtimeGame.setGameResolutionSize(width, height);
     // This method is called by the main loop:
@@ -68,11 +72,18 @@ describe('gdjs.AnchorRuntimeBehavior', () => {
     runtimeScene.renderAndStep(1000 / 60);
   };
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   const setCamera = (x, y) => {
     layer.setCameraX(x);
     layer.setCameraY(y);
   };
 
+  /**
+   * @param {Record<string, unknown>} behaviorProperties
+   */
   function createObject(behaviorProperties) {
     const object = new gdjs.TestRuntimeObject(runtimeScene, {
       name: 'obj1',
@@ -100,6 +111,9 @@ describe('gdjs.AnchorRuntimeBehavior', () => {
     return object;
   }
 
+  /**
+   * @param {Record<string, unknown>} behaviorProperties
+   */
   const createSpriteWithOriginAtCenter = (behaviorProperties) => {
     const object = new gdjs.TestSpriteRuntimeObject(runtimeScene, {
       name: 'obj1',

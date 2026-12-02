@@ -1,6 +1,7 @@
 // @ts-check
 
 describe('Multiplayer', () => {
+  /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
   /**
@@ -181,9 +182,11 @@ describe('Multiplayer', () => {
    * @implements {gdjs.multiplayerPeerJsHelper.IMessagesList}
    */
   class MockedMessagesList {
+    /** @type {MockedMessageData[]} */
     data = [];
     messageName = 'some-message-name';
 
+    /** @param {string} messageName */
     constructor(messageName) {
       this.messageName = messageName;
     }
@@ -228,6 +231,7 @@ describe('Multiplayer', () => {
     /** @type {Record<string, gdjs.MultiplayerVariablesManager>} */
     const peerMultiplayerVariablesManager = {};
 
+    /** @param {string} peerId */
     const getPeerMessages = (peerId) =>
       (peerAllMessagesMap[peerId] = peerAllMessagesMap[peerId] || new Map());
 
@@ -437,7 +441,8 @@ describe('Multiplayer', () => {
     };
   };
 
-  let _originalP2pIfAny = undefined;
+  /** @type {typeof gdjs.multiplayerPeerJsHelper} */
+  let _originalP2pIfAny;
 
   beforeEach(() => {
     _originalP2pIfAny = gdjs.multiplayerPeerJsHelper;

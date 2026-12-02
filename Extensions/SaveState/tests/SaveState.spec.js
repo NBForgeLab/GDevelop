@@ -1565,8 +1565,10 @@ describe('SaveState', () => {
   describe('Save State management (list/delete/check/duplicate/metadata)', () => {
     const dbName = () => gdjs.saveState.getIndexedDbDatabaseName();
     const storeName = () => gdjs.saveState.getIndexedDbObjectStore();
+    /** @param {string} key */
     const storageKey = (key) => gdjs.saveState.getIndexedDbStorageKey(key);
 
+    /** @type {ProjectData} */
     let previousProjectData;
     before(() => {
       previousProjectData = gdjs.projectData;
@@ -1607,6 +1609,10 @@ describe('SaveState', () => {
       return { runtimeGame, runtimeScene };
     };
 
+    /**
+     * @param {() => boolean} predicate
+     * @param {number} [timeoutMs]
+     */
     const waitUntil = async (predicate, timeoutMs = 2000) => {
       const start = Date.now();
       while (!predicate()) {
@@ -1621,6 +1627,7 @@ describe('SaveState', () => {
     // (PromiseTask) expose the underlying promise: await it so assertions run
     // after the operation actually completed. (Load actions resolve at end of
     // frame and are awaited via renderAndStep + waitUntil instead.)
+    /** @param {gdjs.AsyncTask & { promise?: Promise<unknown> }} task */
     const completed = (task) =>
       task && task.promise ? task.promise : Promise.resolve();
 
@@ -1845,10 +1852,9 @@ describe('SaveState', () => {
       await completed(
         gdjs.saveState.listSavesInVariable(runtimeScene, listVariable)
       );
-      const names = listVariable
-        .toJSObject()
-        .map((save) => save.name)
-        .sort();
+      /** @type {Array<{ name: string }>} */
+      const saves = listVariable.toJSObject();
+      const names = saves.map((save) => save.name).sort();
       expect(names).to.eql(['slotA', 'slotB']);
 
       const sourceSave = await gdjs.indexedDb.loadFromIndexedDB(
@@ -1910,6 +1916,7 @@ describe('SaveState', () => {
       await completed(
         gdjs.saveState.listSavesInVariable(runtimeScene, listVariable)
       );
+      /** @type {Array<{ name: string }>} */
       const list = listVariable.toJSObject();
       expect(list.map((save) => save.name)).to.eql(['second', 'first']);
       list.forEach((save) => {

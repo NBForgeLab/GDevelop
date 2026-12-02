@@ -20,16 +20,20 @@ describe('gdjs.TweenRuntimeBehavior', () => {
   const tween = gdjs.evtTools.tween;
   const camera = gdjs.evtTools.camera;
 
+  /**
+   * @param {number} steps
+   * @param {(() => unknown) | Array<() => unknown>} getValueFunctions
+   */
   const checkProgress = (steps, getValueFunctions) => {
-    if (!Array.isArray(getValueFunctions)) {
-      getValueFunctions = [getValueFunctions];
-    }
+    const getValueList = Array.isArray(getValueFunctions)
+      ? getValueFunctions
+      : [getValueFunctions];
     for (let i = 0; i < steps; i++) {
-      const oldValues = getValueFunctions.map((getValue) => getValue());
+      const oldValues = getValueList.map((getValue) => getValue());
       layout.renderAndStep(1000 / 60);
 
       for (let index = 0; index < oldValues.length; index++) {
-        expect(getValueFunctions[index]()).not.to.be(oldValues[index]);
+        expect(getValueList[index]()).not.to.be(oldValues[index]);
       }
     }
   };
