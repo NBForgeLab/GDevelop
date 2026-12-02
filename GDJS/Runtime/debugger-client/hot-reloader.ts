@@ -734,7 +734,6 @@ namespace gdjs {
           // to one of those).
           if (newVariableData.type === 'structure')
             this._hotReloadStructureVariable(
-              //@ts-ignore If the type is structure, it is assured that the children have a name
               oldVariableData.children,
               newVariableData.children,
               variable
@@ -768,13 +767,21 @@ namespace gdjs {
     }
 
     _hotReloadStructureVariable(
-      oldChildren: RootVariableData[],
-      newChildren: RootVariableData[],
+      oldChildren: Array<VariableData | undefined> | undefined,
+      newChildren: Array<VariableData | undefined> | undefined,
       variable: gdjs.Variable
     ): void {
+      const isNamedVariableData = (
+        childVariableData: VariableData | undefined
+      ): childVariableData is RootVariableData =>
+        !!childVariableData && childVariableData.name !== undefined;
+      const definedNewChildren = (newChildren || []).filter(
+        isNamedVariableData
+      );
       if (oldChildren) {
-        oldChildren.forEach((oldChildVariableData) => {
-          const newChildVariableData = newChildren.find(
+        const definedOldChildren = oldChildren.filter(isNamedVariableData);
+        definedOldChildren.forEach((oldChildVariableData) => {
+          const newChildVariableData = definedNewChildren.find(
             (childVariableData) =>
               childVariableData.name === oldChildVariableData.name
           );
@@ -800,9 +807,8 @@ namespace gdjs {
             // to one of those).
             if (newChildVariableData.type === 'structure')
               this._hotReloadStructureVariable(
-                //@ts-ignore If the type is structure, it is assured that the children have a name
                 oldChildVariableData.children,
-                newChildVariableData.children as Required<VariableData>[],
+                newChildVariableData.children,
                 variable.getChild(newChildVariableData.name)
               );
             else {
@@ -819,8 +825,8 @@ namespace gdjs {
             }
           }
         });
-        newChildren.forEach((newChildVariableData) => {
-          const oldChildVariableData = oldChildren.find(
+        definedNewChildren.forEach((newChildVariableData) => {
+          const oldChildVariableData = definedOldChildren.find(
             (childVariableData) =>
               childVariableData.name === newChildVariableData.name
           );
@@ -835,7 +841,7 @@ namespace gdjs {
         });
       } else {
         // Variable was converted from a value to a structure:
-        newChildren.forEach((newChildVariableData) => {
+        definedNewChildren.forEach((newChildVariableData) => {
           variable.addChild(
             newChildVariableData.name,
             new gdjs.Variable(newChildVariableData)
@@ -1793,14 +1799,12 @@ namespace gdjs {
           // New objects or deleted objects can't have instances to hot-reload.
           continue;
         }
-        const oldInstance = oldInstanceByUuid.get(
-          // @ts-ignore Private attribute
-          runtimeObject.persistentUuid
-        );
-        const newInstance = newInstanceByUuid.get(
-          // @ts-ignore Private attribute
-          runtimeObject.persistentUuid
-        );
+        const oldInstance = runtimeObject.persistentUuid
+          ? oldInstanceByUuid.get(runtimeObject.persistentUuid)
+          : undefined;
+        const newInstance = runtimeObject.persistentUuid
+          ? newInstanceByUuid.get(runtimeObject.persistentUuid)
+          : undefined;
         if (oldInstance && newInstance) {
           // Instance was not deleted nor created, maybe modified (or not):
           this._hotReloadRuntimeInstance(
@@ -2103,7 +2107,7 @@ namespace gdjs {
      * @param a The first object/array/primitive to compare
      * @param b The second object/array/primitive to compare
      */
-    static deepEqual(a: any, b: any): boolean {
+    static deepEqual(a: unknown, b: unknown): boolean {
       if (a === b) {
         return true;
       }
@@ -2111,13 +2115,15 @@ namespace gdjs {
         if (a.constructor !== b.constructor) {
           return false;
         }
-        let length, i, keys;
         if (Array.isArray(a)) {
-          length = a.length;
+          if (!Array.isArray(b)) {
+            return false;
+          }
+          const length = a.length;
           if (length != b.length) {
             return false;
           }
-          for (i = length; i-- !== 0;) {
+          for (let i = length; i-- !== 0;) {
             if (!HotReloader.deepEqual(a[i], b[i])) {
               return false;
             }
@@ -2130,19 +2136,21 @@ namespace gdjs {
         if (a.toString !== Object.prototype.toString) {
           return a.toString() === b.toString();
         }
-        keys = Object.keys(a);
-        length = keys.length;
-        if (length !== Object.keys(b).length) {
+        const aRecord = a as Record<string, unknown>;
+        const bRecord = b as Record<string, unknown>;
+        const keys = Object.keys(aRecord);
+        const length = keys.length;
+        if (length !== Object.keys(bRecord).length) {
           return false;
         }
-        for (i = length; i-- !== 0;) {
-          if (!Object.prototype.hasOwnProperty.call(b, keys[i])) {
+        for (let i = length; i-- !== 0;) {
+          if (!Object.prototype.hasOwnProperty.call(bRecord, keys[i])) {
             return false;
           }
         }
-        for (i = length; i-- !== 0;) {
+        for (let i = length; i-- !== 0;) {
           const key = keys[i];
-          if (!HotReloader.deepEqual(a[key], b[key])) {
+          if (!HotReloader.deepEqual(aRecord[key], bRecord[key])) {
             return false;
           }
         }
@@ -2154,18 +2162,20 @@ namespace gdjs {
     }
 
     static assignOrDelete(
-      target: any,
-      source: any,
+      target: object,
+      source: object,
       ignoreKeys: string[] = []
     ): void {
       Object.assign(target, source);
-      for (const key in target) {
+      const targetRecord = target as Record<string, unknown>;
+      const sourceRecord = source as Record<string, unknown>;
+      for (const key in targetRecord) {
         if (ignoreKeys.includes(key)) {
           continue;
         }
-        if (Object.prototype.hasOwnProperty.call(target, key)) {
-          if (source[key] === undefined) {
-            delete target[key];
+        if (Object.prototype.hasOwnProperty.call(targetRecord, key)) {
+          if (sourceRecord[key] === undefined) {
+            delete targetRecord[key];
           }
         }
       }

@@ -755,27 +755,96 @@ namespace gdjs {
       }
     };
 
+    type RenderableTreeNode = {
+      isMesh?: boolean;
+      isSprite?: boolean;
+      isPoints?: boolean;
+      isLine?: boolean;
+      isLight?: boolean;
+      texture?: unknown;
+      geometry?: unknown;
+      children?: unknown;
+    };
+
+    type CustomObjectRendererLike = {
+      get3DRendererObject?: () => THREE.Object3D | null;
+      getRendererObject?: () => PIXI.DisplayObject | null;
+    };
+
+    /**
+     * Optional subclass/extension capabilities probed at runtime on a
+     * `gdjs.RuntimeObject` (3D objects, sprites, texts, custom objects...).
+     */
+    type InspectableRuntimeObject = gdjs.RuntimeObject & {
+      _renderer?: CustomObjectRendererLike;
+      getZ?: () => float;
+      setZ?: (z: float) => void;
+      getCenterZInScene?: () => float;
+      getRotationX?: () => float;
+      getRotationY?: () => float;
+      getDepth?: () => float;
+      getScaleZ?: () => float;
+      getAnimationName?: () => string;
+      getText?: () => string;
+      getString?: () => string;
+      getOpacity?: () => float;
+      isFlippedX?: () => boolean;
+      isFlippedY?: () => boolean;
+      isFlippedZ?: () => boolean;
+      getChildrenContainer?: () => gdjs.RuntimeInstanceContainer;
+      getInnerAreaMinX?: () => float;
+      getInnerAreaMinY?: () => float;
+      getInnerAreaMinZ?: () => float;
+      getInnerAreaMaxX?: () => float;
+      getInnerAreaMaxY?: () => float;
+      getInnerAreaMaxZ?: () => float;
+      getUnrotatedAABBMinZ?: () => float;
+      getUnrotatedAABBMaxZ?: () => float;
+      getLocalTransformation3D?: () => THREE.Matrix4 | null;
+      applyObjectTransformation?: (
+        x: float,
+        y: float,
+        result: FloatPoint
+      ) => void;
+    };
+
+    type PerformanceWithMemory = Performance & {
+      memory?: {
+        usedJSHeapSize: number;
+      };
+    };
+
+    type GlobalWithGc = typeof globalThis & {
+      gc?: () => void;
+    };
+
     /**
      * Whether a Three.js or PixiJS node, or one of its descendants, draws
      * something by itself: a Three.js mesh, sprite, points, line or light,
      * a PixiJS sprite, text, mesh or graphics (they carry a texture or a
      * geometry). A plain group or container does not.
      */
-    const hasRenderableDescendant = (node: any, depth: integer): boolean => {
-      if (!node || depth > MAX_CHILDREN_DEPTH) return false;
+    const hasRenderableDescendant = (
+      node: unknown,
+      depth: integer
+    ): boolean => {
+      if (!node || typeof node !== 'object' || depth > MAX_CHILDREN_DEPTH) {
+        return false;
+      }
+      const candidate = node as RenderableTreeNode;
       if (
-        node.isMesh ||
-        node.isSprite ||
-        node.isPoints ||
-        node.isLine ||
-        node.isLight ||
-        !!node.texture ||
-        !!node.geometry
+        candidate.isMesh ||
+        candidate.isSprite ||
+        candidate.isPoints ||
+        candidate.isLine ||
+        candidate.isLight ||
+        !!candidate.texture ||
+        !!candidate.geometry
       ) {
         return true;
       }
-      const children: Array<unknown> = Array.isArray(node.children)
-        ? node.children
+      const children: Array<unknown> = Array.isArray(candidate.children)
+        ? candidate.children
         : [];
       return children.some((child) =>
         hasRenderableDescendant(child, depth + 1)
@@ -805,7 +874,7 @@ namespace gdjs {
       ownerDescription: string
     ): GameplayTestEvaluatedState => {
       return new Proxy(state, {
-        get(target, key) {
+        get(target, key, receiver) {
           if (
             typeof key === 'string' &&
             !(key in target) &&
@@ -820,8 +889,7 @@ namespace gdjs {
                 '.'
             );
           }
-          // @ts-ignore - keys are indexable.
-          return target[key];
+          return Reflect.get(target, key, receiver);
         },
       });
     };
@@ -832,17 +900,18 @@ namespace gdjs {
      * must never break a snapshot: mismatching or throwing ones are skipped.
      */
     const evaluateStateInspector = (
-      target: any,
+      target: object,
       entries: Array<GameplayTestStateInspectorEntry> | null,
       ownerDescription: string
     ): GameplayTestEvaluatedState => {
       const state: GameplayTestEvaluatedState = {};
       if (entries) {
+        const inspectableTarget = target as Record<string, unknown>;
         for (const entry of entries) {
-          const method = target[entry.functionName];
+          const method = inspectableTarget[entry.functionName];
           if (typeof method !== 'function') continue;
           try {
-            const value = method.call(target);
+            const value: unknown = method.call(target);
             if (
               typeof value === 'boolean' ||
               typeof value === 'number' ||
@@ -903,8 +972,13 @@ namespace gdjs {
 
     /** Whether an object is flipped on an axis (`isFlippedX`, `isFlippedY`
      * or `isFlippedZ`) - false for an object that can't be flipped. */
-    const isFlippedOnAxis = (object: any, methodName: string): boolean =>
-      typeof object[methodName] === 'function' && !!object[methodName]();
+    const isFlippedOnAxis = (
+      object: InspectableRuntimeObject,
+      methodName: 'isFlippedX' | 'isFlippedY' | 'isFlippedZ'
+    ): boolean => {
+      const isFlipped = object[methodName];
+      return typeof isFlipped === 'function' && !!isFlipped.call(object);
+    };
 
     class GameplayTestAssertionError extends Error {
       isGameplayTestAssertionError = true;
@@ -984,7 +1058,9 @@ namespace gdjs {
       y: layer.getCameraY(),
       z: layer.getCameraZ(null),
       // A camera Z never set is computed from the zoom (see `getCameraZ`).
-      isZDerivedFromZoom: !!(layer as any)._isCameraZDirty,
+      isZDerivedFromZoom: !!(
+        layer as gdjs.RuntimeLayer & { _isCameraZDirty?: boolean }
+      )._isCameraZDirty,
       zoom: layer.getCameraZoom(),
       angle: layer.getCameraRotation(),
       rotationX: layer.getCameraRotationX(),
@@ -1324,7 +1400,7 @@ namespace gdjs {
           () => this._reportProgress(),
           1000
         );
-        let loadingTimeoutId: any = null;
+        let loadingTimeoutId: ReturnType<typeof setTimeout> | null = null;
         try {
           await this._countAsLoading(() =>
             Promise.race([
@@ -1435,10 +1511,7 @@ namespace gdjs {
           .getCurrentScene();
         if (!currentScene) return objectCounts;
         const objectNames: Array<string> = [];
-        // Access the protected map of the instances of the container.
-        const instances = (currentScene as any)._instances as Hashtable<
-          Array<gdjs.RuntimeObject>
-        >;
+        const instances = currentScene._instances;
         instances.keys(objectNames);
         for (const objectName of objectNames) {
           const objectInstances = instances.get(objectName);
@@ -1509,9 +1582,11 @@ namespace gdjs {
           depth: integer
         ): void => {
           if (warnings.length >= MAX_WARNINGS) return;
-          const anyObject = object as any;
-          if (typeof anyObject.getChildrenContainer !== 'function') return;
-          const children: Array<gdjs.RuntimeObject> = anyObject
+          const inspectableObject: InspectableRuntimeObject = object;
+          if (typeof inspectableObject.getChildrenContainer !== 'function') {
+            return;
+          }
+          const children: Array<gdjs.RuntimeObject> = inspectableObject
             .getChildrenContainer()
             .getAdhocListOfAllInstances();
           if (children.length === 0) {
@@ -1530,9 +1605,7 @@ namespace gdjs {
         };
 
         const objectNames: Array<string> = [];
-        const instances = (currentScene as any)._instances as Hashtable<
-          Array<gdjs.RuntimeObject>
-        >;
+        const instances = currentScene._instances;
         instances.keys(objectNames);
         for (const objectName of objectNames) {
           // Every instance: two instances of the same object can hold
@@ -1554,20 +1627,19 @@ namespace gdjs {
        * the stock renderer holds for the children.
        */
       private _hasCustomRendering(object: gdjs.RuntimeObject): boolean {
-        const renderer = (object as any)._renderer;
+        const inspectableObject: InspectableRuntimeObject = object;
+        const renderer = inspectableObject._renderer;
         if (!renderer) return false;
-        const anyGdjs = gdjs as any;
         // `instanceof` also accepts extension subclasses, such as
         // ParticleEmitter3DRenderer. Their meshes can live outside the
         // object's renderer tree, so only inspect the exact stock classes.
         const rendererPrototype = Object.getPrototypeOf(renderer);
         const isStockRenderer =
-          (typeof anyGdjs.CustomRuntimeObject2DRenderer !== 'undefined' &&
+          (typeof gdjs.CustomRuntimeObject2DRenderer !== 'undefined' &&
             rendererPrototype ===
-              anyGdjs.CustomRuntimeObject2DRenderer.prototype) ||
-          (typeof anyGdjs.CustomRuntimeObject3DRenderer !== 'undefined' &&
-            rendererPrototype ===
-              anyGdjs.CustomRuntimeObject3DRenderer.prototype);
+              gdjs.CustomRuntimeObject2DRenderer.prototype) ||
+          (typeof gdjs.CustomRuntimeObject3DRenderer !== 'undefined' &&
+            rendererPrototype === gdjs.CustomRuntimeObject3DRenderer.prototype);
         if (!isStockRenderer) return true;
 
         // The containers hold the (empty) layers of the custom object, which
@@ -2022,11 +2094,13 @@ namespace gdjs {
               stillFrames = 0;
               return;
             }
-            const anyInstance = instance as any;
+            const inspectableInstance: InspectableRuntimeObject = instance;
             const x = instance.getX();
             const y = instance.getY();
             const z =
-              typeof anyInstance.getZ === 'function' ? anyInstance.getZ() : 0;
+              typeof inspectableInstance.getZ === 'function'
+                ? inspectableInstance.getZ()
+                : 0;
             if (
               previous &&
               Math.abs(x - previous[0]) < tolerance &&
@@ -2117,7 +2191,7 @@ namespace gdjs {
           Math.abs(layer.getCameraRotationX()) > 0.001 ||
           Math.abs(layer.getCameraRotationY()) > 0.001
         ) {
-          const renderer = layer.getRenderer() as any;
+          const renderer = layer.getRenderer();
           const threeCamera =
             renderer && typeof renderer.getThreeCamera === 'function'
               ? renderer.getThreeCamera()
@@ -2178,7 +2252,7 @@ namespace gdjs {
         // Mouse-look extensions often listen to the canvas `pointermove`
         // DOM events directly (instead of the input manager): dispatch a
         // real event carrying the deltas so they receive them too.
-        const renderer = this._runtimeGame.getRenderer() as any;
+        const renderer = this._runtimeGame.getRenderer();
         const canvas =
           typeof renderer.getCanvas === 'function'
             ? renderer.getCanvas()
@@ -2340,7 +2414,7 @@ namespace gdjs {
         childrenDepth: number,
         parentSpace: GameplayTestChildrenSpace | null = null
       ): GameplayTestObjectSnapshot {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         const stateInspectors = this._payload.stateInspectors || null;
         const behaviors: {
           [behaviorName: string]: {
@@ -2349,15 +2423,13 @@ namespace gdjs {
           };
         } = {};
         // Access the protected list of behaviors of the object.
-        const objectBehaviors =
-          anyObject._behaviors as Array<gdjs.RuntimeBehavior>;
+        const objectBehaviors = object['_behaviors'];
         for (const behavior of objectBehaviors) {
           behaviors[behavior.getName()] = {
             act: behavior.activated(),
             state: evaluateStateInspector(
               behavior,
-              (stateInspectors &&
-                stateInspectors.behaviors[(behavior as any).type]) ||
+              (stateInspectors && stateInspectors.behaviors[behavior.type]) ||
                 null,
               `the behavior "${behavior.getName()}"`
             ),
@@ -2385,47 +2457,47 @@ namespace gdjs {
           state: objectState,
           behaviors,
         };
-        if (typeof anyObject.getZ === 'function') {
-          snapshot.z = anyObject.getZ();
-          if (typeof anyObject.getCenterZInScene === 'function') {
-            snapshot.centerZ = anyObject.getCenterZInScene();
+        if (typeof inspectableObject.getZ === 'function') {
+          snapshot.z = inspectableObject.getZ();
+          if (typeof inspectableObject.getCenterZInScene === 'function') {
+            snapshot.centerZ = inspectableObject.getCenterZInScene();
           }
         }
-        if (typeof anyObject.getRotationX === 'function') {
-          snapshot.rotationX = anyObject.getRotationX();
+        if (typeof inspectableObject.getRotationX === 'function') {
+          snapshot.rotationX = inspectableObject.getRotationX();
         }
-        if (typeof anyObject.getRotationY === 'function') {
-          snapshot.rotationY = anyObject.getRotationY();
+        if (typeof inspectableObject.getRotationY === 'function') {
+          snapshot.rotationY = inspectableObject.getRotationY();
         }
-        if (typeof anyObject.getDepth === 'function') {
-          snapshot.depth = anyObject.getDepth();
+        if (typeof inspectableObject.getDepth === 'function') {
+          snapshot.depth = inspectableObject.getDepth();
         }
-        if (typeof anyObject.getAnimationName === 'function') {
-          snapshot.animation = anyObject.getAnimationName();
+        if (typeof inspectableObject.getAnimationName === 'function') {
+          snapshot.animation = inspectableObject.getAnimationName();
         }
-        if (typeof anyObject.getText === 'function') {
-          snapshot.text = anyObject.getText();
-        } else if (typeof anyObject.getString === 'function') {
-          snapshot.text = anyObject.getString();
+        if (typeof inspectableObject.getText === 'function') {
+          snapshot.text = inspectableObject.getText();
+        } else if (typeof inspectableObject.getString === 'function') {
+          snapshot.text = inspectableObject.getString();
         }
-        if (typeof anyObject.getOpacity === 'function') {
-          snapshot.opacity = anyObject.getOpacity();
+        if (typeof inspectableObject.getOpacity === 'function') {
+          snapshot.opacity = inspectableObject.getOpacity();
         }
-        if (typeof anyObject.isFlippedX === 'function') {
-          snapshot.flippedX = anyObject.isFlippedX();
+        if (typeof inspectableObject.isFlippedX === 'function') {
+          snapshot.flippedX = inspectableObject.isFlippedX();
         }
-        if (typeof anyObject.isFlippedY === 'function') {
-          snapshot.flippedY = anyObject.isFlippedY();
+        if (typeof inspectableObject.isFlippedY === 'function') {
+          snapshot.flippedY = inspectableObject.isFlippedY();
         }
         if (parentSpace) {
           this._moveSnapshotToSceneSpace(snapshot, object, parentSpace);
         }
         if (
           childrenDepth > 0 &&
-          typeof anyObject.getChildrenContainer === 'function'
+          typeof inspectableObject.getChildrenContainer === 'function'
         ) {
           const childrenContainer: gdjs.RuntimeInstanceContainer =
-            anyObject.getChildrenContainer();
+            inspectableObject.getChildrenContainer();
           const childrenSpace = this._makeChildrenSpace(object, parentSpace);
           const children: {
             [objectName: string]: Array<GameplayTestObjectSnapshot>;
@@ -2530,10 +2602,10 @@ namespace gdjs {
       private _makeLocalBoxCorners(
         object: gdjs.RuntimeObject
       ): Array<GameplayTestPoint3D> {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         if (
-          typeof anyObject.getChildrenContainer === 'function' &&
-          typeof anyObject.getInnerAreaMinX === 'function'
+          typeof inspectableObject.getChildrenContainer === 'function' &&
+          typeof inspectableObject.getInnerAreaMinX === 'function'
         ) {
           // A custom object (2D or 3D): its inner area is its box in the
           // local space of its own children, so the transformation placing
@@ -2572,17 +2644,25 @@ namespace gdjs {
       private _getInnerAreaBox(
         object: gdjs.RuntimeObject
       ): GameplayTestLocalBox {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         const has3DInnerArea =
-          typeof anyObject.getInnerAreaMinZ === 'function' &&
-          typeof anyObject.getInnerAreaMaxZ === 'function';
+          typeof inspectableObject.getInnerAreaMinZ === 'function' &&
+          typeof inspectableObject.getInnerAreaMaxZ === 'function';
         return {
-          minX: anyObject.getInnerAreaMinX(),
-          minY: anyObject.getInnerAreaMinY(),
-          minZ: has3DInnerArea ? anyObject.getInnerAreaMinZ() : 0,
-          maxX: anyObject.getInnerAreaMaxX(),
-          maxY: anyObject.getInnerAreaMaxY(),
-          maxZ: has3DInnerArea ? anyObject.getInnerAreaMaxZ() : 0,
+          minX: inspectableObject.getInnerAreaMinX
+            ? inspectableObject.getInnerAreaMinX()
+            : 0,
+          minY: inspectableObject.getInnerAreaMinY
+            ? inspectableObject.getInnerAreaMinY()
+            : 0,
+          minZ: has3DInnerArea ? inspectableObject.getInnerAreaMinZ!() : 0,
+          maxX: inspectableObject.getInnerAreaMaxX
+            ? inspectableObject.getInnerAreaMaxX()
+            : 0,
+          maxY: inspectableObject.getInnerAreaMaxY
+            ? inspectableObject.getInnerAreaMaxY()
+            : 0,
+          maxZ: has3DInnerArea ? inspectableObject.getInnerAreaMaxZ!() : 0,
         };
       }
 
@@ -2597,17 +2677,17 @@ namespace gdjs {
       private _get3DObjectRotation(
         object: gdjs.RuntimeObject
       ): THREE.Euler | null {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         if (
           typeof THREE === 'undefined' ||
-          typeof anyObject.getRotationX !== 'function' ||
-          typeof anyObject.getRotationY !== 'function' ||
-          typeof anyObject.get3DRendererObject !== 'function'
+          typeof inspectableObject.getRotationX !== 'function' ||
+          typeof inspectableObject.getRotationY !== 'function' ||
+          typeof object.get3DRendererObject !== 'function'
         ) {
           return null;
         }
         const threeObject3D: THREE.Object3D | null =
-          anyObject.get3DRendererObject() || null;
+          object.get3DRendererObject() || null;
         return threeObject3D ? threeObject3D.rotation : null;
       }
 
@@ -2624,14 +2704,14 @@ namespace gdjs {
         object: gdjs.RuntimeObject,
         rotation: THREE.Euler
       ): Array<GameplayTestPoint3D> {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         const localZRange = this._getLocalZRange(object);
         const center: GameplayTestPoint3D = {
           x: object.getCenterXInScene(),
           y: object.getCenterYInScene(),
           z:
-            typeof anyObject.getCenterZInScene === 'function'
-              ? anyObject.getCenterZInScene()
+            typeof inspectableObject.getCenterZInScene === 'function'
+              ? inspectableObject.getCenterZInScene()
               : 0,
         };
         const relativeBox = makeRelativeBox(
@@ -2645,9 +2725,9 @@ namespace gdjs {
           },
           center,
           {
-            x: isFlippedOnAxis(anyObject, 'isFlippedX'),
-            y: isFlippedOnAxis(anyObject, 'isFlippedY'),
-            z: isFlippedOnAxis(anyObject, 'isFlippedZ'),
+            x: isFlippedOnAxis(inspectableObject, 'isFlippedX'),
+            y: isFlippedOnAxis(inspectableObject, 'isFlippedY'),
+            z: isFlippedOnAxis(inspectableObject, 'isFlippedZ'),
           }
         );
         const corners = makeBoxCorners(relativeBox);
@@ -2669,24 +2749,24 @@ namespace gdjs {
         min: float;
         max: float;
       } {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         if (
-          typeof anyObject.getUnrotatedAABBMinZ === 'function' &&
-          typeof anyObject.getUnrotatedAABBMaxZ === 'function'
+          typeof inspectableObject.getUnrotatedAABBMinZ === 'function' &&
+          typeof inspectableObject.getUnrotatedAABBMaxZ === 'function'
         ) {
           return {
-            min: anyObject.getUnrotatedAABBMinZ(),
-            max: anyObject.getUnrotatedAABBMaxZ(),
+            min: inspectableObject.getUnrotatedAABBMinZ(),
+            max: inspectableObject.getUnrotatedAABBMaxZ(),
           };
         }
-        if (typeof anyObject.getZ === 'function') {
-          const z = anyObject.getZ();
+        if (typeof inspectableObject.getZ === 'function') {
+          const z = inspectableObject.getZ();
           return {
             min: z,
             max:
               z +
-              (typeof anyObject.getDepth === 'function'
-                ? anyObject.getDepth()
+              (typeof inspectableObject.getDepth === 'function'
+                ? inspectableObject.getDepth()
                 : 0),
           };
         }
@@ -2733,11 +2813,11 @@ namespace gdjs {
       private _makeCustomObjectTransformation(
         object: gdjs.RuntimeObject
       ): (point: GameplayTestPoint3D) => void {
-        const anyObject = object as any;
+        const inspectableObject: InspectableRuntimeObject = object;
         const transformation3D: THREE.Matrix4 | null =
           typeof THREE !== 'undefined' &&
-          typeof anyObject.getLocalTransformation3D === 'function'
-            ? anyObject.getLocalTransformation3D() || null
+          typeof inspectableObject.getLocalTransformation3D === 'function'
+            ? inspectableObject.getLocalTransformation3D() || null
             : null;
         if (transformation3D) {
           const matrix = transformation3D.clone();
@@ -2749,25 +2829,28 @@ namespace gdjs {
             point.z = vector.z;
           };
         }
-        if (typeof anyObject.applyObjectTransformation === 'function') {
+        if (typeof inspectableObject.applyObjectTransformation === 'function') {
+          const applyObjectTransformation =
+            inspectableObject.applyObjectTransformation;
           const transformedPoint: FloatPoint = [0, 0];
           return (point) => {
-            anyObject.applyObjectTransformation(
+            applyObjectTransformation.call(
+              inspectableObject,
               point.x,
               point.y,
               transformedPoint
             );
             point.x = transformedPoint[0];
             point.y = transformedPoint[1];
-            if (typeof anyObject.getZ === 'function') {
+            if (typeof inspectableObject.getZ === 'function') {
               // Children of a 3D custom object are placed at the Z of their
               // parent, scaled by its Z scale (see
               // `CustomRuntimeObject3DRenderer._updateThreeGroup`).
               const parentScaleZ =
-                typeof anyObject.getScaleZ === 'function'
-                  ? anyObject.getScaleZ()
+                typeof inspectableObject.getScaleZ === 'function'
+                  ? inspectableObject.getScaleZ()
                   : 1;
-              point.z = anyObject.getZ() + point.z * parentScaleZ;
+              point.z = inspectableObject.getZ() + point.z * parentScaleZ;
             }
           };
         }
@@ -3145,13 +3228,13 @@ namespace gdjs {
               ? instances.find((object) => object.id === target.id)
               : instances[0];
           if (!instance) return null;
-          const anyInstance = instance as any;
+          const inspectableInstance: InspectableRuntimeObject = instance;
           return {
             x: instance.getCenterXInScene(),
             y: instance.getCenterYInScene(),
             z:
-              typeof anyInstance.getCenterZInScene === 'function'
-                ? anyInstance.getCenterZInScene()
+              typeof inspectableInstance.getCenterZInScene === 'function'
+                ? inspectableInstance.getCenterZInScene()
                 : undefined,
           };
         }
@@ -3188,7 +3271,7 @@ namespace gdjs {
         const referenceInstances = this._getInstances(referenceObjectName);
         if (referenceInstances.length === 0) return null;
         const reference = referenceInstances[0];
-        const anyReference = reference as any;
+        const inspectableReference: InspectableRuntimeObject = reference;
         const resolvedTarget = this._resolveNavigationTarget(target);
         if (!resolvedTarget) return null;
 
@@ -3208,8 +3291,8 @@ namespace gdjs {
             ? options.fromZ
             : camera !== null
               ? camera.z
-              : typeof anyReference.getCenterZInScene === 'function'
-                ? anyReference.getCenterZInScene()
+              : typeof inspectableReference.getCenterZInScene === 'function'
+                ? inspectableReference.getCenterZInScene()
                 : undefined;
 
         const relativeX = resolvedTarget.x - referenceX;
@@ -3243,8 +3326,8 @@ namespace gdjs {
         const currentPitch =
           camera !== null
             ? camera.rotationX - 90
-            : typeof anyReference.getRotationX === 'function'
-              ? anyReference.getRotationX()
+            : typeof inspectableReference.getRotationX === 'function'
+              ? inspectableReference.getRotationX()
               : 0;
         const pitchDiff =
           relativeZ === undefined
@@ -3317,13 +3400,13 @@ namespace gdjs {
             const instances = this._getInstances(objectName);
             if (instances.length === 0) return null;
             const instance = instances[0];
-            const anyInstance = instance as any;
+            const inspectableInstance: InspectableRuntimeObject = instance;
             return {
               x: instance.getX(),
               y: instance.getY(),
               z:
-                typeof anyInstance.getZ === 'function'
-                  ? (anyInstance.getZ() as float)
+                typeof inspectableInstance.getZ === 'function'
+                  ? inspectableInstance.getZ()
                   : undefined,
               angle: instance.getAngle(),
             };
@@ -3716,9 +3799,9 @@ namespace gdjs {
         }
         object.setX(x);
         object.setY(y);
-        const anyObject = object as any;
-        if (z !== undefined && typeof anyObject.setZ === 'function') {
-          anyObject.setZ(z);
+        const inspectableObject: InspectableRuntimeObject = object;
+        if (z !== undefined && typeof inspectableObject.setZ === 'function') {
+          inspectableObject.setZ(z);
         }
         if (layerName !== undefined) {
           object.setLayer(layerName);
@@ -3753,9 +3836,12 @@ namespace gdjs {
           if (object.id === id) {
             object.setX(x);
             object.setY(y);
-            const anyObject = object as any;
-            if (z !== undefined && typeof anyObject.setZ === 'function') {
-              anyObject.setZ(z);
+            const inspectableObject: InspectableRuntimeObject = object;
+            if (
+              z !== undefined &&
+              typeof inspectableObject.setZ === 'function'
+            ) {
+              inspectableObject.setZ(z);
             }
             return;
           }
@@ -4446,15 +4532,16 @@ namespace gdjs {
         visitSubsections(framesAverageMeasures, framesMaxMeasures, '');
         sections.sort((a, b) => b.avgTimeMs - a.avgTimeMs);
 
-        const threeRenderer = (this._runtimeGame.getRenderer() as any)
-          .getThreeRenderer
-          ? (this._runtimeGame.getRenderer() as any).getThreeRenderer()
-          : null;
+        const gameRenderer = this._runtimeGame.getRenderer();
+        const threeRenderer =
+          typeof gameRenderer.getThreeRenderer === 'function'
+            ? gameRenderer.getThreeRenderer()
+            : null;
         const threeInfo = threeRenderer ? threeRenderer.info : null;
 
         const performanceMemory =
-          typeof performance !== 'undefined' && (performance as any).memory
-            ? (performance as any).memory
+          typeof performance !== 'undefined'
+            ? (performance as PerformanceWithMemory).memory || null
             : null;
 
         // The frames profiled, in harness frame numbers (like `eventLog`):
@@ -4635,7 +4722,7 @@ namespace gdjs {
         await stepFramesWithoutRendering(warmupFrames, false);
 
         // Available when the browser is launched with `--js-flags=--expose-gc`.
-        const collectGarbage = (globalThis as any).gc;
+        const collectGarbage = (globalThis as GlobalWithGc).gc;
         if (typeof collectGarbage === 'function') collectGarbage();
 
         const drawCallsCounter = this._countDrawCalls();
@@ -4677,29 +4764,47 @@ namespace gdjs {
         uninstall: () => void;
       } | null {
         const pixiRenderer = this._runtimeGame.getRenderer().getPIXIRenderer();
-        const gl: any = pixiRenderer ? pixiRenderer.gl : null;
+        const gl = pixiRenderer ? pixiRenderer.gl : null;
         if (!gl) return null;
         let count = 0;
-        const originalMethods: { [methodName: string]: Function } = {};
-        for (const methodName of [
-          'drawArrays',
-          'drawElements',
-          'drawArraysInstanced',
-          'drawElementsInstanced',
-        ]) {
+        const restorers: Array<() => void> = [];
+        const wrapDrawCall = <
+          K extends
+            | 'drawArrays'
+            | 'drawElements'
+            | 'drawArraysInstanced'
+            | 'drawElementsInstanced',
+        >(
+          methodName: K
+        ) => {
           const originalMethod = gl[methodName];
-          if (!originalMethod) continue;
-          originalMethods[methodName] = originalMethod;
-          gl[methodName] = function () {
+          if (!originalMethod) return;
+          const wrappedMethod = function (
+            this: typeof gl,
+            ...args: Parameters<typeof originalMethod>
+          ) {
             count++;
-            return originalMethod.apply(this, arguments);
+            return (
+              originalMethod as (
+                this: typeof gl,
+                ...args: Parameters<typeof originalMethod>
+              ) => ReturnType<typeof originalMethod>
+            ).apply(this, args);
           };
-        }
+          gl[methodName] = wrappedMethod as (typeof gl)[K];
+          restorers.push(() => {
+            gl[methodName] = originalMethod;
+          });
+        };
+        wrapDrawCall('drawArrays');
+        wrapDrawCall('drawElements');
+        wrapDrawCall('drawArraysInstanced');
+        wrapDrawCall('drawElementsInstanced');
         return {
           getCount: () => count,
           uninstall: () => {
-            for (const methodName in originalMethods) {
-              gl[methodName] = originalMethods[methodName];
+            for (const restore of restorers) {
+              restore();
             }
           },
         };
@@ -4802,7 +4907,7 @@ namespace gdjs {
           }
         };
 
-        const renderer = this._runtimeGame.getRenderer() as any;
+        const renderer = this._runtimeGame.getRenderer();
         if (typeof renderer.requestPointerLock === 'function') {
           const original = {
             requestPointerLock: renderer.requestPointerLock,
@@ -4832,15 +4937,22 @@ namespace gdjs {
             : null;
         if (canvas && typeof document !== 'undefined') {
           const originalCanvasRequestPointerLock = canvas.requestPointerLock;
-          canvas.requestPointerLock = () => setFakePointerLock(true);
+          canvas.requestPointerLock = async () => {
+            setFakePointerLock(true);
+          };
           restorers.push(() => {
             canvas.requestPointerLock = originalCanvasRequestPointerLock;
           });
 
-          const originalDocumentExitPointerLock = document.exitPointerLock;
-          (document as any).exitPointerLock = () => setFakePointerLock(false);
+          const mutableDocument: {
+            exitPointerLock: () => void;
+            pointerLockElement?: Element | null;
+          } = document;
+          const originalDocumentExitPointerLock =
+            mutableDocument.exitPointerLock;
+          mutableDocument.exitPointerLock = () => setFakePointerLock(false);
           restorers.push(() => {
-            (document as any).exitPointerLock = originalDocumentExitPointerLock;
+            mutableDocument.exitPointerLock = originalDocumentExitPointerLock;
           });
 
           try {
@@ -4849,7 +4961,7 @@ namespace gdjs {
               configurable: true,
             });
             restorers.push(() => {
-              delete (document as any).pointerLockElement;
+              delete mutableDocument.pointerLockElement;
             });
           } catch (error) {
             // Ignore: `pointerLockElement` cannot be faked in this browser.
@@ -5263,7 +5375,7 @@ namespace gdjs {
         },
       });
 
-      const stringifyConsoleArguments = (args: Array<any>): string =>
+      const stringifyConsoleArguments = (args: Array<unknown>): string =>
         args
           .map((value) => {
             if (typeof value === 'string') return value;
@@ -5275,15 +5387,15 @@ namespace gdjs {
           })
           .join(' ');
       const scriptConsole = {
-        log: (...args: Array<any>) => {
+        log: (...args: Array<unknown>) => {
           console.log(...args);
           harness._recordConsoleLog('log', stringifyConsoleArguments(args));
         },
-        warn: (...args: Array<any>) => {
+        warn: (...args: Array<unknown>) => {
           console.warn(...args);
           harness._recordConsoleLog('warn', stringifyConsoleArguments(args));
         },
-        error: (...args: Array<any>) => {
+        error: (...args: Array<unknown>) => {
           console.error(...args);
           harness._recordConsoleLog('error', stringifyConsoleArguments(args));
         },
@@ -5302,7 +5414,7 @@ namespace gdjs {
         // paused, on its side). A synchronous infinite loop can NOT be
         // interrupted (this is a limit of running in the same thread as
         // the game).
-        let watchdogIntervalId: any = null;
+        let watchdogIntervalId: ReturnType<typeof setInterval> | null = null;
         const watchdog = new Promise<never>((_, reject) => {
           watchdogIntervalId = setInterval(() => {
             if (

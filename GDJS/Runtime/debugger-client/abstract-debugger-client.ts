@@ -48,7 +48,11 @@ namespace gdjs {
    * @param value - The value.
    * @returns The new value.
    */
-  type DebuggerClientCycleReplacer = (key: string, value: any) => any;
+  type DebuggerClientCycleReplacer = (
+    this: unknown,
+    key: string,
+    value: unknown
+  ) => unknown;
 
   /**
    * Generates a JSON serializer that prevent circular references and stop if maxDepth is reached.
@@ -64,21 +68,24 @@ namespace gdjs {
     // The chain of objects currently being serialized, from the root
     // to the object holding the current property, and the property keys
     // used to reach each of them.
-    const stack: Array<any> = [],
+    const stack: Array<unknown> = [],
       keys: Array<string> = [];
-    if (cycleReplacer === undefined || cycleReplacer === null) {
-      cycleReplacer = function (key, value) {
-        if (stack[0] === value) {
-          return '[Circular ~]';
-        }
-        return (
-          '[Circular ~.' + keys.slice(0, stack.indexOf(value)).join('.') + ']'
-        );
-      };
-    }
+    const effectiveCycleReplacer: DebuggerClientCycleReplacer =
+      cycleReplacer === undefined || cycleReplacer === null
+        ? function (_key, value) {
+            if (stack[0] === value) {
+              return '[Circular ~]';
+            }
+            return (
+              '[Circular ~.' +
+              keys.slice(0, stack.indexOf(value)).join('.') +
+              ']'
+            );
+          }
+        : cycleReplacer;
 
     // `this` is the object holding the property being serialized.
-    return function (key: string, value: any): any {
+    return function (this: unknown, key: string, value: unknown): unknown {
       if (stack.length === 0) {
         // First call: the root object itself.
         stack.push(value);
@@ -104,11 +111,7 @@ namespace gdjs {
 
       const isCircularReference = stack.indexOf(value) !== -1;
       if (isCircularReference) {
-        value = (cycleReplacer as DebuggerClientCycleReplacer).call(
-          this,
-          key,
-          value
-        );
+        value = effectiveCycleReplacer.call(this, key, value);
       }
       return replacer == null ? value : replacer.call(this, key, value);
     };
@@ -125,18 +128,141 @@ namespace gdjs {
    * @param [cycleReplacer] - Function used to replace circular references with a new value.
    */
   export const circularSafeStringify = (
-    obj: any,
+    obj: unknown,
     replacer?: DebuggerClientCycleReplacer,
     maxDepth?: number,
     spaces?: number,
     cycleReplacer?: DebuggerClientCycleReplacer
-  ) => {
+  ): string => {
     return JSON.stringify(
       obj,
       depthLimitedSerializer(replacer, cycleReplacer, maxDepth),
       spaces
     );
   };
+
+  type DebuggerVisibleScreenArea = {
+    minX: float;
+    minY: float;
+    maxX: float;
+    maxY: float;
+  };
+
+  type DebuggerCommand =
+    | { command: 'play' }
+    | { command: 'pause' }
+    | { command: 'refresh' }
+    | { command: 'getStatus' }
+    | { command: 'set'; path: string[]; newValue: unknown }
+    | { command: 'call'; path: string[]; args: unknown[] }
+    | { command: 'profiler.start' }
+    | { command: 'profiler.stop' }
+    | {
+        command: 'hotReload';
+        payload: {
+          projectData: ProjectData;
+          runtimeGameOptions: RuntimeGameOptions;
+          shouldReloadResources?: boolean;
+        };
+      }
+    | {
+        command: 'hotReloadObjects';
+        payload: { updatedObjects: ObjectData[] };
+      }
+    | {
+        command: 'hotReloadLayers';
+        payload: { layers: LayerData[]; areEffectsHidden: boolean };
+      }
+    | {
+        command: 'setBackgroundColor';
+        payload: { backgroundColor?: [number, number, number] };
+      }
+    | {
+        command: 'setRenderer3DWorldScale';
+        payload: { renderer3DWorldScale?: number };
+      }
+    | {
+        command: 'hotReloadAllInstances';
+        payload: { instances: InstanceData[] };
+      }
+    | {
+        command: 'switchForInGameEdition';
+        editorId?: string | null;
+        sceneName?: string | null;
+        externalLayoutName?: string | null;
+        eventsBasedObjectType?: string | null;
+        eventsBasedObjectVariantName?: string | null;
+        editorCamera3D?: EditorCameraState | null;
+      }
+    | { command: 'setVisibleStatus'; visible: boolean }
+    | { command: 'updateInstances'; payload: { instances: InstanceData[] } }
+    | {
+        command: 'addInstances';
+        payload: { instances: InstanceData[]; moveUnderCursor?: boolean };
+      }
+    | { command: 'deleteSelection' }
+    | {
+        command: 'dragNewInstance';
+        x: number;
+        y: number;
+        name: string;
+        dropped: boolean;
+        isAltPressed: boolean;
+      }
+    | { command: 'cancelDragNewInstance' }
+    | {
+        command: 'setInGameEditorSettings';
+        payload?: { inGameEditorSettings?: InGameEditorSettings };
+      }
+    | {
+        command: 'setInstancesEditorSettings';
+        payload: { instancesEditorSettings: InstancesEditorSettings };
+      }
+    | {
+        command: 'zoomToInitialPosition';
+        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
+      }
+    | {
+        command: 'zoomToFitContent';
+        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
+      }
+    | {
+        command: 'setVisibleScreenArea';
+        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
+      }
+    | { command: 'setSelectedLayer'; payload: { layerName: string } }
+    | {
+        command: 'zoomToFitSelection';
+        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
+      }
+    | { command: 'zoomBy'; payload: { zoomFactor: float } }
+    | { command: 'setZoom'; payload: { zoom: float } }
+    | { command: 'setSelectedInstances'; payload: { instanceUuids: string[] } }
+    | { command: 'centerViewOnLastSelectedInstance' }
+    | {
+        command: 'updateInnerArea';
+        payload: {
+          areaMinX: float;
+          areaMinY: float;
+          areaMinZ: float;
+          areaMaxX: float;
+          areaMaxY: float;
+          areaMaxZ: float;
+        };
+      }
+    | { command: 'getSelectionAABB'; messageId: number }
+    | {
+        command: 'raycast';
+        messageId: number;
+        payload: gdjs.InGameEditorRaycastRequest;
+      }
+    | {
+        command: 'gameplayTest.run';
+        messageId: number;
+        payload: gdjs.gameplayTests.GameplayTestRunPayload;
+      }
+    | { command: 'gameplayTest.stop' }
+    | { command: 'hardReload' };
 
   /** Replacer function for JSON.stringify to convert Error objects into plain objects that can be logged. */
   const errorReplacer = (_: string, value: unknown) => {
@@ -232,38 +358,41 @@ namespace gdjs {
 
       const redirectJsLog = (
         type: 'info' | 'warning' | 'error',
-        ...messages: any[]
+        ...messages: unknown[]
       ) => {
         this.log(
           'JavaScript',
-          messages.reduce((accumulator, value) => accumulator + value, ''),
+          messages.reduce<string>(
+            (accumulator, value) => accumulator + String(value),
+            ''
+          ),
           type,
           false
         );
       };
 
       // Hook the console logging functions to log to the Debugger as well
-      console.log = (...messages: any[]) => {
+      console.log = (...messages: unknown[]) => {
         originalConsole.log(...messages);
         redirectJsLog('info', ...messages);
       };
 
-      console.debug = (...messages: any[]) => {
+      console.debug = (...messages: unknown[]) => {
         originalConsole.debug(...messages);
         redirectJsLog('info', ...messages);
       };
 
-      console.info = (...messages: any[]) => {
+      console.info = (...messages: unknown[]) => {
         originalConsole.info(...messages);
         redirectJsLog('info', ...messages);
       };
 
-      console.warn = (...messages: any[]) => {
+      console.warn = (...messages: unknown[]) => {
         originalConsole.warn(...messages);
         redirectJsLog('warning', ...messages);
       };
 
-      console.error = (...messages: any[]) => {
+      console.error = (...messages: unknown[]) => {
         originalConsole.error(...messages);
         redirectJsLog('error', ...messages);
       };
@@ -291,15 +420,23 @@ namespace gdjs {
      *
      * @param data An object containing the command to do.
      */
-    protected handleCommand(data: any) {
+    protected handleCommand(rawData: unknown) {
       const that = this;
       const runtimeGame = this._runtimegame;
       const inGameEditor = runtimeGame.getInGameEditor();
-      if (!data || !data.command) {
+      if (
+        !rawData ||
+        typeof rawData !== 'object' ||
+        !('command' in rawData) ||
+        typeof (rawData as { command?: unknown }).command !== 'string' ||
+        !(rawData as { command: string }).command
+      ) {
         // Not a command that's meant to be handled by the debugger, return silently to
         // avoid polluting the console.
         return;
       }
+      const commandName = (rawData as { command: string }).command;
+      const data = rawData as DebuggerCommand;
 
       // While a gameplay test runs, the harness owns the game stepping and
       // state: only read-only and gameplay test commands are processed (an
@@ -308,16 +445,16 @@ namespace gdjs {
       if (
         gdjs.gameplayTests &&
         gdjs.gameplayTests.isGameplayTestRunning() &&
-        !DEBUGGER_COMMANDS_ALLOWED_DURING_GAMEPLAY_TESTS.has(data.command)
+        !DEBUGGER_COMMANDS_ALLOWED_DURING_GAMEPLAY_TESTS.has(commandName)
       ) {
         logger.warn(
-          `Ignored debugger command "${data.command}" while a gameplay test is running.`
+          `Ignored debugger command "${commandName}" while a gameplay test is running.`
         );
         this._sendMessage(
           circularSafeStringify({
             command: 'commandIgnored',
             payload: {
-              ignoredCommand: data.command,
+              ignoredCommand: commandName,
               reason: 'gameplay-test-running',
             },
           })
@@ -635,7 +772,7 @@ namespace gdjs {
           this.launchHardReload();
         } else {
           logger.info(
-            'Unknown command "' + data.command + '" received by the debugger.'
+            'Unknown command "' + commandName + '" received by the debugger.'
           );
         }
       } catch (error) {
@@ -821,7 +958,7 @@ namespace gdjs {
      * @param newValue - The new value.
      * @return Was the operation successful?
      */
-    set(path: string[], newValue: any): boolean {
+    set(path: string[], newValue: unknown): boolean {
       if (!path || !path.length) {
         logger.warn('No path specified, set operation from debugger aborted');
         return false;
@@ -842,7 +979,7 @@ namespace gdjs {
       // the game engine.
       const currentValue = object[path[currentIndex]];
       if (typeof currentValue === 'number') {
-        newValue = parseFloat(newValue);
+        newValue = parseFloat(String(newValue));
       } else {
         if (typeof currentValue === 'string') {
           newValue = '' + newValue;
@@ -859,7 +996,7 @@ namespace gdjs {
      * @param args - The arguments to pass the method.
      * @return Was the operation successful?
      */
-    call(path: string[], args: any[]): boolean {
+    call(path: string[], args: unknown[]): boolean {
       if (!path || !path.length) {
         logger.warn('No path specified, call operation from debugger aborted');
         return false;
@@ -917,7 +1054,7 @@ namespace gdjs {
 
       // Stringify the message, excluding some known data that are big and/or not
       // useful for the debugger.
-      const excludedValues = [that._runtimegame.getGameData()];
+      const excludedValues: Array<unknown> = [that._runtimegame.getGameData()];
       const excludedKeys = [
         // Exclude reference to the debugger
         '_debuggerClient',
@@ -1333,4 +1470,14 @@ namespace gdjs {
       }
     }
   }
+
+  /**
+   * The active debugger client constructor registered by whichever concrete
+   * debugger client script is loaded for the game (websocket, window message,
+   * or minimal).
+   * @category Debugging > Debugger Client
+   */
+  export let DebuggerClient:
+    | (new (runtimeGame: gdjs.RuntimeGame) => gdjs.AbstractDebuggerClient)
+    | null = null;
 }

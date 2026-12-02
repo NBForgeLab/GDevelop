@@ -11,8 +11,6 @@ namespace gdjs {
     protected _sendMessage(message: string) {}
   }
 
-  //Register the class to let the engine use it.
-  /** @category Debugging > Debugger Client */
-  // @ts-ignore
-  export const DebuggerClient = WindowMessageDebuggerClient;
+  // Register the class to let the engine use it.
+  gdjs.DebuggerClient = MinimalDebuggerClient;
 }

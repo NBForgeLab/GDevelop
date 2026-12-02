@@ -75,7 +75,7 @@ namespace gdjs {
         logger.warn('Debugger client error:', error);
       };
       this._ws.onmessage = function incoming(message) {
-        let data: any = null;
+        let data: unknown = null;
         try {
           data = JSON.parse(message.data);
         } catch (error) {
@@ -100,8 +100,6 @@ namespace gdjs {
     }
   }
 
-  //Register the class to let the engine use it.
-  /** @category Debugging > Debugger Client */
-  // @ts-ignore
-  export const DebuggerClient = WebsocketDebuggerClient;
+  // Register the class to let the engine use it.
+  gdjs.DebuggerClient = WebsocketDebuggerClient;
 }
