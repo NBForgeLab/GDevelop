@@ -38,6 +38,10 @@ namespace gdjs {
     );
   };
 
+  interface MutableBitmapFont extends PIXI.BitmapFont {
+    font: string;
+  }
+
   /**
    * We patch the installed font to use a name that is unique for each font data and texture,
    * to avoid conflicts between different font files using the same font name (by default, the
@@ -50,8 +54,8 @@ namespace gdjs {
     bitmapFontInstallKey: string
   ) => {
     const defaultName = bitmapFont.font;
-    // @ts-ignore - we "hack" into Pixi to change the font name
-    bitmapFont.font = bitmapFontInstallKey;
+    // Patch Pixi's readonly `font` property to use the unique install key.
+    (bitmapFont as MutableBitmapFont).font = bitmapFontInstallKey;
     PIXI.BitmapFont.available[bitmapFontInstallKey] = bitmapFont;
     delete PIXI.BitmapFont.available[defaultName];
     return PIXI.BitmapFont.available[bitmapFontInstallKey];
@@ -78,7 +82,7 @@ namespace gdjs {
     private _pixiBitmapFontsToUninstall: string[] = [];
 
     /** Loaded fonts data, indexed by resource name. */
-    private _loadedFontsData = new gdjs.ResourceCache<any>();
+    private _loadedFontsData = new gdjs.ResourceCache<string>();
 
     private _defaultSlugFontName: string | null = null;
 

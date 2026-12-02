@@ -8,6 +8,11 @@ namespace gdjs {
 
   const resourceKinds: Array<ResourceKind> = ['font'];
 
+  declare class FontFaceObserver {
+    constructor(family: string, descriptors?: FontFaceDescriptors);
+    load(text?: string | null, timeout?: number): Promise<void>;
+  }
+
   /**
    * FontFaceObserverFontManager loads fonts (using `FontFace` or `fontfaceobserver` library)
    * from the game resources (see `loadFonts`), and allow to access to
@@ -97,10 +102,9 @@ namespace gdjs {
      * @returns The font family to be used for this font resource.
      */
     private _loadFont(fontFamily: string, src: string): Promise<void> {
-      const descriptors = {};
+      const descriptors: FontFaceDescriptors = {};
       const srcWithUrl = 'url(' + encodeURI(src) + ')';
 
-      // @ts-ignore
       if (typeof FontFace !== 'undefined') {
         // Load the given font using CSS Font Loading API.
         return fetch(this._resourceLoader.getFullUrl(src), {
@@ -126,10 +130,8 @@ namespace gdjs {
             return response.arrayBuffer();
           })
           .then((arrayBuffer) => {
-            // @ts-ignore
             const fontFace = new FontFace(fontFamily, arrayBuffer, descriptors);
 
-            // @ts-ignore
             document.fonts.add(fontFace);
           });
       } else {
@@ -151,7 +153,6 @@ namespace gdjs {
         );
         document.head.appendChild(newStyle);
 
-        // @ts-ignore
         return new FontFaceObserver(fontFamily, descriptors).load();
       }
     }

@@ -36,6 +36,10 @@ namespace gdjs {
 
   const resourceKinds: Array<ResourceKind> = ['image', 'video'];
 
+  interface ResourceWithSource extends PIXI.Resource {
+    source?: unknown;
+  }
+
   /**
    * PixiImageManager loads and stores textures that can be used by the Pixi.js renderers.
    * @category Resources > Images/Textures
@@ -132,8 +136,7 @@ namespace gdjs {
       if (!texture || texture.destroyed || !texture.valid) {
         return null;
       }
-      // @ts-ignore - source does exist on resource.
-      const image = texture.baseTexture.resource.source;
+      const image = (texture.baseTexture.resource as ResourceWithSource).source;
       return image instanceof HTMLImageElement ? image : null;
     }
 
@@ -236,8 +239,8 @@ namespace gdjs {
         .getPIXIRenderer();
       if (!pixiRenderer) throw new Error('No PIXI renderer was found.');
 
-      // @ts-ignore - source does exist on resource.
-      const image = pixiTexture.baseTexture.resource.source;
+      const image = (pixiTexture.baseTexture.resource as ResourceWithSource)
+        .source;
       if (!(image instanceof HTMLImageElement)) {
         throw new Error(
           `Can't load texture for resource "${resourceName}" as it's not an image.`

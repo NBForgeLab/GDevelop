@@ -26,6 +26,44 @@ namespace gdjs {
       ? true
       : false;
 
+  interface ScreenOrientationWithLock extends ScreenOrientation {
+    unlock(): void | Promise<void>;
+    lock?(orientation: string): Promise<void>;
+  }
+
+  interface VendorFullscreenElement extends HTMLElement {
+    mozRequestFullScreen?: () => Promise<void> | void;
+    webkitRequestFullScreen?: () => Promise<void> | void;
+  }
+
+  interface VendorFullscreenDocument extends Document {
+    mozCancelFullScreen?: () => Promise<void> | void;
+    webkitCancelFullScreen?: () => Promise<void> | void;
+  }
+
+  interface MutableOffsetElement {
+    offsetLeft: number;
+    offsetTop: number;
+  }
+
+  interface MutableDocumentElement {
+    documentElement: Partial<HTMLElement>;
+  }
+
+  interface CordovaWindow extends Window {
+    cordova?: {
+      InAppBrowser?: {
+        open(url: string, target: string, options: string): void;
+      };
+    };
+  }
+
+  interface CordovaNavigator extends Navigator {
+    app?: {
+      exitApp?: () => void;
+    };
+  }
+
   /**
    * The renderer for a gdjs.RuntimeGame using Pixi.js.
    * @category Renderers > Game
@@ -38,7 +76,7 @@ namespace gdjs {
     _isFullscreen: boolean = false;
 
     //Used to track if the window is displayed as fullscreen (see setFullscreen method).
-    _forceFullscreen: any;
+    _forceFullscreen: boolean;
 
     private _pointerLockReasons: Set<string> = new Set();
 
@@ -152,8 +190,8 @@ namespace gdjs {
           width: this._game.getGameResolutionWidth(),
           height: this._game.getGameResolutionHeight(),
           view: gameCanvas,
-          // @ts-ignore - reuse the context from Three.js.
-          context: this._threeRenderer.getContext(),
+          // Reuse the WebGL2 context created by Three.js.
+          context: this._threeRenderer.getContext() as PIXI.IRenderingContext,
           clearBeforeRender: false,
           preserveDrawingBuffer: true, // Keep to true to allow screenshots.
           antialias: false,
@@ -286,17 +324,16 @@ namespace gdjs {
       }
       const gameOrientation = this._game.getGameData().properties.orientation;
       try {
+        const orientation: ScreenOrientationWithLock =
+          window.screen.orientation;
         // We ignore the error as some platforms may not supporting locking (i.e: desktop).
         if (gameOrientation === 'default') {
-          const promise = window.screen.orientation.unlock();
-          // @ts-ignore
+          const promise = orientation.unlock();
           if (promise) {
-            // @ts-ignore
             promise.catch(() => {});
           }
-        } else {
-          // @ts-ignore
-          window.screen.orientation.lock(gameOrientation).catch(() => {});
+        } else if (orientation.lock) {
+          orientation.lock(gameOrientation).catch(() => {});
         }
       } catch (error) {
         logger.error('Unexpected error while setting up orientation: ', error);
@@ -491,40 +528,31 @@ namespace gdjs {
           // Use HTML5 Fullscreen API
           //TODO: Do this on a user gesture, otherwise most browsers won't activate fullscreen
           if (this._isFullscreen) {
-            // @ts-ignore
-            if (document.documentElement.requestFullscreen) {
-              // @ts-ignore
-              document.documentElement.requestFullscreen();
-            } else {
-              // @ts-ignore
-              if (document.documentElement.mozRequestFullScreen) {
-                // @ts-ignore
-                document.documentElement.mozRequestFullScreen();
-              } else {
-                // @ts-ignore
-                if (document.documentElement.webkitRequestFullScreen) {
-                  // @ts-ignore
-                  document.documentElement.webkitRequestFullScreen();
-                }
-              }
+            const documentElement =
+              document.documentElement as VendorFullscreenElement;
+            if (typeof documentElement.requestFullscreen === 'function') {
+              documentElement.requestFullscreen();
+            } else if (
+              typeof documentElement.mozRequestFullScreen === 'function'
+            ) {
+              documentElement.mozRequestFullScreen();
+            } else if (
+              typeof documentElement.webkitRequestFullScreen === 'function'
+            ) {
+              documentElement.webkitRequestFullScreen();
             }
           } else {
-            // @ts-ignore
-            if (document.exitFullscreen) {
-              // @ts-ignore
-              document.exitFullscreen();
-            } else {
-              // @ts-ignore
-              if (document.mozCancelFullScreen) {
-                // @ts-ignore
-                document.mozCancelFullScreen();
-              } else {
-                // @ts-ignore
-                if (document.webkitCancelFullScreen) {
-                  // @ts-ignore
-                  document.webkitCancelFullScreen();
-                }
-              }
+            const vendorDocument = document as VendorFullscreenDocument;
+            if (typeof vendorDocument.exitFullscreen === 'function') {
+              vendorDocument.exitFullscreen();
+            } else if (
+              typeof vendorDocument.mozCancelFullScreen === 'function'
+            ) {
+              vendorDocument.mozCancelFullScreen();
+            } else if (
+              typeof vendorDocument.webkitCancelFullScreen === 'function'
+            ) {
+              vendorDocument.webkitCancelFullScreen();
             }
           }
         }
@@ -682,11 +710,10 @@ namespace gdjs {
       // in convertPageToGameCoords. They are defined to 0 as they are useless.
 
       (function ensureOffsetsExistence() {
+        const mutableCanvas: MutableOffsetElement = canvas;
         if (isNaN(canvas.offsetLeft)) {
-          // @ts-ignore
-          canvas.offsetLeft = 0;
-          // @ts-ignore
-          canvas.offsetTop = 0;
+          mutableCanvas.offsetLeft = 0;
+          mutableCanvas.offsetTop = 0;
         }
         if (isNaN(document.body.scrollLeft)) {
           document.body.scrollLeft = 0;
@@ -696,18 +723,12 @@ namespace gdjs {
           document.documentElement === undefined ||
           document.documentElement === null
         ) {
-          // @ts-ignore
-          document.documentElement = {};
+          const mutableDocument: MutableDocumentElement = document;
+          mutableDocument.documentElement = {};
         }
         if (isNaN(document.documentElement.scrollLeft)) {
           document.documentElement.scrollLeft = 0;
           document.documentElement.scrollTop = 0;
-        }
-        if (isNaN(canvas.offsetLeft)) {
-          // @ts-ignore
-          canvas.offsetLeft = 0;
-          // @ts-ignore
-          canvas.offsetTop = 0;
         }
       })();
 
@@ -897,7 +918,6 @@ namespace gdjs {
         event.stopPropagation();
         return false;
       };
-      // @ts-ignore
       canvas.onwheel = function (event) {
         manager.onMouseWheel(-event.deltaY, event.deltaX, event.deltaZ);
       };
@@ -1075,16 +1095,20 @@ namespace gdjs {
         const electron = this.getElectron();
         if (electron) {
           electron.shell.openExternal(url);
-        } else if (
-          // @ts-ignore
-          typeof window.cordova !== 'undefined' &&
-          // @ts-ignore
-          typeof window.cordova.InAppBrowser !== 'undefined'
-        ) {
-          // @ts-ignore
-          window.cordova.InAppBrowser.open(url, '_system', 'location=yes');
         } else {
-          window.open(url, '_blank');
+          const cordovaWindow = window as CordovaWindow;
+          if (
+            typeof cordovaWindow.cordova !== 'undefined' &&
+            typeof cordovaWindow.cordova.InAppBrowser !== 'undefined'
+          ) {
+            cordovaWindow.cordova.InAppBrowser.open(
+              url,
+              '_system',
+              'location=yes'
+            );
+          } else {
+            window.open(url, '_blank');
+          }
         }
       }
     }
@@ -1106,15 +1130,11 @@ namespace gdjs {
           }
         }
       } else {
-        if (
-          typeof navigator !== 'undefined' &&
-          // @ts-ignore
-          navigator.app &&
-          // @ts-ignore
-          navigator.app.exitApp
-        ) {
-          // @ts-ignore
-          navigator.app.exitApp();
+        if (typeof navigator !== 'undefined') {
+          const cordovaNavigator = navigator as CordovaNavigator;
+          if (cordovaNavigator.app && cordovaNavigator.app.exitApp) {
+            cordovaNavigator.app.exitApp();
+          }
         }
       }
       // HTML5 games on mobile/browsers don't have a way to close their window/page.

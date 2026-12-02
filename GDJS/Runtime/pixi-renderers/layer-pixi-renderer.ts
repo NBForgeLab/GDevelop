@@ -12,6 +12,11 @@ namespace gdjs {
     effectName: string;
   };
 
+  interface ThreeWebGLTextureProperties {
+    __webglInit?: boolean;
+    __webglTexture?: WebGLTexture;
+  }
+
   /**
    * @returns 4 if the canvas is antialiased and the GPU can multisample
    * half-float render targets 4 times (some can't), 0 otherwise.
@@ -1642,16 +1647,17 @@ namespace gdjs {
         // "Hack" into the Three.js renderer by getting the internal WebGL texture for the PixiJS plane,
         // and set it so that it's the same as the WebGL texture for the PixiJS RenderTexture.
         // This works because PixiJS and Three.js are using the same WebGL context.
-        const texture: any = threeRenderer.properties.get(
-          this._threePlaneTexture
-        );
-        if (!texture.__webglInit) {
-          // Otherwise, Three.js would create its own WebGL texture when the
-          // plane is first drawn, replacing this one: the first frame drawn
-          // (the only one in a gameplay test screenshot) would miss the 2D objects.
-          threeRenderer.initTexture(this._threePlaneTexture);
+        const texture = threeRenderer.properties.get(this._threePlaneTexture);
+        if (typeof texture === 'object' && texture !== null) {
+          const webglTextureProperties = texture as ThreeWebGLTextureProperties;
+          if (!webglTextureProperties.__webglInit) {
+            // Otherwise, Three.js would create its own WebGL texture when the
+            // plane is first drawn, replacing this one: the first frame drawn
+            // (the only one in a gameplay test screenshot) would miss the 2D objects.
+            threeRenderer.initTexture(this._threePlaneTexture);
+          }
+          webglTextureProperties.__webglTexture = glTexture.texture;
         }
-        texture.__webglTexture = glTexture.texture;
       }
     }
 

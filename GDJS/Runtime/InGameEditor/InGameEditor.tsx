@@ -60,6 +60,28 @@ namespace gdjs {
     _opacity?: number;
   };
 
+  type TransformControlsWithDragPoints = THREE_ADDONS.TransformControls & {
+    pointStart: THREE.Vector3;
+    pointEnd: THREE.Vector3;
+  };
+
+  type TransformControlsHelperObject = THREE.Object3D & {
+    isTransformControls?: boolean;
+  };
+
+  type ThreeObjectWithRuntimeObject = THREE.Object3D & {
+    gdjsRuntimeObject?: gdjs.RuntimeObject | null;
+  };
+
+  type InstanceDataWithDefaultSize = InstanceData & {
+    defaultWidth: float;
+    defaultHeight: float;
+    defaultDepth: float;
+  };
+
+  type EditedCustomObjectData = ObjectData &
+    Omit<CustomObjectConfiguration, 'isInnerAreaFollowingParentSize'>;
+
   const gizmoModes = ['translate', 'rotate', 'scale'] as const;
 
   // Three.js keeps the gizmo on a private property of TransformControls.
@@ -1749,6 +1771,47 @@ namespace gdjs {
         return null;
       }
 
+      const editedCustomObjectData: EditedCustomObjectData = {
+        name: 'Object',
+        type: eventsBasedObjectType,
+        variant: eventsBasedObjectVariantName,
+        content: {},
+        variables: [],
+        // Add all capabilities just in case events need them.
+        behaviors: [
+          {
+            name: 'Animation',
+            type: 'AnimatableCapability::AnimatableBehavior',
+          },
+          { name: 'Effect', type: 'EffectCapability::EffectBehavior' },
+          {
+            name: 'Flippable',
+            type: 'FlippableCapability::FlippableBehavior',
+          },
+          {
+            name: 'Object3D',
+            type: 'Scene3D::Base3DBehavior',
+          },
+          {
+            name: 'Opacity',
+            type: 'OpacityCapability::OpacityBehavior',
+          },
+          {
+            name: 'Resizable',
+            type: 'ResizableCapability::ResizableBehavior',
+          },
+          {
+            name: 'Scale',
+            type: 'ScalableCapability::ScalableBehavior',
+          },
+          {
+            name: 'Text',
+            type: 'TextContainerCapability::TextContainerBehavior',
+          },
+        ],
+        effects: [],
+      };
+
       const scene = new gdjs.RuntimeScene(this._runtimeGame);
       scene.loadFromScene({
         sceneData: {
@@ -1771,49 +1834,8 @@ namespace gdjs {
               locked: false,
             },
           ],
-          objects: [
-            {
-              name: 'Object',
-              type: eventsBasedObjectType,
-              //@ts-ignore
-              variant: eventsBasedObjectVariantName,
-              content: {},
-              variables: [],
-              // Add all capabilities just in case events need them.
-              behaviors: [
-                {
-                  name: 'Animation',
-                  type: 'AnimatableCapability::AnimatableBehavior',
-                },
-                { name: 'Effect', type: 'EffectCapability::EffectBehavior' },
-                {
-                  name: 'Flippable',
-                  type: 'FlippableCapability::FlippableBehavior',
-                },
-                {
-                  name: 'Object3D',
-                  type: 'Scene3D::Base3DBehavior',
-                },
-                {
-                  name: 'Opacity',
-                  type: 'OpacityCapability::OpacityBehavior',
-                },
-                {
-                  name: 'Resizable',
-                  type: 'ResizableCapability::ResizableBehavior',
-                },
-                {
-                  name: 'Scale',
-                  type: 'ScalableCapability::ScalableBehavior',
-                },
-                {
-                  name: 'Text',
-                  type: 'TextContainerCapability::TextContainerBehavior',
-                },
-              ],
-              effects: [],
-            },
-          ],
+          objects: [editedCustomObjectData],
+          objectsGroups: [],
           layers: [
             {
               ambientLightColorB: 200,
@@ -1872,6 +1894,8 @@ namespace gdjs {
             },
           ],
           usedResources: [],
+          renderer3DWorldScale: 100,
+          uiSettings: eventsBasedObjectData.editionSettings,
         },
         usedExtensionsWithVariablesData:
           this._runtimeGame.getGameData().eventsFunctionsExtensions,
@@ -2975,7 +2999,7 @@ namespace gdjs {
         const defaultDepth = runtimeObject.getOriginalDepth();
 
         const oldData = this._getInstanceData(runtimeObject.persistentUuid);
-        const instanceData: InstanceData = {
+        const instanceData: InstanceDataWithDefaultSize = {
           name: runtimeObject.getName(),
           zOrder: runtimeObject.getZOrder(),
           persistentUuid: runtimeObject.persistentUuid,
@@ -3007,7 +3031,6 @@ namespace gdjs {
           numberProperties: [],
           stringProperties: [],
           initialVariables: [],
-          // @ts-ignore
           defaultWidth,
           defaultHeight,
           defaultDepth,
@@ -4025,11 +4048,10 @@ namespace gdjs {
       // Walk back up the object hierarchy to find the runtime object.
       // We sadly need to do that because the intersection can be found on a Mesh or other
       // child Three.js object, instead of the one exposed by the gdjs.RuntimeObject.
-      let threeObject: THREE.Object3D | null = initialThreeObject;
+      let threeObject: ThreeObjectWithRuntimeObject | null = initialThreeObject;
       while (threeObject) {
         const runtimeObject: gdjs.RuntimeObject | null =
-          // @ts-ignore
-          threeObject.gdjsRuntimeObject;
+          threeObject.gdjsRuntimeObject || null;
         if (runtimeObject) {
           let rootRuntimeObject = runtimeObject;
           while (
@@ -6460,11 +6482,12 @@ namespace gdjs {
               .getHelper()
               .scale.set(worldScale, -worldScale, worldScale);
             threeTransformControls.mode = this._transformControlsMode;
-            threeTransformControls.getHelper().traverse((obj) => {
-              // To be detected correctly by OutlinePass.
-              // @ts-ignore
-              obj.isTransformControls = true;
-            });
+            threeTransformControls
+              .getHelper()
+              .traverse((obj: TransformControlsHelperObject) => {
+                // To be detected correctly by OutlinePass.
+                obj.isTransformControls = true;
+              });
 
             // The dummy object is an invisible object that is the one moved by the transform
             // controls.
@@ -6624,7 +6647,8 @@ namespace gdjs {
                 // Use the pointer movement in the object local axes instead.
                 // The pointer positions are in the Three.js world, so they are
                 // converted back to scene units with the world scale.
-                const { pointStart, pointEnd } = threeTransformControls as any;
+                const { pointStart, pointEnd } =
+                  threeTransformControls as TransformControlsWithDragPoints;
                 this.dummyThreeObject.matrixWorld.decompose(
                   scaleDragWorldPosition,
                   scaleDragWorldQuaternion,
@@ -6644,9 +6668,7 @@ namespace gdjs {
                 const getSizeDelta = (start: float, end: float) =>
                   (end - start) * (start < 0 ? -1 : 1);
                 const uniformSizeDelta =
-                  ((pointEnd as THREE.Vector3).length() -
-                    (pointStart as THREE.Vector3).length()) *
-                  worldScale;
+                  (pointEnd.length() - pointStart.length()) * worldScale;
                 const isUniform = threeTransformControls.axis === 'XYZ';
 
                 // The scale gizmo is anchored on the object origin, so snap the

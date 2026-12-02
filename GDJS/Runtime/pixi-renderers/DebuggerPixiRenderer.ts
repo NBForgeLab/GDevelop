@@ -39,7 +39,7 @@ namespace gdjs {
       showHiddenInstances: boolean,
       showPointsNames: boolean,
       showCustomPoints: boolean,
-      debugDrawHooks: Array<(rendererObject: any) => void>
+      debugDrawHooks: Array<(rendererObject: PIXI.Graphics) => void>
     ) {
       const pixiContainer = this._instanceContainer
         .getRenderer()

@@ -198,6 +198,11 @@ namespace gdjs {
       makeFilter(target: EffectsTarget, effectData: EffectData): Filter;
     }
 
+    export type PixiFilterNetworkSyncData = {
+      ena: boolean;
+      fc: unknown;
+    };
+
     /**
      * An effect.
      * @category Core Engine > Effects
@@ -220,7 +225,7 @@ namespace gdjs {
       applyEffect(target: EffectsTarget): boolean;
       removeEffect(target: EffectsTarget): boolean;
       /** The function to be called to update the filter at every frame before the rendering. */
-      updatePreRender(target: gdjs.EffectsTarget): any;
+      updatePreRender(target: gdjs.EffectsTarget): void;
       /** The function to be called to update a parameter (with a number) */
       updateDoubleParameter(
         //filter: PIXI.Filter,
@@ -235,7 +240,7 @@ namespace gdjs {
       getDoubleParameter(parameterName: string): number;
       getColorParameter(parameterName: string): number;
       getNetworkSyncData(): any;
-      updateFromNetworkSyncData(syncData: any): void;
+      updateFromNetworkSyncData(syncData: unknown): void;
     }
 
     /**
@@ -255,12 +260,12 @@ namespace gdjs {
       abstract makePIXIFilter(
         target: EffectsTarget,
         effectData: EffectData
-      ): any;
+      ): PIXI.Filter;
       /** The function to be called to update the filter at every frame before the rendering. */
       abstract updatePreRender(
         filter: PIXI.Filter,
         target: gdjs.EffectsTarget
-      ): any;
+      ): void;
       /** The function to be called to update a parameter (with a number) */
       abstract updateDoubleParameter(
         filter: PIXI.Filter,
@@ -292,10 +297,10 @@ namespace gdjs {
         filter: PIXI.Filter,
         parameterName: string
       ): number;
-      abstract getNetworkSyncData(filter: PIXI.Filter): any;
+      abstract getNetworkSyncData(filter: PIXI.Filter): unknown;
       abstract updateFromNetworkSyncData(
         filter: PIXI.Filter,
-        syncData: any
+        syncData: unknown
       ): void;
     }
 
@@ -348,7 +353,7 @@ namespace gdjs {
         return true;
       }
 
-      updatePreRender(target: gdjs.EffectsTarget): any {
+      updatePreRender(target: gdjs.EffectsTarget): void {
         this.filterCreator.updatePreRender(this.pixiFilter, target);
       }
 
@@ -398,14 +403,14 @@ namespace gdjs {
         );
       }
 
-      getNetworkSyncData(): any {
+      getNetworkSyncData(): PixiFilterNetworkSyncData {
         return {
           ena: this.pixiFilter.enabled,
           fc: this.filterCreator.getNetworkSyncData(this.pixiFilter),
         };
       }
 
-      updateFromNetworkSyncData(syncData: any): void {
+      updateFromNetworkSyncData(syncData: PixiFilterNetworkSyncData): void {
         this.pixiFilter.enabled = syncData.ena;
         this.filterCreator.updateFromNetworkSyncData(
           this.pixiFilter,
@@ -430,7 +435,7 @@ namespace gdjs {
       removeEffect(target: EffectsTarget): boolean {
         return false;
       }
-      updatePreRender(target: gdjs.EffectsTarget): any {}
+      updatePreRender(target: gdjs.EffectsTarget): void {}
       updateDoubleParameter(parameterName: string, value: number): void {}
       updateStringParameter(parameterName: string, value: string): void {}
       updateBooleanParameter(parameterName: string, value: boolean): void {}
@@ -441,10 +446,10 @@ namespace gdjs {
       getColorParameter(parameterName: string): number {
         return 0;
       }
-      getNetworkSyncData(): any {
+      getNetworkSyncData(): Record<string, never> {
         return {};
       }
-      updateFromNetworkSyncData(syncData: any): void {}
+      updateFromNetworkSyncData(syncData: unknown): void {}
     }
   }
 }

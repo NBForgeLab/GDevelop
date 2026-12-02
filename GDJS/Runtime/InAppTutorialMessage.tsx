@@ -4,7 +4,7 @@
  * This project is released under the MIT License.
  */
 namespace gdjs {
-  declare var nmd: any;
+  declare var nmd: (markdown: string) => string;
   const logger = new gdjs.Logger('InAppTutorialMessage');
   const padding = '20px';
   const redHeroImage =
@@ -196,8 +196,8 @@ namespace gdjs {
       if (_container) {
         domElementContainer.removeChild(_container);
         _container = null;
-        if (!message) return;
       }
+      if (!message) return;
 
       const messageContent = document.createElement('div');
       messageContent.innerHTML = nmd(message);
@@ -207,7 +207,7 @@ namespace gdjs {
 
       _loadFonts();
       _loadStyleSheet();
-      _container = (
+      const container = (
         <div
           id={containerId}
           style={{ ...styles.container, ...containerPositionStyle }}
@@ -230,9 +230,8 @@ namespace gdjs {
           </div>
         </div>
       );
-      // @ts-ignore - TS doesn't acknowledge the assignation above that excludes
-      // the possibility that _container can be null.
-      domElementContainer.appendChild(_container);
+      _container = container;
+      domElementContainer.appendChild(container);
     };
   }
 }
