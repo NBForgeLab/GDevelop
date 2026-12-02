@@ -5,6 +5,9 @@
  */
 namespace gdjs {
   const logger = new gdjs.Logger('Storage');
+  const getGlobalWindow = (): Window | undefined =>
+    typeof window !== 'undefined' ? window : undefined;
+
   export namespace evtTools {
     /**
      * Functions to store and load basic values (strings or numbers), organized
@@ -20,14 +23,12 @@ namespace gdjs {
     export namespace storage {
       let localStorage: Storage | null = null;
       try {
-        // @ts-ignore
-        if (typeof cc !== 'undefined') {
-          // @ts-ignore
+        if (typeof cc !== 'undefined' && cc.sys) {
           localStorage = cc.sys.localStorage;
         } else {
-          if (typeof window !== 'undefined') {
-            // @ts-ignore
-            localStorage = window.localStorage;
+          const globalWindow = getGlobalWindow();
+          if (globalWindow) {
+            localStorage = globalWindow.localStorage;
           }
         }
       } catch (error) {
@@ -189,7 +190,7 @@ namespace gdjs {
       export const writeNumberInJSONFile = (
         name: string,
         elementPath: string,
-        val: any
+        val: float
       ) => {
         return loadObject(name, (jsObject) => {
           const pathSegments = elementPath.split('/');
@@ -211,7 +212,7 @@ namespace gdjs {
       export const writeStringInJSONFile = (
         name: string,
         elementPath: string,
-        str: any
+        str: string
       ) => {
         return loadObject(name, (jsObject) => {
           const pathSegments = elementPath.split('/');

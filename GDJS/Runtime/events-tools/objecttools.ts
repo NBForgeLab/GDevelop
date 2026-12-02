@@ -57,17 +57,29 @@ namespace gdjs {
        * @param inverted If `inverted` == true, only the objects of the first table are filtered.
        * @param extraArg (optional) This argument should be used to avoid declaring the predicate as a closure that would be created and destroyed at each call to twoListsTest (potentially multiple time per frame).
        */
-      export const twoListsTest = function (
-        predicate: (
-          object1: gdjs.RuntimeObject,
-          object2: gdjs.RuntimeObject,
-          extraArg: any
-        ) => boolean,
+      export function twoListsTest<T>(
+        predicate: ObjectsPairPredicate<T>,
         objectsLists1: ObjectsLists,
         objectsLists2: ObjectsLists,
         inverted: boolean,
-        extraArg: any
-      ) {
+        extraArg: T
+      ): boolean;
+      export function twoListsTest(
+        predicate: (
+          object1: gdjs.RuntimeObject,
+          object2: gdjs.RuntimeObject
+        ) => boolean,
+        objectsLists1: ObjectsLists,
+        objectsLists2: ObjectsLists,
+        inverted: boolean
+      ): boolean;
+      export function twoListsTest<T>(
+        predicate: ObjectsPairPredicate<T>,
+        objectsLists1: ObjectsLists,
+        objectsLists2: ObjectsLists,
+        inverted: boolean,
+        extraArg?: T
+      ): boolean {
         const objects1Lists = gdjs.staticArray(
           gdjs.evtTools.object.twoListsTest
         );
@@ -81,23 +93,19 @@ namespace gdjs {
           objects1Lists,
           objects2Lists,
           inverted,
-          extraArg
+          extraArg as T
         );
-      };
+      }
 
       /**
        * The test of `twoListsTest`, on the arrays of objects of the lists.
        */
-      const testEveryPairOfObjects = function (
-        predicate: (
-          object1: gdjs.RuntimeObject,
-          object2: gdjs.RuntimeObject,
-          extraArg: any
-        ) => boolean,
+      const testEveryPairOfObjects = function <T>(
+        predicate: ObjectsPairPredicate<T>,
         objects1Lists: Array<gdjs.RuntimeObject[]>,
         objects2Lists: Array<gdjs.RuntimeObject[]>,
         inverted: boolean,
-        extraArg: any
+        extraArg: T
       ): boolean {
         let isTrue = false;
         for (let i = 0, leni = objects1Lists.length; i < leni; ++i) {
@@ -197,10 +205,10 @@ namespace gdjs {
        */
       const maxCellsCountPerObject = 16;
 
-      type ObjectsPairPredicate = (
+      type ObjectsPairPredicate<T> = (
         object1: gdjs.RuntimeObject,
         object2: gdjs.RuntimeObject,
-        extraArg: any
+        extraArg: T
       ) => boolean;
 
       // The grid of the objects of the second lists, reused at each call to
@@ -420,12 +428,12 @@ namespace gdjs {
        * the predicate is true (unless `inverted`).
        * @returns true if the predicate was true.
        */
-      const testObjectsPair = (
+      const testObjectsPair = <T>(
         object1: gdjs.RuntimeObject,
         object2: gdjs.RuntimeObject,
-        predicate: ObjectsPairPredicate,
+        predicate: ObjectsPairPredicate<T>,
         inverted: boolean,
-        extraArg: any
+        extraArg: T
       ): boolean => {
         if (
           (object1.pick && object2.pick) ||
@@ -475,117 +483,131 @@ namespace gdjs {
        * objects picked by `twoListsTest` only depend on the pairs for which
        * the predicate is true, not on the order in which pairs are tested.
        */
-      export const twoListsTestOfObjectsWithOverlappingBoundingCircles =
-        function (
-          predicate: ObjectsPairPredicate,
-          objectsLists1: ObjectsLists,
-          objectsLists2: ObjectsLists,
-          inverted: boolean,
-          extraArg: any
-        ): boolean {
-          const objects1Lists = gdjs.staticArray(
-            gdjs.evtTools.object
-              .twoListsTestOfObjectsWithOverlappingBoundingCircles
+      export function twoListsTestOfObjectsWithOverlappingBoundingCircles<T>(
+        predicate: ObjectsPairPredicate<T>,
+        objectsLists1: ObjectsLists,
+        objectsLists2: ObjectsLists,
+        inverted: boolean,
+        extraArg: T
+      ): boolean;
+      export function twoListsTestOfObjectsWithOverlappingBoundingCircles(
+        predicate: (
+          object1: gdjs.RuntimeObject,
+          object2: gdjs.RuntimeObject
+        ) => boolean,
+        objectsLists1: ObjectsLists,
+        objectsLists2: ObjectsLists,
+        inverted: boolean
+      ): boolean;
+      export function twoListsTestOfObjectsWithOverlappingBoundingCircles<T>(
+        predicate: ObjectsPairPredicate<T>,
+        objectsLists1: ObjectsLists,
+        objectsLists2: ObjectsLists,
+        inverted: boolean,
+        extraArg?: T
+      ): boolean {
+        const objects1Lists = gdjs.staticArray(
+          gdjs.evtTools.object
+            .twoListsTestOfObjectsWithOverlappingBoundingCircles
+        );
+        objectsLists1.values(objects1Lists);
+        const objects2Lists = gdjs.staticArray2(
+          gdjs.evtTools.object
+            .twoListsTestOfObjectsWithOverlappingBoundingCircles
+        );
+        objectsLists2.values(objects2Lists);
+        if (
+          isTestingEveryPairFaster(
+            countObjects(objects1Lists),
+            countObjects(objects2Lists)
+          ) ||
+          !buildGrid(objects2Lists)
+        ) {
+          return testEveryPairOfObjects(
+            predicate,
+            objects1Lists,
+            objects2Lists,
+            inverted,
+            extraArg as T
           );
-          objectsLists1.values(objects1Lists);
-          const objects2Lists = gdjs.staticArray2(
-            gdjs.evtTools.object
-              .twoListsTestOfObjectsWithOverlappingBoundingCircles
-          );
-          objectsLists2.values(objects2Lists);
-          if (
-            isTestingEveryPairFaster(
-              countObjects(objects1Lists),
-              countObjects(objects2Lists)
-            ) ||
-            !buildGrid(objects2Lists)
-          ) {
-            return testEveryPairOfObjects(
-              predicate,
-              objects1Lists,
-              objects2Lists,
-              inverted,
-              extraArg
-            );
-          }
+        }
 
-          unpickObjects(objects1Lists);
-          unpickObjects(objects2Lists);
+        unpickObjects(objects1Lists);
+        unpickObjects(objects2Lists);
 
-          let isTrue = false;
-          let object1Index = 0;
-          for (let i = 0; i < objects1Lists.length; ++i) {
-            const objects1 = objects1Lists[i];
-            for (let k = 0; k < objects1.length; ++k, ++object1Index) {
-              const object1 = objects1[k];
-              let atLeastOneObject = false;
-              if (updateBoundingCircleBounds(object1)) {
-                updateCellRange(bounds[0], bounds[1], bounds[2], bounds[3]);
-              } else {
-                // Not a finite position or size: test with the whole grid.
-                updateCellRange(-Infinity, -Infinity, Infinity, Infinity);
-              }
-              for (let row = cellRange[1]; row <= cellRange[3]; ++row) {
+        let isTrue = false;
+        let object1Index = 0;
+        for (let i = 0; i < objects1Lists.length; ++i) {
+          const objects1 = objects1Lists[i];
+          for (let k = 0; k < objects1.length; ++k, ++object1Index) {
+            const object1 = objects1[k];
+            let atLeastOneObject = false;
+            if (updateBoundingCircleBounds(object1)) {
+              updateCellRange(bounds[0], bounds[1], bounds[2], bounds[3]);
+            } else {
+              // Not a finite position or size: test with the whole grid.
+              updateCellRange(-Infinity, -Infinity, Infinity, Infinity);
+            }
+            for (let row = cellRange[1]; row <= cellRange[3]; ++row) {
+              for (
+                let column = cellRange[0];
+                column <= cellRange[2];
+                ++column
+              ) {
+                const cell = row * gridColumnsCount + column;
+                const cellEnd = gridCellsStart[cell + 1];
                 for (
-                  let column = cellRange[0];
-                  column <= cellRange[2];
-                  ++column
+                  let entry = gridCellsStart[cell];
+                  entry < cellEnd;
+                  ++entry
                 ) {
-                  const cell = row * gridColumnsCount + column;
-                  const cellEnd = gridCellsStart[cell + 1];
-                  for (
-                    let entry = gridCellsStart[cell];
-                    entry < cellEnd;
-                    ++entry
+                  // An object covering several cells is tested only once.
+                  const object2Index = gridCellsObjects[entry];
+                  if (
+                    gridObjectsLastTestedObjectIndex[object2Index] ===
+                    object1Index
                   ) {
-                    // An object covering several cells is tested only once.
-                    const object2Index = gridCellsObjects[entry];
-                    if (
-                      gridObjectsLastTestedObjectIndex[object2Index] ===
-                      object1Index
-                    ) {
-                      continue;
-                    }
-                    gridObjectsLastTestedObjectIndex[object2Index] =
-                      object1Index;
-                    if (
-                      testObjectsPair(
-                        object1,
-                        gridObjects[object2Index],
-                        predicate,
-                        inverted,
-                        extraArg
-                      )
-                    ) {
-                      atLeastOneObject = true;
-                    }
+                    continue;
+                  }
+                  gridObjectsLastTestedObjectIndex[object2Index] = object1Index;
+                  if (
+                    testObjectsPair(
+                      object1,
+                      gridObjects[object2Index],
+                      predicate,
+                      inverted,
+                      extraArg as T
+                    )
+                  ) {
+                    atLeastOneObject = true;
                   }
                 }
               }
-              for (let l = 0; l < objectsNotInGrid.length; ++l) {
-                if (
-                  testObjectsPair(
-                    object1,
-                    objectsNotInGrid[l],
-                    predicate,
-                    inverted,
-                    extraArg
-                  )
-                ) {
-                  atLeastOneObject = true;
-                }
-              }
-              if (inverted ? !atLeastOneObject : atLeastOneObject) {
-                isTrue = true;
-                object1.pick = true;
+            }
+            for (let l = 0; l < objectsNotInGrid.length; ++l) {
+              if (
+                testObjectsPair(
+                  object1,
+                  objectsNotInGrid[l],
+                  predicate,
+                  inverted,
+                  extraArg as T
+                )
+              ) {
+                atLeastOneObject = true;
               }
             }
+            if (inverted ? !atLeastOneObject : atLeastOneObject) {
+              isTrue = true;
+              object1.pick = true;
+            }
           }
+        }
 
-          keepOnlyPickedObjects(objects1Lists);
-          if (!inverted) keepOnlyPickedObjects(objects2Lists);
-          return isTrue;
-        };
+        keepOnlyPickedObjects(objects1Lists);
+        if (!inverted) keepOnlyPickedObjects(objects2Lists);
+        return isTrue;
+      }
 
       /**
        * Filter objects to keep only the one that fullfil the predicate
@@ -598,11 +620,22 @@ namespace gdjs {
        * @param extraArg Argument passed to the predicate (along with the object). Useful for avoiding relying on temporary closures.
        * @return true if at least one object fulfill the predicate.
        */
-      export const pickObjectsIf = function (
-        predicate: Function,
+      export function pickObjectsIf<T>(
+        predicate: (object: gdjs.RuntimeObject, extraArg: T) => boolean,
         objectsLists: ObjectsLists,
         negatePredicate: boolean,
-        extraArg: any
+        extraArg: T
+      ): boolean;
+      export function pickObjectsIf(
+        predicate: (object: gdjs.RuntimeObject) => boolean,
+        objectsLists: ObjectsLists,
+        negatePredicate: boolean
+      ): boolean;
+      export function pickObjectsIf<T>(
+        predicate: (object: gdjs.RuntimeObject, extraArg: T) => boolean,
+        objectsLists: ObjectsLists,
+        negatePredicate: boolean,
+        extraArg?: T
       ): boolean {
         let isTrue = false;
         const lists = gdjs.staticArray(gdjs.evtTools.object.pickObjectsIf);
@@ -613,8 +646,7 @@ namespace gdjs {
           const arr = lists[i];
           for (let k = 0, lenk = arr.length; k < lenk; ++k) {
             const object = arr[k];
-            // @ts-ignore
-            if (negatePredicate ^ predicate(object, extraArg)) {
+            if (!!negatePredicate !== !!predicate(object, extraArg as T)) {
               isTrue = true;
               object.pick = true;
             } else {
@@ -628,7 +660,7 @@ namespace gdjs {
           gdjs.evtTools.object.filterPickedObjectsList(lists[i]);
         }
         return isTrue;
-      };
+      }
 
       /**
        * Filter in-place the specified array to remove objects for which
@@ -938,7 +970,9 @@ namespace gdjs {
             startIndex += list.length;
           }
         }
-        // @ts-ignore
+        if (!theChosenOne) {
+          return false;
+        }
         gdjs.evtTools.object.pickOnly(objectsLists, theChosenOne);
         return true;
       };

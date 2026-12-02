@@ -11,7 +11,7 @@ namespace gdjs {
     export const loadFromIndexedDB = async function (
       dbName: string,
       objectStoreName: string,
-      key: string
+      key: IDBValidKey
     ): Promise<any> {
       return new Promise((resolve, reject) => {
         try {
@@ -62,8 +62,8 @@ namespace gdjs {
     export const saveToIndexedDB = async function (
       dbName: string,
       objectStoreName: string,
-      key: string,
-      data: any
+      key: IDBValidKey,
+      data: unknown
     ): Promise<void> {
       return new Promise((resolve, reject) => {
         try {
@@ -108,7 +108,7 @@ namespace gdjs {
     export const deleteFromIndexedDB = async function (
       dbName: string,
       objectStoreName: string,
-      key: string
+      key: IDBValidKey
     ): Promise<void> {
       return new Promise((resolve, reject) => {
         try {
@@ -153,7 +153,7 @@ namespace gdjs {
     export const keyExistsInIndexedDB = async function (
       dbName: string,
       objectStoreName: string,
-      key: string
+      key: IDBValidKey
     ): Promise<boolean> {
       return new Promise((resolve, reject) => {
         try {
@@ -243,7 +243,7 @@ namespace gdjs {
     export const getAllFromIndexedDB = async function (
       dbName: string,
       objectStoreName: string
-    ): Promise<{ key: IDBValidKey; value: any }[]> {
+    ): Promise<{ key: IDBValidKey; value: unknown }[]> {
       return new Promise((resolve, reject) => {
         try {
           const request = indexedDB.open(dbName, 1);

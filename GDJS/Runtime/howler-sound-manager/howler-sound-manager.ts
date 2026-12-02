@@ -148,6 +148,14 @@ namespace gdjs {
     }
 
     /**
+     * Checks whether this sound is backed by the given Howl instance.
+     * @internal
+     */
+    _usesHowl(howl: Howl): boolean {
+      return this._howl === howl;
+    }
+
+    /**
      * Checks whether the id exists in howl._sounds[]
      */
     private isActualId(): boolean {
@@ -844,18 +852,17 @@ namespace gdjs {
       // Make sure any sound using the howl is deleted so
       // that the howl can be garbage collected
       // and no weird "zombies" using the unloaded howl can exist.
-      function clearContainer(howlerSoundContainer: HowlerSound[]) {
+      const clearContainer = (howlerSoundContainer: HowlerSound[]) => {
         for (let i in howlerSoundContainer) {
           if (
             howlerSoundContainer[i] &&
-            //@ts-ignore We really need to access the raw howl here.
-            howlerSoundContainer[i]._howl === howl
+            howlerSoundContainer[i]._usesHowl(howl)
           ) {
             howlerSoundContainer[i].stop();
             delete howlerSoundContainer[i];
           }
         }
-      }
+      };
 
       clearContainer(this._freeMusics);
       clearContainer(this._freeSounds);

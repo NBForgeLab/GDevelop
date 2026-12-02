@@ -4,6 +4,9 @@
  * This project is released under the MIT License.
  */
 namespace gdjs {
+  const getGlobalWindow = (): Window | undefined =>
+    typeof window !== 'undefined' ? window : undefined;
+
   export namespace evtTools {
     /**
      * Tools related to window, for events generated code.
@@ -95,8 +98,8 @@ namespace gdjs {
         ) {
           return gdjs.RuntimeGameRenderer.getWindowInnerWidth();
         }
-        // @ts-ignore
-        return typeof window !== 'undefined' ? window.innerWidth : 800;
+        const globalWindow = getGlobalWindow();
+        return globalWindow ? globalWindow.innerWidth : 800;
       };
 
       export const getWindowInnerHeight = function (): number {
@@ -106,8 +109,8 @@ namespace gdjs {
         ) {
           return gdjs.RuntimeGameRenderer.getWindowInnerHeight();
         }
-        // @ts-ignore
-        return typeof window !== 'undefined' ? window.innerHeight : 800;
+        const globalWindow = getGlobalWindow();
+        return globalWindow ? globalWindow.innerHeight : 800;
       };
 
       export const getGameResolutionWidth = function (

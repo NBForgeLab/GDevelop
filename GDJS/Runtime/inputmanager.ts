@@ -62,10 +62,12 @@ namespace gdjs {
      */
     private _mouseMovementY: float = 0;
 
-    // TODO Remove _touches when there is no longer SpritePanelButton 1.2.0
-    // extension in the wild.
-    // @ts-ignore
-    private _touches = {
+    /**
+     * @deprecated Kept for backward compatibility with SpritePanelButton 1.2.0.
+     * TODO Remove _touches when there is no longer SpritePanelButton 1.2.0
+     * extension in the wild.
+     */
+    _touches = {
       firstKey: (): string | number | null => {
         for (const key in this._mouseOrTouches.items) {
           // Exclude mouse key.

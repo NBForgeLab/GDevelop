@@ -200,7 +200,7 @@ namespace gdjs {
        * @deprecated Use `variable.fromJSObject` instead.
        */
       export const _objectToVariable = function (
-        obj: any,
+        obj: unknown,
         variable: gdjs.Variable
       ) {
         variable.fromJSObject(obj);

@@ -256,8 +256,7 @@ namespace gdjs {
     _loader: THREE_ADDONS.GLTFLoader | null = null;
     _dracoLoader: THREE_ADDONS.DRACOLoader | null = null;
 
-    //@ts-ignore Can only be null if THREE is not loaded.
-    _invalidModel: THREE_ADDONS.GLTF;
+    _invalidModel: THREE_ADDONS.GLTF | null = null;
 
     /**
      * @param resourceLoader The resources loader of the game.
@@ -299,7 +298,7 @@ namespace gdjs {
           scenes: [],
           asset: {},
           userData: {},
-          //@ts-ignore
+          // @ts-ignore THREE_ADDONS.GLTF requires a non-nullable GLTFParser, which does not exist for the synthetic fallback model.
           parser: null,
         };
       }
@@ -385,9 +384,16 @@ namespace gdjs {
      * @returns a 3D model if it exists.
      */
     getModel(resourceName: string): THREE_ADDONS.GLTF {
-      return (
-        this._loadedThreeModels.getFromName(resourceName) || this._invalidModel
-      );
+      const model =
+        this._loadedThreeModels.getFromName(resourceName) || this._invalidModel;
+      if (!model) {
+        throw new Error(
+          'Cannot get 3D model "' +
+            resourceName +
+            '" because Three.js is not loaded.'
+        );
+      }
+      return model;
     }
 
     /**

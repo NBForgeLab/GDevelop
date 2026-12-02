@@ -3,7 +3,16 @@
  * Copyright 2013-2016 Florian Rival (Florian.Rival@gmail.com). All rights reserved.
  * This project is released under the MIT License.
  */
+declare var Cocoon: { App?: unknown } | undefined;
+
 namespace gdjs {
+  interface CordovaWindow extends Window {
+    cordova?: unknown;
+  }
+
+  const getGlobalWindow = (): CordovaWindow | undefined =>
+    typeof window !== 'undefined' ? (window as CordovaWindow) : undefined;
+
   export namespace evtTools {
     export namespace common {
       /**
@@ -447,15 +456,14 @@ namespace gdjs {
       };
 
       const checkIsMobile = (): boolean => {
+        const globalWindow = getGlobalWindow();
         if (typeof cc !== 'undefined' && cc.sys) {
           return cc.sys.isMobile;
-        }
-        // @ts-expect-error ts-migrate(2304) FIXME: Cannot find name 'Cocoon'.
-        else if (typeof Cocoon !== 'undefined' && Cocoon.App) {
+        } else if (typeof Cocoon !== 'undefined' && Cocoon.App) {
           return true;
-        } else if (typeof window !== 'undefined' && (window as any).cordova) {
+        } else if (globalWindow && globalWindow.cordova) {
           return true;
-        } else if (typeof window !== 'undefined') {
+        } else if (globalWindow) {
           // Try to detect mobile device browsers.
           if (
             /(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|ipad|iris|kindle|Android|Silk|lge |maemo|midp|mmp|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows (ce|phone)|xda|xiino/i.test(

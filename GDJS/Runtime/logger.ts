@@ -55,9 +55,9 @@ namespace gdjs {
    */
   let loggerOutput: LoggerOutput = consoleLoggerOutput;
 
-  function objectsToString(objects: any[]): string {
-    return objects.reduce(
-      (accumulator, value) => accumulator + value.toString(),
+  function objectsToString(objects: unknown[]): string {
+    return objects.reduce<string>(
+      (accumulator, value) => accumulator + String(value),
       ''
     );
   }
@@ -78,22 +78,22 @@ namespace gdjs {
       this.group = group;
     }
 
-    log(...messages: any[]): void {
+    log(...messages: unknown[]): void {
       if (!this.enabled) return;
       loggerOutput.log(this.group, objectsToString(messages), 'info');
     }
 
-    info(...messages: any[]): void {
+    info(...messages: unknown[]): void {
       if (!this.enabled) return;
       loggerOutput.log(this.group, objectsToString(messages), 'info');
     }
 
-    warn(...messages: any[]): void {
+    warn(...messages: unknown[]): void {
       if (!this.enabled) return;
       loggerOutput.log(this.group, objectsToString(messages), 'warning');
     }
 
-    error(...messages: any[]): void {
+    error(...messages: unknown[]): void {
       if (!this.enabled) return;
       loggerOutput.log(this.group, objectsToString(messages), 'error');
     }
