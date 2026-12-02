@@ -542,12 +542,7 @@ declare interface EffectData {
   };
 }
 
-declare interface EffectNetworkSyncData {
-  ena: boolean;
-  fc: {
-    [name: string]: unknown;
-  };
-}
+declare type EffectNetworkSyncData = object;
 
 declare interface ProjectPropertiesData {
   adaptGameResolutionAtRuntime: boolean;

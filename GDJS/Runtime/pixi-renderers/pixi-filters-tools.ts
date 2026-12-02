@@ -239,7 +239,7 @@ namespace gdjs {
       updateColorParameter(parameterName: string, value: number): void;
       getDoubleParameter(parameterName: string): number;
       getColorParameter(parameterName: string): number;
-      getNetworkSyncData(): any;
+      getNetworkSyncData(): EffectNetworkSyncData;
       updateFromNetworkSyncData(syncData: unknown): void;
     }
 
@@ -410,12 +410,19 @@ namespace gdjs {
         };
       }
 
-      updateFromNetworkSyncData(syncData: PixiFilterNetworkSyncData): void {
-        this.pixiFilter.enabled = syncData.ena;
-        this.filterCreator.updateFromNetworkSyncData(
-          this.pixiFilter,
-          syncData.fc
-        );
+      updateFromNetworkSyncData(syncData: unknown): void {
+        if (!syncData || typeof syncData !== 'object') {
+          return;
+        }
+        if ('ena' in syncData && typeof syncData.ena === 'boolean') {
+          this.pixiFilter.enabled = syncData.ena;
+        }
+        if ('fc' in syncData) {
+          this.filterCreator.updateFromNetworkSyncData(
+            this.pixiFilter,
+            syncData.fc
+          );
+        }
       }
     }
 

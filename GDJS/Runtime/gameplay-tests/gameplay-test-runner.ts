@@ -2422,8 +2422,7 @@ namespace gdjs {
             state: GameplayTestEvaluatedState;
           };
         } = {};
-        // Access the protected list of behaviors of the object.
-        const objectBehaviors = object['_behaviors'];
+        const objectBehaviors = object.getAllBehaviors();
         for (const behavior of objectBehaviors) {
           behaviors[behavior.getName()] = {
             act: behavior.activated(),
@@ -2645,9 +2644,10 @@ namespace gdjs {
         object: gdjs.RuntimeObject
       ): GameplayTestLocalBox {
         const inspectableObject: InspectableRuntimeObject = object;
+        const { getInnerAreaMinZ, getInnerAreaMaxZ } = inspectableObject;
         const has3DInnerArea =
-          typeof inspectableObject.getInnerAreaMinZ === 'function' &&
-          typeof inspectableObject.getInnerAreaMaxZ === 'function';
+          typeof getInnerAreaMinZ === 'function' &&
+          typeof getInnerAreaMaxZ === 'function';
         return {
           minX: inspectableObject.getInnerAreaMinX
             ? inspectableObject.getInnerAreaMinX()
@@ -2655,14 +2655,14 @@ namespace gdjs {
           minY: inspectableObject.getInnerAreaMinY
             ? inspectableObject.getInnerAreaMinY()
             : 0,
-          minZ: has3DInnerArea ? inspectableObject.getInnerAreaMinZ!() : 0,
+          minZ: has3DInnerArea ? getInnerAreaMinZ.call(inspectableObject) : 0,
           maxX: inspectableObject.getInnerAreaMaxX
             ? inspectableObject.getInnerAreaMaxX()
             : 0,
           maxY: inspectableObject.getInnerAreaMaxY
             ? inspectableObject.getInnerAreaMaxY()
             : 0,
-          maxZ: has3DInnerArea ? inspectableObject.getInnerAreaMaxZ!() : 0,
+          maxZ: has3DInnerArea ? getInnerAreaMaxZ.call(inspectableObject) : 0,
         };
       }
 

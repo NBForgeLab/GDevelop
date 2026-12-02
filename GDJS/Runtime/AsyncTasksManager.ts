@@ -298,21 +298,19 @@ namespace gdjs {
 
     constructor(promise: Promise<ResultType>) {
       super();
-      this.promise = new Promise<ResultType>((resolve) => {
-        promise
-          .catch((error) => {
-            logger.error(
-              `A promise error has not been handled, this should never happen!
+      this.promise = promise
+        .catch((error) => {
+          logger.error(
+            `A promise error has not been handled, this should never happen!
 If you are using JavaScript promises in an asynchronous action, make sure to add a .catch().
 Otherwise, report this as a bug on the GDevelop forums!
 ${error ? 'The following error was thrown: ' + error : ''}`
-            );
-          })
-          .then((result) => {
-            this.isResolved = true;
-            resolve(result as ResultType);
-          });
-      });
+          );
+        })
+        .then((result) => {
+          this.isResolved = true;
+          return result as ResultType;
+        });
     }
 
     update() {

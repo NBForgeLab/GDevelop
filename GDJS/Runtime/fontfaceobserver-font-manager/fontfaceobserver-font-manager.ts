@@ -3,15 +3,15 @@
  * Copyright 2013-present Florian Rival (Florian.Rival@gmail.com). All rights reserved.
  * This project is released under the MIT License.
  */
+declare class FontFaceObserver {
+  constructor(family: string, descriptors?: FontFaceDescriptors);
+  load(text?: string | null, timeout?: number): Promise<void>;
+}
+
 namespace gdjs {
   const logger = new gdjs.Logger('Font manager');
 
   const resourceKinds: Array<ResourceKind> = ['font'];
-
-  declare class FontFaceObserver {
-    constructor(family: string, descriptors?: FontFaceDescriptors);
-    load(text?: string | null, timeout?: number): Promise<void>;
-  }
 
   /**
    * FontFaceObserverFontManager loads fonts (using `FontFace` or `fontfaceobserver` library)

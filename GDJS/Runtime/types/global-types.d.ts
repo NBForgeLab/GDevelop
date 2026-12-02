@@ -86,12 +86,14 @@ declare namespace gdjs {
 }
 
 /** The global cc object from Cocos2D-Js. */
-declare var cc: {
-  sys: {
-    isMobile: boolean;
-    localStorage: Storage;
-  };
-};
+declare var cc:
+  | {
+      sys?: {
+        isMobile: boolean;
+        localStorage: Storage;
+      };
+    }
+  | undefined;
 
 /** The global Cordova device plugin object, when running inside Cordova. */
 declare var device: { platform?: string } | undefined;

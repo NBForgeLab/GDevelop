@@ -2267,6 +2267,14 @@ namespace gdjs {
     }
 
     /**
+     * Return the list of behaviors attached to the object.
+     * @internal
+     */
+    getAllBehaviors(): readonly gdjs.RuntimeBehavior[] {
+      return this._behaviors;
+    }
+
+    /**
      * Check if a behavior is used by the object.
      *
      * @param name {String} The behavior name.

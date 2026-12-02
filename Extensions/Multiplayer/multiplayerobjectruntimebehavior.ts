@@ -235,19 +235,44 @@ namespace gdjs {
         return true;
       }
 
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null;
+
       for (const effectName in effectsSyncData) {
         if (!effectsSyncData.hasOwnProperty(effectName)) {
           continue;
         }
 
         const effectSyncData = effectsSyncData[effectName];
-        const effectEnabled = effectSyncData.ena;
-        const effectFilterCreator = effectSyncData.fc;
-
         const effectInLastSync = this._lastSentEffectSyncData[effectName];
 
-        if (!effectInLastSync || effectInLastSync.ena !== effectEnabled) {
+        if (!effectInLastSync) {
           return true;
+        }
+
+        const effectEnabled =
+          'ena' in effectSyncData ? effectSyncData.ena : undefined;
+        const lastEffectEnabled =
+          'ena' in effectInLastSync ? effectInLastSync.ena : undefined;
+
+        if (lastEffectEnabled !== effectEnabled) {
+          return true;
+        }
+
+        const effectFilterCreator =
+          'fc' in effectSyncData && isRecord(effectSyncData.fc)
+            ? effectSyncData.fc
+            : null;
+        const lastEffectFilterCreator =
+          'fc' in effectInLastSync && isRecord(effectInLastSync.fc)
+            ? effectInLastSync.fc
+            : null;
+
+        if (!effectFilterCreator || !lastEffectFilterCreator) {
+          if (effectFilterCreator !== lastEffectFilterCreator) {
+            return true;
+          }
+          continue;
         }
 
         for (const parameterName in effectFilterCreator) {
@@ -256,7 +281,7 @@ namespace gdjs {
           }
 
           const parameterValue = effectFilterCreator[parameterName];
-          const lastParameterValueSent = effectInLastSync.fc[parameterName];
+          const lastParameterValueSent = lastEffectFilterCreator[parameterName];
           if (lastParameterValueSent !== parameterValue) {
             return true;
           }

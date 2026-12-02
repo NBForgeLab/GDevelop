@@ -418,7 +418,7 @@ namespace gdjs {
      * Should be called by derived class to handle a command
      * received from the debugger server.
      *
-     * @param data An object containing the command to do.
+     * @param rawData An object containing the command to do.
      */
     protected handleCommand(rawData: unknown) {
       const that = this;

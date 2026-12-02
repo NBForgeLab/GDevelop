@@ -300,6 +300,7 @@ namespace gdjs {
             this.hitBoxes[i].vertices.push([0, 0]);
           }
           this._transformToGlobal(
+            animationFrame,
             animationFrame.customHitBoxes[i].vertices[j][0],
             animationFrame.customHitBoxes[i].vertices[j][1],
             this.hitBoxes[i].vertices[j]
@@ -502,7 +503,7 @@ namespace gdjs {
       }
       const pt = animationFrame.getPoint(name);
       const pos = gdjs.staticArray(SpriteRuntimeObject.prototype.getPointX);
-      this._transformToGlobal(pt.x, pt.y, pos);
+      this._transformToGlobal(animationFrame, pt.x, pt.y, pos);
       return pos[0];
     }
 
@@ -518,7 +519,7 @@ namespace gdjs {
       }
       const pt = animationFrame.getPoint(name);
       const pos = gdjs.staticArray(SpriteRuntimeObject.prototype.getPointY);
-      this._transformToGlobal(pt.x, pt.y, pos);
+      this._transformToGlobal(animationFrame, pt.x, pt.y, pos);
       return pos[1];
     }
     /**
@@ -533,7 +534,7 @@ namespace gdjs {
       }
       const pt = animationFrame.getPoint(name);
       const pos = gdjs.staticArray(SpriteRuntimeObject.prototype.getPointX);
-      this._transformToGlobal(pt.x, pt.y, pos);
+      this._transformToGlobal(animationFrame, pt.x, pt.y, pos);
       return [pos[0], pos[1]];
     }
 
@@ -541,17 +542,20 @@ namespace gdjs {
      * Return an array containing the coordinates of the point passed as parameter
      * in world coordinates (as opposed to the object local coordinates).
      *
-     * Beware: this._animationFrame and this._sprite must *not* be null!
-     *
      * All transformations (flipping, scale, rotation) are supported.
      *
+     * @param animationFrame The current animation frame providing center and origin.
      * @param x The X position of the point, in object coordinates.
      * @param y The Y position of the point, in object coordinates.
      * @param result Array that will be updated with the result
      * (x and y position of the point in global coordinates).
      */
-    private _transformToGlobal(x: float, y: float, result: float[]) {
-      const animationFrame = this._animator.getCurrentFrame()!;
+    private _transformToGlobal(
+      animationFrame: SpriteAnimationFrame<PIXI.Texture>,
+      x: float,
+      y: float,
+      result: float[]
+    ) {
       let cx = animationFrame.center.x;
       let cy = animationFrame.center.y;
 
