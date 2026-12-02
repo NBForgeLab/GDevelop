@@ -4,7 +4,7 @@
  */
 declare class EventEmitter<
   EventTypes extends EventEmitter.ValidEventTypes = string | symbol,
-  Context extends any = any,
+  Context = unknown,
 > {
   static prefixed: string | boolean;
 
@@ -80,14 +80,14 @@ declare class EventEmitter<
 }
 
 declare namespace EventEmitter {
-  export interface ListenerFn<Args extends any[] = any[]> {
+  export interface ListenerFn<Args extends unknown[] = unknown[]> {
     (...args: Args): void;
   }
 
   export interface EventEmitterStatic {
     new <
       EventTypes extends ValidEventTypes = string | symbol,
-      Context = any,
+      Context = unknown,
     >(): EventEmitter<EventTypes, Context>;
   }
 
@@ -95,8 +95,8 @@ declare namespace EventEmitter {
    * `object` should be in either of the following forms:
    * ```
    * interface EventTypes {
-   *   'event-with-parameters': any[]
-   *   'event-with-example-handler': (...args: any[]) => void
+   *   'event-with-parameters': unknown[]
+   *   'event-with-example-handler': (...args: unknown[]) => void
    * }
    * ```
    */
@@ -107,18 +107,18 @@ declare namespace EventEmitter {
     : keyof T;
 
   export type ArgumentMap<T extends object> = {
-    [K in keyof T]: T[K] extends (...args: any[]) => void
-      ? Parameters<T[K]>
-      : T[K] extends any[]
+    [K in keyof T]: T[K] extends (...args: infer P) => void
+      ? P
+      : T[K] extends unknown[]
         ? T[K]
-        : any[];
+        : unknown[];
   };
 
   export type EventListener<
     T extends ValidEventTypes,
     K extends EventNames<T>,
   > = T extends string | symbol
-    ? (...args: any[]) => void
+    ? (...args: unknown[]) => void
     : (
         ...args: ArgumentMap<Exclude<T, string | symbol>>[Extract<K, keyof T>]
       ) => void;
@@ -168,8 +168,8 @@ declare namespace Peer {
     readonly browserVersion: number;
     readonly supports: UtilSupportsObj;
     validateId(id: string): boolean;
-    pack: any;
-    unpack: any;
+    pack: (data: unknown) => ArrayBuffer;
+    unpack: (data: ArrayBuffer) => unknown;
     chunk(blob: Blob): {
       __peerData: number;
       n: number;
@@ -238,7 +238,7 @@ declare namespace Peer {
    */
   class Socket extends EventEmitter {
     constructor(
-      secure: any,
+      secure: boolean,
       host: string,
       port: number,
       path: string,
@@ -247,20 +247,23 @@ declare namespace Peer {
     );
     start(id: string, token: string): void;
     /** Exposed send for DC & Peer. */
-    send(data: any): void;
+    send(data: unknown): void;
     close(): void;
   }
   class ServerMessage {
     type: ServerMessageType;
-    payload: any;
+    payload: unknown;
     src: string;
+  }
+  export interface PeerError extends Error {
+    type?: PeerErrorType;
   }
   type BaseConnectionEvents = {
     /**
      * Emitted when either you or the remote peer closes the connection.
      */
     close: () => void;
-    error: (error: Error) => void;
+    error: (error: PeerError) => void;
     iceStateChanged: (state: RTCIceConnectionState) => void;
   };
   abstract class BaseConnection<
@@ -269,14 +272,18 @@ declare namespace Peer {
   > extends EventEmitter<T & BaseConnectionEvents> {
     readonly peer: string;
     provider: Peer<TT>;
-    readonly options: any;
+    readonly options: Record<string, unknown>;
     protected _open: boolean;
-    readonly metadata: any;
+    readonly metadata: unknown;
     connectionId: string;
     peerConnection: RTCPeerConnection;
     abstract get type(): ConnectionType;
     get open(): boolean;
-    constructor(peer: string, provider: Peer<TT>, options: any);
+    constructor(
+      peer: string,
+      provider: Peer<TT>,
+      options: Record<string, unknown>
+    );
     abstract close(): void;
     abstract handleMessage(message: ServerMessage): void;
   }
@@ -300,12 +307,12 @@ declare namespace Peer {
     readonly label: string;
     readonly serialization: SerializationType;
     readonly reliable: boolean;
-    stringify: (data: any) => string;
-    parse: (data: string) => any;
+    stringify: (data: unknown) => string;
+    parse: (data: string) => unknown;
     get type(): ConnectionType;
     get dataChannel(): RTCDataChannel;
     get bufferSize(): number;
-    constructor(peerId: string, provider: Peer<T>, options: any);
+    constructor(peerId: string, provider: Peer<T>, options: PeerConnectOption);
     /** Called by the Negotiator when the DataChannel is ready. */
     initialize(dc: RTCDataChannel): void;
     /**
@@ -333,12 +340,12 @@ declare namespace Peer {
   }
   export interface PeerConnectOption {
     label?: string;
-    metadata?: any;
+    metadata?: unknown;
     serialization?: string;
     reliable?: boolean;
   }
   export interface CallOption {
-    metadata?: any;
+    metadata?: unknown;
     sdpTransform?: Function;
   }
   type MediaConnectionEvents = {
@@ -357,8 +364,8 @@ declare namespace Peer {
     get type(): ConnectionType;
     get localStream(): MediaStream;
     get remoteStream(): MediaStream;
-    constructor(peerId: string, provider: Peer<T>, options: any);
-    addStream(remoteStream: any): void;
+    constructor(peerId: string, provider: Peer<T>, options: CallOption);
+    addStream(remoteStream: MediaStream): void;
     handleMessage(message: ServerMessage): void;
     answer(stream?: MediaStream, options?: AnswerOption): void;
     /**
@@ -374,11 +381,11 @@ declare namespace Peer {
     path?: string;
     key?: string;
     token?: string;
-    config?: any;
+    config?: RTCConfiguration;
     secure?: boolean;
     pingInterval?: number;
     referrerPolicy?: ReferrerPolicy;
-    logFunction?: (logLevel: LogLevel, ...rest: any[]) => void;
+    logFunction?: (logLevel: LogLevel, ...rest: unknown[]) => void;
   }
   type PeerEvents<T> = {
     /**
@@ -404,7 +411,7 @@ declare namespace Peer {
     /**
      * Errors on the peer are almost always fatal and will destroy the peer.
      */
-    error: (error: Error) => void;
+    error: (error: PeerError) => void;
   };
 }
 
@@ -503,5 +510,5 @@ declare class Peer<T> extends EventEmitter<Peer.PeerEvents<T>> {
    * the cloud server, email team@peerjs.com to get the functionality enabled for
    * your key.
    */
-  listAllPeers(cb?: (_: any[]) => void): void;
+  listAllPeers(cb?: (peers: string[]) => void): void;
 }

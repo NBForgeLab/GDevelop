@@ -86,7 +86,18 @@ declare namespace gdjs {
 }
 
 /** The global cc object from Cocos2D-Js. */
-declare var cc: any;
+declare var cc: {
+  sys: {
+    isMobile: boolean;
+    localStorage: Storage;
+  };
+};
+
+/** The global Cordova device plugin object, when running inside Cordova. */
+declare var device: { platform?: string } | undefined;
+
+/** The global Safari object, when running inside Safari. */
+declare var safari: { pushNotification?: unknown } | undefined;
 
 /**
  * Fixes https://github.com/microsoft/TypeScript/issues/16655 for `Array.prototype.filter()`
@@ -113,6 +124,6 @@ interface Array<T> {
    */
   filter<S extends T>(
     predicate: BooleanConstructor,
-    thisArg?: any
+    thisArg?: unknown
   ): Exclude<S, Falsy>[];
 }

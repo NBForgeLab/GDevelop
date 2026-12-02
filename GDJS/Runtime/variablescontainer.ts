@@ -40,7 +40,6 @@ namespace gdjs {
       }
       if (!keepOldVariables) {
         VariablesContainer._deletedVars = VariablesContainer._deletedVars || [];
-        // @ts-ignore
         this._variables.keys(VariablesContainer._deletedVars);
       }
       const that = this;
@@ -64,7 +63,11 @@ namespace gdjs {
           //Remove the variable from the list of variables to be deleted.
           const idx = VariablesContainer._deletedVars.indexOf(varData.name);
           if (idx !== -1) {
-            VariablesContainer._deletedVars[idx] = undefined;
+            VariablesContainer._deletedVars[idx] =
+              VariablesContainer._deletedVars[
+                VariablesContainer._deletedVars.length - 1
+              ];
+            VariablesContainer._deletedVars.pop();
           }
         }
       }
@@ -80,9 +83,7 @@ namespace gdjs {
           ++i
         ) {
           const variableName = VariablesContainer._deletedVars[i];
-          if (variableName !== undefined) {
-            this._variables.get(variableName).setUndefinedInContainer();
-          }
+          this._variables.get(variableName).setUndefinedInContainer();
         }
       }
     }
@@ -273,7 +274,7 @@ namespace gdjs {
       return null;
     }
 
-    static _deletedVars: Array<string | undefined> = [];
+    static _deletedVars: Array<string> = [];
 
     getNetworkSyncData(
       syncOptions: GetNetworkSyncDataOptions

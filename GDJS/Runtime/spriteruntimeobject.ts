@@ -54,7 +54,7 @@ namespace gdjs {
       gdjs.Animatable,
       gdjs.OpacityHandler
   {
-    _animator: gdjs.SpriteAnimator<any>;
+    _animator: gdjs.SpriteAnimator<PIXI.Texture>;
     _scaleX: float = 1;
     _scaleY: float = 1;
     _blendMode: integer = 0;
@@ -551,8 +551,7 @@ namespace gdjs {
      * (x and y position of the point in global coordinates).
      */
     private _transformToGlobal(x: float, y: float, result: float[]) {
-      const animationFrame =
-        this._animator.getCurrentFrame() as SpriteAnimationFrame<any>;
+      const animationFrame = this._animator.getCurrentFrame()!;
       let cx = animationFrame.center.x;
       let cy = animationFrame.center.y;
 

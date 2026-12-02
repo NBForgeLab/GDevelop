@@ -322,7 +322,7 @@ namespace gdjs {
      * with GDevelop variables and store it inside this variable.
      * @param obj - The value to convert.
      */
-    fromJSObject(obj: any): this {
+    fromJSObject(obj: unknown): this {
       if (obj === null) {
         this.setString('null');
       } else if (typeof obj === 'number') {
@@ -345,8 +345,10 @@ namespace gdjs {
       } else if (typeof obj === 'object') {
         this.castTo('structure');
         this.clearChildren();
-        for (const p in obj)
-          if (obj.hasOwnProperty(p)) this.getChild(p).fromJSObject(obj[p]);
+        const record = obj as Record<string, unknown>;
+        for (const p in record)
+          if (Object.prototype.hasOwnProperty.call(record, p))
+            this.getChild(p).fromJSObject(record[p]);
       } else if (typeof obj === 'symbol') {
         this.setString(obj.toString());
       } else if (typeof obj === 'bigint') {
@@ -356,8 +358,7 @@ namespace gdjs {
               Number.MAX_SAFE_INTEGER +
               " aren't supported by GDevelop variables, it will be reduced to that size."
           );
-        // @ts-ignore
-        this.setNumber(parseInt(obj, 10));
+        this.setNumber(parseInt(obj.toString(), 10));
       } else if (typeof obj === 'function') {
         logger.error(
           'Error while converting JS variable to GDevelop variable: Impossible to set variable value to a function.'
@@ -407,7 +408,7 @@ namespace gdjs {
             obj[name] = this._children[name].toJSObject();
           return obj;
         case 'array':
-          const arr: any[] = [];
+          const arr: unknown[] = [];
           for (const item of this._childrenArray) {
             // item can be undefined if there are empty elements in the array.
             // A variable can have empty items in its children array if one inserts
@@ -483,8 +484,9 @@ namespace gdjs {
     getChild(childName: string | number): gdjs.Variable {
       if (this._type === 'array')
         return this.getChildAt(
-          // @ts-ignore
-          Number.isInteger(childName) ? childName : parseInt(childName, 10) || 0
+          typeof childName === 'number' && Number.isInteger(childName)
+            ? childName
+            : parseInt('' + childName, 10) || 0
         );
       else {
         if (this._type !== 'structure') this.castTo('structure');
@@ -594,9 +596,11 @@ namespace gdjs {
      */
     setNumber(newValue: float) {
       this._type = 'number';
-      //@ts-ignore parseFloat does accept numbers.
-      newValue = parseFloat(newValue);
-      this._value = newValue === newValue ? newValue : 0; // Prevent NaN
+      const parsedValue =
+        typeof newValue === 'number'
+          ? newValue || 0
+          : parseFloat('' + newValue);
+      this._value = parsedValue === parsedValue ? parsedValue : 0; // Prevent NaN
     }
 
     /**

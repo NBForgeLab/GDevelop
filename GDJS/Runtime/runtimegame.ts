@@ -23,6 +23,10 @@ namespace gdjs {
   const getGlobalResourceNames = (projectData: ProjectData): Array<string> =>
     projectData.usedResources.map((resource) => resource.name);
 
+  interface WindowWithCordova extends Window {
+    cordova?: unknown;
+  }
+
   let supportedCompressionMethods: ('cs:gzip' | 'cs:deflate')[] | null = null;
   const getSupportedCompressionMethods = (): ('cs:gzip' | 'cs:deflate')[] => {
     if (!!supportedCompressionMethods) {
@@ -31,12 +35,10 @@ namespace gdjs {
     supportedCompressionMethods = [];
 
     try {
-      // @ts-ignore - We are checking if the CompressionStream is available.
       new CompressionStream('gzip');
       supportedCompressionMethods.push('cs:gzip');
     } catch (e) {}
     try {
-      // @ts-ignore - We are checking if the CompressionStream is available.
       new CompressionStream('deflate');
       supportedCompressionMethods.push('cs:deflate');
     } catch (e) {}
@@ -1463,10 +1465,8 @@ namespace gdjs {
      */
     getPlatformInfo = () => {
       return {
-        // @ts-ignore
-        isCordova: !!window.cordova,
+        isCordova: !!(window as WindowWithCordova).cordova,
         devicePlatform:
-          // @ts-ignore
           typeof device !== 'undefined' ? device.platform || '' : '',
         navigatorPlatform:
           typeof navigator !== 'undefined' ? navigator.platform : '',
@@ -1625,7 +1625,6 @@ namespace gdjs {
         // Detect Safari to work around Safari-specific bugs:
         // - https://bugs.webkit.org/show_bug.cgi?id=151610
         // - https://bugs.webkit.org/show_bug.cgi?id=151234
-        // @ts-ignore
         const isSafari = typeof safari === 'object' && safari.pushNotification;
         const isElectron = /electron/i.test(navigator.userAgent);
         if (isSafari || isElectron) {

@@ -51,8 +51,8 @@ namespace gdjs {
     export const is3D = (
       object: gdjs.RuntimeObject
     ): object is AbstractRuntimeObject3D => {
-      //@ts-ignore We are checking if the methods are present.
-      return object.getZ && object.setZ;
+      const object3D = object as Partial<AbstractRuntimeObject3D>;
+      return !!(object3D.getZ && object3D.setZ);
     };
   }
 
@@ -469,9 +469,8 @@ namespace gdjs {
       this.hidden = false;
       this.layer = '';
       this._livingOnScene = true;
-      //@ts-ignore Reinitialize is like a constructor, it can overwrite the readonly property.
-      this.id = runtimeScene
-        //
+      // Reinitialize is like a constructor, it can overwrite the readonly property.
+      (this as { id: integer }).id = runtimeScene
         .getScene()
         .createNewUniqueId();
       this.persistentUuid = null;
@@ -1086,8 +1085,7 @@ namespace gdjs {
         ((diffWasPositive ? -1.0 : 1.0) * speed * this.getElapsedTime()) / 1000;
 
       if (
-        // @ts-ignore
-        (gdjs.evtTools.common.angleDifference(newAngle, angle) > 0) ^
+        gdjs.evtTools.common.angleDifference(newAngle, angle) > 0 !==
         diffWasPositive
       ) {
         newAngle = angle;
@@ -1496,13 +1494,10 @@ namespace gdjs {
       if (!rendererObject) return false;
 
       this._rendererEffects = {};
-      return (
-        this._runtimeScene
-          .getGame()
-          .getEffectsManager()
-          // @ts-expect-error - the effects manager is typed with the PIXI object.
-          .clearEffects(rendererObject)
-      );
+      return this._runtimeScene
+        .getGame()
+        .getEffectsManager()
+        .clearEffects(rendererObject as PIXI.DisplayObject);
     }
 
     /**

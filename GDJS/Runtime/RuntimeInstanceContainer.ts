@@ -64,7 +64,7 @@ namespace gdjs {
     _debugDrawShowHiddenInstances: boolean = false;
     _debugDrawShowPointsNames: boolean = false;
     _debugDrawShowCustomPoints: boolean = false;
-    _debugDrawHooks: Array<(rendererObject: any) => void> = [];
+    _debugDrawHooks: Array<(rendererObject: PIXI.Graphics) => void> = [];
 
     _onceTriggers: OnceTriggers;
 
@@ -260,7 +260,7 @@ namespace gdjs {
       this._debugDrawShowCustomPoints = showCustomPoints;
     }
 
-    registerDebugDrawHook(render: (rendererObject: any) => void) {
+    registerDebugDrawHook(render: (rendererObject: PIXI.Graphics) => void) {
       this._debugDrawHooks.push(render);
     }
 
@@ -901,8 +901,7 @@ namespace gdjs {
       this._instancesRemoved = [];
       this._layersCameraCoordinates = {};
       this._initialBehaviorSharedData = new Hashtable();
-      // @ts-ignore We are deleting the object
-      this._onceTriggers = null;
+      this._onceTriggers = new gdjs.OnceTriggers();
     }
   }
 }

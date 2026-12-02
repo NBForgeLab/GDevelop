@@ -98,7 +98,6 @@ namespace gdjs {
 
       this._renderer = new gdjs.RuntimeSceneRenderer(
         this,
-        // @ts-ignore This is needed because of test. They should mock RuntimeGame instead.
         runtimeGame ? runtimeGame.getRenderer() : null
       );
       this._debuggerRenderer = new gdjs.DebuggerRenderer(this);

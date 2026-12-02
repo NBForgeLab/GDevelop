@@ -248,8 +248,6 @@ namespace gdjs {
       // It should not be necessary to reset these variables, but this help
       // ensuring that all memory related to the container is released immediately.
       super._destroy();
-      // @ts-ignore We are deleting the object
-      this._onceTriggers = null;
     }
 
     /**

@@ -182,8 +182,8 @@ namespace gdjs {
             this.addTask(task, callback, callbackId, longLivedObjectsList);
           } else {
             // Unknown task type.
-            // @ts-ignore
-            unknownTaskTypes.push(asyncTask.type);
+            const unknownTask: { type: string } = asyncTask;
+            unknownTaskTypes.push(unknownTask.type);
           }
         }
       });
@@ -258,8 +258,8 @@ namespace gdjs {
           this.addTask(task);
         } else {
           // Unknown task type.
-          // @ts-ignore
-          unknownTaskTypes.push(asyncTask.type);
+          const unknownTask: { type: string } = asyncTask;
+          unknownTaskTypes.push(unknownTask.type);
         }
       });
 
@@ -298,23 +298,21 @@ namespace gdjs {
 
     constructor(promise: Promise<ResultType>) {
       super();
-      this.promise = promise
-        .catch((error) => {
-          logger.error(
-            `A promise error has not been handled, this should never happen!
+      this.promise = new Promise<ResultType>((resolve) => {
+        promise
+          .catch((error) => {
+            logger.error(
+              `A promise error has not been handled, this should never happen!
 If you are using JavaScript promises in an asynchronous action, make sure to add a .catch().
 Otherwise, report this as a bug on the GDevelop forums!
 ${error ? 'The following error was thrown: ' + error : ''}`
-          );
-
-          // @ts-ignore
-          return undefined as ResultType;
-        })
-        .then((result) => {
-          this.isResolved = true;
-
-          return result;
-        });
+            );
+          })
+          .then((result) => {
+            this.isResolved = true;
+            resolve(result as ResultType);
+          });
+      });
     }
 
     update() {

@@ -9,8 +9,8 @@ namespace gdjs {
   /**
    * @category Objects > Custom Object
    */
-  export type ObjectConfiguration = {
-    content: any;
+  export type ObjectConfiguration<Content = any> = {
+    content: Content;
   };
 
   /**
@@ -19,7 +19,10 @@ namespace gdjs {
   export type CustomObjectConfiguration = ObjectConfiguration & {
     animatable?: SpriteAnimationData[];
     variant: string;
-    childrenContent?: { [objectName: string]: ObjectConfiguration & any };
+    childrenContent?: {
+      [objectName: string]: Partial<ObjectConfiguration> &
+        Record<string, unknown>;
+    };
     isInnerAreaFollowingParentSize: boolean;
   };
 
@@ -142,15 +145,20 @@ namespace gdjs {
         // In the in-game editor, an error thrown by the events of the object
         // is reported, and the editor goes on. The method is read at each
         // call: the code of the object can be hot-reloaded.
-        for (const methodName of [
+        const wrappedMethodNames = [
           'onCreated',
           'doStepPostEvents',
           'onHotReloading',
           'onDestroy',
-        ]) {
-          (this as any)[methodName] = (...args: any[]) => {
+        ] as const;
+        for (const methodName of wrappedMethodNames) {
+          this[methodName] = (...args: unknown[]) => {
             try {
-              return Object.getPrototypeOf(this)[methodName].apply(this, args);
+              const proto = Object.getPrototypeOf(this) as Record<
+                (typeof wrappedMethodNames)[number],
+                (...methodArgs: unknown[]) => void
+              >;
+              return proto[methodName].apply(this, args);
             } catch (error) {
               parent.getGame().reportInGameEditorExtensionError(error, {
                 phase: methodName,
@@ -1317,7 +1325,7 @@ namespace gdjs {
      *
      * It returns `null` when custom objects don't have the Animatable capability.
      */
-    getAnimator(): gdjs.SpriteAnimator<any> | null {
+    getAnimator(): gdjs.SpriteAnimator<unknown> | null {
       return null;
     }
   }

@@ -124,7 +124,7 @@ declare type BasicObjectNetworkSyncData = {
 declare interface ObjectNetworkSyncData extends BasicObjectNetworkSyncData {
   /** The behaviors of the object */
   beh: {
-    [behaviorName: string]: any;
+    [behaviorName: string]: BehaviorNetworkSyncData;
   };
   /** The variables of the object */
   var?: VariableNetworkSyncData[];
@@ -220,7 +220,7 @@ declare type BehaviorData = {
 
 declare type BehaviorNetworkSyncData = {
   act: boolean;
-  props: any;
+  props: unknown;
 };
 
 declare type SceneTweenType =
@@ -482,7 +482,7 @@ declare interface InstanceData extends InstancePersistentUuidData {
   numberProperties: InstanceNumberProperty[];
   stringProperties: InstanceStringProperty[];
   initialVariables: RootVariableData[];
-  behaviorOverridings?: Array<BehaviorData & any>;
+  behaviorOverridings?: Array<BehaviorData & Record<string, unknown>>;
 }
 
 declare interface InstanceNumberProperty {
@@ -545,7 +545,7 @@ declare interface EffectData {
 declare interface EffectNetworkSyncData {
   ena: boolean;
   fc: {
-    [name: string]: any;
+    [name: string]: unknown;
   };
 }
 

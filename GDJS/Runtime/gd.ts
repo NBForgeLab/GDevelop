@@ -20,8 +20,8 @@ namespace gdjs {
    * @category Core Engine > Events interfacing
    */
   export namespace evtTools {
-    // @ts-ignore - This variable is unused on purpose.
-    const thisIsUnusedButEnsureTheNamespaceIsDeclared = true;
+    // Ensure the namespace is emitted at runtime.
+    void 0;
   }
 
   /** @internal */
@@ -625,14 +625,21 @@ namespace gdjs {
     return gdjs.behaviorsTypes.get(''); //Create a base empty runtime behavior.
   };
 
+  interface StaticCacheOwner {
+    _staticArray?: unknown[];
+    _staticArray2?: unknown[];
+    _staticObject?: Record<string, unknown>;
+  }
+
   /**
    * Create a static array that won't need a new allocation each time it's used.
    * @param owner The owner of the Array.
    * @category Utils > JavaScript
    */
-  export const staticArray = function (owner: any): Array<any> {
-    owner._staticArray = owner._staticArray || [];
-    return owner._staticArray;
+  export const staticArray = function <T = any>(owner: object): Array<T> {
+    const cacheOwner = owner as StaticCacheOwner;
+    cacheOwner._staticArray = cacheOwner._staticArray || [];
+    return cacheOwner._staticArray as Array<T>;
   };
 
   /**
@@ -640,9 +647,10 @@ namespace gdjs {
    * @param owner The owner of the Array.
    * @category Utils > JavaScript
    */
-  export const staticArray2 = function (owner: any): Array<any> {
-    owner._staticArray2 = owner._staticArray2 || [];
-    return owner._staticArray2;
+  export const staticArray2 = function <T = any>(owner: object): Array<T> {
+    const cacheOwner = owner as StaticCacheOwner;
+    cacheOwner._staticArray2 = cacheOwner._staticArray2 || [];
+    return cacheOwner._staticArray2 as Array<T>;
   };
 
   /**
@@ -650,9 +658,12 @@ namespace gdjs {
    * @param owner The owner of the Array.
    * @category Utils > JavaScript
    */
-  export const staticObject = function (owner: any): Object {
-    owner._staticObject = owner._staticObject || {};
-    return owner._staticObject;
+  export const staticObject = function <T extends object = Object>(
+    owner: object
+  ): T {
+    const cacheOwner = owner as StaticCacheOwner;
+    cacheOwner._staticObject = cacheOwner._staticObject || {};
+    return cacheOwner._staticObject as T;
   };
 
   /**
@@ -706,13 +717,15 @@ namespace gdjs {
   export const makeUuid = <MakeUUID>function (): string {
     // Fallback to non cryptographically secure UUIDs if not supported
     if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
-      const makeMathRandomUuid = (a?: any): string => {
-        return a
-          ? (a ^ ((Math.random() * 16) >> (a / 4))).toString(16)
-          : ('' + 1e7 + -1e3 + -4e3 + -8e3 + -1e11).replace(
-              /[018]/g,
-              makeMathRandomUuid
-            );
+      const makeMathRandomUuid = (a?: string): string => {
+        if (a) {
+          const digit = Number(a);
+          return (digit ^ ((Math.random() * 16) >> (digit / 4))).toString(16);
+        }
+        return ('' + 1e7 + -1e3 + -4e3 + -8e3 + -1e11).replace(
+          /[018]/g,
+          makeMathRandomUuid
+        );
       };
 
       return makeMathRandomUuid();
@@ -781,7 +794,7 @@ namespace gdjs {
     }
   };
 
-  const asynchronouslyLoadingLibraryPromises: Array<Promise<any>> = [];
+  const asynchronouslyLoadingLibraryPromises: Array<Promise<unknown>> = [];
 
   /**
    * Register a promise which will be resolved when a third party library has
@@ -791,7 +804,7 @@ namespace gdjs {
    * @category Core Engine > Game
    */
   export const registerAsynchronouslyLoadingLibraryPromise = (
-    promise: Promise<any>
+    promise: Promise<unknown>
   ): void => {
     asynchronouslyLoadingLibraryPromises.push(promise);
   };
@@ -803,7 +816,7 @@ namespace gdjs {
    * @internal
    */
   export const getAllAsynchronouslyLoadingLibraryPromise = (): Promise<
-    any[]
+    unknown[]
   > => {
     return Promise.all(asynchronouslyLoadingLibraryPromises);
   };

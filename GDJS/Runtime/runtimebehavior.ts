@@ -88,12 +88,12 @@ namespace gdjs {
         this._syncOverNetwork =
           newBehaviorData.isSynchronizedOverNetwork !== false;
       }
-      const diffBehaviorData: BehaviorData & { [key: string]: any } = {
+      const diffBehaviorData: BehaviorData & Record<string, unknown> = {
         name: newBehaviorData.name,
         type: newBehaviorData.type,
       };
-      const oldData = oldBehaviorData as { [key: string]: any };
-      const newData = newBehaviorData as { [key: string]: any };
+      const oldData: Record<string, unknown> = oldBehaviorData;
+      const newData: Record<string, unknown> = newBehaviorData;
       for (const key in newData) {
         if (newData[key] !== oldData[key]) {
           diffBehaviorData[key] = newData[key];
