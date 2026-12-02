@@ -31,7 +31,7 @@
     "jsx": "react",
     "jsxFactory": "h",
     "jsxFragmentFactory": "Fragment",
-    "noImplicitAny": false
+    "noImplicitAny": true
   },
   "include": [
     "GDevelop.js/types.d.ts",

@@ -632,13 +632,14 @@ module.exports = {
             /** @param {unknown} err */
             (err) => {
               console.warn('Unable to load font data:', err);
-            console.info(
-              'Is the texture atlas properly set for the Bitmap Text object? The default font will be used instead.'
-            );
+              console.info(
+                'Is the texture atlas properly set for the Bitmap Text object? The default font will be used instead.'
+              );
 
-            const bitmapFont = getDefaultBitmapFont();
-            return bitmapFont;
-          });
+              const bitmapFont = getDefaultBitmapFont();
+              return bitmapFont;
+            }
+          );
 
       if (!texture.valid) {
         // Post pone texture update if texture is not loaded.

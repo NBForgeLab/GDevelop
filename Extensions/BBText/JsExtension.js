@@ -594,7 +594,7 @@ module.exports = {
         const originalUpdateText = this._pixiObject.updateText.bind(
           this._pixiObject
         );
-        this._pixiObject.updateText = (
+        this._pixiObject.updateText =
           /** @param {Parameters<typeof originalUpdateText>} args */
           (...args) => {
             try {
@@ -607,8 +607,7 @@ module.exports = {
               // Mark as not dirty to prevent retrying every frame.
               this._pixiObject.dirty = false;
             }
-          }
-        );
+          };
 
         this._pixiObject.anchor.x = 0.5;
         this._pixiObject.anchor.y = 0.5;
