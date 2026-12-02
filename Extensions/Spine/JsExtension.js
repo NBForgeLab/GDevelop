@@ -291,9 +291,18 @@ module.exports = {
       _animationIndex = -1;
       _spineOriginOffsetX = 0;
       _spineOriginOffsetY = 0;
+      /** @type {string | undefined} */
+      _spineResourceName = undefined;
       /** @type {string} */
       _skinName = RenderedSpineInstance.getDefaultSkinName();
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -326,6 +335,12 @@ module.exports = {
         return 'default';
       }
 
+      /**
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
+       */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'JsPlatform/Extensions/spine.svg';
       }

@@ -248,6 +248,13 @@ module.exports = {
       /** @type {PIXI.Graphics} The circle to show the radius of the light */
       _radiusGraphics;
 
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -287,6 +294,10 @@ module.exports = {
 
       /**
        * Return the path to the thumbnail of the specified object.
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
        */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'CppPlatform/Extensions/lightIcon32.png';

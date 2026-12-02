@@ -756,6 +756,13 @@ module.exports = {
     const DEFAULT_HEIGHT = 30;
 
     class RenderedTextInputObjectInstance extends RenderedInstance {
+      /**
+       * @param {gd.Project} project
+       * @param {gd.InitialInstance} instance
+       * @param {gd.ObjectConfiguration} associatedObjectConfiguration
+       * @param {PIXI.Container} pixiContainer
+       * @param {PixiResourcesLoader} pixiResourcesLoader
+       */
       constructor(
         project,
         instance,
@@ -794,6 +801,12 @@ module.exports = {
         this._pixiObject.destroy({ children: true });
       }
 
+      /**
+       * @param {gd.Project} project
+       * @param {ResourcesLoader} resourcesLoader
+       * @param {gd.ObjectConfiguration} objectConfiguration
+       * @returns {string}
+       */
       static getThumbnail(project, resourcesLoader, objectConfiguration) {
         return 'JsPlatform/Extensions/text_input.svg';
       }
