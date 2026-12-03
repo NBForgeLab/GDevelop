@@ -124,6 +124,11 @@ namespace gdjs {
     }
   }
 
+  interface RuntimeInstanceContainerWithDraggableManagers
+    extends gdjs.RuntimeInstanceContainer {
+    touchDraggableManagers?: Array<DraggableManager>;
+  }
+
   /**
    * Handle the dragging
    */
@@ -155,21 +160,20 @@ namespace gdjs {
       instanceContainer: gdjs.RuntimeInstanceContainer,
       touchId: integer
     ): DraggableManager {
-      // @ts-ignore
-      if (!instanceContainer.touchDraggableManagers) {
+      const container: RuntimeInstanceContainerWithDraggableManagers =
+        instanceContainer;
+      if (!container.touchDraggableManagers) {
         //Create the shared manager if necessary.
-        // @ts-ignore
-        instanceContainer.touchDraggableManagers = [];
+        container.touchDraggableManagers = [];
       }
-      // @ts-ignore
-      if (!instanceContainer.touchDraggableManagers[touchId]) {
+      if (!container.touchDraggableManagers[touchId]) {
         //Create the shared manager if necessary.
-        // @ts-ignore
-        instanceContainer.touchDraggableManagers[touchId] =
-          new DraggableManager(instanceContainer, touchId);
+        container.touchDraggableManagers[touchId] = new DraggableManager(
+          instanceContainer,
+          touchId
+        );
       }
-      // @ts-ignore
-      return instanceContainer.touchDraggableManagers[touchId];
+      return container.touchDraggableManagers[touchId];
     }
 
     tryAndTakeDragging(

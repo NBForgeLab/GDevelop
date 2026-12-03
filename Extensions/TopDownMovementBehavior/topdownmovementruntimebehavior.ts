@@ -93,8 +93,8 @@ namespace gdjs {
     private _wasUpKeyPressed: boolean = false;
     private _wasDownKeyPressed: boolean = false;
 
-    // @ts-ignore The setter "setViewpoint" is not detected as an affectation.
-    private _basisTransformation: gdjs.TopDownMovementRuntimeBehavior.BasisTransformation | null;
+    private _basisTransformation: gdjs.TopDownMovementRuntimeBehavior.BasisTransformation | null =
+      null;
     private _temporaryPointForTransformations: FloatPoint = [0, 0];
 
     private _topDownMovementHooks: Array<gdjs.TopDownMovementRuntimeBehavior.TopDownMovementHook> =

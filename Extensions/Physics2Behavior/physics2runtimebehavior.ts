@@ -10,6 +10,17 @@ namespace Box2D {
   export interface b2EdgeShape {
     Set(v1: b2Vec2 | number, v2: b2Vec2 | number): void;
   }
+
+  // Concrete Box2D joint subclasses used by Physics2 implement GetLocalAnchorA/B.
+  export interface b2Joint {
+    GetLocalAnchorA(): b2Vec2;
+    GetLocalAnchorB(): b2Vec2;
+  }
+
+  // b2WeldJoint.GetReferenceAngle() is not bound in Box2D 2.3.1, so we store it manually.
+  export interface b2WeldJoint {
+    referenceAngle: float;
+  }
 }
 namespace gdjs {
   export interface RuntimeScene {
@@ -1983,7 +1994,6 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      // @ts-ignore GetLocalAnchorA is implemented by any joint but is not in the interface.
       return joint.GetBodyA().GetWorldPoint(joint.GetLocalAnchorA()).get_x();
     }
 
@@ -1997,7 +2007,6 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      // @ts-ignore GetLocalAnchorA is implemented by any joint but is not in the interface.
       return joint.GetBodyA().GetWorldPoint(joint.GetLocalAnchorA()).get_y();
     }
 
@@ -2011,7 +2020,6 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      // @ts-ignore GetLocalAnchorA is implemented by any joint but is not in the interface.
       return joint.GetBodyB().GetWorldPoint(joint.GetLocalAnchorB()).get_x();
     }
 
@@ -2025,7 +2033,6 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      // @ts-ignore GetLocalAnchorA is implemented by any joint but is not in the interface.
       return joint.GetBodyB().GetWorldPoint(joint.GetLocalAnchorB()).get_y();
     }
 
@@ -3829,7 +3836,7 @@ namespace gdjs {
         Box2D.b2WeldJoint
       );
 
-      // @ts-ignore b2WeldJoint.GetReferenceAngle() is not binded, store it manually
+      // b2WeldJoint.GetReferenceAngle() is not bound, store it manually
       joint.referenceAngle = jointDef.get_referenceAngle();
 
       // Store the id in the variable
@@ -3845,7 +3852,6 @@ namespace gdjs {
         return 0;
       }
 
-      // @ts-ignore b2WeldJoint.GetReferenceAngle() is not binded
       return gdjs.toDegrees(joint.referenceAngle);
       // return gdjs.toDegrees(joint.GetReferenceAngle());
     }

@@ -3,8 +3,19 @@ GDevelop - Platform Behavior Extension
 Copyright (c) 2013-2016 Florian Rival (Florian.Rival@gmail.com)
  */
 namespace gdjs {
-  declare var rbush: any;
+  export interface RuntimeInstanceContainer {
+    platformsObjectsManager?: gdjs.PlatformObjectsManager;
+  }
+
   type SearchArea = { minX: float; minY: float; maxX: float; maxY: float };
+
+  interface RBushTree<T extends SearchArea> {
+    insert(item: T): void;
+    remove(item: T): void;
+    search(bbox: SearchArea): T[];
+  }
+
+  declare var rbush: new <T extends SearchArea>() => RBushTree<T>;
 
   /**
    * Manages the common objects shared by objects having a
@@ -14,7 +25,9 @@ namespace gdjs {
    * @category Behaviors > Platform
    */
   export class PlatformObjectsManager {
-    private _platformRBush: any;
+    private _platformRBush: RBushTree<
+      gdjs.BehaviorRBushAABB<PlatformRuntimeBehavior>
+    >;
 
     constructor(instanceContainer: gdjs.RuntimeInstanceContainer) {
       this._platformRBush = new rbush();
@@ -23,15 +36,14 @@ namespace gdjs {
     /**
      * Get the platforms manager of an instance container.
      */
-    static getManager(instanceContainer: gdjs.RuntimeInstanceContainer) {
-      // @ts-ignore
+    static getManager(
+      instanceContainer: gdjs.RuntimeInstanceContainer
+    ): gdjs.PlatformObjectsManager {
       if (!instanceContainer.platformsObjectsManager) {
         //Create the shared manager if necessary.
-        // @ts-ignore
         instanceContainer.platformsObjectsManager =
           new gdjs.PlatformObjectsManager(instanceContainer);
       }
-      // @ts-ignore
       return instanceContainer.platformsObjectsManager;
     }
 
@@ -53,7 +65,9 @@ namespace gdjs {
      * added before.
      */
     removePlatform(platformBehavior: gdjs.PlatformRuntimeBehavior) {
-      this._platformRBush.remove(platformBehavior.currentRBushAABB);
+      if (platformBehavior.currentRBushAABB) {
+        this._platformRBush.remove(platformBehavior.currentRBushAABB);
+      }
     }
 
     /**
@@ -65,16 +79,16 @@ namespace gdjs {
       object: gdjs.RuntimeObject,
       maxMovementLength: number,
       result: PlatformRuntimeBehavior[]
-    ): any {
+    ): void {
       // TODO: This would better be done using the object AABB (getAABB), as (`getCenterX`;`getCenterY`) point
       // is not necessarily in the middle of the object (for sprites for example).
       const ow = object.getWidth();
       const oh = object.getHeight();
       const x = object.getDrawableX() + object.getCenterX();
       const y = object.getDrawableY() + object.getCenterY();
-      const searchArea: SearchArea = gdjs.staticObject(
+      const searchArea = gdjs.staticObject<SearchArea>(
         PlatformObjectsManager.prototype.getAllPlatformsAround
-      ) as SearchArea;
+      );
       searchArea.minX = x - ow / 2 - maxMovementLength;
       searchArea.minY = y - oh / 2 - maxMovementLength;
       searchArea.maxX = x + ow / 2 + maxMovementLength;

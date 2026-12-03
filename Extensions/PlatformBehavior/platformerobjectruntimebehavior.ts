@@ -60,7 +60,14 @@ namespace gdjs {
     | GrabbingPlatformStateNetworkSyncData
     | OnLadderStateNetworkSyncData;
 
-  interface PlatformerObjectNetworkSyncDataType {
+  type PlatformerObjectStateSyncData =
+    | { sn: 'Falling'; ssd: FallingStateNetworkSyncData }
+    | { sn: 'OnFloor'; ssd: OnFloorStateNetworkSyncData }
+    | { sn: 'Jumping'; ssd: JumpingStateNetworkSyncData }
+    | { sn: 'GrabbingPlatform'; ssd: GrabbingPlatformStateNetworkSyncData }
+    | { sn: 'OnLadder'; ssd: OnLadderStateNetworkSyncData };
+
+  type PlatformerObjectNetworkSyncDataType = {
     cs: float;
     rdx: float;
     rdy: float;
@@ -77,9 +84,7 @@ namespace gdjs {
     rpk: boolean;
     rlk: boolean;
     jkhsjs: boolean;
-    sn: string;
-    ssd: StateNetworkSyncData;
-  }
+  } & PlatformerObjectStateSyncData;
 
   /** @category Behaviors > Platform */
   export interface PlatformerObjectNetworkSyncData extends BehaviorNetworkSyncData {
@@ -136,8 +141,8 @@ namespace gdjs {
 
     _canGrabPlatforms: boolean;
     _canGrabWithoutMoving: boolean;
-    private _yGrabOffset: any;
-    private _xGrabTolerance: any;
+    private _yGrabOffset: float;
+    private _xGrabTolerance: float;
 
     _useLegacyTrajectory: boolean;
     _useRepeatedJump: boolean;
@@ -256,6 +261,20 @@ namespace gdjs {
       this._clearInputsBetweenFrames = true;
       this._ignoreDefaultControlsAsSyncedByNetwork = false;
 
+      const stateSyncData: PlatformerObjectStateSyncData =
+        this._state === this._falling
+          ? { sn: 'Falling', ssd: this._falling.getNetworkSyncData() }
+          : this._state === this._onFloor
+            ? { sn: 'OnFloor', ssd: this._onFloor.getNetworkSyncData() }
+            : this._state === this._jumping
+              ? { sn: 'Jumping', ssd: this._jumping.getNetworkSyncData() }
+              : this._state === this._grabbingPlatform
+                ? {
+                    sn: 'GrabbingPlatform',
+                    ssd: this._grabbingPlatform.getNetworkSyncData(),
+                  }
+                : { sn: 'OnLadder', ssd: this._onLadder.getNetworkSyncData() };
+
       return {
         ...super.getNetworkSyncData(syncOptions),
         props: {
@@ -279,8 +298,7 @@ namespace gdjs {
           rpk: this._wasReleasePlatformKeyPressed,
           rlk: this._wasReleaseLadderKeyPressed,
           jkhsjs: this._jumpKeyHeldSinceJumpStart,
-          sn: this._state.toString(),
-          ssd: this._state.getNetworkSyncData(),
+          ...stateSyncData,
         },
       };
     }
@@ -292,6 +310,7 @@ namespace gdjs {
       super.updateFromNetworkSyncData(networkSyncData, options);
 
       const behaviorSpecificProps = networkSyncData.props;
+      const stateName: string = behaviorSpecificProps.sn;
 
       switch (behaviorSpecificProps.sn) {
         case 'Falling':
@@ -302,20 +321,17 @@ namespace gdjs {
           break;
         case 'OnFloor':
           // Let it handle automatically as we don't know which platform to land on.
-          // @ts-ignore - we assume it's OnFloorStateNetworkSyncData
           this._onFloor.updateFromNetworkSyncData(behaviorSpecificProps.ssd);
           break;
         case 'Jumping':
           if (behaviorSpecificProps.sn !== this._state.toString()) {
             this._setJumping();
           }
-          // @ts-ignore - we assume it's JumpingStateNetworkSyncData
           this._jumping.updateFromNetworkSyncData(behaviorSpecificProps.ssd);
           break;
         case 'GrabbingPlatform':
           // Let it handle automatically as we don't know which platform to grab.
           this._grabbingPlatform.updateFromNetworkSyncData(
-            // @ts-ignore - we assume it's GrabbingPlatformStateNetworkSyncData
             behaviorSpecificProps.ssd
           );
           break;
@@ -326,9 +342,7 @@ namespace gdjs {
           this._onLadder.updateFromNetworkSyncData(behaviorSpecificProps.ssd);
           break;
         default:
-          console.error(
-            'Unknown state name: ' + behaviorSpecificProps.sn + '.'
-          );
+          console.error('Unknown state name: ' + stateName + '.');
           break;
       }
 
@@ -968,7 +982,7 @@ namespace gdjs {
       excludeJumpThrus: boolean
     ) {
       excludeJumpThrus = !!excludeJumpThrus;
-      const objects = gdjs.staticArray(
+      const objects = gdjs.staticArray<gdjs.RuntimeObject>(
         PlatformerObjectRuntimeBehavior.prototype._separateFromPlatforms
       );
       objects.length = 0;
@@ -2443,9 +2457,9 @@ namespace gdjs {
    */
   class GrabbingPlatform implements State {
     private _behavior: PlatformerObjectRuntimeBehavior;
-    private _grabbedPlatform: any = null;
-    private _grabbedPlatformLastX: any;
-    private _grabbedPlatformLastY: any;
+    private _grabbedPlatform: gdjs.PlatformRuntimeBehavior | null = null;
+    private _grabbedPlatformLastX: float = 0;
+    private _grabbedPlatformLastY: float = 0;
 
     constructor(behavior: PlatformerObjectRuntimeBehavior) {
       this._behavior = behavior;
@@ -2467,6 +2481,7 @@ namespace gdjs {
       const behavior = this._behavior;
       //Check that the grabbed platform object still exists and is near the object.
       if (
+        !this._grabbedPlatform ||
         !behavior._isIn(
           behavior._potentialCollidingObjects,
           this._grabbedPlatform.owner.id
@@ -2477,6 +2492,9 @@ namespace gdjs {
     }
 
     beforeMovingX() {
+      if (!this._grabbedPlatform) {
+        return;
+      }
       const behavior = this._behavior;
       //Shift the object according to the grabbed platform movement.
       // this erases any other movement
@@ -2501,6 +2519,9 @@ namespace gdjs {
     }
 
     beforeMovingY(timeDelta: float, oldX: float) {
+      if (!this._grabbedPlatform) {
+        return;
+      }
       this._grabbedPlatformLastX = this._grabbedPlatform.owner.getX();
       this._grabbedPlatformLastY = this._grabbedPlatform.owner.getY();
     }

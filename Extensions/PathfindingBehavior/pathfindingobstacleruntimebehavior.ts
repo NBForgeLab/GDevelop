@@ -7,7 +7,16 @@ namespace gdjs {
   export interface RuntimeInstanceContainer {
     pathfindingObstaclesManager: gdjs.PathfindingObstaclesManager;
   }
-  declare var rbush: any;
+
+  type SearchArea = { minX: float; minY: float; maxX: float; maxY: float };
+
+  interface RBushTree<T extends SearchArea> {
+    insert(item: T): void;
+    remove(item: T): void;
+    search(bbox: SearchArea): T[];
+  }
+
+  declare var rbush: new <T extends SearchArea>() => RBushTree<T>;
 
   /**
    * PathfindingObstaclesManager manages the common objects shared by objects
@@ -18,7 +27,9 @@ namespace gdjs {
    * @category Behaviors > 2D Pathfinding
    */
   export class PathfindingObstaclesManager {
-    _obstaclesRBush: any;
+    _obstaclesRBush: RBushTree<
+      gdjs.BehaviorRBushAABB<gdjs.PathfindingObstacleRuntimeBehavior>
+    >;
 
     constructor(instanceContainer: gdjs.RuntimeInstanceContainer) {
       this._obstaclesRBush = new rbush();
@@ -58,7 +69,11 @@ namespace gdjs {
     removeObstacle(
       pathfindingObstacleBehavior: PathfindingObstacleRuntimeBehavior
     ) {
-      this._obstaclesRBush.remove(pathfindingObstacleBehavior.currentRBushAABB);
+      if (pathfindingObstacleBehavior.currentRBushAABB) {
+        this._obstaclesRBush.remove(
+          pathfindingObstacleBehavior.currentRBushAABB
+        );
+      }
     }
 
     /**
@@ -74,16 +89,12 @@ namespace gdjs {
       radius: float,
       result: gdjs.PathfindingObstacleRuntimeBehavior[]
     ): void {
-      const searchArea = gdjs.staticObject(
+      const searchArea = gdjs.staticObject<SearchArea>(
         PathfindingObstaclesManager.prototype.getAllObstaclesAround
       );
-      // @ts-ignore
       searchArea.minX = x - radius;
-      // @ts-ignore
       searchArea.minY = y - radius;
-      // @ts-ignore
       searchArea.maxX = x + radius;
-      // @ts-ignore
       searchArea.maxY = y + radius;
       const nearbyObstacles: gdjs.BehaviorRBushAABB<gdjs.PathfindingObstacleRuntimeBehavior>[] =
         this._obstaclesRBush.search(searchArea);

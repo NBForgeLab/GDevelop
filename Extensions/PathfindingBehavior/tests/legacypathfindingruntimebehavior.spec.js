@@ -188,6 +188,7 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
         ],
         behaviors: [
           {
+            name: 'PathfindingObstacle',
             type: 'PathfindingBehavior::PathfindingObstacleBehavior',
             impassable: true,
             cost: 2,

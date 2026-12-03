@@ -56,17 +56,15 @@ describe('gdjs.DraggableRuntimeBehavior', function () {
     effects: [],
   });
   object.setCustomWidthAndHeight(10, 10);
+  const draggableBehaviorWithMaskData = {
+    name: 'Behavior1',
+    type: 'DraggableBehavior::Draggable',
+    checkCollisionMask: true,
+  };
   var object2 = new gdjs.TestRuntimeObject(runtimeScene, {
     name: 'obj1',
     type: '',
-    behaviors: [
-      {
-        name: 'Behavior1',
-        type: 'DraggableBehavior::Draggable',
-        // @ts-ignore - properties are not typed
-        checkCollisionMask: true,
-      },
-    ],
+    behaviors: [draggableBehaviorWithMaskData],
     variables: [],
     effects: [],
   });

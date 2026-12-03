@@ -3,6 +3,10 @@ GDevelop - LinkedObjects Extension
 Copyright (c) 2013-2016 Florian Rival (Florian.Rival@gmail.com)
  */
 namespace gdjs {
+  export interface RuntimeInstanceContainer {
+    linkedObjectsManager?: gdjs.LinksManager;
+  }
+
   const logger = new gdjs.Logger('LinkedObjects');
   /**
    * Manages the links between objects.
@@ -17,13 +21,10 @@ namespace gdjs {
     static getManager(
       instanceContainer: gdjs.RuntimeInstanceContainer
     ): gdjs.LinksManager {
-      // @ts-ignore
       if (!instanceContainer.linkedObjectsManager) {
         //Create the shared manager if necessary.
-        // @ts-ignore
         instanceContainer.linkedObjectsManager = new gdjs.LinksManager();
       }
-      // @ts-ignore
       return instanceContainer.linkedObjectsManager;
     }
 
@@ -359,7 +360,7 @@ namespace gdjs {
             }
 
             // Find the object names in the scene
-            const parentEventPickedObjectNames = gdjs.staticArray2(
+            const parentEventPickedObjectNames = gdjs.staticArray2<string>(
               gdjs.evtTools.linkedObjects.pickObjectsLinkedTo
             );
             parentEventPickedObjectNames.length = 0;

@@ -85,23 +85,21 @@ describe('gdjs.AnchorRuntimeBehavior', () => {
    * @param {Record<string, unknown>} behaviorProperties
    */
   function createObject(behaviorProperties) {
+    const anchorBehaviorData = {
+      name: anchorBehaviorName,
+      type: 'AnchorBehavior::AnchorBehavior',
+      rightEdgeAnchor: 0,
+      leftEdgeAnchor: 0,
+      topEdgeAnchor: 0,
+      bottomEdgeAnchor: 0,
+      relativeToOriginalWindowSize: true,
+      useLegacyBottomAndRightAnchors: false,
+      ...behaviorProperties,
+    };
     const object = new gdjs.TestRuntimeObject(runtimeScene, {
       name: 'obj1',
       type: '',
-      behaviors: [
-        {
-          name: anchorBehaviorName,
-          type: 'AnchorBehavior::AnchorBehavior',
-          // @ts-ignore - properties are not typed
-          rightEdgeAnchor: 0,
-          leftEdgeAnchor: 0,
-          topEdgeAnchor: 0,
-          bottomEdgeAnchor: 0,
-          relativeToOriginalWindowSize: true,
-          useLegacyBottomAndRightAnchors: false,
-          ...behaviorProperties,
-        },
-      ],
+      behaviors: [anchorBehaviorData],
       variables: [],
       effects: [],
     });
@@ -115,23 +113,21 @@ describe('gdjs.AnchorRuntimeBehavior', () => {
    * @param {Record<string, unknown>} behaviorProperties
    */
   const createSpriteWithOriginAtCenter = (behaviorProperties) => {
+    const anchorBehaviorData = {
+      name: anchorBehaviorName,
+      type: 'AnchorBehavior::AnchorBehavior',
+      rightEdgeAnchor: 0,
+      leftEdgeAnchor: 0,
+      topEdgeAnchor: 0,
+      bottomEdgeAnchor: 0,
+      relativeToOriginalWindowSize: false,
+      useLegacyBottomAndRightAnchors: false,
+      ...behaviorProperties,
+    };
     const object = new gdjs.TestSpriteRuntimeObject(runtimeScene, {
       name: 'obj1',
       type: '',
-      behaviors: [
-        {
-          name: anchorBehaviorName,
-          type: 'AnchorBehavior::AnchorBehavior',
-          // @ts-ignore - properties are not typed
-          rightEdgeAnchor: 0,
-          leftEdgeAnchor: 0,
-          topEdgeAnchor: 0,
-          bottomEdgeAnchor: 0,
-          relativeToOriginalWindowSize: false,
-          useLegacyBottomAndRightAnchors: false,
-          ...behaviorProperties,
-        },
-      ],
+      behaviors: [anchorBehaviorData],
       effects: [],
       animations: [
         {

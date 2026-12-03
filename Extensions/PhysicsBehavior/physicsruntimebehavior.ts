@@ -1,10 +1,164 @@
-// @ts-nocheck
-// This is deprecated and not worth typing.
 /*
 GDevelop - Physics Behavior Extension
 Copyright (c) 2013-2016 Florian Rival (Florian.Rival@gmail.com)
  */
 namespace gdjs {
+  export interface RuntimeScene {
+    physicsSharedData?: gdjs.PhysicsSharedData;
+  }
+
+  interface LegacyB2Vec2 {
+    get_x(): float;
+    get_y(): float;
+    set_x(x: float): void;
+    set_y(y: float): void;
+  }
+
+  interface LegacyB2BodyDef {
+    set_type(type: integer): void;
+    set_position(pos: LegacyB2Vec2): void;
+    set_angle(angle: float): void;
+    set_angularDamping(damping: float): void;
+    set_linearDamping(damping: float): void;
+    set_bullet(flag: boolean): void;
+    set_fixedRotation(flag: boolean): void;
+  }
+
+  interface LegacyB2Shape {}
+
+  interface LegacyB2CircleShape extends LegacyB2Shape {
+    get_m_radius(): float;
+    set_m_radius(radius: float): void;
+  }
+
+  interface LegacyB2PolygonShape extends LegacyB2Shape {
+    SetAsBox(hx: float, hy: float): void;
+  }
+
+  interface LegacyB2FixtureDef {
+    set_shape(shape: LegacyB2Shape): void;
+    set_density(density: float): void;
+    set_friction(friction: float): void;
+    set_restitution(restitution: float): void;
+  }
+
+  interface LegacyB2Fixture {
+    GetBody(): LegacyB2Body | null;
+  }
+
+  interface LegacyB2Body {
+    gdjsAssociatedBehavior: gdjs.PhysicsRuntimeBehavior;
+    CreateFixture(def: LegacyB2FixtureDef): LegacyB2Fixture;
+    GetPosition(): LegacyB2Vec2;
+    GetWorldCenter(): LegacyB2Vec2;
+    GetAngle(): float;
+    GetAngularVelocity(): float;
+    SetAngularVelocity(omega: float): void;
+    GetLinearVelocity(): LegacyB2Vec2;
+    SetLinearVelocity(v: LegacyB2Vec2): void;
+    SetTransform(position: LegacyB2Vec2, angle: float): void;
+    SetAwake(flag: boolean): void;
+    SetType(type: integer): void;
+    SetFixedRotation(flag: boolean): void;
+    SetBullet(flag: boolean): void;
+    ApplyLinearImpulse(impulse: LegacyB2Vec2, point: LegacyB2Vec2): void;
+    ApplyForce(force: LegacyB2Vec2, point: LegacyB2Vec2): void;
+    ApplyTorque(torque: float): void;
+    SetLinearDamping(damping: float): void;
+    GetLinearDamping(): float;
+    SetAngularDamping(damping: float): void;
+    GetAngularDamping(): float;
+  }
+
+  interface LegacyB2Contact {
+    GetFixtureA(): LegacyB2Fixture;
+    GetFixtureB(): LegacyB2Fixture;
+  }
+
+  interface LegacyJSContactListener {
+    BeginContact: (contactPtr: number) => void;
+    EndContact: (contactPtr: number) => void;
+    PreSolve: () => void;
+    PostSolve: () => void;
+  }
+
+  interface LegacyB2Joint {}
+
+  interface LegacyB2JointDef {}
+
+  interface LegacyB2RevoluteJointDef extends LegacyB2JointDef {
+    Initialize(
+      bodyA: LegacyB2Body,
+      bodyB: LegacyB2Body,
+      anchor: LegacyB2Vec2
+    ): void;
+  }
+
+  interface LegacyB2GearJointDef extends LegacyB2JointDef {
+    set_bodyA(bodyA: LegacyB2Body): void;
+    set_bodyB(bodyB: LegacyB2Body): void;
+    set_joint1(joint1: LegacyB2Joint): void;
+    set_joint2(joint2: LegacyB2Joint): void;
+    set_ratio(ratio: float): void;
+  }
+
+  interface LegacyB2World {
+    SetAutoClearForces(flag: boolean): void;
+    CreateBody(def: LegacyB2BodyDef): LegacyB2Body;
+    DestroyBody(body: LegacyB2Body): void;
+    CreateJoint(def: LegacyB2JointDef): LegacyB2Joint;
+    SetContactListener(listener: LegacyJSContactListener): void;
+    Step(
+      timeStep: float,
+      velocityIterations: integer,
+      positionIterations: integer
+    ): void;
+    ClearForces(): void;
+    SetGravity(gravity: LegacyB2Vec2): void;
+    GetGroundBody(): LegacyB2Body;
+  }
+
+  interface LegacyBox2DNamespace {
+    readonly b2_staticBody: integer;
+    readonly b2_dynamicBody: integer;
+    readonly b2Vec2: new (x?: float, y?: float) => LegacyB2Vec2;
+    readonly b2BodyDef: new () => LegacyB2BodyDef;
+    readonly b2CircleShape: new () => LegacyB2CircleShape;
+    readonly b2PolygonShape: new () => LegacyB2PolygonShape;
+    readonly b2FixtureDef: new () => LegacyB2FixtureDef;
+    readonly b2Contact: new () => LegacyB2Contact;
+    readonly JSContactListener: new () => LegacyJSContactListener;
+    readonly b2RevoluteJointDef: new () => LegacyB2RevoluteJointDef;
+    readonly b2GearJointDef: new () => LegacyB2GearJointDef;
+    readonly b2World: new (
+      gravity: LegacyB2Vec2,
+      doSleep?: boolean
+    ) => LegacyB2World;
+    wrapPointer<T>(ptr: number, targetType: new () => T): T;
+    destroy(instance: LegacyB2World): void;
+  }
+
+  declare const Box2D: LegacyBox2DNamespace;
+
+  interface PhysicsSharedDataConfig extends BehaviorSharedData {
+    gravityX: float;
+    gravityY: float;
+    scaleX: float;
+    scaleY: float;
+  }
+
+  interface PhysicsBehaviorData extends BehaviorData {
+    dynamic: boolean;
+    angularDamping: float;
+    linearDamping: float;
+    isBullet: boolean;
+    fixedRotation: boolean;
+    massDensity: float;
+    averageFriction: float;
+    averageRestitution: float;
+    shapeType: string;
+  }
+
   /**
    * Manage the common objects shared by objects having a
    * physics behavior.
@@ -14,18 +168,21 @@ namespace gdjs {
   export class PhysicsSharedData {
     stepped: boolean = false;
     totalTime: float = 0;
-    fixedTimeStep: any;
-    scaleX: any;
-    scaleY: any;
-    invScaleX: any;
-    invScaleY: any;
-    world: any;
-    staticBody: any;
+    fixedTimeStep: float;
+    scaleX: float;
+    scaleY: float;
+    invScaleX: float;
+    invScaleY: float;
+    world: LegacyB2World;
+    staticBody: LegacyB2Body;
 
     //...and prepare contact listeners
-    contactListener: any;
+    contactListener: LegacyJSContactListener;
 
-    constructor(runtimeScene, sharedData) {
+    constructor(
+      runtimeScene: gdjs.RuntimeScene,
+      sharedData: PhysicsSharedDataConfig
+    ) {
       this.fixedTimeStep = 1 / 60;
       this.scaleX = sharedData.scaleX;
       this.scaleY = sharedData.scaleY;
@@ -44,37 +201,25 @@ namespace gdjs {
       this.contactListener = new Box2D.JSContactListener();
       this.contactListener.BeginContact = function (contactPtr) {
         const contact = Box2D.wrapPointer(contactPtr, Box2D.b2Contact);
-        if (
-          contact.GetFixtureA().GetBody() == null ||
-          contact.GetFixtureB().GetBody() == null
-        ) {
+        const bodyA = contact.GetFixtureA().GetBody();
+        const bodyB = contact.GetFixtureB().GetBody();
+        if (bodyA == null || bodyB == null) {
           return;
         }
-        const behaviorA = contact
-            .GetFixtureA()
-            .GetBody().gdjsAssociatedBehavior,
-          behaviorB = contact.GetFixtureB().GetBody().gdjsAssociatedBehavior;
+        const behaviorA = bodyA.gdjsAssociatedBehavior,
+          behaviorB = bodyB.gdjsAssociatedBehavior;
         behaviorA.currentContacts.push(behaviorB);
         behaviorB.currentContacts.push(behaviorA);
       };
       this.contactListener.EndContact = function (contactPtr) {
         const contact = Box2D.wrapPointer(contactPtr, Box2D.b2Contact);
-        if (
-          contact.GetFixtureA().GetBody() == null ||
-          contact.GetFixtureB().GetBody() == null
-        ) {
+        const bodyA = contact.GetFixtureA().GetBody();
+        const bodyB = contact.GetFixtureB().GetBody();
+        if (bodyA == null || bodyB == null) {
           return;
         }
-        if (
-          contact.GetFixtureA().GetBody() === null ||
-          contact.GetFixtureB().GetBody() === null
-        ) {
-          return;
-        }
-        const behaviorA = contact
-            .GetFixtureA()
-            .GetBody().gdjsAssociatedBehavior,
-          behaviorB = contact.GetFixtureB().GetBody().gdjsAssociatedBehavior;
+        const behaviorA = bodyA.gdjsAssociatedBehavior,
+          behaviorB = bodyB.gdjsAssociatedBehavior;
         let i = behaviorA.currentContacts.indexOf(behaviorB);
         if (i !== -1) {
           behaviorA.currentContacts.splice(i, 1);
@@ -92,10 +237,15 @@ namespace gdjs {
     /**
      * Get the shared data for a scene.
      */
-    static getSharedData(runtimeScene, name) {
+    static getSharedData(
+      runtimeScene: gdjs.RuntimeScene,
+      name: string
+    ): gdjs.PhysicsSharedData {
       if (!runtimeScene.physicsSharedData) {
         //Create the shared data if necessary.
-        const initialData = runtimeScene.getInitialSharedDataForBehavior(name);
+        const initialData = runtimeScene.getInitialSharedDataForBehavior(
+          name
+        ) as PhysicsSharedDataConfig;
         runtimeScene.physicsSharedData = new gdjs.PhysicsSharedData(
           runtimeScene,
           initialData
@@ -104,7 +254,7 @@ namespace gdjs {
       return runtimeScene.physicsSharedData;
     }
 
-    step(dt) {
+    step(dt: float): void {
       this.totalTime += dt;
       if (this.totalTime > this.fixedTimeStep) {
         let numberOfSteps = Math.floor(this.totalTime / this.fixedTimeStep);
@@ -135,29 +285,33 @@ namespace gdjs {
    * @deprecated
    */
   export class PhysicsRuntimeBehavior extends gdjs.RuntimeBehavior {
-    _box2DBody: any = null;
-    _dynamic: any;
+    _box2DBody: LegacyB2Body | null = null;
+    _dynamic: boolean;
     _objectOldWidth: float = 0;
     _objectOldHeight: float = 0;
     _objectOldX: number = 0;
     _objectOldY: number = 0;
     _objectOldAngle: float = 0;
-    _angularDamping: any;
-    _linearDamping: any;
+    _angularDamping: float;
+    _linearDamping: float;
     _isBullet: boolean;
-    _fixedRotation: float;
-    _massDensity: any;
-    _averageFriction: any;
-    _averageRestitution: any;
-    _shapeType: any;
-    currentContacts: any = [];
-    _sharedData: any;
+    _fixedRotation: boolean;
+    _massDensity: float;
+    _averageFriction: float;
+    _averageRestitution: float;
+    _shapeType: string;
+    currentContacts: PhysicsRuntimeBehavior[] = [];
+    _sharedData: PhysicsSharedData;
 
     //Temporary objects used to avoid creating garbage:
-    _tempb2Vec2: any;
+    _tempb2Vec2: LegacyB2Vec2;
 
-    constructor(runtimeScene, behaviorData, owner) {
-      super(runtimeScene, behaviorData, owner);
+    constructor(
+      instanceContainer: gdjs.RuntimeInstanceContainer,
+      behaviorData: PhysicsBehaviorData,
+      owner: gdjs.RuntimeObject
+    ) {
+      super(instanceContainer, behaviorData, owner);
       this._dynamic = behaviorData.dynamic;
       this._angularDamping = behaviorData.angularDamping;
       this._linearDamping = behaviorData.linearDamping;
@@ -169,10 +323,9 @@ namespace gdjs {
       this._shapeType = behaviorData.shapeType;
       if (this.currentContacts !== undefined) {
         this.currentContacts.length = 0;
-      } else {
       }
       this._sharedData = PhysicsSharedData.getSharedData(
-        runtimeScene,
+        instanceContainer.getScene(),
         behaviorData.name
       );
 
@@ -181,7 +334,9 @@ namespace gdjs {
     }
 
     //See b2Vec2 method
-    override applyBehaviorOverriding(behaviorData): boolean {
+    override applyBehaviorOverriding(
+      behaviorData: Partial<PhysicsBehaviorData>
+    ): boolean {
       if (behaviorData.dynamic !== undefined) {
         if (behaviorData.dynamic) {
           this.setDynamic();
@@ -226,14 +381,14 @@ namespace gdjs {
       return true;
     }
 
-    onDeActivate() {
+    onDeActivate(): void {
       if (this._box2DBody !== null) {
         this._sharedData.world.DestroyBody(this._box2DBody);
         this._box2DBody = null;
       }
     }
 
-    onDestroy() {
+    onDestroy(): void {
       this.onDeActivate();
     }
 
@@ -241,13 +396,13 @@ namespace gdjs {
      * Return a Box2D.b2Vec2 with the specified coordinates.
      * Should be used instead of doing 'new Box2D.b2Vec2(x, y)'.
      */
-    b2Vec2(x, y) {
+    b2Vec2(x: float, y: float): LegacyB2Vec2 {
       this._tempb2Vec2.set_x(x);
       this._tempb2Vec2.set_y(y);
       return this._tempb2Vec2;
     }
 
-    createBody() {
+    createBody(): LegacyB2Body {
       //Create body from object
       const bodyDef = new Box2D.b2BodyDef();
       bodyDef.set_type(
@@ -270,13 +425,14 @@ namespace gdjs {
       );
       bodyDef.set_bullet(this._isBullet);
       bodyDef.set_fixedRotation(this._fixedRotation);
-      this._box2DBody = this._sharedData.world.CreateBody(bodyDef);
-      this._box2DBody.gdjsAssociatedBehavior = this;
+      const body = this._sharedData.world.CreateBody(bodyDef);
+      this._box2DBody = body;
+      body.gdjsAssociatedBehavior = this;
 
       //We do not use SetUserData which only accept integers.
 
       //Setup the fixture
-      let fixDef = null;
+      let fixDef: LegacyB2FixtureDef;
 
       /*else if ( this._shapeType === "CustomPolygon" ) {
                 //TODO
@@ -310,53 +466,50 @@ namespace gdjs {
       fixDef.set_density(this._massDensity);
       fixDef.set_friction(this._averageFriction);
       fixDef.set_restitution(this._averageRestitution);
-      this._box2DBody.CreateFixture(fixDef);
+      body.CreateFixture(fixDef);
       this._objectOldWidth = this.owner.getWidth();
       this._objectOldHeight = this.owner.getHeight();
+      return body;
     }
 
-    doStepPreEvents(runtimeScene) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    doStepPreEvents(instanceContainer: gdjs.RuntimeInstanceContainer): void {
+      const body = this.getBox2DBody();
 
       //Simulate the world
       if (!this._sharedData.stepped) {
         this._sharedData.step(
-          runtimeScene.getTimeManager().getElapsedTime() / 1000
+          instanceContainer.getScene().getTimeManager().getElapsedTime() / 1000
         );
       }
 
       //Update object position according to Box2D body
       this.owner.setX(
-        this._box2DBody.GetPosition().get_x() * this._sharedData.scaleX -
+        body.GetPosition().get_x() * this._sharedData.scaleX -
           this.owner.getWidth() / 2 +
           this.owner.getX() -
           this.owner.getDrawableX()
       );
       this.owner.setY(
-        -this._box2DBody.GetPosition().get_y() * this._sharedData.scaleY -
+        -body.GetPosition().get_y() * this._sharedData.scaleY -
           this.owner.getHeight() / 2 +
           this.owner.getY() -
           this.owner.getDrawableY()
       );
-      this.owner.setAngle(-gdjs.toDegrees(this._box2DBody.GetAngle()));
+      this.owner.setAngle(-gdjs.toDegrees(body.GetAngle()));
       this._objectOldX = this.owner.getX();
       this._objectOldY = this.owner.getY();
       this._objectOldAngle = this.owner.getAngle();
     }
 
-    getBox2DBody() {
+    getBox2DBody(): LegacyB2Body {
       if (this._box2DBody === null) {
-        this.createBody();
+        return this.createBody();
       }
       return this._box2DBody;
     }
 
-    doStepPostEvents(runtimeScene) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    doStepPostEvents(instanceContainer: gdjs.RuntimeInstanceContainer): void {
+      let body = this.getBox2DBody();
 
       //Ensure the Box2D body width and height are correct.
       if (
@@ -364,15 +517,13 @@ namespace gdjs {
         this._objectOldHeight !== this.owner.getHeight()
       ) {
         //Recreate the body, but remember its movement.
-        const oldAngularVelocity = this._box2DBody.GetAngularVelocity();
-        const oldXVelocity = this._box2DBody.GetLinearVelocity().get_x();
-        const oldYVelocity = this._box2DBody.GetLinearVelocity().get_y();
-        this._sharedData.world.DestroyBody(this._box2DBody);
-        this.createBody();
-        this._box2DBody.SetAngularVelocity(oldAngularVelocity);
-        this._box2DBody.SetLinearVelocity(
-          this.b2Vec2(oldXVelocity, oldYVelocity)
-        );
+        const oldAngularVelocity = body.GetAngularVelocity();
+        const oldXVelocity = body.GetLinearVelocity().get_x();
+        const oldYVelocity = body.GetLinearVelocity().get_y();
+        this._sharedData.world.DestroyBody(body);
+        body = this.createBody();
+        body.SetAngularVelocity(oldAngularVelocity);
+        body.SetLinearVelocity(this.b2Vec2(oldXVelocity, oldYVelocity));
       }
       this._sharedData.stepped = false;
 
@@ -390,205 +541,175 @@ namespace gdjs {
         -(this.owner.getDrawableY() + this.owner.getHeight() / 2) *
           this._sharedData.invScaleY
       );
-      this._box2DBody.SetTransform(pos, -gdjs.toRad(this.owner.getAngle()));
-      this._box2DBody.SetAwake(true);
+      body.SetTransform(pos, -gdjs.toRad(this.owner.getAngle()));
+      body.SetAwake(true);
     }
 
     setStatic(): void {
       this._dynamic = false;
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetType(Box2D.b2_staticBody);
+      const body = this.getBox2DBody();
+      body.SetType(Box2D.b2_staticBody);
     }
 
     setDynamic(): void {
       this._dynamic = true;
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetType(Box2D.b2_dynamicBody);
-      this._box2DBody.SetAwake(true);
+      const body = this.getBox2DBody();
+      body.SetType(Box2D.b2_dynamicBody);
+      body.SetAwake(true);
     }
 
     setFixedRotation(): void {
       this._fixedRotation = true;
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetFixedRotation(true);
+      const body = this.getBox2DBody();
+      body.SetFixedRotation(true);
     }
 
     setFreeRotation(): void {
       this._fixedRotation = false;
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetFixedRotation(false);
+      const body = this.getBox2DBody();
+      body.SetFixedRotation(false);
     }
 
     setAsBullet(): void {
       this._isBullet = true;
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetBullet(true);
+      const body = this.getBox2DBody();
+      body.SetBullet(true);
     }
 
-    dontSetAsBullet() {
+    dontSetAsBullet(): void {
       this._isBullet = false;
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetBullet(false);
+      const body = this.getBox2DBody();
+      body.SetBullet(false);
     }
 
-    applyImpulse(xCoordinate, yCoordinate) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.ApplyLinearImpulse(
+    applyImpulse(xCoordinate: float, yCoordinate: float): void {
+      const body = this.getBox2DBody();
+      body.ApplyLinearImpulse(
         this.b2Vec2(xCoordinate, -yCoordinate),
-        this._box2DBody.GetPosition()
+        body.GetPosition()
       );
     }
 
-    applyImpulseUsingPolarCoordinates(angle, length) {
+    applyImpulseUsingPolarCoordinates(angle: float, length: float): void {
       angle = gdjs.toRad(angle);
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.ApplyLinearImpulse(
+      const body = this.getBox2DBody();
+      body.ApplyLinearImpulse(
         this.b2Vec2(Math.cos(angle) * length, -Math.sin(angle) * length),
-        this._box2DBody.GetPosition()
+        body.GetPosition()
       );
     }
 
-    applyImpulseTowardPosition(xPosition, yPosition, length) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    applyImpulseTowardPosition(
+      xPosition: float,
+      yPosition: float,
+      length: float
+    ): void {
+      const body = this.getBox2DBody();
       const angle = Math.atan2(
-        yPosition * this._sharedData.invScaleY +
-          this._box2DBody.GetPosition().get_y(),
-        xPosition * this._sharedData.invScaleX -
-          this._box2DBody.GetPosition().get_x()
+        yPosition * this._sharedData.invScaleY + body.GetPosition().get_y(),
+        xPosition * this._sharedData.invScaleX - body.GetPosition().get_x()
       );
-      this._box2DBody.ApplyLinearImpulse(
+      body.ApplyLinearImpulse(
         this.b2Vec2(Math.cos(angle) * length, -Math.sin(angle) * length),
-        this._box2DBody.GetPosition()
+        body.GetPosition()
       );
     }
 
-    applyForce(xCoordinate, yCoordinate) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.ApplyForce(
+    applyForce(xCoordinate: float, yCoordinate: float): void {
+      const body = this.getBox2DBody();
+      body.ApplyForce(
         this.b2Vec2(xCoordinate, -yCoordinate),
-        this._box2DBody.GetPosition()
+        body.GetPosition()
       );
     }
 
-    applyForceUsingPolarCoordinates(angle, length) {
+    applyForceUsingPolarCoordinates(angle: float, length: float): void {
       angle = gdjs.toRad(angle);
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.ApplyForce(
+      const body = this.getBox2DBody();
+      body.ApplyForce(
         this.b2Vec2(Math.cos(angle) * length, -Math.sin(angle) * length),
-        this._box2DBody.GetPosition()
+        body.GetPosition()
       );
     }
 
-    applyForceTowardPosition(xPosition, yPosition, length) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    applyForceTowardPosition(
+      xPosition: float,
+      yPosition: float,
+      length: float
+    ): void {
+      const body = this.getBox2DBody();
       const angle = Math.atan2(
-        yPosition * this._sharedData.invScaleY +
-          this._box2DBody.GetPosition().get_y(),
-        xPosition * this._sharedData.invScaleX -
-          this._box2DBody.GetPosition().get_x()
+        yPosition * this._sharedData.invScaleY + body.GetPosition().get_y(),
+        xPosition * this._sharedData.invScaleX - body.GetPosition().get_x()
       );
-      this._box2DBody.ApplyForce(
+      body.ApplyForce(
         this.b2Vec2(Math.cos(angle) * length, -Math.sin(angle) * length),
-        this._box2DBody.GetPosition()
+        body.GetPosition()
       );
     }
 
-    applyTorque(torque) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.ApplyTorque(torque);
+    applyTorque(torque: float): void {
+      const body = this.getBox2DBody();
+      body.ApplyTorque(torque);
     }
 
-    setLinearVelocity(xVelocity, yVelocity): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetLinearVelocity(this.b2Vec2(xVelocity, -yVelocity));
+    setLinearVelocity(xVelocity: float, yVelocity: float): void {
+      const body = this.getBox2DBody();
+      body.SetLinearVelocity(this.b2Vec2(xVelocity, -yVelocity));
     }
 
-    setAngularVelocity(angularVelocity): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetAngularVelocity(angularVelocity);
+    setAngularVelocity(angularVelocity: float): void {
+      const body = this.getBox2DBody();
+      body.SetAngularVelocity(angularVelocity);
     }
 
-    setLinearDamping(linearDamping): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetLinearDamping(linearDamping);
+    setLinearDamping(linearDamping: float): void {
+      const body = this.getBox2DBody();
+      body.SetLinearDamping(linearDamping);
     }
 
-    setAngularDamping(angularDamping): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetAngularDamping(angularDamping);
+    setAngularDamping(angularDamping: float): void {
+      const body = this.getBox2DBody();
+      body.SetAngularDamping(angularDamping);
     }
 
     addRevoluteJointBetweenObjects(
-      object,
-      scene,
-      xPosRelativeToMassCenter,
-      yPosRelativeToMassCenter
-    ) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+      object: gdjs.RuntimeObject | null,
+      scene: gdjs.RuntimeScene,
+      xPosRelativeToMassCenter: float,
+      yPosRelativeToMassCenter: float
+    ): void {
+      const body = this.getBox2DBody();
       if (object == null || !object.hasBehavior(this.name)) {
         return;
       }
-      const otherBody = object.getBehavior(this.name).getBox2DBody();
-      if (this._box2DBody == otherBody) {
+      const otherBehavior = object.getBehavior(this.name);
+      if (!(otherBehavior instanceof gdjs.PhysicsRuntimeBehavior)) {
+        return;
+      }
+      const otherBody = otherBehavior.getBox2DBody();
+      if (body == otherBody) {
         return;
       }
       const jointDef = new Box2D.b2RevoluteJointDef();
       jointDef.Initialize(
-        this._box2DBody,
+        body,
         otherBody,
         this.b2Vec2(
           xPosRelativeToMassCenter * this._sharedData.invScaleX +
-            this._box2DBody.GetWorldCenter().get_x(),
+            body.GetWorldCenter().get_x(),
           yPosRelativeToMassCenter * this._sharedData.invScaleY +
-            this._box2DBody.GetWorldCenter().get_y()
+            body.GetWorldCenter().get_y()
         )
       );
       this._sharedData.world.CreateJoint(jointDef);
     }
 
-    addRevoluteJoint(xPosition, yPosition) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    addRevoluteJoint(xPosition: float, yPosition: float): void {
+      const body = this.getBox2DBody();
       const jointDef = new Box2D.b2RevoluteJointDef();
       jointDef.Initialize(
-        this._box2DBody,
+        body,
         this._sharedData.staticBody,
         this.b2Vec2(
           xPosition * this._sharedData.invScaleX,
@@ -598,22 +719,25 @@ namespace gdjs {
       this._sharedData.world.CreateJoint(jointDef);
     }
 
-    setGravity(xGravity, yGravity): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    setGravity(xGravity: float, yGravity: float): void {
+      this.getBox2DBody();
       this._sharedData.world.SetGravity(this.b2Vec2(xGravity, -yGravity));
     }
 
-    addGearJointBetweenObjects(object, ratio) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    addGearJointBetweenObjects(
+      object: gdjs.RuntimeObject | null,
+      ratio: float
+    ): void {
+      const body = this.getBox2DBody();
       if (object == null || !object.hasBehavior(this.name)) {
         return;
       }
-      const otherBody = object.getBehavior(this.name).getBox2DBody();
-      if (this._box2DBody == otherBody) {
+      const otherBehavior = object.getBehavior(this.name);
+      if (!(otherBehavior instanceof gdjs.PhysicsRuntimeBehavior)) {
+        return;
+      }
+      const otherBody = otherBehavior.getBox2DBody();
+      if (body == otherBody) {
         return;
       }
 
@@ -621,8 +745,8 @@ namespace gdjs {
       const jointDef1 = new Box2D.b2RevoluteJointDef();
       jointDef1.Initialize(
         this._sharedData.world.GetGroundBody(),
-        this._box2DBody,
-        this._box2DBody.GetWorldCenter()
+        body,
+        body.GetWorldCenter()
       );
       const jointDef2 = new Box2D.b2RevoluteJointDef();
       jointDef2.Initialize(
@@ -631,7 +755,7 @@ namespace gdjs {
         otherBody.GetWorldCenter()
       );
       const jointDef = new Box2D.b2GearJointDef();
-      jointDef.set_bodyA(this._box2DBody);
+      jointDef.set_bodyA(body);
       jointDef.set_bodyB(otherBody);
       jointDef.set_joint1(this._sharedData.world.CreateJoint(jointDef1));
       jointDef.set_joint2(this._sharedData.world.CreateJoint(jointDef2));
@@ -639,82 +763,62 @@ namespace gdjs {
       this._sharedData.world.CreateJoint(jointDef);
     }
 
-    setLinearVelocityX(xVelocity): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetLinearVelocity(
-        this.b2Vec2(xVelocity, this._box2DBody.GetLinearVelocity().get_y())
+    setLinearVelocityX(xVelocity: float): void {
+      const body = this.getBox2DBody();
+      body.SetLinearVelocity(
+        this.b2Vec2(xVelocity, body.GetLinearVelocity().get_y())
       );
     }
 
-    setLinearVelocityY(yVelocity): void {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      this._box2DBody.SetLinearVelocity(
-        this.b2Vec2(this._box2DBody.GetLinearVelocity().get_x(), -yVelocity)
+    setLinearVelocityY(yVelocity: float): void {
+      const body = this.getBox2DBody();
+      body.SetLinearVelocity(
+        this.b2Vec2(body.GetLinearVelocity().get_x(), -yVelocity)
       );
     }
 
     getLinearVelocityX(): float {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      return this._box2DBody.GetLinearVelocity().get_x();
+      const body = this.getBox2DBody();
+      return body.GetLinearVelocity().get_x();
     }
 
     getLinearVelocityY(): float {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      return -this._box2DBody.GetLinearVelocity().get_y();
+      const body = this.getBox2DBody();
+      return -body.GetLinearVelocity().get_y();
     }
 
-    getLinearVelocity() {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    getLinearVelocity(): float {
+      const body = this.getBox2DBody();
       return Math.sqrt(
-        this._box2DBody.GetLinearVelocity().get_x() *
-          this._box2DBody.GetLinearVelocity().get_x() +
-          this._box2DBody.GetLinearVelocity().get_y() *
-            this._box2DBody.GetLinearVelocity().get_y()
+        body.GetLinearVelocity().get_x() * body.GetLinearVelocity().get_x() +
+          body.GetLinearVelocity().get_y() * body.GetLinearVelocity().get_y()
       );
     }
 
-    getAngularVelocity() {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      return this._box2DBody.GetAngularVelocity();
+    getAngularVelocity(): float {
+      const body = this.getBox2DBody();
+      return body.GetAngularVelocity();
     }
 
-    getLinearDamping() {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      return this._box2DBody.GetLinearDamping();
+    getLinearDamping(): float {
+      const body = this.getBox2DBody();
+      return body.GetLinearDamping();
     }
 
-    getAngularDamping() {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
-      return this._box2DBody.GetAngularDamping();
+    getAngularDamping(): float {
+      const body = this.getBox2DBody();
+      return body.GetAngularDamping();
     }
 
-    collisionWith(otherObjectsTable) {
-      if (this._box2DBody === null) {
-        this.createBody();
-      }
+    collisionWith(otherObjectsTable: Hashtable<gdjs.RuntimeObject[]>): boolean {
+      this.getBox2DBody();
 
       //Getting a list of all objects which are tested
-      const objects = gdjs.staticArray(
+      const objects = gdjs.staticArray<gdjs.RuntimeObject>(
         PhysicsRuntimeBehavior.prototype.collisionWith
       );
       objects.length = 0;
-      const objectsLists = gdjs.staticArray2(
+      const objectsLists = gdjs.staticArray2<gdjs.RuntimeObject[]>(
         PhysicsRuntimeBehavior.prototype.collisionWith
       );
       otherObjectsTable.values(objectsLists);

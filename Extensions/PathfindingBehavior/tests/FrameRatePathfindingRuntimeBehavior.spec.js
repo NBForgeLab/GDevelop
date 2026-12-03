@@ -82,28 +82,26 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
      * @param {boolean} allowDiagonals
      */
     const addPlayer = (runtimeScene, allowDiagonals) => {
+      const pathfindingBehaviorData = {
+        type: 'PathfindingBehavior::PathfindingBehavior',
+        name: 'auto1',
+        allowDiagonals: allowDiagonals,
+        acceleration: 400,
+        maxSpeed: 200,
+        angularMaxSpeed: 180,
+        rotateObject: false,
+        angleOffset: 0,
+        cellWidth: 20,
+        cellHeight: 20,
+        extraBorder: 0,
+        collisionMethod: true,
+      };
       const player = new gdjs.RuntimeObject(
         runtimeScene,
         {
           name: 'player',
           type: '',
-          behaviors: [
-            {
-              type: 'PathfindingBehavior::PathfindingBehavior',
-              name: 'auto1',
-              // @ts-ignore - properties are not typed
-              allowDiagonals: allowDiagonals,
-              acceleration: 400,
-              maxSpeed: 200,
-              angularMaxSpeed: 180,
-              rotateObject: false,
-              angleOffset: 0,
-              cellWidth: 20,
-              cellHeight: 20,
-              extraBorder: 0,
-              collisionMethod: true,
-            },
-          ],
+          behaviors: [pathfindingBehaviorData],
           effects: [],
           variables: [],
         },
@@ -121,19 +119,18 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
 
     /** @param {gdjs.RuntimeScene} runtimeScene */
     const addObstacle = (runtimeScene) => {
+      const obstacleBehaviorData = {
+        name: 'PathfindingObstacle',
+        type: 'PathfindingBehavior::PathfindingObstacleBehavior',
+        impassable: true,
+        cost: 2,
+      };
       const obstacle = new gdjs.RuntimeObject(
         runtimeScene,
         {
           name: 'obstacle',
           type: '',
-          behaviors: [
-            {
-              type: 'PathfindingBehavior::PathfindingObstacleBehavior',
-              // @ts-ignore - properties are not typed
-              impassable: true,
-              cost: 2,
-            },
-          ],
+          behaviors: [obstacleBehaviorData],
           effects: [],
           variables: [],
         },
