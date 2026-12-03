@@ -239,4 +239,21 @@ describe('gdjs.TextInputRuntimeObject (using a PixiJS RuntimeGame with DOM eleme
     // Clean up - not mandatory but to avoid overloading the testing browser.
     runtimeScene.unloadScene();
   });
+
+  it('normalizes inputType and textAlign casing and falls back on invalid values', async () => {
+    const { runtimeScene, object } =
+      await setupObjectAndGetDomElementContainer();
+
+    object.setInputType('PASSWORD');
+    expect(object.getInputType()).to.be('password');
+    object.setInputType('not-a-valid-type');
+    expect(object.getInputType()).to.be('text');
+
+    object.setTextAlign('CENTER');
+    expect(object.getTextAlign()).to.be('center');
+    object.setTextAlign('not-a-valid-align');
+    expect(object.getTextAlign()).to.be('left');
+
+    runtimeScene.unloadScene();
+  });
 });

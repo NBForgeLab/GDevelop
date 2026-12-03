@@ -3165,5 +3165,19 @@ describe('Multiplayer', () => {
         gdjs.multiplayerMessageManager.getPlayersWhoJustJoined();
       expect(p3PlayersJoined).to.be.eql([2]);
     });
+
+    it('returns an empty string from getCustomMessageData when no message was received', () => {
+      const { initiateGameWithPlayers } = createMultiplayerManagersMock();
+      initiateGameWithPlayers([
+        { playerNumber: 1, peerId: 'player-1', isHost: true },
+        { playerNumber: 2, peerId: 'player-2' },
+      ]);
+
+      expect(
+        gdjs.multiplayerMessageManager.getCustomMessageData(
+          'nonexistent-message'
+        )
+      ).to.be('');
+    });
   });
 });

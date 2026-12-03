@@ -185,3 +185,46 @@ describe('gdjs.evtTools.object.pickNearestObject', function() {
 		expect(list1[0]).to.be(obj1C);
 	});
 });
+
+describe('gdjs.evtTools.window', function () {
+	it('returns real window dimensions even when RuntimeGameRenderer static getters are unavailable', function () {
+		const originalGetWidth = gdjs.RuntimeGameRenderer.getWindowInnerWidth;
+		const originalGetHeight = gdjs.RuntimeGameRenderer.getWindowInnerHeight;
+		try {
+			// Exercise the fallback branch in windowtools.ts (which must read global `window`,
+			// not the `gdjs.evtTools.window` namespace).
+			delete gdjs.RuntimeGameRenderer.getWindowInnerWidth;
+			delete gdjs.RuntimeGameRenderer.getWindowInnerHeight;
+			expect(gdjs.evtTools.window.getWindowInnerWidth()).to.be(window.innerWidth);
+			expect(gdjs.evtTools.window.getWindowInnerHeight()).to.be(window.innerHeight);
+		} finally {
+			gdjs.RuntimeGameRenderer.getWindowInnerWidth = originalGetWidth;
+			gdjs.RuntimeGameRenderer.getWindowInnerHeight = originalGetHeight;
+		}
+	});
+});
+
+describe('gdjs.Logger', function () {
+	it('formats null and undefined arguments without throwing', function () {
+		const originalOutput = gdjs.Logger.getLoggerOutput();
+		/** @type {Array<{ group: string, message: string, type: string }>} */
+		const logged = [];
+		try {
+			gdjs.Logger.setLoggerOutput({
+				log(group, message, type) {
+					logged.push({ group, message, type });
+				},
+			});
+			const logger = new gdjs.Logger('TestGroup');
+			logger.info('prefix:', null, undefined, 42);
+			expect(logged).to.have.length(1);
+			expect(logged[0]).to.eql({
+				group: 'TestGroup',
+				message: 'prefix:nullundefined42',
+				type: 'info',
+			});
+		} finally {
+			gdjs.Logger.setLoggerOutput(originalOutput);
+		}
+	});
+});

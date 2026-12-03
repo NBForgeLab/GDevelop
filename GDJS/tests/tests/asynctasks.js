@@ -72,6 +72,30 @@
       asyncTasksManager.processTasks(runtimeScene);
       cb.expectToHaveBeenCalled();
     });
+
+    it('Should resolve cleanly when the underlying Promise rejects', async () => {
+      const originalOutput = gdjs.Logger.getLoggerOutput();
+      /** @type {Array<string>} */
+      const errors = [];
+      try {
+        gdjs.Logger.setLoggerOutput({
+          log(_group, message, type) {
+            if (type === 'error') errors.push(message);
+          },
+        });
+        const task = new gdjs.PromiseTask(
+          Promise.reject(new Error('expected test rejection'))
+        );
+        const cb = createMockCallback();
+        asyncTasksManager.addTask(task, cb);
+        await task.promise;
+        asyncTasksManager.processTasks(runtimeScene);
+        cb.expectToHaveBeenCalledOnce();
+        expect(errors.length).to.be.above(0);
+      } finally {
+        gdjs.Logger.setLoggerOutput(originalOutput);
+      }
+    });
   });
 
   describe('gdjs.WaitTask', () => {
