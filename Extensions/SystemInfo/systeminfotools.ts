@@ -3,6 +3,13 @@
  * Copyright (c) 2016-present Florian Rival (Florian.Rival@gmail.com)
  */
 namespace gdjs {
+  interface WindowWithCordova extends Window {
+    cordova?: unknown;
+  }
+
+  const getGlobalWindow = (): WindowWithCordova | undefined =>
+    typeof window !== 'undefined' ? (window as WindowWithCordova) : undefined;
+
   export namespace evtTools {
     export namespace systemInfo {
       let cachedHasTouchScreen: boolean | null = null;
@@ -26,7 +33,8 @@ namespace gdjs {
        * @returns true if running inside Cordova (or Capacitor.js).
        */
       export const isNativeMobileApp = (): boolean => {
-        return typeof window !== 'undefined' && (window as any).cordova;
+        const globalWindow = getGlobalWindow();
+        return !!globalWindow && !!globalWindow.cordova;
       };
 
       /**

@@ -414,9 +414,11 @@ namespace gdjs {
       type GetTimeSourceFunction = (
         tweenInformationNetworkSyncData: TweenInformationNetworkSyncData
       ) => TimeSource;
+      type TweenValueSetter =
+        ((value: float) => void) | ((value: Array<float>) => void);
       type GetTweenSetterFunction = (
         tweenInformationNetworkSyncData: TweenInformationNetworkSyncData
-      ) => (value: any) => void;
+      ) => TweenValueSetter;
       type GetOnFinishFunction = (
         tweenInformationNetworkSyncData: TweenInformationNetworkSyncData
       ) => (() => void) | null;
@@ -735,7 +737,7 @@ namespace gdjs {
                   interpolation,
                   tweenSyncData.initialValue,
                   tweenSyncData.targetedValue,
-                  setValue,
+                  setValue as (value: float) => void,
                   tweenInformation,
                   onFinish
                 );
@@ -760,7 +762,7 @@ namespace gdjs {
                   interpolation,
                   tweenSyncData.initialValue,
                   tweenSyncData.targetedValue,
-                  setValue,
+                  setValue as (value: Array<float>) => void,
                   tweenInformation,
                   onFinish
                 );

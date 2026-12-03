@@ -16,18 +16,22 @@ namespace gdjs {
        * @internal
        */
       export const _setupFirebase = async (runtimeScene: gdjs.RuntimeScene) => {
+        const firebaseConfigProperty = runtimeScene
+          .getGame()
+          .getExtensionProperty('Firebase', 'FirebaseConfig');
+        if (firebaseConfigProperty === null) {
+          logger.error('The Firebase configuration is invalid!');
+          return;
+        }
+        let firebaseConfig: unknown;
         try {
-          var firebaseConfig = JSON.parse(
-            //@ts-expect-error We have a try catch to catch this potential error.
-            runtimeScene
-              .getGame()
-              .getExtensionProperty('Firebase', 'FirebaseConfig')
-          );
+          firebaseConfig = JSON.parse(firebaseConfigProperty);
         } catch (e) {
           logger.error('The Firebase configuration is invalid! Error: ' + e);
           return;
         }
-        if (typeof firebaseConfig !== 'object') return;
+        if (typeof firebaseConfig !== 'object' || firebaseConfig === null)
+          return;
         if (firebase.apps.length !== 0) await firebase.app().delete();
         firebase.initializeApp(firebaseConfig);
         for (let func of onAppCreated) {

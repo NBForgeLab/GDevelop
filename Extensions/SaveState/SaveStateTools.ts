@@ -51,7 +51,9 @@ namespace gdjs {
      * `StoredSave` envelope existed (raw `GameSaveState`, no `formatVersion`) are
      * treated as version 0.
      */
-    const migrations: Array<(save: any, name: string) => any> = [
+    const migrations: Array<
+      (save: unknown, name: string) => Record<string, unknown>
+    > = [
       // 0 -> 1: wrap a legacy raw GameSaveState in the metadata envelope.
       // Timestamps are unknown for these old saves, so they default to 0.
       (raw, name) => ({
@@ -67,17 +69,20 @@ namespace gdjs {
      * `StoredSave` envelope and legacy raw `GameSaveState` records.
      */
     const migrateStoredSave = (
-      raw: any,
+      raw: unknown,
       name: string
     ): {
       gameSaveState: GameSaveState;
       metadata: SaveStateMetadata;
     } | null => {
-      if (!raw) return null;
+      if (!raw || typeof raw !== 'object') return null;
 
+      const rawRecord = raw as Record<string, unknown>;
       // No `formatVersion` means a legacy raw GameSaveState, i.e. version 0.
       let version =
-        typeof raw.formatVersion === 'number' ? raw.formatVersion : 0;
+        typeof rawRecord.formatVersion === 'number'
+          ? rawRecord.formatVersion
+          : 0;
 
       if (version > CURRENT_SAVE_FORMAT_VERSION) {
         // The save was written by a newer version of the game than this one.
@@ -88,15 +93,18 @@ namespace gdjs {
         );
       }
 
-      let migrated = raw;
+      let migrated: Record<string, unknown> = rawRecord;
       while (version < CURRENT_SAVE_FORMAT_VERSION) {
         migrated = migrations[version](migrated, name);
         version++;
       }
 
+      const storedSave = migrated as Partial<StoredSave>;
+      if (!storedSave.gameSaveState) return null;
+
       return {
-        gameSaveState: migrated.gameSaveState,
-        metadata: migrated.metadata || { name, savedAt: 0, updatedAt: 0 },
+        gameSaveState: storedSave.gameSaveState,
+        metadata: storedSave.metadata || { name, savedAt: 0, updatedAt: 0 },
       };
     };
 
@@ -356,8 +364,7 @@ namespace gdjs {
           // it has the default profile persistence set to "Persisted".
           let shouldPersist = profileNames.includes('default');
 
-          // @ts-ignore - access to `_behaviors` is an exceptional case for the SaveConfiguration behavior.
-          for (const behavior of object._behaviors) {
+          for (const behavior of object.getAllBehaviors()) {
             if (behavior instanceof gdjs.SaveConfigurationRuntimeBehavior) {
               // This object has a SaveConfiguration behavior. Check if the configuration is set to
               // persist it in one of the given profiles.

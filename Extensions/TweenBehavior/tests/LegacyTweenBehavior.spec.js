@@ -100,11 +100,36 @@ describe('gdjs.TweenRuntimeBehavior', () => {
           name: behaviorName,
         },
       ],
-      // @ts-ignore
       content: {
         width: 64,
         height: 64,
         depth: 64,
+        enableTextureTransparency: undefined,
+        facesOrientation: undefined,
+        frontFaceResourceName: '',
+        backFaceResourceName: '',
+        backFaceUpThroughWhichAxisRotation: undefined,
+        leftFaceResourceName: '',
+        rightFaceResourceName: '',
+        topFaceResourceName: '',
+        bottomFaceResourceName: '',
+        frontFaceResourceRepeat: undefined,
+        backFaceResourceRepeat: undefined,
+        leftFaceResourceRepeat: undefined,
+        rightFaceResourceRepeat: undefined,
+        topFaceResourceRepeat: undefined,
+        bottomFaceResourceRepeat: undefined,
+        tileScale: undefined,
+        frontFaceVisible: false,
+        backFaceVisible: false,
+        leftFaceVisible: false,
+        rightFaceVisible: false,
+        topFaceVisible: false,
+        bottomFaceVisible: false,
+        tint: undefined,
+        isCastingShadow: false,
+        isReceivingShadow: false,
+        materialType: 'Basic',
       },
     });
     runtimeScene.addObject(object);
@@ -170,6 +195,18 @@ describe('gdjs.TweenRuntimeBehavior', () => {
   let cubeBehavior;
   /** @type {gdjs.TweenRuntimeBehavior} */
   let textObjectBehavior;
+  /**
+   * @param {gdjs.RuntimeObject} obj
+   * @returns {gdjs.TweenRuntimeBehavior}
+   */
+  const getTweenBehavior = (obj) => {
+    const foundBehavior = obj.getBehavior(behaviorName);
+    if (!(foundBehavior instanceof gdjs.TweenRuntimeBehavior)) {
+      throw new Error(`Expected TweenRuntimeBehavior on ${obj.getName()}`);
+    }
+    return foundBehavior;
+  };
+
   beforeEach(() => {
     runtimeScene = createScene();
     runtimeScene.getLayer('').setTimeScale(1.5);
@@ -177,14 +214,10 @@ describe('gdjs.TweenRuntimeBehavior', () => {
     sprite = addSprite(runtimeScene);
     cube = addCube(runtimeScene);
     textObject = addTextObject(runtimeScene);
-    //@ts-ignore
-    behavior = object.getBehavior(behaviorName);
-    //@ts-ignore
-    spriteBehavior = sprite.getBehavior(behaviorName);
-    //@ts-ignore
-    cubeBehavior = cube.getBehavior(behaviorName);
-    //@ts-ignore
-    textObjectBehavior = textObject.getBehavior(behaviorName);
+    behavior = getTweenBehavior(object);
+    spriteBehavior = getTweenBehavior(sprite);
+    cubeBehavior = getTweenBehavior(cube);
+    textObjectBehavior = getTweenBehavior(textObject);
   });
 
   /**

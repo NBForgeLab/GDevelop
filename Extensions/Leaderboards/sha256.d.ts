@@ -65,7 +65,7 @@ declare abstract class jsSHABase<StateT, VariantT> {
   protected abstract readonly isVariableLen: boolean;
   protected abstract readonly HMACSupported: boolean;
   protected abstract readonly converterFunc: (
-    input: any,
+    input: string | ArrayBuffer | Uint8Array,
     existingBin: number[],
     existingBinLen: number
   ) => packedValue;
@@ -202,7 +202,7 @@ declare class jsSHA extends jsSHABase<number[], VariantType> {
   isVariableLen: boolean;
   HMACSupported: boolean;
   converterFunc: (
-    input: any,
+    input: string | ArrayBuffer | Uint8Array,
     existingBin: number[],
     existingBinLen: number
   ) => packedValue;

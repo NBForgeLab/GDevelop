@@ -33,10 +33,14 @@ namespace gdjs {
       'data' in message &&
       typeof message.data === 'object';
 
+    interface PeerJSError extends Error {
+      type?: string;
+    }
+
     export interface IMessageData {
-      readonly data: any; // The data sent with the message, an object with unknown content.
-      readonly sender: String;
-      getData(): any;
+      readonly data: object; // The data sent with the message, an object with unknown content.
+      readonly sender: string;
+      getData(): object;
       getSender(): string;
     }
     /**
@@ -44,13 +48,13 @@ namespace gdjs {
      * @category Multiplayer
      */
     export class MessageData implements IMessageData {
-      public readonly data: any;
+      public readonly data: object;
       public readonly sender: string;
       constructor(data: object, sender: string) {
         this.data = data;
         this.sender = sender;
       }
-      public getData(): any {
+      public getData(): object {
         return this.data;
       }
       public getSender(): string {
@@ -151,7 +155,6 @@ namespace gdjs {
       const encoder = new TextEncoder();
       const array = encoder.encode(jsonString);
 
-      // @ts-ignore - We checked that CompressionStream is available in the browser.
       const cs = new CompressionStream(compressionStreamFormat);
       const writer = cs.writable.getWriter();
       writer.write(array);
@@ -159,7 +162,7 @@ namespace gdjs {
 
       const compressedStream = cs.readable;
       const reader = compressedStream.getReader();
-      const chunks: any[] = [];
+      const chunks: Uint8Array[] = [];
 
       while (true) {
         const { done, value } = await reader.read();
@@ -168,7 +171,10 @@ namespace gdjs {
       }
 
       const compressedData = new Uint8Array(
-        chunks.reduce((acc, chunk) => acc.concat(Array.from(chunk)), [])
+        chunks.reduce<number[]>(
+          (acc, chunk) => acc.concat(Array.from(chunk)),
+          []
+        )
       );
       return compressedData;
     }
@@ -208,7 +214,6 @@ namespace gdjs {
       const compressionStreamFormat =
         compressionMethod === 'cs:gzip' ? 'gzip' : 'deflate';
 
-      // @ts-ignore - We checked that DecompressionStream is available in the browser.
       const ds = new DecompressionStream(compressionStreamFormat);
       const writer = ds.writable.getWriter();
       writer.write(receivedData);
@@ -216,7 +221,7 @@ namespace gdjs {
 
       const decompressedStream = ds.readable;
       const reader = decompressedStream.getReader();
-      const chunks: any[] = [];
+      const chunks: Uint8Array[] = [];
 
       while (true) {
         const { done, value } = await reader.read();
@@ -225,7 +230,10 @@ namespace gdjs {
       }
 
       const decompressedData = new Uint8Array(
-        chunks.reduce((acc, chunk) => acc.concat(Array.from(chunk)), [])
+        chunks.reduce<number[]>(
+          (acc, chunk) => acc.concat(Array.from(chunk)),
+          []
+        )
       );
       const decoder = new TextDecoder();
       const jsonStringData = decoder.decode(decompressedData); // Convert Uint8Array back to string
@@ -327,20 +335,16 @@ namespace gdjs {
         _onReady();
       });
       peer.on('error', (error) => {
+        const peerError = error as PeerJSError;
         // TODO: Support other error types listed in https://peerjs.com/docs/#peeron-error
         if (
           initOptions.onPeerUnavailable &&
-          // @ts-ignore - PeerJS adds `type` on errors, but it doesn't show in their TS types.
-          error.type === 'peer-unavailable'
+          peerError.type === 'peer-unavailable'
         ) {
           logger.error('Peer is unavailable.');
           initOptions.onPeerUnavailable();
         } else {
-          logger.error(
-            // @ts-ignore - PeerJS adds `type` on errors, but it doesn't show in their TS types.
-            `PeerJS error (${error.type || 'unknown'}):`,
-            error
-          );
+          logger.error(`PeerJS error (${peerError.type || 'unknown'}):`, error);
         }
       });
       peer.on('connection', (connection) => {

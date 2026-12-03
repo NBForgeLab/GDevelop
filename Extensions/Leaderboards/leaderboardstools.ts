@@ -3,6 +3,9 @@
 // TODO EBO Replace runtimeScene to instanceContainer.
 namespace gdjs {
   const logger = new gdjs.Logger('Leaderboards');
+  const getGlobalWindow = (): Window | undefined =>
+    typeof window !== 'undefined' ? window : undefined;
+
   export namespace evtTools {
     export namespace leaderboards {
       let _hasPlayerJustClosedLeaderboardView = false;
@@ -404,10 +407,7 @@ namespace gdjs {
           score: score,
           sessionId: game.getSessionId(),
           clientPlayerId: game.getPlayerId(),
-          location:
-            typeof window !== 'undefined' && (window as any).location
-              ? (window as any).location.href
-              : '',
+          location: getGlobalWindow()?.location?.href || '',
         };
         const headers: Record<string, string> = {
           'Content-Type': 'application/json',
@@ -630,14 +630,8 @@ namespace gdjs {
           : 'NO_DATA_ERROR';
       };
 
-      export const formatPlayerName = function (
-        rawName?: string | null
-      ): string {
-        if (
-          !rawName ||
-          typeof rawName !== 'string' ||
-          (typeof rawName === 'string' && rawName.length === 0)
-        ) {
+      export const formatPlayerName = function (rawName?: unknown): string {
+        if (!rawName || typeof rawName !== 'string' || rawName.length === 0) {
           return '';
         }
         return rawName
@@ -973,7 +967,8 @@ namespace gdjs {
 
             _leaderboardViewIframe =
               computeLeaderboardDisplayingIframe(targetUrl);
-            if (typeof window !== 'undefined') {
+            const globalWindow = getGlobalWindow();
+            if (globalWindow) {
               _leaderboardMessageListener = (event: MessageEvent) => {
                 receiveMessageFromLeaderboardView(
                   runtimeScene,
@@ -981,7 +976,7 @@ namespace gdjs {
                   event
                 );
               };
-              (window as any).addEventListener(
+              globalWindow.addEventListener(
                 'message',
                 _leaderboardMessageListener,
                 true
@@ -1035,8 +1030,9 @@ namespace gdjs {
             return;
           }
 
-          if (typeof window !== 'undefined') {
-            (window as any).removeEventListener(
+          const globalWindow = getGlobalWindow();
+          if (globalWindow && _leaderboardMessageListener) {
+            globalWindow.removeEventListener(
               'message',
               _leaderboardMessageListener,
               true

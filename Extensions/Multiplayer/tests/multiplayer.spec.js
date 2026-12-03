@@ -1,6 +1,23 @@
 // @ts-check
 
 describe('Multiplayer', () => {
+  const OriginalMessagesList = gdjs.multiplayerPeerJsHelper.MessagesList;
+  const OriginalMessageData = gdjs.multiplayerPeerJsHelper.MessageData;
+
+  /**
+   * @param {gdjs.RuntimeObject} object
+   * @returns {gdjs.MultiplayerObjectRuntimeBehavior}
+   */
+  const getMultiplayerObjectBehavior = (object) => {
+    const behavior = object.getBehavior('MultiplayerObject');
+    if (!(behavior instanceof gdjs.MultiplayerObjectRuntimeBehavior)) {
+      throw new Error(
+        `No MultiplayerObject behavior found on object ${object.getName()}`
+      );
+    }
+    return behavior;
+  };
+
   /** @param {number} ms */
   const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
@@ -30,9 +47,22 @@ describe('Multiplayer', () => {
       name: name,
       stopSoundsOnStartup: false,
       title: '',
+      renderer3DWorldScale: 100,
       behaviorsSharedData: [],
+      objectsGroups: [],
+      uiSettings: {
+        grid: false,
+        gridType: 'rectangular',
+        gridWidth: 0,
+        gridHeight: 0,
+        gridOffsetX: 0,
+        gridOffsetY: 0,
+        gridColor: 0,
+        gridAlpha: 0,
+        snap: false,
+      },
       objects: [
-        {
+        /** @type {gdjs.SpriteObjectData} */ ({
           type: 'Sprite',
           name: 'MySpriteObject',
           behaviors: [
@@ -48,11 +78,11 @@ describe('Multiplayer', () => {
             },
           ],
           effects: [],
-          // @ts-expect-error ts-migrate(2322) FIXME: Type '{ type: string; name: string; behaviors: nev... Remove this comment to see the full error message
           animations: [],
+          updateIfNotVisible: false,
           variables: [],
-        },
-        {
+        }),
+        /** @type {gdjs.SpriteObjectData} */ ({
           type: 'Sprite',
           name: 'MyPlayerCharacter',
           behaviors: [
@@ -71,10 +101,10 @@ describe('Multiplayer', () => {
             },
           ],
           effects: [],
-          // @ts-expect-error ts-migrate(2322) FIXME: Type '{ type: string; name: string; behaviors: nev... Remove this comment to see the full error message
           animations: [],
+          updateIfNotVisible: false,
           variables: [],
-        },
+        }),
       ],
       instances: instances || [],
       variables: [],
@@ -114,25 +144,18 @@ describe('Multiplayer', () => {
     if (!objects)
       throw new Error(`No object with name ${objectName} found in scene`);
     return objects.map((object) => {
-      /** @type {gdjs.MultiplayerObjectRuntimeBehavior | null} */
-      // @ts-ignore - We know this returns a MultiplayerObjectRuntimeBehavior
-      const behavior = object.getBehavior('MultiplayerObject');
-      if (!behavior)
-        throw new Error(
-          `No MultiplayerObject behavior found on object ${objectName}`
-        );
+      const behavior = getMultiplayerObjectBehavior(object);
       return { object, behavior };
     });
   };
 
   const makeTestRuntimeSceneWithNetworkId = (timeDelta = 1000 / 60) => {
     const runtimeGame = gdjs.getPixiRuntimeGame();
-    gdjs.projectData = {
-      // @ts-ignore - we don't set all project props.
-      properties: {
+    gdjs.projectData = gdjs.createProjectData({
+      propertiesOverrides: {
         projectUuid: 'fake-hardcoded-project-uuid',
       },
-    };
+    });
     const runtimeScene = new gdjs.TestRuntimeScene(runtimeGame);
     runtimeScene.loadFromScene(
       getFakeSceneAndExtensionData({ name: 'Scene1' })
@@ -273,9 +296,9 @@ describe('Multiplayer', () => {
 
     /** @type {typeof gdjs.multiplayerPeerJsHelper} */
     const peerJsHelperMock = {
-      // @ts-ignore - this is a mock so private properties can't be the same.
-      MessagesList: MockedMessagesList,
-      MessageData: MockedMessageData,
+      MessagesList: OriginalMessagesList,
+      MessageData: OriginalMessageData,
+      setCompressionMethod: () => {},
       getOrCreateMessagesList,
       connect: (id) => {},
       disconnectFromAllPeers: () => {},
@@ -2229,8 +2252,6 @@ describe('Multiplayer', () => {
           'MySpriteObject'
         )[0];
       // Ensure dummy behavior is there.
-      /** @type {gdjs.DummyRuntimeBehavior | null} */
-      // @ts-ignore - We know this returns an DummyRuntimeBehavior
       const p1DummyBehaviorOriginal =
         p1SpriteObjectOriginal.getBehavior('DummyBehavior');
       if (!p1DummyBehaviorOriginal) throw new Error('No dummy behavior found');
@@ -2252,8 +2273,6 @@ describe('Multiplayer', () => {
           'MySpriteObject'
         )[0];
       // Ensure dummy behavior is there.
-      /** @type {gdjs.DummyRuntimeBehavior | null} */
-      // @ts-ignore - We know this returns an DummyRuntimeBehavior
       const p2DummyBehaviorOriginal =
         p2SpriteObjectOriginal.getBehavior('DummyBehavior');
       if (!p2DummyBehaviorOriginal) throw new Error('No dummy behavior found');
@@ -2271,8 +2290,6 @@ describe('Multiplayer', () => {
             p2RuntimeScene,
             'MySpriteObject'
           )[0];
-        /** @type {gdjs.DummyRuntimeBehavior | null} */
-        // @ts-ignore - We know this returns an DummyRuntimeBehavior
         const p2DummyBehavior = p2SpriteObject.getBehavior('DummyBehavior');
         if (!p2DummyBehavior) throw new Error('No dummy behavior found');
         expect(p2DummyBehavior._activated).to.be(true);
@@ -2306,8 +2323,6 @@ describe('Multiplayer', () => {
             p2RuntimeScene,
             'MySpriteObject'
           )[0];
-        /** @type {gdjs.DummyRuntimeBehavior | null} */
-        // @ts-ignore - We know this returns an DummyRuntimeBehavior
         const p2DummyBehavior = p2SpriteObject.getBehavior('DummyBehavior');
         if (!p2DummyBehavior) throw new Error('No dummy behavior found');
         expect(p2DummyBehavior._activated).to.be(true);
@@ -2325,8 +2340,6 @@ describe('Multiplayer', () => {
             p1RuntimeScene,
             'MySpriteObject'
           )[0];
-        /** @type {gdjs.DummyRuntimeBehavior | null} */
-        // @ts-ignore - We know this returns an DummyRuntimeBehavior
         const p1DummyBehavior = p1SpriteObject.getBehavior('DummyBehavior');
         if (!p1DummyBehavior) throw new Error('No dummy behavior found');
         p1DummyBehavior.activate(false);
@@ -2350,8 +2363,6 @@ describe('Multiplayer', () => {
             p2RuntimeScene,
             'MySpriteObject'
           )[0];
-        /** @type {gdjs.DummyRuntimeBehavior | null} */
-        // @ts-ignore - We know this returns an DummyRuntimeBehavior
         const p2DummyBehavior = p2SpriteObject.getBehavior('DummyBehavior');
         if (!p2DummyBehavior) throw new Error('No dummy behavior found');
         expect(p2DummyBehavior._activated).to.be(false);
@@ -2384,8 +2395,6 @@ describe('Multiplayer', () => {
         'MySpriteObject'
       )[0];
       // Ensure dummy behavior is there.
-      /** @type {gdjs.DummyRuntimeBehavior | null} */
-      // @ts-ignore - We know this returns an DummyRuntimeBehavior
       const p1DummyBehaviorOriginal =
         p1SpriteObjectOriginal.getBehavior('DummyBehavior');
       if (!p1DummyBehaviorOriginal) throw new Error('No dummy behavior found');
@@ -2413,8 +2422,6 @@ describe('Multiplayer', () => {
           'MySpriteObject'
         )[0];
       // Ensure dummy behavior is there.
-      /** @type {gdjs.DummyRuntimeBehavior | null} */
-      // @ts-ignore - We know this returns an DummyRuntimeBehavior
       const p2DummyBehaviorOriginal =
         p2SpriteObjectOriginal.getBehavior('DummyBehavior');
       if (!p2DummyBehaviorOriginal) throw new Error('No dummy behavior found');
@@ -2450,12 +2457,8 @@ describe('Multiplayer', () => {
       switchToPeer({ playerNumber: 2, allConnectedPlayers });
       const p2RuntimeScene = makeTestRuntimeSceneWithNetworkId();
       const p2Character = p2RuntimeScene.createObject('MyPlayerCharacter');
-      /** @type {gdjs.MultiplayerObjectRuntimeBehavior | null} */
-      // @ts-ignore - We know this returns a MultiplayerObjectRuntimeBehavior
-      const p2MultiplayerBehavior =
-        p2Character.getBehavior('MultiplayerObject');
-      if (!p2MultiplayerBehavior)
-        throw new Error('No MultiplayerObject behavior found.');
+      if (!p2Character) throw new Error('MyPlayerCharacter was not created.');
+      const p2MultiplayerBehavior = getMultiplayerObjectBehavior(p2Character);
       p2MultiplayerBehavior.takeObjectOwnership();
       expect(
         getInputMapperBehavior(p2RuntimeScene).isSyncedOverNetwork()
@@ -2563,10 +2566,7 @@ describe('Multiplayer', () => {
 
       // Take the ownership of the instance at the beginning of the scene.
       p2RuntimeScene.renderAndStepWithEventsFunction(1000 / 60, () => {
-        /** @type {gdjs.MultiplayerObjectRuntimeBehavior | null} */
-        // @ts-ignore - We know this returns a MultiplayerObjectRuntimeBehavior
-        const behavior = p2Instance.getBehavior('MultiplayerObject');
-        if (!behavior) throw new Error('No MultiplayerObject behavior found.');
+        const behavior = getMultiplayerObjectBehavior(p2Instance);
         behavior.takeObjectOwnership();
       });
       clock.tick(1000);
@@ -2680,10 +2680,7 @@ describe('Multiplayer', () => {
           persistentUuid
         );
         if (!instance) throw new Error('Instance not found.');
-        /** @type {gdjs.MultiplayerObjectRuntimeBehavior | null} */
-        // @ts-ignore - We know this returns a MultiplayerObjectRuntimeBehavior
-        const behavior = instance.getBehavior('MultiplayerObject');
-        if (!behavior) throw new Error('No MultiplayerObject behavior found.');
+        const behavior = getMultiplayerObjectBehavior(instance);
         behavior.takeObjectOwnership();
         instance.setPosition(spawnX, spawnY);
       };

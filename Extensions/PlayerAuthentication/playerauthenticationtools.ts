@@ -1,6 +1,29 @@
 namespace gdjs {
-  declare var cordova: any;
-  declare var SafariViewController: any;
+  interface SafariViewControllerOptions {
+    url: string;
+    hidden?: boolean;
+    animated?: boolean;
+    transition?: string;
+    enterReaderModeIfAvailable?: boolean;
+    barColor?: string;
+    tintColor?: string;
+    controlTintColor?: string;
+  }
+
+  interface SafariViewControllerResult {
+    event: 'opened' | 'loaded' | 'closed' | string;
+  }
+
+  declare var cordova: unknown;
+  declare var SafariViewController: {
+    isAvailable: (callback: (available: boolean) => void) => void;
+    show: (
+      options: SafariViewControllerOptions,
+      onSuccess: (result: SafariViewControllerResult) => void,
+      onError: (error: unknown) => void
+    ) => void;
+    hide: () => void;
+  };
 
   const logger = new gdjs.Logger('Player Authentication');
   const authComponents = gdjs.playerAuthenticationComponents;
@@ -865,13 +888,13 @@ namespace gdjs {
                 tintColor: '#ffffff',
                 controlTintColor: '#ffffff',
               },
-              function (result: any) {
+              function (result: SafariViewControllerResult) {
                 // Other events are `opened` and `loaded`.
                 if (result.event === 'closed') {
                   resolve('dismissed');
                 }
               },
-              function (error: any) {
+              function (error: unknown) {
                 logger.log(
                   'Error opening authentication window: ' +
                     JSON.stringify(error)

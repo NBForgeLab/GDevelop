@@ -29,41 +29,57 @@ namespace gdjs {
     object: gdjs.RuntimeObject
   ): object is gdjs.RuntimeObject & gdjs.Scalable {
     return (
-      //@ts-ignore We are checking if the methods are present.
-      object.setScaleX &&
-      //@ts-ignore
-      object.setScaleY &&
-      //@ts-ignore
-      object.getScaleX &&
-      //@ts-ignore
-      object.getScaleY
+      'setScaleX' in object &&
+      typeof object.setScaleX === 'function' &&
+      'setScaleY' in object &&
+      typeof object.setScaleY === 'function' &&
+      'getScaleX' in object &&
+      typeof object.getScaleX === 'function' &&
+      'getScaleY' in object &&
+      typeof object.getScaleY === 'function'
     );
   }
 
   function isOpaque(
     object: gdjs.RuntimeObject
   ): object is gdjs.RuntimeObject & gdjs.OpacityHandler {
-    //@ts-ignore We are checking if the methods are present.
-    return object.setOpacity && object.getOpacity;
+    return (
+      'setOpacity' in object &&
+      typeof object.setOpacity === 'function' &&
+      'getOpacity' in object &&
+      typeof object.getOpacity === 'function'
+    );
   }
 
   function is3D(
     object: gdjs.RuntimeObject
   ): object is gdjs.RuntimeObject & gdjs.Base3DHandler {
-    //@ts-ignore We are checking if the methods are present.
-    return object.getZ && object.setZ;
+    return (
+      'getZ' in object &&
+      typeof object.getZ === 'function' &&
+      'setZ' in object &&
+      typeof object.setZ === 'function'
+    );
   }
 
   function isColorable(object: gdjs.RuntimeObject): object is IColorable {
-    //@ts-ignore We are checking if the methods are present.
-    return object.setColor && object.getColor;
+    return (
+      'setColor' in object &&
+      typeof object.setColor === 'function' &&
+      'getColor' in object &&
+      typeof object.getColor === 'function'
+    );
   }
 
   function isCharacterScalable(
     object: gdjs.RuntimeObject
   ): object is ICharacterScalable {
-    //@ts-ignore We are checking if the methods are present.
-    return object.setCharacterSize && object.getCharacterSize;
+    return (
+      'setCharacterSize' in object &&
+      typeof object.setCharacterSize === 'function' &&
+      'getCharacterSize' in object &&
+      typeof object.getCharacterSize === 'function'
+    );
   }
 
   const linearInterpolation = gdjs.evtTools.common.lerp;
@@ -880,7 +896,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addObjectPositionZTween2(
-      object3DBehavior: any,
+      object3DBehavior: unknown,
       identifier: string,
       toZ: number,
       easing: string,
@@ -1011,7 +1027,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addObjectRotationXTween(
-      object3DBehavior: any,
+      object3DBehavior: unknown,
       identifier: string,
       toAngle: float,
       easing: string,
@@ -1048,7 +1064,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addObjectRotationYTween(
-      object3DBehavior: any,
+      object3DBehavior: unknown,
       identifier: string,
       toAngle: float,
       easing: string,
@@ -1470,7 +1486,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addObjectOpacityTween3(
-      opacityBehavior: any,
+      opacityBehavior: unknown,
       identifier: string,
       toOpacity: float,
       easing: string,
@@ -1527,7 +1543,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addNumberEffectPropertyTween(
-      effectBehavior: any,
+      effectBehavior: unknown,
       identifier: string,
       toValue: float,
       effectName: string,
@@ -1573,7 +1589,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addColorEffectPropertyTween(
-      effectBehavior: any,
+      effectBehavior: unknown,
       identifier: string,
       toColorStr: string,
       effectName: string,
@@ -2114,7 +2130,7 @@ namespace gdjs {
      * @param destroyObjectWhenFinished Destroy this object when the tween ends
      */
     addObjectDepthTween2(
-      object3DBehavior: any,
+      object3DBehavior: unknown,
       identifier: string,
       toDepth: float,
       easing: string,

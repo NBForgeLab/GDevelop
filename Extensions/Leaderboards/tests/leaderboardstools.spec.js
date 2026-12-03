@@ -33,9 +33,7 @@ describe('Leaderboards', () => {
       expect(gdjs.evtTools.leaderboards.formatPlayerName(undefined)).to.be('');
       expect(gdjs.evtTools.leaderboards.formatPlayerName('')).to.be('');
 
-      // @ts-ignore
       expect(gdjs.evtTools.leaderboards.formatPlayerName(5)).to.be('');
-      // @ts-ignore
       expect(gdjs.evtTools.leaderboards.formatPlayerName(() => {})).to.be('');
     });
 

@@ -119,12 +119,15 @@ namespace gdjs {
 
     // ---
 
-    enum LobbyType {
-      Private = 0,
-      FriendsOnly = 1,
-      Public = 2,
-      Invisible = 3,
-    }
+    const lobbyTypeMap: Record<
+      'Private' | 'FriendsOnly' | 'Public' | 'Invisible',
+      import('steamworks.js/client').matchmaking.LobbyType
+    > = {
+      Private: 0,
+      FriendsOnly: 1,
+      Public: 2,
+      Invisible: 3,
+    };
 
     const knownLobbies = new Map<
       string,
@@ -160,10 +163,7 @@ namespace gdjs {
       if (steamAPI) {
         return new gdjs.PromiseTask(
           steamAPI.matchmaking
-            .createLobby(
-              LobbyType[lobbyType] as any /* Const enums are 😩 */,
-              maxPlayers
-            )
+            .createLobby(lobbyTypeMap[lobbyType], maxPlayers)
             .then((lobby) => {
               const id = lobby.id.toString(10);
               knownLobbies.set(id, lobby);
@@ -422,12 +422,15 @@ namespace gdjs {
       }
     }
 
-    enum UgcItemVisibility {
-      Public = 0,
-      FriendsOnly = 1,
-      Private = 2,
-      Unlisted = 3,
-    }
+    const ugcItemVisibilityMap: Record<
+      'Public' | 'FriendsOnly' | 'Private' | 'Unlisted',
+      import('steamworks.js/client').workshop.UgcItemVisibility
+    > = {
+      Public: 0,
+      FriendsOnly: 1,
+      Private: 2,
+      Unlisted: 3,
+    };
 
     export function updateWorkshopItem(
       itemId: string,
@@ -437,7 +440,7 @@ namespace gdjs {
       previewPath: string,
       contentPath: string,
       tags: string,
-      visibility: keyof import('steamworks.js/client').workshop.UgcItemVisibility,
+      visibility: keyof typeof ugcItemVisibilityMap | '',
       result: gdjs.Variable
     ): gdjs.AsyncTask {
       if (steamAPI) {
@@ -449,9 +452,7 @@ namespace gdjs {
         if (previewPath) changes.previewPath = previewPath;
         if (contentPath) changes.contentPath = contentPath;
         if (tags) changes.tags = tags.split(',');
-        if (visibility)
-          //@ts-ignore const enum 😩
-          changes.visibility = UgcItemVisibility[visibility];
+        if (visibility) changes.visibility = ugcItemVisibilityMap[visibility];
 
         return new gdjs.PromiseTask(
           steamAPI.workshop

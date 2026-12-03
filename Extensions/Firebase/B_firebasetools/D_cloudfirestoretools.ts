@@ -282,7 +282,7 @@ namespace gdjs {
           collectionName: string,
           documentName: string,
           field: string,
-          value: any,
+          value: unknown,
           callbackStateVariable?: gdjs.Variable,
           merge: boolean = true
         ) => {
@@ -341,7 +341,7 @@ namespace gdjs {
           collectionName: string,
           documentName: string,
           field: string,
-          value: any,
+          value: unknown,
           callbackStateVariable?: gdjs.Variable
         ) => {
           firebase
@@ -585,7 +585,7 @@ namespace gdjs {
         export const getServerTimestamp = () =>
           '[{__FIREBASE_SERVERSIDE_TIMESTAMP}]';
 
-        const replaceTimestampInString = (str: any) => {
+        const replaceTimestampInString = (str: unknown): unknown => {
           if (str === '[{__FIREBASE_SERVERSIDE_TIMESTAMP}]')
             return firebase.firestore.FieldValue.serverTimestamp();
           else return str;

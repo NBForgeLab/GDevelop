@@ -47,7 +47,7 @@ namespace gdjs {
     /** What was sent: the synchronized state for an instance update (`x`,
      * `y`, `z`, `a` for the angle, `beh` for the behaviors, `var` for the
      * variables...), the data of a custom message. */
-    data: any;
+    data: unknown;
   };
 
   /**
@@ -291,7 +291,7 @@ namespace gdjs {
         y: float;
         z?: float;
         angle?: float;
-        variables?: { [variableName: string]: any };
+        variables?: { [variableName: string]: unknown };
       }
     ): Promise<integer> {
       this._getLobby();
@@ -625,9 +625,10 @@ namespace gdjs {
       this._scenesAnnouncedByHost.add(runtimeScene);
       // Access the scenes of the stack, to give the same network ids to the
       // scenes that have one.
-      const scenes: Array<gdjs.RuntimeScene> = (
-        this._harness.getRuntimeGame().getSceneStack() as any
-      )._stack;
+      const scenes = this._harness
+        .getRuntimeGame()
+        .getSceneStack()
+        .getAllScenes();
       const hostPeerId = getPeerIdOfPlayer(lobby.hostPlayerNumber);
       const sceneStackSyncData = scenes.map((scene) => ({
         name: scene.getName(),
@@ -794,7 +795,7 @@ namespace gdjs {
 
   /** The network form of variables given as a plain object. */
   const getVariablesNetworkSyncData = (variables: {
-    [variableName: string]: any;
+    [variableName: string]: unknown;
   }): Array<VariableNetworkSyncData> => {
     const variablesContainer = new gdjs.VariablesContainer();
     for (const variableName in variables) {

@@ -57,8 +57,7 @@ describe('SaveState', () => {
     renderer3DWorldScale: 100,
     behaviorsSharedData: [],
     objects: objects || [
-      // @ts-ignore - This is a gdjs.SpriteObjectData.
-      {
+      /** @type {gdjs.SpriteObjectData} */ ({
         type: 'Sprite',
         name: 'MySpriteObject',
         behaviors: [],
@@ -67,7 +66,7 @@ describe('SaveState', () => {
 
         animations: [],
         updateIfNotVisible: false,
-      },
+      }),
     ],
     objectsGroups: [],
     instances: instances || [],
@@ -1309,7 +1308,6 @@ describe('SaveState', () => {
       const sceneData = getFakeSceneData({
         name: 'Scene1',
         objects: [
-          // @ts-ignore
           {
             type: 'Sprite',
             name: 'ObjectA',
@@ -1319,7 +1317,6 @@ describe('SaveState', () => {
             animations: [],
             updateIfNotVisible: false,
           },
-          // @ts-ignore
           {
             type: 'Sprite',
             name: 'ObjectB',
@@ -1454,7 +1451,7 @@ describe('SaveState', () => {
       const sceneData = getFakeSceneData({
         name: 'Scene1',
         objects: [
-          // @ts-ignore - SavedObject is persisted in the default profile.
+          // SavedObject is persisted in the default profile.
           {
             type: 'Sprite',
             name: 'SavedObject',
@@ -1470,7 +1467,7 @@ describe('SaveState', () => {
             animations: [],
             updateIfNotVisible: false,
           },
-          // @ts-ignore - NotSavedObject is excluded from save.
+          // NotSavedObject is excluded from save.
           {
             type: 'Sprite',
             name: 'NotSavedObject',
@@ -1573,8 +1570,8 @@ describe('SaveState', () => {
     before(() => {
       previousProjectData = gdjs.projectData;
       // The IndexedDB database name is derived from the project UUID.
-      gdjs.projectData = /** @type {any} */ ({
-        properties: { projectUuid: 'savestate-management-test' },
+      gdjs.projectData = gdjs.createProjectData({
+        propertiesOverrides: { projectUuid: 'savestate-management-test' },
       });
     });
     after(() => {
@@ -1857,16 +1854,22 @@ describe('SaveState', () => {
       const names = saves.map((save) => save.name).sort();
       expect(names).to.eql(['slotA', 'slotB']);
 
-      const sourceSave = await gdjs.indexedDb.loadFromIndexedDB(
-        dbName(),
-        storeName(),
-        storageKey('slotA')
-      );
-      const duplicatedSave = await gdjs.indexedDb.loadFromIndexedDB(
-        dbName(),
-        storeName(),
-        storageKey('slotB')
-      );
+      const sourceSave =
+        /** @type {{ metadata: { name: string }, gameSaveState: unknown }} */ (
+          await gdjs.indexedDb.loadFromIndexedDB(
+            dbName(),
+            storeName(),
+            storageKey('slotA')
+          )
+        );
+      const duplicatedSave =
+        /** @type {{ metadata: { name: string }, gameSaveState: unknown }} */ (
+          await gdjs.indexedDb.loadFromIndexedDB(
+            dbName(),
+            storeName(),
+            storageKey('slotB')
+          )
+        );
       expect(duplicatedSave.metadata.name).to.be('slotB');
       expect(duplicatedSave.gameSaveState).to.eql(sourceSave.gameSaveState);
     });

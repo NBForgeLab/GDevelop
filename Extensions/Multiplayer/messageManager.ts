@@ -67,6 +67,50 @@ namespace gdjs {
     }
   }
 
+  type PlayerInfo = {
+    ping: number;
+    playerId: string;
+    username: string;
+  };
+
+  type ChangeInstanceOwnerMessageData = {
+    previousOwner: number;
+    newOwner: number;
+    sceneNetworkId: string;
+    instanceX: number;
+    instanceY: number;
+  };
+
+  type UpdateInstanceMessageData = ObjectNetworkSyncData & {
+    _clock: number;
+  };
+
+  type ChangeVariableOwnerMessageData = {
+    previousOwner: number;
+    newOwner: number;
+  };
+
+  type AcknowledgeMessageData = {
+    _clock?: number;
+  };
+
+  type CustomMessageData = {
+    data: unknown;
+    uniqueId: string;
+    senderPlayerNumber: number;
+  };
+
+  type HeartbeatMessageData = {
+    now: number;
+    playersInfo: { [playerNumber: number]: PlayerInfo };
+  };
+
+  type HeartbeatAnswerMessageData = {
+    sentAt: number;
+    playerId: string;
+    username: string;
+  };
+
   /** @category Multiplayer */
   export type MultiplayerMessageManager = ReturnType<
     typeof makeMultiplayerMessageManager
@@ -106,7 +150,7 @@ namespace gdjs {
           acknowledged: boolean;
           lastMessageSentAt: number;
           originalMessageName: string;
-          originalData: any;
+          originalData: object;
           numberOfRetries: number;
           maxNumberOfRetries: number;
           messageRetryTime: number;
@@ -143,11 +187,7 @@ namespace gdjs {
     } = {};
     let _peerIdToPlayerNumber: { [peerId: string]: number } = {};
     let _playersInfo: {
-      [playerNumber: number]: {
-        ping: number;
-        playerId: string;
-        username: string;
-      };
+      [playerNumber: number]: PlayerInfo;
     } = {};
     let _playerNumbersWhoJustLeft: number[] = [];
     let _playerNumbersWhoJustJoined: number[] = [];
@@ -165,7 +205,7 @@ namespace gdjs {
       messageRetryTime,
     }: {
       originalMessageName: string;
-      originalData: any;
+      originalData: object;
       expectedMessageName: string;
       otherPeerIds: string[];
       shouldCancelMessageIfTimesOut: boolean;
@@ -450,7 +490,8 @@ namespace gdjs {
         const messages = messagesList.getMessages();
         if (!messages.length) return; // No messages to process for this name.
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData =
+            message.getData() as ChangeInstanceOwnerMessageData;
           const messageSender = message.getSender();
           const matches = changeInstanceOwnerMessageNameRegex.exec(messageName);
           if (!matches) {
@@ -584,11 +625,12 @@ namespace gdjs {
       sceneNetworkId: string;
     }): {
       messageName: string;
-      messageData: any;
+      messageData: ObjectNetworkSyncData & Record<string, unknown>;
     } => {
       return {
         messageName: `${updateInstanceMessageNamePrefix}#owner_${objectOwner}#object_${objectName}#instance_${instanceNetworkId}#scene_${sceneNetworkId}`,
-        messageData: objectNetworkSyncData,
+        messageData: objectNetworkSyncData as ObjectNetworkSyncData &
+          Record<string, unknown>,
       };
     };
     const handleUpdateInstanceMessagesReceived = (
@@ -619,7 +661,7 @@ namespace gdjs {
         const reversedMessages = messages.slice().reverse();
 
         reversedMessages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData = message.getData() as UpdateInstanceMessageData;
           const messageSender = message.getSender();
           const matches = updateInstanceMessageNameRegex.exec(messageName);
           if (!matches) {
@@ -792,7 +834,8 @@ namespace gdjs {
         const messages = messagesList.getMessages();
         if (!messages.length) return; // No messages to process for this name.
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData =
+            message.getData() as ChangeVariableOwnerMessageData;
           const messageSender = message.getSender();
           const matches = changeVariableOwnerMessageNameRegex.exec(messageName);
           if (!matches) {
@@ -952,7 +995,7 @@ namespace gdjs {
         const messages = messagesList.getMessages();
         if (!messages.length) return; // No messages to process for this name.
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData = message.getData() as AcknowledgeMessageData;
           const messageSender = message.getSender();
           debugLogger.info(
             `Received acknowledgment for message ${messageName}.`
@@ -1107,7 +1150,9 @@ namespace gdjs {
                       return;
                     }
 
-                    const previousOwner = originalData.previousOwner;
+                    const previousOwner = (
+                      originalData as { previousOwner?: number }
+                    ).previousOwner;
                     if (previousOwner === undefined) {
                       // No previous owner, cannot revert ownership.
                       delete expectedMessageAcknowledgements[
@@ -1138,7 +1183,9 @@ namespace gdjs {
                       return;
                     }
                     const variableNetworkId = matches[2];
-                    const previousOwner = originalData.previousOwner;
+                    const previousOwner = (
+                      originalData as { previousOwner?: number }
+                    ).previousOwner;
 
                     const {
                       type: variableType,
@@ -1224,7 +1271,7 @@ namespace gdjs {
       sceneNetworkId: string;
     }): {
       messageName: string;
-      messageData: any;
+      messageData: Record<string, unknown>;
     } => {
       return {
         messageName: `${destroyInstanceMessageNamePrefix}#owner_${objectOwner}#object_${objectName}#instance_${instanceNetworkId}#scene_${sceneNetworkId}`,
@@ -1369,9 +1416,12 @@ namespace gdjs {
       senderPlayerNumber,
     }: {
       userMessageName: string;
-      userMessageData: any;
+      userMessageData: unknown;
       senderPlayerNumber: number;
-    }) => {
+    }): {
+      messageName: string;
+      messageData: CustomMessageData;
+    } => {
       const messageId = gdjs.makeUuid();
       return {
         messageName: getCustomMessageNameFromUserMessageName(userMessageName),
@@ -1395,7 +1445,7 @@ namespace gdjs {
 
     const sendCustomMessage = (
       userMessageName: string,
-      userMessageData: any // can be a simple string message or a serialized variable.
+      userMessageData: unknown // can be a simple string message or a serialized variable.
     ) => {
       const connectedPeerIds = gdjs.multiplayerPeerJsHelper.getAllPeers();
       const currentPlayerNumber = gdjs.multiplayer.getCurrentPlayerNumber();
@@ -1462,7 +1512,7 @@ namespace gdjs {
       let customMessageHasNotAlreadyBeenProcessed = false;
 
       messages.forEach((message) => {
-        const messageData = message.getData();
+        const messageData = message.getData() as CustomMessageData;
         const uniqueMessageId = messageData.uniqueId;
         const customMessageCacheKey = `${customMessageName}#${uniqueMessageId}`;
         if (processedCustomMessagesCache.has(customMessageCacheKey)) {
@@ -1479,7 +1529,7 @@ namespace gdjs {
       return customMessageHasNotAlreadyBeenProcessed;
     };
 
-    const getCustomMessageData = (userMessageName: string) => {
+    const getRawCustomMessageData = (userMessageName: string): unknown => {
       const customMessageName =
         getCustomMessageNameFromUserMessageName(userMessageName);
       const p2pMessagesMap = gdjs.multiplayerPeerJsHelper.getAllMessagesMap();
@@ -1490,15 +1540,19 @@ namespace gdjs {
       // Assume that the last message is the most recent one.
       const message = messages[messages.length - 1];
 
-      const messageData = message.getData();
+      const messageData = message.getData() as CustomMessageData;
       return messageData.data;
+    };
+
+    const getCustomMessageData = (userMessageName: string): string => {
+      return getRawCustomMessageData(userMessageName) as string;
     };
 
     const getVariableCustomMessageData = (
       userMessageName: string,
       variable: gdjs.Variable
     ) => {
-      const data = getCustomMessageData(userMessageName);
+      const data = getRawCustomMessageData(userMessageName);
       if (!data) {
         return;
       }
@@ -1520,7 +1574,7 @@ namespace gdjs {
       if (!messages.length) return 0;
       // Assume that the last message is the most recent one.
       const message = messages[messages.length - 1];
-      const messageData = message.getData();
+      const messageData = message.getData() as CustomMessageData;
 
       return messageData.senderPlayerNumber;
     };
@@ -1547,7 +1601,7 @@ namespace gdjs {
           return; // No messages to process for this name.
         }
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData = message.getData() as CustomMessageData;
           const messageSender = message.getSender();
           const uniqueMessageId = messageData.uniqueId;
           debugLogger.info(
@@ -1700,7 +1754,7 @@ namespace gdjs {
         const messages = messagesList.getMessages();
         if (!messages.length) return; // No messages to process for this name.
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData = message.getData() as LayoutNetworkSyncData;
           const messageSender = message.getSender();
           const sceneNetworkId = messageData.id;
 
@@ -1746,7 +1800,7 @@ namespace gdjs {
       gameNetworkSyncData: GameNetworkSyncData;
     }): {
       messageName: string;
-      messageData: any;
+      messageData: GameNetworkSyncData;
     } => {
       return {
         messageName: `${updateGameMessageNamePrefix}`,
@@ -1863,7 +1917,7 @@ namespace gdjs {
         const messages = messagesList.getMessages();
         if (!messages.length) return; // No messages to process for this name.
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const messageData = message.getData() as GameNetworkSyncData;
           const messageSender = message.getSender();
           if (gdjs.multiplayer.isReadyToSendOrReceiveGameUpdateMessages()) {
             runtimeScene.getGame().updateFromNetworkSyncData(messageData, {});
@@ -1924,7 +1978,7 @@ namespace gdjs {
     const heartbeatMessageRegex = /#heartbeat#(.+)/;
     const createHeartbeatMessage = (): {
       messageName: string;
-      messageData: any;
+      messageData: HeartbeatMessageData;
     } => {
       // If we create the heartbeat message, we are the host.
       // Ensure our player number is correctly set when the first heartbeat is sent.
@@ -1953,7 +2007,7 @@ namespace gdjs {
       heartbeatSentAt: number;
     }): {
       messageName: string;
-      messageData: any;
+      messageData: HeartbeatAnswerMessageData;
     } => {
       return {
         messageName: `${heartbeatMessageNamePrefix}#${gdjs.multiplayer.getCurrentPlayerNumber()}`,
@@ -2002,7 +2056,7 @@ namespace gdjs {
         const messages = messagesList.getMessages();
         if (!messages.length) return; // No messages to process for this name.
         messages.forEach((message) => {
-          const messageData = message.getData();
+          const rawMessageData = message.getData();
           const messageSender = message.getSender();
           const matches = heartbeatMessageRegex.exec(messageName);
           if (!matches) {
@@ -2014,9 +2068,10 @@ namespace gdjs {
           // if a lobby transition makes us interpret it as the host's player list.
           if (
             !isCurrentPlayerHost &&
-            (!messageData ||
-              typeof messageData.playersInfo !== 'object' ||
-              !messageData.playersInfo)
+            (!rawMessageData ||
+              !('playersInfo' in rawMessageData) ||
+              typeof rawMessageData.playersInfo !== 'object' ||
+              !rawMessageData.playersInfo)
           ) {
             return;
           }
@@ -2027,6 +2082,7 @@ namespace gdjs {
           // If we are not the host, save what the host told us about the other players info
           // and respond with a heartbeat immediately, informing the host of our playerId and username.
           if (!isCurrentPlayerHost) {
+            const messageData = rawMessageData as HeartbeatMessageData;
             const currentPlayerNumber =
               gdjs.multiplayer.getCurrentPlayerNumber();
             const currentlyKnownPlayerNumbers = Object.keys(_playersInfo).map(
@@ -2107,6 +2163,7 @@ namespace gdjs {
           }
 
           // If we are the host.
+          const messageData = rawMessageData as HeartbeatAnswerMessageData;
 
           // If this is a new player, we're about to send them their ping, so we can consider them connected.
           if (!_playersInfo[playerNumber]) {
@@ -2358,7 +2415,7 @@ namespace gdjs {
     const endGameMessageName = '#endGame';
     const createEndGameMessage = (): {
       messageName: string;
-      messageData: any;
+      messageData: Record<string, never>;
     } => {
       return {
         messageName: endGameMessageName,
@@ -2403,7 +2460,7 @@ namespace gdjs {
     const resumeGameMessageName = '#resumeGame';
     const createResumeGameMessage = (): {
       messageName: string;
-      messageData: any;
+      messageData: Record<string, never>;
     } => {
       return {
         messageName: resumeGameMessageName,

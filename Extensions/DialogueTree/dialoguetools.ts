@@ -3,8 +3,16 @@ namespace gdjs {
   export namespace dialogueTree {
     const logger = new gdjs.Logger('Dialogue tree');
 
+    type CommandCall = {
+      cmd: string;
+      params: Array<string>;
+      time: number;
+    };
+    type DialogueResult =
+      bondage.TextResult | bondage.CommandResult | bondage.OptionsResult;
+
     const runner = new bondage.Runner();
-    let commandCalls: Array<any>;
+    let commandCalls: Array<CommandCall>;
     let clipTextEnd: integer = 0;
     let dialogueText = '';
     let pauseScrolling = false;
@@ -12,18 +20,17 @@ namespace gdjs {
     let selectedOption: integer = 0;
     let selectedOptionUpdated = false;
     let tagParameters: Array<string> = [];
-    let dialogueData:
-      | bondage.TextResult
-      | bondage.CommandResult
-      | bondage.OptionsResult
-      | null = null;
+    let dialogueData: DialogueResult | null = null;
     let dialogueIsRunning = false;
     let dialogueDataType: string | null = null;
     let dialogueBranchTitle = '';
     let lineNum: number | number[] = 0;
     let optionsCount = 0;
     let options: Array<string> = [];
-    let dialogue: any;
+    let dialogue: Iterator<
+      DialogueResult | null,
+      DialogueResult | null | undefined
+    > | null = null;
     let dialogueBranchTags: Array<string> = [];
     let dialogueBranchBody = '';
 
@@ -72,7 +79,7 @@ namespace gdjs {
             if (!content) {
               return;
             }
-            const yarnData = content as any[];
+            const yarnData = content as unknown[];
             try {
               runner.load(yarnData);
             } catch (error) {
@@ -376,7 +383,7 @@ namespace gdjs {
         try {
           dialogueData.select(selectedOption);
           try {
-            dialogueData = dialogue.next().value;
+            dialogueData = dialogue ? dialogue.next().value || null : null;
           } catch (error) {
             logger.error(
               'Error while confirming in the dialogue tree. Verify if there is a syntax error? Full error is: ',
@@ -538,7 +545,7 @@ namespace gdjs {
       commandParameters = [];
       pauseScrolling = false;
       try {
-        dialogueData = dialogue.next().value;
+        dialogueData = dialogue ? dialogue.next().value || null : null;
       } catch (error) {
         logger.error(
           'Error while starting the dialogue tree. Verify if there is a syntax error? Full error is: ',
@@ -620,7 +627,7 @@ namespace gdjs {
           lineNum = dialogueData.lineNum;
           dialogueDataType = 'text';
           try {
-            dialogueData = dialogue.next().value;
+            dialogueData = dialogue ? dialogue.next().value || null : null;
           } catch (error) {
             logger.error(
               'Error while progressing the dialogue tree. Verify if there is a syntax error? Full error is: ',
@@ -654,7 +661,7 @@ namespace gdjs {
                 time: dialogueText.length + offsetTime,
               });
               try {
-                dialogueData = dialogue.next().value;
+                dialogueData = dialogue ? dialogue.next().value || null : null;
               } catch (error) {
                 logger.error(
                   'Error while progressing the dialogue tree. Verify if there is a syntax error? Full error is: ',

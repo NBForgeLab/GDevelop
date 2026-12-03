@@ -2,16 +2,22 @@
 describe('gdjs.evtTools.tween cubic-bezier easing', () => {
   const tween = gdjs.evtTools.tween;
   /**
-   * @type {{
+   * @typedef {{
    *   validIdentifiers: Array<[string, [number, number, number, number]]>,
    *   invalidIdentifiers: string[],
    *   easingSamples: Array<[[number, number, number, number], Array<[number, number]>]>,
    *   sampleTolerance: number,
-   * }}
+   * }} CubicBezierEasingTestCases
    */
   const testCases =
-    // @ts-ignore - loaded as a global script before the specs.
-    cubicBezierEasingTestCases;
+    /** @type {Window & { cubicBezierEasingTestCases?: CubicBezierEasingTestCases }} */ (
+      window
+    ).cubicBezierEasingTestCases;
+  if (!testCases) {
+    throw new Error(
+      'cubicBezierEasingTestCases global was not loaded before this spec.'
+    );
+  }
   // Matches CUSTOM_EASING_CACHE_MAX_ENTRIES in TweenManager.ts.
   const customEasingCacheMaxEntries = 256;
 
