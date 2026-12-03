@@ -11,12 +11,6 @@ namespace Box2D {
     Set(v1: b2Vec2 | number, v2: b2Vec2 | number): void;
   }
 
-  // Concrete Box2D joint subclasses used by Physics2 implement GetLocalAnchorA/B.
-  export interface b2Joint {
-    GetLocalAnchorA(): b2Vec2;
-    GetLocalAnchorB(): b2Vec2;
-  }
-
   // b2WeldJoint.GetReferenceAngle() is not bound in Box2D 2.3.1, so we store it manually.
   export interface b2WeldJoint {
     referenceAngle: float;
@@ -1994,7 +1988,7 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      return joint.GetBodyA().GetWorldPoint(joint.GetLocalAnchorA()).get_x();
+      return joint.GetAnchorA().get_x();
     }
 
     getJointFirstAnchorY(jointId: integer | string): float {
@@ -2007,7 +2001,7 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      return joint.GetBodyA().GetWorldPoint(joint.GetLocalAnchorA()).get_y();
+      return joint.GetAnchorA().get_y();
     }
 
     getJointSecondAnchorX(jointId: integer | string): float {
@@ -2020,7 +2014,7 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      return joint.GetBodyB().GetWorldPoint(joint.GetLocalAnchorB()).get_x();
+      return joint.GetAnchorB().get_x();
     }
 
     getJointSecondAnchorY(jointId: integer | string): float {
@@ -2033,7 +2027,7 @@ namespace gdjs {
       }
 
       // Get the joint anchor
-      return joint.GetBodyB().GetWorldPoint(joint.GetLocalAnchorB()).get_y();
+      return joint.GetAnchorB().get_y();
     }
 
     getJointReactionForce(jointId: integer | string): float {

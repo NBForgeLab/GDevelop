@@ -72,35 +72,6 @@ namespace gdjs {
       });
   };
 
-  const getMaterialTextureSize = (
-    material: THREE.Material | undefined
-  ): { width: number; height: number } | null => {
-    if (
-      !material ||
-      !('map' in material) ||
-      !material.map ||
-      typeof material.map !== 'object' ||
-      !('source' in material.map) ||
-      !material.map.source ||
-      typeof material.map.source !== 'object' ||
-      !('data' in material.map.source)
-    ) {
-      return null;
-    }
-    const data = material.map.source.data;
-    if (
-      !data ||
-      typeof data !== 'object' ||
-      !('width' in data) ||
-      !('height' in data) ||
-      typeof data.width !== 'number' ||
-      typeof data.height !== 'number'
-    ) {
-      return null;
-    }
-    return { width: data.width, height: data.height };
-  };
-
   class Cube3DRuntimeObjectPixiRenderer extends gdjs.RuntimeObject3DRenderer {
     private _cube3DRuntimeObject: gdjs.Cube3DRuntimeObject;
     private _boxMesh: THREE.Mesh;
@@ -192,26 +163,22 @@ namespace gdjs {
       const uvMapping = this._boxMesh.geometry.getAttribute(
         'uv'
       ) as THREE.BufferAttribute;
-      const startIndex =
-        faceIndex === undefined ? 0 : faceIndexToMaterialIndex[faceIndex] * 4;
-      const endIndex =
-        faceIndex === undefined
-          ? 23
-          : faceIndexToMaterialIndex[faceIndex] * 4 + 3;
+      const firstMaterialIndex =
+        faceIndex === undefined ? 0 : faceIndexToMaterialIndex[faceIndex];
+      const lastMaterialIndex =
+        faceIndex === undefined ? 5 : firstMaterialIndex;
       const tileScale = this._cube3DRuntimeObject.getTileScale() || 1;
+      const shouldOrientateFacesTowardsY =
+        this._cube3DRuntimeObject.getFacesOrientation() === 'Y';
+      const materials = this._boxMesh.material;
       for (
-        let vertexIndex = startIndex;
-        vertexIndex <= endIndex;
-        vertexIndex++
+        let materialIndex = firstMaterialIndex;
+        materialIndex <= lastMaterialIndex;
+        materialIndex++
       ) {
-        const materialIndex = Math.floor(
-          vertexIndex /
-            // Each face of the cube has 4 points
-            4
-        );
-        const material = Array.isArray(this._boxMesh.material)
-          ? this._boxMesh.material[materialIndex]
-          : this._boxMesh.material;
+        const material = Array.isArray(materials)
+          ? materials[materialIndex]
+          : materials;
         if (!material || !('map' in material) || !material.map) {
           continue;
         }
@@ -220,163 +187,187 @@ namespace gdjs {
           this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(
             materialIndexToFaceIndex[materialIndex]
           );
-        const repeatTextureSize = shouldRepeatTexture
-          ? getMaterialTextureSize(material)
-          : null;
-        if (shouldRepeatTexture && !repeatTextureSize) {
-          continue;
+        let textureWidth = 1;
+        let textureHeight = 1;
+        if (shouldRepeatTexture) {
+          const map = material.map;
+          if (
+            typeof map !== 'object' ||
+            !('source' in map) ||
+            !map.source ||
+            typeof map.source !== 'object' ||
+            !('data' in map.source)
+          ) {
+            continue;
+          }
+          const image = map.source.data;
+          if (
+            !image ||
+            typeof image !== 'object' ||
+            !('width' in image) ||
+            !('height' in image)
+          ) {
+            continue;
+          }
+          const { width, height } = image;
+          if (typeof width !== 'number' || typeof height !== 'number') {
+            continue;
+          }
+          textureWidth = width;
+          textureHeight = height;
         }
 
-        const shouldOrientateFacesTowardsY =
-          this._cube3DRuntimeObject.getFacesOrientation() === 'Y';
-
-        let x: float, y: float;
-        switch (materialIndex) {
-          case 0:
-            // Right face
-            if (repeatTextureSize) {
-              if (shouldOrientateFacesTowardsY) {
-                x =
-                  -(this._boxMesh.scale.z / repeatTextureSize.width) *
-                  (pos.getZ(vertexIndex) - 0.5);
-                y =
-                  -(this._boxMesh.scale.y / repeatTextureSize.height) *
-                  (pos.getY(vertexIndex) + 0.5);
+        const shouldBackFaceBeUpThroughXAxisRotation =
+          materialIndex === 5 &&
+          this._cube3DRuntimeObject.getBackFaceUpThroughWhichAxisRotation() ===
+            'X';
+        const firstVertexIndex = materialIndex * 4;
+        for (let indexOnFace = 0; indexOnFace < 4; indexOnFace++) {
+          const vertexIndex = firstVertexIndex + indexOnFace;
+          let x: float, y: float;
+          switch (materialIndex) {
+            case 0:
+              // Right face
+              if (shouldRepeatTexture) {
+                if (shouldOrientateFacesTowardsY) {
+                  x =
+                    -(this._boxMesh.scale.z / textureWidth) *
+                    (pos.getZ(vertexIndex) - 0.5);
+                  y =
+                    -(this._boxMesh.scale.y / textureHeight) *
+                    (pos.getY(vertexIndex) + 0.5);
+                } else {
+                  x =
+                    -(this._boxMesh.scale.y / textureWidth) *
+                    (pos.getY(vertexIndex) - 0.5);
+                  y =
+                    (this._boxMesh.scale.z / textureHeight) *
+                    (pos.getZ(vertexIndex) - 0.5);
+                }
               } else {
-                x =
-                  -(this._boxMesh.scale.y / repeatTextureSize.width) *
-                  (pos.getY(vertexIndex) - 0.5);
-                y =
-                  (this._boxMesh.scale.z / repeatTextureSize.height) *
-                  (pos.getZ(vertexIndex) - 0.5);
+                if (shouldOrientateFacesTowardsY) {
+                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                } else {
+                  [x, y] =
+                    noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
+                      indexOnFace
+                    ];
+                }
               }
-            } else {
-              if (shouldOrientateFacesTowardsY) {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
+              break;
+            case 1:
+              // Left face
+              if (shouldRepeatTexture) {
+                if (shouldOrientateFacesTowardsY) {
+                  x =
+                    (this._boxMesh.scale.z / textureWidth) *
+                    (pos.getZ(vertexIndex) + 0.5);
+                  y =
+                    -(this._boxMesh.scale.y / textureHeight) *
+                    (pos.getY(vertexIndex) + 0.5);
+                } else {
+                  x =
+                    (this._boxMesh.scale.y / textureWidth) *
+                    (pos.getY(vertexIndex) + 0.5);
+                  y =
+                    (this._boxMesh.scale.z / textureHeight) *
+                    (pos.getZ(vertexIndex) - 0.5);
+                }
               } else {
-                [x, y] =
-                  noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
-                    vertexIndex % 4
-                  ];
+                if (shouldOrientateFacesTowardsY) {
+                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                } else {
+                  [x, y] =
+                    noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
+                      indexOnFace
+                    ];
+                  x = -x;
+                  y = -y;
+                }
               }
-            }
-            break;
-          case 1:
-            // Left face
-            if (repeatTextureSize) {
-              if (shouldOrientateFacesTowardsY) {
+              break;
+            case 2:
+              // Bottom face
+              if (shouldRepeatTexture) {
                 x =
-                  (this._boxMesh.scale.z / repeatTextureSize.width) *
-                  (pos.getZ(vertexIndex) + 0.5);
-                y =
-                  -(this._boxMesh.scale.y / repeatTextureSize.height) *
-                  (pos.getY(vertexIndex) + 0.5);
-              } else {
-                x =
-                  (this._boxMesh.scale.y / repeatTextureSize.width) *
-                  (pos.getY(vertexIndex) + 0.5);
-                y =
-                  (this._boxMesh.scale.z / repeatTextureSize.height) *
-                  (pos.getZ(vertexIndex) - 0.5);
-              }
-            } else {
-              if (shouldOrientateFacesTowardsY) {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-              } else {
-                [x, y] =
-                  noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
-                    vertexIndex % 4
-                  ];
-                x = -x;
-                y = -y;
-              }
-            }
-            break;
-          case 2:
-            // Bottom face
-            if (repeatTextureSize) {
-              x =
-                (this._boxMesh.scale.x / repeatTextureSize.width) *
-                (pos.getX(vertexIndex) + 0.5);
-              y =
-                (this._boxMesh.scale.z / repeatTextureSize.height) *
-                (pos.getZ(vertexIndex) - 0.5);
-            } else {
-              [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-            }
-            break;
-          case 3:
-            // Top face
-            if (repeatTextureSize) {
-              if (shouldOrientateFacesTowardsY) {
-                x =
-                  (this._boxMesh.scale.x / repeatTextureSize.width) *
+                  (this._boxMesh.scale.x / textureWidth) *
                   (pos.getX(vertexIndex) + 0.5);
                 y =
-                  -(this._boxMesh.scale.z / repeatTextureSize.height) *
-                  (pos.getZ(vertexIndex) + 0.5);
-              } else {
-                x =
-                  -(this._boxMesh.scale.x / repeatTextureSize.width) *
-                  (pos.getX(vertexIndex) - 0.5);
-                y =
-                  (this._boxMesh.scale.z / repeatTextureSize.height) *
+                  (this._boxMesh.scale.z / textureHeight) *
                   (pos.getZ(vertexIndex) - 0.5);
+              } else {
+                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
               }
-            } else {
-              [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-              if (!shouldOrientateFacesTowardsY) {
-                x = -x;
-                y = -y;
+              break;
+            case 3:
+              // Top face
+              if (shouldRepeatTexture) {
+                if (shouldOrientateFacesTowardsY) {
+                  x =
+                    (this._boxMesh.scale.x / textureWidth) *
+                    (pos.getX(vertexIndex) + 0.5);
+                  y =
+                    -(this._boxMesh.scale.z / textureHeight) *
+                    (pos.getZ(vertexIndex) + 0.5);
+                } else {
+                  x =
+                    -(this._boxMesh.scale.x / textureWidth) *
+                    (pos.getX(vertexIndex) - 0.5);
+                  y =
+                    (this._boxMesh.scale.z / textureHeight) *
+                    (pos.getZ(vertexIndex) - 0.5);
+                }
+              } else {
+                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                if (!shouldOrientateFacesTowardsY) {
+                  x = -x;
+                  y = -y;
+                }
               }
-            }
-            break;
-          case 4:
-            // Front face
-            if (repeatTextureSize) {
-              x =
-                (this._boxMesh.scale.x / repeatTextureSize.width) *
-                (pos.getX(vertexIndex) + 0.5);
-              y =
-                -(this._boxMesh.scale.y / repeatTextureSize.height) *
-                (pos.getY(vertexIndex) + 0.5);
-            } else {
-              [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-            }
-            break;
-          case 5:
-            // Back face
-            const shouldBackFaceBeUpThroughXAxisRotation =
-              this._cube3DRuntimeObject.getBackFaceUpThroughWhichAxisRotation() ===
-              'X';
-
-            if (repeatTextureSize) {
-              x =
-                (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                (this._boxMesh.scale.x / repeatTextureSize.width) *
-                (pos.getX(vertexIndex) +
-                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) * 0.5);
-              y =
-                (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                (this._boxMesh.scale.y / repeatTextureSize.height) *
-                (pos.getY(vertexIndex) +
-                  (shouldBackFaceBeUpThroughXAxisRotation ? -1 : 1) * 0.5);
-            } else {
-              [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-              if (shouldBackFaceBeUpThroughXAxisRotation) {
-                x = -x;
-                y = -y;
+              break;
+            case 4:
+              // Front face
+              if (shouldRepeatTexture) {
+                x =
+                  (this._boxMesh.scale.x / textureWidth) *
+                  (pos.getX(vertexIndex) + 0.5);
+                y =
+                  -(this._boxMesh.scale.y / textureHeight) *
+                  (pos.getY(vertexIndex) + 0.5);
+              } else {
+                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
               }
-            }
-            break;
-          default:
-            [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
+              break;
+            case 5:
+              // Back face
+              if (shouldRepeatTexture) {
+                x =
+                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
+                  (this._boxMesh.scale.x / textureWidth) *
+                  (pos.getX(vertexIndex) +
+                    (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) * 0.5);
+                y =
+                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
+                  (this._boxMesh.scale.y / textureHeight) *
+                  (pos.getY(vertexIndex) +
+                    (shouldBackFaceBeUpThroughXAxisRotation ? -1 : 1) * 0.5);
+              } else {
+                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                if (shouldBackFaceBeUpThroughXAxisRotation) {
+                  x = -x;
+                  y = -y;
+                }
+              }
+              break;
+            default:
+              [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+          }
+          if (shouldRepeatTexture && tileScale !== 1) {
+            x /= tileScale;
+            y /= tileScale;
+          }
+          uvMapping.setXY(vertexIndex, x, y);
         }
-        if (shouldRepeatTexture && tileScale !== 1) {
-          x /= tileScale;
-          y /= tileScale;
-        }
-        uvMapping.setXY(vertexIndex, x, y);
       }
       uvMapping.needsUpdate = true;
     }

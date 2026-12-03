@@ -58,7 +58,7 @@ describe('Physics2RuntimeBehavior', () => {
     ).to.be(options.stopped);
   }
 
-  function createGameWithSceneWithPhysics2SharedData() {
+  function createGameWithSceneWithPhysics2SharedData(worldScale = 1) {
     const runtimeGame = gdjs.getPixiRuntimeGame();
     const runtimeScene = new gdjs.TestRuntimeScene(runtimeGame);
     runtimeScene.loadFromScene({
@@ -96,6 +96,7 @@ describe('Physics2RuntimeBehavior', () => {
       gravityY: 0,
       scaleX: 1,
       scaleY: 1,
+      worldScale,
     });
     return [runtimeGame, runtimeScene];
   }
@@ -727,6 +728,41 @@ describe('Physics2RuntimeBehavior', () => {
         collision: false,
         stopped: true,
       });
+    });
+  });
+
+  describe('Joint anchors', () => {
+    it('reads both motor joint anchors in Box2D world units', () => {
+      const [, runtimeScene] = createGameWithSceneWithPhysics2SharedData(2);
+      const { object, behavior } =
+        createObjectWithPhysicsBehavior(runtimeScene);
+      const { object: other } = createObjectWithPhysicsBehavior(runtimeScene);
+      object.setPosition(15, -13);
+      other.setPosition(35, 7);
+      const jointId = new gdjs.Variable();
+
+      behavior.addMotorJoint(other, 0, 0, 0, 1, 1, 0.3, false, jointId);
+
+      const id = jointId.getAsNumber();
+      expect(behavior.getJointFirstAnchorX(id)).to.be(10);
+      expect(behavior.getJointFirstAnchorY(id)).to.be(-4);
+      expect(behavior.getJointSecondAnchorX(id)).to.be(20);
+      expect(behavior.getJointSecondAnchorY(id)).to.be(6);
+    });
+
+    it('preserves the world-space coordinates of distance joint anchors', () => {
+      const [, runtimeScene] = createGameWithSceneWithPhysics2SharedData(2);
+      const { behavior } = createObjectWithPhysicsBehavior(runtimeScene);
+      const { object: other } = createObjectWithPhysicsBehavior(runtimeScene);
+      const jointId = new gdjs.Variable();
+
+      behavior.addDistanceJoint(16, -8, other, 36, 12, 0, 0, 0, false, jointId);
+
+      const id = jointId.getAsNumber();
+      expect(behavior.getJointFirstAnchorX(id)).to.be(8);
+      expect(behavior.getJointFirstAnchorY(id)).to.be(-4);
+      expect(behavior.getJointSecondAnchorX(id)).to.be(18);
+      expect(behavior.getJointSecondAnchorY(id)).to.be(6);
     });
   });
 
