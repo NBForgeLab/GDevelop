@@ -2374,8 +2374,14 @@ module.exports = {
                 )
               : null;
 
-            if (tilesetJsonData) {
-              tileMapJsonData.tilesets = [tilesetJsonData];
+            if (
+              tilesetJsonData &&
+              tileMapJsonData &&
+              typeof tileMapJsonData === 'object'
+            ) {
+              /** @type {Record<string, unknown>} */ (
+                tileMapJsonData
+              ).tilesets = [tilesetJsonData];
             }
           }
 
@@ -3138,8 +3144,14 @@ module.exports = {
                 )
               : null;
 
-            if (tilesetJsonData) {
-              tileMapJsonData.tilesets = [tilesetJsonData];
+            if (
+              tilesetJsonData &&
+              tileMapJsonData &&
+              typeof tileMapJsonData === 'object'
+            ) {
+              /** @type {Record<string, unknown>} */ (
+                tileMapJsonData
+              ).tilesets = [tilesetJsonData];
             }
           }
           return tileMap;

@@ -44,7 +44,7 @@ declare interface PixiResourcesLoader {
   getResourceJsonData(
     project: gd.Project,
     resourceName: string
-  ): Promise<Record<string, unknown>>;
+  ): Promise<unknown>;
 }
 
 /**

@@ -1545,7 +1545,8 @@ namespace gdjs {
     };
 
     const getCustomMessageData = (userMessageName: string): string => {
-      return getRawCustomMessageData(userMessageName) as string;
+      const data = getRawCustomMessageData(userMessageName);
+      return typeof data === 'string' ? data : '';
     };
 
     const getVariableCustomMessageData = (
@@ -2069,6 +2070,7 @@ namespace gdjs {
           if (
             !isCurrentPlayerHost &&
             (!rawMessageData ||
+              typeof rawMessageData !== 'object' ||
               !('playersInfo' in rawMessageData) ||
               typeof rawMessageData.playersInfo !== 'object' ||
               !rawMessageData.playersInfo)
