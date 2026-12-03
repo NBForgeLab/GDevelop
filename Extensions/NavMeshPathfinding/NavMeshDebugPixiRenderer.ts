@@ -43,9 +43,8 @@ namespace gdjs {
           if (!navMesh) {
             return;
           }
-          const firstObstacle: gdjs.NavMeshObstacleRuntimeBehavior = obstacles
-            .values()
-            .next().value;
+          const firstObstacle: gdjs.NavMeshObstacleRuntimeBehavior | undefined =
+            obstacles.values().next().value;
           if (!firstObstacle) {
             return;
           }
@@ -136,9 +135,11 @@ namespace gdjs {
       if (!navMesh) {
         return;
       }
-      const firstObstacle: gdjs.NavMeshObstacleRuntimeBehavior = obstacles
-        .values()
-        .next().value;
+      const firstObstacle: gdjs.NavMeshObstacleRuntimeBehavior | undefined =
+        obstacles.values().next().value;
+      if (!firstObstacle) {
+        return;
+      }
       const scene = firstObstacle.owner.getRuntimeScene();
       const layer = scene.getLayer(firstObstacle.owner.getLayer());
       const rendererObject = layer.get3DRendererObject();

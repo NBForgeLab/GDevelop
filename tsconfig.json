@@ -7,12 +7,10 @@
     "incremental": true,
     "tsBuildInfoFile": "GDJS/node_modules/.cache/typescript/tsconfig.tsbuildinfo",
     "allowJs": true,
+    "strict": true,
     "noImplicitReturns": true,
     "noUnusedLocals": true,
     "noFallthroughCasesInSwitch": true,
-    "strictNullChecks": true,
-    "strictFunctionTypes": true,
-    "strictPropertyInitialization": true,
     "skipLibCheck": true,
     // Not used (as we don't compile with tsc), but necessary for iterating on Map/Set.
     "downlevelIteration": true,
@@ -30,8 +28,7 @@
     // JSX syntax for lightweight rendering in the game engine:
     "jsx": "react",
     "jsxFactory": "h",
-    "jsxFragmentFactory": "Fragment",
-    "noImplicitAny": true
+    "jsxFragmentFactory": "Fragment"
   },
   "include": [
     "GDevelop.js/types.d.ts",

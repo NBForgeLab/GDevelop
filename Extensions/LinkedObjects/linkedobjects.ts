@@ -412,15 +412,15 @@ namespace gdjs {
             } else {
               // Run an intersection between objects picked by parent events
               // and the linked ones.
-              const pickedAndLinkedObjects = gdjs.staticArray(
-                gdjs.evtTools.linkedObjects.pickObjectsLinkedTo
-              );
+              const pickedAndLinkedObjects =
+                gdjs.staticArray<gdjs.RuntimeObject>(
+                  gdjs.evtTools.linkedObjects.pickObjectsLinkedTo
+                );
               pickedAndLinkedObjects.length = 0;
 
               for (const objectName of parentEventPickedObjectNames) {
-                if (linkedObjectMap.has(objectName)) {
-                  const linkedObjects = linkedObjectMap.get(objectName)!;
-
+                const linkedObjects = linkedObjectMap.get(objectName);
+                if (linkedObjects) {
                   for (const otherObject of linkedObjects) {
                     if (parentEventPickedObjects.indexOf(otherObject) >= 0) {
                       pickedAndLinkedObjects.push(otherObject);

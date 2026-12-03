@@ -5473,20 +5473,32 @@ namespace gdjs {
         // (No type annotation on `error`: this file must stay parseable by
         // the older TypeScript bundled in the Monaco editor, which reads it
         // to provide autocompletions in the test editor.)
-        if (error && error.isGameplayTestAssertionError) {
-          result = harness._makeResult('failed', [String(error.message)]);
-        } else if (error && error.isGameplayTestStoppedError) {
+        const errorRecord =
+          error && typeof error === 'object'
+            ? (error as {
+                isGameplayTestAssertionError?: boolean;
+                isGameplayTestStoppedError?: boolean;
+                isGameplayTestTimeoutError?: boolean;
+                message?: unknown;
+                stack?: unknown;
+              })
+            : null;
+        if (errorRecord && errorRecord.isGameplayTestAssertionError) {
+          result = harness._makeResult('failed', [String(errorRecord.message)]);
+        } else if (errorRecord && errorRecord.isGameplayTestStoppedError) {
           result = harness._makeResult('stopped', [
             'The test was stopped before completing.',
           ]);
-        } else if (error && error.isGameplayTestTimeoutError) {
-          result = harness._makeResult('timeout', [String(error.message)]);
+        } else if (errorRecord && errorRecord.isGameplayTestTimeoutError) {
+          result = harness._makeResult('timeout', [
+            String(errorRecord.message),
+          ]);
         } else {
           result = harness._makeResult('error', [
-            (error && error.stack ? String(error.stack) : String(error)).slice(
-              0,
-              2000
-            ),
+            (errorRecord && errorRecord.stack
+              ? String(errorRecord.stack)
+              : String(error)
+            ).slice(0, 2000),
           ]);
         }
       } finally {
