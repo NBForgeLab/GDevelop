@@ -47,6 +47,45 @@ describe('libGD.js - GDJS related tests', function () {
   "author": "GDJS_GAME_AUTHOR"
 }`;
 
+    it('exports the runtime dependencies before the minimal preview debugger', () => {
+      const project = gd.ProjectHelper.createNewGDJSProject();
+      project.insertNewLayout('Scene', 0);
+      const fs = makeFakeAbstractFileSystem(gd, {
+        '/fake-gdjs-root/Runtime/index.html': fakeIndexHtmlContent,
+      });
+      const exporter = new gd.Exporter(fs, '/fake-gdjs-root');
+      const options = new gd.PreviewExportOptions(project, '/fake-export-dir');
+      options.setLayoutName('Scene');
+      options.useMinimalDebuggerClient();
+
+      try {
+        expect(exporter.exportProjectForPixiPreview(options)).toBe(true);
+
+        const indexHtml = fs.writeToFile.mock.calls.find(
+          ([filePath]) => filePath === '/fake-export-dir/index.html'
+        )[1];
+        const minimalDebuggerIndex = indexHtml.indexOf(
+          'minimal-debugger-client.js'
+        );
+        expect(minimalDebuggerIndex).toBeGreaterThan(-1);
+        for (const dependency of [
+          'hot-reloader.js',
+          'abstract-debugger-client.js',
+          'InGameDebugger.js',
+        ]) {
+          const dependencyIndex = indexHtml.indexOf(dependency);
+          expect(dependencyIndex).toBeGreaterThan(-1);
+          expect(dependencyIndex).toBeLessThan(minimalDebuggerIndex);
+        }
+        expect(indexHtml).not.toContain('gameplay-tests/gameplay-test-runner.js');
+      } finally {
+        options.delete();
+        exporter.delete();
+        fs.delete();
+        project.delete();
+      }
+    });
+
     it('properly exports HTML5 files', () => {
       // Create a simple project
       const project = gd.ProjectHelper.createNewGDJSProject();

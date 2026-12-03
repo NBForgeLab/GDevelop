@@ -1270,13 +1270,15 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     InsertUnique(includesFiles, "libs/nanomarkdown.js");
   }
 
-  if (includeWebsocketDebuggerClient || includeWindowMessageDebuggerClient) {
+  const bool includeInteractiveDebuggerClient =
+      includeWebsocketDebuggerClient || includeWindowMessageDebuggerClient;
+  if (includeInteractiveDebuggerClient || includeMinimalDebuggerClient) {
     InsertUnique(includesFiles, "debugger-client/hot-reloader.js");
     InsertUnique(includesFiles, "debugger-client/abstract-debugger-client.js");
     InsertUnique(includesFiles, "debugger-client/InGameDebugger.js");
-    // Gameplay tests can only be run when a debugger client is included
-    // (i.e: during previews), as the test scripts are sent over the
-    // debugger connection.
+  }
+  if (includeInteractiveDebuggerClient) {
+    // Gameplay test scripts are sent over the preview debugger connection.
     InsertUnique(includesFiles, "gameplay-tests/gameplay-test-runner.js");
   }
   if (includeWebsocketDebuggerClient) {
