@@ -41,7 +41,7 @@ declare type ObjectData = {
   /** The list of default variables. */
   variables: Array<RootVariableData>;
   /** The list of default behaviors. */
-  behaviors: Array<BehaviorData & any>;
+  behaviors: Array<BehaviorData & Record<string, unknown>>;
   /** The list of effects. */
   effects: Array<EffectData>;
   /**

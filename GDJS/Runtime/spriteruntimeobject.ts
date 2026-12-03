@@ -502,7 +502,9 @@ namespace gdjs {
         return this.getX();
       }
       const pt = animationFrame.getPoint(name);
-      const pos = gdjs.staticArray(SpriteRuntimeObject.prototype.getPointX);
+      const pos = gdjs.staticArray<float>(
+        SpriteRuntimeObject.prototype.getPointX
+      );
       this._transformToGlobal(animationFrame, pt.x, pt.y, pos);
       return pos[0];
     }
@@ -518,7 +520,9 @@ namespace gdjs {
         return this.getY();
       }
       const pt = animationFrame.getPoint(name);
-      const pos = gdjs.staticArray(SpriteRuntimeObject.prototype.getPointY);
+      const pos = gdjs.staticArray<float>(
+        SpriteRuntimeObject.prototype.getPointY
+      );
       this._transformToGlobal(animationFrame, pt.x, pt.y, pos);
       return pos[1];
     }
@@ -533,7 +537,9 @@ namespace gdjs {
         return [this.getX(), this.getY()];
       }
       const pt = animationFrame.getPoint(name);
-      const pos = gdjs.staticArray(SpriteRuntimeObject.prototype.getPointX);
+      const pos = gdjs.staticArray<float>(
+        SpriteRuntimeObject.prototype.getPointX
+      );
       this._transformToGlobal(animationFrame, pt.x, pt.y, pos);
       return [pos[0], pos[1]];
     }

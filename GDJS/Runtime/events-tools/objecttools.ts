@@ -80,11 +80,11 @@ namespace gdjs {
         inverted: boolean,
         extraArg?: T
       ): boolean {
-        const objects1Lists = gdjs.staticArray(
+        const objects1Lists = gdjs.staticArray<RuntimeObject[]>(
           gdjs.evtTools.object.twoListsTest
         );
         objectsLists1.values(objects1Lists);
-        const objects2Lists = gdjs.staticArray2(
+        const objects2Lists = gdjs.staticArray2<RuntimeObject[]>(
           gdjs.evtTools.object.twoListsTest
         );
         objectsLists2.values(objects2Lists);
@@ -506,12 +506,12 @@ namespace gdjs {
         inverted: boolean,
         extraArg?: T
       ): boolean {
-        const objects1Lists = gdjs.staticArray(
+        const objects1Lists = gdjs.staticArray<RuntimeObject[]>(
           gdjs.evtTools.object
             .twoListsTestOfObjectsWithOverlappingBoundingCircles
         );
         objectsLists1.values(objects1Lists);
-        const objects2Lists = gdjs.staticArray2(
+        const objects2Lists = gdjs.staticArray2<RuntimeObject[]>(
           gdjs.evtTools.object
             .twoListsTestOfObjectsWithOverlappingBoundingCircles
         );
@@ -638,7 +638,9 @@ namespace gdjs {
         extraArg?: T
       ): boolean {
         let isTrue = false;
-        const lists = gdjs.staticArray(gdjs.evtTools.object.pickObjectsIf);
+        const lists = gdjs.staticArray<RuntimeObject[]>(
+          gdjs.evtTools.object.pickObjectsIf
+        );
         objectsLists.values(lists);
 
         // Pick only objects that are fulfilling the predicate.
@@ -986,7 +988,9 @@ namespace gdjs {
         let bestObject = null;
         let best = 0;
         let first = true;
-        const lists = gdjs.staticArray(gdjs.evtTools.object.pickNearestObject);
+        const lists = gdjs.staticArray<RuntimeObject[]>(
+          gdjs.evtTools.object.pickNearestObject
+        );
         objectsLists.values(lists);
         for (let i = 0, len = lists.length; i < len; ++i) {
           const list = lists[i];
@@ -1157,7 +1161,7 @@ namespace gdjs {
        */
       export const getPickedInstancesCount = (objectsLists: ObjectsLists) => {
         let count = 0;
-        const lists = gdjs.staticArray(
+        const lists = gdjs.staticArray<RuntimeObject[]>(
           gdjs.evtTools.object.getPickedInstancesCount
         );
         objectsLists.values(lists);
@@ -1176,7 +1180,7 @@ namespace gdjs {
       ) => {
         let count = 0;
 
-        const objectNames = gdjs.staticArray(
+        const objectNames = gdjs.staticArray<string>(
           gdjs.evtTools.object.getSceneInstancesCount
         );
         objectsLists.keys(objectNames);

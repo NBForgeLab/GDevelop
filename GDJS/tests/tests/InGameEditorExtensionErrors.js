@@ -21,7 +21,7 @@ describe('Errors of the code of extensions in the in-game editor', function () {
   class ThrowingCustomObject extends gdjs.CustomRuntimeObject3D {
     /**
      * @param {gdjs.RuntimeInstanceContainer} parent
-     * @param {ObjectData & gdjs.CustomObjectConfiguration} objectData
+     * @param {gdjs.Object3DData & gdjs.CustomObjectConfiguration} objectData
      */
     constructor(parent, objectData) {
       super(parent, objectData, undefined);

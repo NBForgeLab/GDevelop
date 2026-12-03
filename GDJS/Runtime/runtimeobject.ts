@@ -2750,11 +2750,11 @@ namespace gdjs {
      */
     separateObjectsWithoutForces(objectsLists: ObjectsLists): void {
       //Prepare the list of objects to iterate over.
-      const objects = gdjs.staticArray(
+      const objects = gdjs.staticArray<RuntimeObject>(
         RuntimeObject.prototype.separateObjectsWithoutForces
       );
       objects.length = 0;
-      const lists = gdjs.staticArray2(
+      const lists = gdjs.staticArray2<RuntimeObject[]>(
         RuntimeObject.prototype.separateObjectsWithoutForces
       );
       objectsLists.values(lists);
@@ -2793,11 +2793,11 @@ namespace gdjs {
      */
     separateObjectsWithForces(objectsLists: ObjectsLists): void {
       //Prepare the list of objects to iterate over.
-      const objects = gdjs.staticArray(
+      const objects = gdjs.staticArray<RuntimeObject>(
         RuntimeObject.prototype.separateObjectsWithForces
       );
       objects.length = 0;
-      const lists = gdjs.staticArray2(
+      const lists = gdjs.staticArray2<RuntimeObject[]>(
         RuntimeObject.prototype.separateObjectsWithForces
       );
       objectsLists.values(lists);

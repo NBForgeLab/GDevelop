@@ -9,7 +9,7 @@ namespace gdjs {
   /**
    * @category Objects > Custom Object
    */
-  export type ObjectConfiguration<Content = any> = {
+  export type ObjectConfiguration<Content = unknown> = {
     content: Content;
   };
 

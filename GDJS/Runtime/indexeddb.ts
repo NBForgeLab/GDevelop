@@ -12,7 +12,7 @@ namespace gdjs {
       dbName: string,
       objectStoreName: string,
       key: IDBValidKey
-    ): Promise<any> {
+    ): Promise<unknown> {
       return new Promise((resolve, reject) => {
         try {
           const request = indexedDB.open(dbName, 1);

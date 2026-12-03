@@ -636,7 +636,7 @@ namespace gdjs {
    * @param owner The owner of the Array.
    * @category Utils > JavaScript
    */
-  export const staticArray = function <T = any>(owner: object): Array<T> {
+  export const staticArray = function <T = unknown>(owner: object): Array<T> {
     const cacheOwner = owner as StaticCacheOwner;
     cacheOwner._staticArray = cacheOwner._staticArray || [];
     return cacheOwner._staticArray as Array<T>;
@@ -647,7 +647,7 @@ namespace gdjs {
    * @param owner The owner of the Array.
    * @category Utils > JavaScript
    */
-  export const staticArray2 = function <T = any>(owner: object): Array<T> {
+  export const staticArray2 = function <T = unknown>(owner: object): Array<T> {
     const cacheOwner = owner as StaticCacheOwner;
     cacheOwner._staticArray2 = cacheOwner._staticArray2 || [];
     return cacheOwner._staticArray2 as Array<T>;
@@ -674,9 +674,9 @@ namespace gdjs {
    * @category Utils > JavaScript
    */
   export const objectsListsToArray = function (
-    objectsLists: Hashtable<RuntimeObject>
+    objectsLists: ObjectsLists
   ): Array<RuntimeObject> {
-    var lists = gdjs.staticArray(gdjs.objectsListsToArray);
+    var lists = gdjs.staticArray<RuntimeObject[]>(gdjs.objectsListsToArray);
     objectsLists.values(lists);
 
     var result: Array<RuntimeObject> = [];
