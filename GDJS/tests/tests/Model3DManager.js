@@ -34,8 +34,9 @@ describe('gdjs.Model3DManager', () => {
     objectUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
   });
 
-  /** @param {gdjs.LoadedGLTFModel} model */
+  /** @param {gdjs.LoadedGLTFModel | undefined} model */
   const getMaterial = (model) => {
+    if (!model) throw new Error('Expected a model');
     let material = /** @type {THREE.MeshStandardMaterial | null} */ (null);
     model.scene.traverse((object) => {
       if (
@@ -49,7 +50,7 @@ describe('gdjs.Model3DManager', () => {
     return material;
   };
 
-  /** @param {gdjs.LoadedGLTFModel} model */
+  /** @param {gdjs.LoadedGLTFModel | undefined} model */
   const getBaseColorTexture = (model) => {
     const texture = getMaterial(model).map;
     if (!texture) throw new Error('Expected the material to have a color map');
@@ -65,6 +66,30 @@ describe('gdjs.Model3DManager', () => {
     return manager;
   };
 
+  it('returns the fallback model for an unknown resource when Three.js is loaded', () => {
+    const manager = createManager([]);
+    const model = manager.getModel('missing-model');
+    expect(model?.parser).to.be(null);
+    expect(model?.scene).to.be.a(THREE.Group);
+  });
+
+  it('returns undefined when the game did not load Three.js', () => {
+    const manager = createManager([]);
+    const three = THREE;
+
+    try {
+      Reflect.set(globalThis, 'THREE', undefined);
+      const managerWithoutThree = new gdjs.Model3DManager(
+        manager._resourceLoader
+      );
+      managers.push(managerWithoutThree);
+
+      expect(managerWithoutThree.getModel('missing-model')).to.be(undefined);
+    } finally {
+      Reflect.set(globalThis, 'THREE', three);
+    }
+  });
+
   /**
    * @param {gdjs.Model3DManager} manager
    * @param {string} name
@@ -72,7 +97,7 @@ describe('gdjs.Model3DManager', () => {
   const loadModel = async (manager, name) => {
     await manager.loadResource(name);
     await manager.processResource(name);
-    return manager.getModel(name);
+    return manager.getRequiredModel(name);
   };
 
   const loadModels = async () => {

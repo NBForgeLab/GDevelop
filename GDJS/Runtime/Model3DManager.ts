@@ -263,7 +263,7 @@ namespace gdjs {
     _loader: THREE_ADDONS.GLTFLoader | null = null;
     _dracoLoader: THREE_ADDONS.DRACOLoader | null = null;
 
-    _invalidModel: LoadedGLTFModel | null = null;
+    _invalidModel: LoadedGLTFModel | undefined;
 
     /**
      * @param resourceLoader The resources loader of the game.
@@ -382,16 +382,25 @@ namespace gdjs {
     }
 
     /**
-     * Return a 3D model.
+     * Return the loaded 3D model or the placeholder model for a missing resource.
      *
      * Caller should not modify the object but clone it.
      *
-     * @param resourceName The name of the json resource.
-     * @returns a 3D model if it exists.
+     * @param resourceName The name of the model resource.
+     * @returns undefined if no model is available because Three.js was not loaded.
      */
-    getModel(resourceName: string): LoadedGLTFModel {
-      const model =
-        this._loadedThreeModels.getFromName(resourceName) || this._invalidModel;
+    getModel(resourceName: string): LoadedGLTFModel | undefined {
+      return (
+        this._loadedThreeModels.getFromName(resourceName) ?? this._invalidModel
+      );
+    }
+
+    /**
+     * Get a model for callers that require Three.js to have been loaded.
+     * @internal
+     */
+    getRequiredModel(resourceName: string): LoadedGLTFModel {
+      const model = this.getModel(resourceName);
       if (!model) {
         throw new Error(
           'Cannot get 3D model "' +

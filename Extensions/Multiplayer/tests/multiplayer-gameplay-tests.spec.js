@@ -19,7 +19,7 @@ describe('Multiplayer gameplay test helpers (harness.multiplayer)', () => {
             gdjs.multiplayerMessageManager.hasCustomMessageBeenReceived('Hello')
           ) {
             eventsLog.receivedCustomMessages.push(
-              gdjs.multiplayerMessageManager.getCustomMessageData('Hello')
+              gdjs.multiplayerMessageManager.getStringCustomMessageData('Hello')
             );
           }
           if (gdjs.multiplayer.hasLobbyGameJustStarted()) {

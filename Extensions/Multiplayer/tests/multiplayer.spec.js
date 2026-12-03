@@ -3165,19 +3165,57 @@ describe('Multiplayer', () => {
         gdjs.multiplayerMessageManager.getPlayersWhoJustJoined();
       expect(p3PlayersJoined).to.be.eql([2]);
     });
+  });
 
-    it('returns an empty string from getCustomMessageData when no message was received', () => {
-      const { initiateGameWithPlayers } = createMultiplayerManagersMock();
-      initiateGameWithPlayers([
+  describe('Custom message data', () => {
+    const connectPeers = () => {
+      const { switchToPeer } = createMultiplayerManagersMock();
+      const allConnectedPlayers = [
         { playerNumber: 1, peerId: 'player-1', isHost: true },
         { playerNumber: 2, peerId: 'player-2' },
-      ]);
+      ];
+      switchToPeer({ playerNumber: 2, allConnectedPlayers });
+      return () => switchToPeer({ playerNumber: 1, allConnectedPlayers });
+    };
+
+    it('returns undefined from the raw getter when no message was received', () => {
+      const switchToReceiver = connectPeers();
+      switchToReceiver();
 
       expect(
-        gdjs.multiplayerMessageManager.getCustomMessageData(
-          'nonexistent-message'
-        )
-      ).to.be('');
+        gdjs.multiplayerMessageManager.getCustomMessageData('missing-message')
+      ).to.be(undefined);
+    });
+
+    it('preserves structured data sent through a variable message', () => {
+      const switchToReceiver = connectPeers();
+      const variable = new gdjs.Variable();
+      variable.getChild('x').setNumber(42);
+      gdjs.multiplayerMessageManager.sendVariableCustomMessage(
+        'position',
+        variable
+      );
+
+      switchToReceiver();
+
+      const receiver = gdjs.multiplayerMessageManager;
+      expect(receiver.getCustomMessageData('position')).to.eql({ x: 42 });
+      const restoredVariable = new gdjs.Variable();
+      receiver.getVariableCustomMessageData('position', restoredVariable);
+      expect(restoredVariable.getChild('x').getAsNumber()).to.be(42);
+    });
+
+    it('returns a string for the text expression even without text data', () => {
+      const switchToReceiver = connectPeers();
+      gdjs.multiplayerMessageManager.sendCustomMessage('text', 'hello');
+      gdjs.multiplayerMessageManager.sendCustomMessage('position', { x: 42 });
+
+      switchToReceiver();
+
+      const receiver = gdjs.multiplayerMessageManager;
+      expect(receiver.getStringCustomMessageData('text')).to.be('hello');
+      expect(receiver.getStringCustomMessageData('position')).to.be('');
+      expect(receiver.getStringCustomMessageData('missing-message')).to.be('');
     });
   });
 });

@@ -1529,7 +1529,7 @@ namespace gdjs {
       return customMessageHasNotAlreadyBeenProcessed;
     };
 
-    const getRawCustomMessageData = (userMessageName: string): unknown => {
+    const getCustomMessageData = (userMessageName: string): unknown => {
       const customMessageName =
         getCustomMessageNameFromUserMessageName(userMessageName);
       const p2pMessagesMap = gdjs.multiplayerPeerJsHelper.getAllMessagesMap();
@@ -1544,8 +1544,8 @@ namespace gdjs {
       return messageData.data;
     };
 
-    const getCustomMessageData = (userMessageName: string): string => {
-      const data = getRawCustomMessageData(userMessageName);
+    const getStringCustomMessageData = (userMessageName: string): string => {
+      const data = getCustomMessageData(userMessageName);
       return typeof data === 'string' ? data : '';
     };
 
@@ -1553,7 +1553,7 @@ namespace gdjs {
       userMessageName: string,
       variable: gdjs.Variable
     ) => {
-      const data = getRawCustomMessageData(userMessageName);
+      const data = getCustomMessageData(userMessageName);
       if (!data) {
         return;
       }
@@ -2547,6 +2547,7 @@ namespace gdjs {
       // Custom messages.
       sendCustomMessage,
       getCustomMessageData,
+      getStringCustomMessageData,
       sendVariableCustomMessage,
       getVariableCustomMessageData,
       hasCustomMessageBeenReceived,

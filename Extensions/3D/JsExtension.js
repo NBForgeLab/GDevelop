@@ -3901,22 +3901,21 @@ module.exports = {
           this._originPoint[0] === null ||
           this._originPoint[1] === null ||
           this._originPoint[2] === null;
-        if (shouldKeepModelOrigin) {
+        if (boundingBox.isEmpty()) {
+          boundingBox.min.set(0, 0, 0);
+          boundingBox.max.set(0, 0, 0);
+        } else if (shouldKeepModelOrigin) {
           // Keep the origin as part of the model.
           // For instance, a model can be 1 face of a cube and we want to keep the
           // inside as part of the object even if it's just void.
           // It also avoids to have the origin outside of the object box.
-          if (boundingBox.isEmpty()) {
-            boundingBox.expandByPoint(new THREE.Vector3(0, 0, 0));
-          } else {
-            boundingBox.expandByPoint(
-              new THREE.Vector3(
-                this._originPoint[0] === null ? 0 : boundingBox.min.x,
-                this._originPoint[1] === null ? 0 : boundingBox.min.y,
-                this._originPoint[2] === null ? 0 : boundingBox.min.z
-              )
-            );
-          }
+          boundingBox.expandByPoint(
+            new THREE.Vector3(
+              this._originPoint[0] === null ? 0 : boundingBox.min.x,
+              this._originPoint[1] === null ? 0 : boundingBox.min.y,
+              this._originPoint[2] === null ? 0 : boundingBox.min.z
+            )
+          );
         }
 
         const modelWidth = boundingBox.max.x - boundingBox.min.x;
@@ -4234,22 +4233,21 @@ module.exports = {
           this._originPoint[0] === null ||
           this._originPoint[1] === null ||
           this._originPoint[2] === null;
-        if (shouldKeepModelOrigin) {
+        if (boundingBox.isEmpty()) {
+          boundingBox.min.set(0, 0, 0);
+          boundingBox.max.set(0, 0, 0);
+        } else if (shouldKeepModelOrigin) {
           // Keep the origin as part of the model.
           // For instance, a model can be 1 face of a cube and we want to keep the
           // inside as part of the object even if it's just void.
           // It also avoids to have the origin outside of the object box.
-          if (boundingBox.isEmpty()) {
-            boundingBox.expandByPoint(new THREE.Vector3(0, 0, 0));
-          } else {
-            boundingBox.expandByPoint(
-              new THREE.Vector3(
-                this._originPoint[0] === null ? 0 : boundingBox.min.x,
-                this._originPoint[1] === null ? 0 : boundingBox.min.y,
-                this._originPoint[2] === null ? 0 : boundingBox.min.z
-              )
-            );
-          }
+          boundingBox.expandByPoint(
+            new THREE.Vector3(
+              this._originPoint[0] === null ? 0 : boundingBox.min.x,
+              this._originPoint[1] === null ? 0 : boundingBox.min.y,
+              this._originPoint[2] === null ? 0 : boundingBox.min.z
+            )
+          );
         }
 
         const modelWidth = boundingBox.max.x - boundingBox.min.x;

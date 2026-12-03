@@ -127,4 +127,20 @@ describe('gdjs.Model3DRuntimeObject', () => {
     expect(Number.isNaN(emptyGroup.position.y)).to.be(false);
     expect(Number.isNaN(emptyGroup.position.z)).to.be(false);
   });
+
+  it('keeps an empty model group finite when the origin is fixed', () => {
+    const object = createModel3DObject('ObjectCenter', 'ObjectCenter');
+    const emptyGroup = new THREE.Group();
+
+    const boundingBox = object._renderer.stretchModelIntoUnitaryCube(
+      emptyGroup,
+      0,
+      0,
+      0
+    );
+
+    expect(boundingBox.min.toArray()).to.eql([0, 0, 0]);
+    expect(boundingBox.max.toArray()).to.eql([0, 0, 0]);
+    expect(emptyGroup.position.toArray().every(Number.isFinite)).to.be(true);
+  });
 });

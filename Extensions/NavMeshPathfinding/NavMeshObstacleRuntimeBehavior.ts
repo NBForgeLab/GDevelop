@@ -555,7 +555,7 @@ namespace gdjs {
         .getInstanceContainer()
         .getGame()
         .getModel3DManager()
-        .getModel(
+        .getRequiredModel(
           obstacle._meshShapeResourceName ||
             model3DRuntimeObject._modelResourceName ||
             ''
