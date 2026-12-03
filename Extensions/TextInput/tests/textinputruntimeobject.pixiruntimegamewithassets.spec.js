@@ -243,17 +243,18 @@ describe('gdjs.TextInputRuntimeObject (using a PixiJS RuntimeGame with DOM eleme
   it('normalizes inputType and textAlign casing and falls back on invalid values', async () => {
     const { runtimeScene, object } =
       await setupObjectAndGetDomElementContainer();
+    try {
+      object.setInputType('PASSWORD');
+      expect(object.getInputType()).to.be('password');
+      object.setInputType('not-a-valid-type');
+      expect(object.getInputType()).to.be('text');
 
-    object.setInputType('PASSWORD');
-    expect(object.getInputType()).to.be('password');
-    object.setInputType('not-a-valid-type');
-    expect(object.getInputType()).to.be('text');
-
-    object.setTextAlign('CENTER');
-    expect(object.getTextAlign()).to.be('center');
-    object.setTextAlign('not-a-valid-align');
-    expect(object.getTextAlign()).to.be('left');
-
-    runtimeScene.unloadScene();
+      object.setTextAlign('CENTER');
+      expect(object.getTextAlign()).to.be('center');
+      object.setTextAlign('not-a-valid-align');
+      expect(object.getTextAlign()).to.be('left');
+    } finally {
+      runtimeScene.unloadScene();
+    }
   });
 });
