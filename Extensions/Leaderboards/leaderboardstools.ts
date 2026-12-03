@@ -685,7 +685,7 @@ namespace gdjs {
           case 'openPlayerAuthentication':
             gdjs.playerAuthentication
               .openAuthenticationWindow(runtimeScene, event.data.options)
-              .promise.then(({ status }) => {
+              .promise.then((result) => {
                 if (
                   !_leaderboardViewIframe ||
                   !_leaderboardViewIframe.contentWindow
@@ -696,6 +696,7 @@ namespace gdjs {
                   return;
                 }
 
+                const status = result?.status ?? 'errored';
                 if (status === 'errored') {
                   _leaderboardViewIframe.contentWindow.postMessage(
                     {

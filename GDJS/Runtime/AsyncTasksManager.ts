@@ -294,7 +294,8 @@ namespace gdjs {
    */
   export class PromiseTask<ResultType = void> extends AsyncTask {
     private isResolved: boolean = false;
-    promise: Promise<ResultType>;
+    /** Fulfills with the result, or undefined after logging a rejection. */
+    promise: Promise<ResultType | undefined>;
 
     constructor(promise: Promise<ResultType>) {
       super();
@@ -306,10 +307,11 @@ If you are using JavaScript promises in an asynchronous action, make sure to add
 Otherwise, report this as a bug on the GDevelop forums!
 ${error ? 'The following error was thrown: ' + error : ''}`
           );
+          return undefined;
         })
         .then((result) => {
           this.isResolved = true;
-          return result as ResultType;
+          return result;
         });
     }
 

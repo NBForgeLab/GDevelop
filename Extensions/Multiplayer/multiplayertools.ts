@@ -1856,12 +1856,12 @@ namespace gdjs {
       const playerToken = gdjs.playerAuthentication.getUserToken();
       if (!playerId || !playerToken) {
         _isWaitingForLogin = true;
-        const { status } =
+        const result =
           await gdjs.playerAuthentication.openAuthenticationWindow(runtimeScene)
             .promise;
         _isWaitingForLogin = false;
 
-        if (status !== 'logged') {
+        if (result?.status !== 'logged') {
           return true;
         }
       }
@@ -1978,12 +1978,12 @@ namespace gdjs {
       const playerToken = gdjs.playerAuthentication.getUserToken();
       if (!playerId || !playerToken) {
         _isWaitingForLogin = true;
-        const { status } =
+        const result =
           await gdjs.playerAuthentication.openAuthenticationWindow(runtimeScene)
             .promise;
         _isWaitingForLogin = false;
 
-        if (status === 'logged') {
+        if (result?.status === 'logged') {
           openLobbiesWindow(runtimeScene);
         }
 

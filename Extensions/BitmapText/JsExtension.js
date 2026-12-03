@@ -493,22 +493,21 @@ module.exports = {
      */
     const bitmapFontUsageCount = {};
 
-    /**
-     * We patch the installed font to use a name that is unique for each font data and texture,
-     * to avoid conflicts between different font files using the same font name (by default, the
-     * font name used by Pixi is the one inside the font data, but this name is not necessarily unique.
-     * For example, 2 resources can use the same font, or we can have multiple objects with the same
-     * font data and different textures).
-     * @param {PIXI.BitmapFont} bitmapFont
-     * @param {string} bitmapFontInstallKey
-     */
-    const patchBitmapFont = (bitmapFont, bitmapFontInstallKey) => {
-      const defaultName = bitmapFont.font;
-      Object.assign(bitmapFont, { font: bitmapFontInstallKey });
-      PIXI.BitmapFont.available[bitmapFontInstallKey] = bitmapFont;
-
-      delete PIXI.BitmapFont.available[defaultName];
-      return PIXI.BitmapFont.available[bitmapFontInstallKey];
+    /** @param {unknown} source */
+    const parseBitmapFont = (source) => {
+      if (source instanceof PIXI.BitmapFontData) return source;
+      if (typeof source === 'string') {
+        if (PIXI.TextFormat.test(source)) return PIXI.TextFormat.parse(source);
+        if (PIXI.XMLStringFormat.test(source))
+          return PIXI.XMLStringFormat.parse(source);
+      } else if (
+        typeof Document !== 'undefined' &&
+        source instanceof Document &&
+        PIXI.XMLFormat.test(source)
+      ) {
+        return PIXI.XMLFormat.parse(source);
+      }
+      throw new Error('Unrecognized bitmap font data.');
     };
 
     /**
@@ -528,13 +527,14 @@ module.exports = {
         lineHeight: 20,
       });
 
-      defaultBitmapFont = patchBitmapFont(
-        PIXI.BitmapFont.from(defaultBitmapFontFamily, defaultBitmapFontStyle, {
+      defaultBitmapFont = PIXI.BitmapFont.from(
+        defaultBitmapFontInstallKey,
+        defaultBitmapFontStyle,
+        {
           chars: [
             [' ', '~'], // All the printable ASCII characters
           ],
-        }),
-        defaultBitmapFontInstallKey
+        }
       );
       return defaultBitmapFont;
     };
@@ -610,24 +610,31 @@ module.exports = {
       const loadBitmapFont = () =>
         pixiResourcesLoader
           .getBitmapFontData(project, bitmapFontResourceName)
-          .then(
-            /** @param {string | XMLDocument | PIXI.BitmapFontData} fontData */
-            (fontData) => {
-              if (!texture.valid)
-                throw new Error(
-                  'Tried to install a BitmapFont with an invalid texture.'
-                );
-
-              const bitmapFont = patchBitmapFont(
-                PIXI.BitmapFont.install(fontData, texture),
-                bitmapFontInstallKey
+          .then((source) => {
+            if (!texture.valid)
+              throw new Error(
+                'Tried to install a BitmapFont with an invalid texture.'
               );
-              bitmapFontUsageCount[bitmapFontInstallKey] =
-                (bitmapFontUsageCount[bitmapFontInstallKey] || 0) + 1;
 
-              return bitmapFont;
-            }
-          )
+            const fontData = parseBitmapFont(source);
+            const [fontInfo] = fontData.info;
+            if (!fontInfo) throw new Error('Bitmap font is missing its info.');
+            // Set the key before installation. Different resources may share
+            // a face name, and the parsed data may be reused by another object.
+            const keyedFontData = new PIXI.BitmapFontData();
+            keyedFontData.info = [{ ...fontInfo, face: bitmapFontInstallKey }];
+            keyedFontData.common = fontData.common;
+            keyedFontData.page = fontData.page;
+            keyedFontData.char = fontData.char;
+            keyedFontData.kerning = fontData.kerning;
+            keyedFontData.distanceField = fontData.distanceField;
+
+            const bitmapFont = PIXI.BitmapFont.install(keyedFontData, texture);
+            bitmapFontUsageCount[bitmapFontInstallKey] =
+              (bitmapFontUsageCount[bitmapFontInstallKey] || 0) + 1;
+
+            return bitmapFont;
+          })
           .catch(
             /** @param {unknown} err */
             (err) => {
@@ -732,9 +739,10 @@ module.exports = {
         this._currentBitmapFontResourceName = '';
         this._currentTextureAtlasResourceName = '';
 
+        getDefaultBitmapFont();
         this._pixiObject = new PIXI.BitmapText('', {
           // Use a default font. The proper font will be loaded in `update` method.
-          fontName: getDefaultBitmapFont().font,
+          fontName: defaultBitmapFontInstallKey,
         });
 
         this._pixiObject.anchor.x = 0.5;
@@ -784,7 +792,7 @@ module.exports = {
           // Temporarily go back to the default font, as the PIXI.BitmapText
           // object does not support being displayed with a font not installed at all.
           // It will be replaced as soon as the proper font is loaded.
-          this._pixiObject.fontName = getDefaultBitmapFont().font;
+          this._pixiObject.fontName = defaultBitmapFontInstallKey;
 
           // Release the old font (if it's still installed).
           if (PIXI.BitmapFont.available[oldFontName]) {
@@ -801,7 +809,10 @@ module.exports = {
           ).then((bitmapFont) => {
             if (this._wasDestroyed) return;
 
-            this._pixiObject.fontName = bitmapFont.font;
+            this._pixiObject.fontName =
+              bitmapFont === defaultBitmapFont
+                ? defaultBitmapFontInstallKey
+                : bitmapFont.font;
             this._pixiObject.fontSize = bitmapFont.size;
             this._pixiObject.dirty = true;
           });
@@ -866,7 +877,7 @@ module.exports = {
         // Belt & suspenders: if the font was already uninstalled (e.g. by
         // clearCache), switch to default before destroy to avoid a PIXI crash.
         if (!PIXI.BitmapFont.available[fontName]) {
-          this._pixiObject.fontName = getDefaultBitmapFont().font;
+          this._pixiObject.fontName = defaultBitmapFontInstallKey;
         }
         this._pixiObject.destroy();
         if (PIXI.BitmapFont.available[fontName]) {

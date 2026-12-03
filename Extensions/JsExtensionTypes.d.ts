@@ -38,7 +38,7 @@ declare interface PixiResourcesLoader {
   getBitmapFontData(
     project: gd.Project,
     resourceName: string
-  ): Promise<string | XMLDocument | PIXI.BitmapFontData>;
+  ): Promise<unknown>;
   getInvalidPIXITexture(): PIXI.Texture;
   getLoadingPIXITexture(): PIXI.Texture;
   getResourceJsonData(

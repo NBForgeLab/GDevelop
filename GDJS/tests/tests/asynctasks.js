@@ -60,20 +60,21 @@
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     const asyncTasksManager = runtimeScene.getAsyncTasksManager();
 
-    it('Should resolve with Promise', async () => {
-      const task = new gdjs.PromiseTask(new Promise((r) => queueMicrotask(r)));
+    it('exposes the fulfilled result and runs the callback once', async () => {
+      const task = new gdjs.PromiseTask(Promise.resolve(42));
       const cb = createMockCallback();
       asyncTasksManager.addTask(task, cb);
       cb.expectToNotHaveBeenCalled();
       asyncTasksManager.processTasks(runtimeScene);
       cb.expectToNotHaveBeenCalled();
-      await task.promise;
+      expect(await task.promise).to.be(42);
       cb.expectToNotHaveBeenCalled();
       asyncTasksManager.processTasks(runtimeScene);
-      cb.expectToHaveBeenCalled();
+      asyncTasksManager.processTasks(runtimeScene);
+      cb.expectToHaveBeenCalledOnce();
     });
 
-    it('Should resolve cleanly when the underlying Promise rejects', async () => {
+    it('logs a rejected Promise and completes its callback once with no result', async () => {
       const originalOutput = gdjs.Logger.getLoggerOutput();
       /** @type {Array<string>} */
       const errors = [];
@@ -88,10 +89,13 @@
         );
         const cb = createMockCallback();
         asyncTasksManager.addTask(task, cb);
-        await task.promise;
+        expect(await task.promise).to.be(undefined);
+        cb.expectToNotHaveBeenCalled();
+        asyncTasksManager.processTasks(runtimeScene);
         asyncTasksManager.processTasks(runtimeScene);
         cb.expectToHaveBeenCalledOnce();
-        expect(errors.length).to.be.above(0);
+        expect(errors).to.have.length(1);
+        expect(errors[0]).to.contain('expected test rejection');
       } finally {
         gdjs.Logger.setLoggerOutput(originalOutput);
       }
