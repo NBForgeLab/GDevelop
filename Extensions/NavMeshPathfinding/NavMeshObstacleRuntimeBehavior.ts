@@ -1,6 +1,6 @@
 namespace gdjs {
   export interface RuntimeInstanceContainer {
-    navMeshObstaclesManager: gdjs.NavMeshObstaclesManager;
+    navMeshObstaclesManager?: gdjs.NavMeshObstaclesManager;
   }
 
   interface NavMeshCharacterSharedData extends BehaviorSharedData {
@@ -31,8 +31,7 @@ namespace gdjs {
   const isModel3D = (
     object: gdjs.RuntimeObject
   ): object is gdjs.Model3DRuntimeObject => {
-    //@ts-ignore We are checking if the methods are present.
-    return object._modelResourceName;
+    return '_modelResourceName' in object && Boolean(object._modelResourceName);
   };
 
   /**
@@ -785,7 +784,6 @@ namespace gdjs {
     const navMeshObstaclesManager = runtimeScene.navMeshObstaclesManager;
     if (navMeshObstaclesManager) {
       navMeshObstaclesManager.dispose();
-      // @ts-ignore The manager is set back to undefined like before its creation.
       runtimeScene.navMeshObstaclesManager = undefined;
     }
   });

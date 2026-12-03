@@ -240,6 +240,13 @@ namespace gdjs {
   }
 
   /**
+   * A loaded glTF model, or the synthetic fallback model (which has no glTF parser).
+   */
+  export type LoadedGLTFModel = Omit<THREE_ADDONS.GLTF, 'parser'> & {
+    parser: THREE_ADDONS.GLTFParser | null;
+  };
+
+  /**
    * Load, access, and unload the game's registered model3D resources.
    * Call loadResource to download a GLB, then processResource to make it
    * available through getModel.
@@ -256,7 +263,7 @@ namespace gdjs {
     _loader: THREE_ADDONS.GLTFLoader | null = null;
     _dracoLoader: THREE_ADDONS.DRACOLoader | null = null;
 
-    _invalidModel: THREE_ADDONS.GLTF | null = null;
+    _invalidModel: LoadedGLTFModel | null = null;
 
     /**
      * @param resourceLoader The resources loader of the game.
@@ -298,7 +305,6 @@ namespace gdjs {
           scenes: [],
           asset: {},
           userData: {},
-          // @ts-ignore THREE_ADDONS.GLTF requires a non-nullable GLTFParser, which does not exist for the synthetic fallback model.
           parser: null,
         };
       }
@@ -383,7 +389,7 @@ namespace gdjs {
      * @param resourceName The name of the json resource.
      * @returns a 3D model if it exists.
      */
-    getModel(resourceName: string): THREE_ADDONS.GLTF {
+    getModel(resourceName: string): LoadedGLTFModel {
       const model =
         this._loadedThreeModels.getFromName(resourceName) || this._invalidModel;
       if (!model) {

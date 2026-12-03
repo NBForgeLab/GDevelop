@@ -182,8 +182,9 @@ namespace gdjs {
         threeCamera.lookAt(
           object.getCenterXInScene() * inverseWorldScale,
           -object.getCenterYInScene() * inverseWorldScale,
-          //@ts-ignore
-          object.getZ ? object.getZ() * inverseWorldScale : 0
+          gdjs.Base3DHandler.is3D(object)
+            ? object.getZ() * inverseWorldScale
+            : 0
         );
         // The layer angle takes over the 3D camera Z rotation.
         layer.setCameraRotation(gdjs.toDegrees(-threeCamera.rotation.z));

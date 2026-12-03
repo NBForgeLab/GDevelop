@@ -2884,7 +2884,7 @@ module.exports = {
     };
 
     /**
-     * @param {*} objectConfiguration
+     * @param {gd.ObjectConfiguration} objectConfiguration
      * @returns {string | null}
      */
     const getFirstVisibleFaceResourceName = (objectConfiguration) => {
@@ -3327,16 +3327,17 @@ module.exports = {
       }
 
       updateThreeObject() {
-        /** @type {gdjs.Cube3DObjectData} */
-        //@ts-ignore This works because the properties are set to `content` in JavaScript.
         const object = gd.castObject(
           this._associatedObjectConfiguration,
           gd.ObjectJsImplementation
         );
+        const content = /** @type {gdjs.Cube3DObjectData['content']} */ (
+          object.content
+        );
 
-        this._defaultWidth = object.content.width;
-        this._defaultHeight = object.content.height;
-        this._defaultDepth = object.content.depth;
+        this._defaultWidth = content.width;
+        this._defaultHeight = content.height;
+        this._defaultDepth = content.depth;
 
         const width = this.getWidth();
         const height = this.getHeight();
@@ -3359,29 +3360,29 @@ module.exports = {
         let tintDirty = false;
 
         const shouldUseTransparentTexture =
-          object.content.enableTextureTransparency || false;
+          content.enableTextureTransparency || false;
         if (this._shouldUseTransparentTexture !== shouldUseTransparentTexture) {
           this._shouldUseTransparentTexture = shouldUseTransparentTexture;
           materialsDirty = true;
         }
-        const materialType = object.content.materialType;
+        const materialType = content.materialType;
         if (this._materialType !== materialType) {
           this._materialType = materialType;
           materialsDirty = true;
         }
-        const tint = object.content.tint || '255;255;255';
+        const tint = content.tint || '255;255;255';
         if (this._tint !== tint) {
           this._tint = tint;
           tintDirty = true;
         }
 
         const faceResourceNames = [
-          object.content.frontFaceResourceName,
-          object.content.backFaceResourceName,
-          object.content.leftFaceResourceName,
-          object.content.rightFaceResourceName,
-          object.content.topFaceResourceName,
-          object.content.bottomFaceResourceName,
+          content.frontFaceResourceName,
+          content.backFaceResourceName,
+          content.leftFaceResourceName,
+          content.rightFaceResourceName,
+          content.topFaceResourceName,
+          content.bottomFaceResourceName,
         ];
         if (
           this._faceResourceNames[0] !== faceResourceNames[0] ||
@@ -3396,12 +3397,12 @@ module.exports = {
         }
 
         const faceVisibilities = [
-          object.content.frontFaceVisible,
-          object.content.backFaceVisible,
-          object.content.leftFaceVisible,
-          object.content.rightFaceVisible,
-          object.content.topFaceVisible,
-          object.content.bottomFaceVisible,
+          content.frontFaceVisible,
+          content.backFaceVisible,
+          content.leftFaceVisible,
+          content.rightFaceVisible,
+          content.topFaceVisible,
+          content.bottomFaceVisible,
         ];
         if (
           this._faceVisibilities[0] !== faceVisibilities[0] ||
@@ -3417,12 +3418,12 @@ module.exports = {
         }
 
         const shouldRepeatTextureOnFace = [
-          object.content.frontFaceResourceRepeat || false,
-          object.content.backFaceResourceRepeat || false,
-          object.content.leftFaceResourceRepeat || false,
-          object.content.rightFaceResourceRepeat || false,
-          object.content.topFaceResourceRepeat || false,
-          object.content.bottomFaceResourceRepeat || false,
+          content.frontFaceResourceRepeat || false,
+          content.backFaceResourceRepeat || false,
+          content.leftFaceResourceRepeat || false,
+          content.rightFaceResourceRepeat || false,
+          content.topFaceResourceRepeat || false,
+          content.bottomFaceResourceRepeat || false,
         ];
         if (
           this._shouldRepeatTextureOnFace[0] !== shouldRepeatTextureOnFace[0] ||
@@ -3436,14 +3437,14 @@ module.exports = {
           uvMappingDirty = true;
         }
 
-        const tileScale = object.content.tileScale || 1;
+        const tileScale = content.tileScale || 1;
         if (tileScale !== this._tileScale) {
           this._tileScale = tileScale;
           uvMappingDirty = true;
         }
 
         const backFaceUpThroughWhichAxisRotation =
-          object.content.backFaceUpThroughWhichAxisRotation || 'X';
+          content.backFaceUpThroughWhichAxisRotation || 'X';
         if (
           backFaceUpThroughWhichAxisRotation !==
           this._backFaceUpThroughWhichAxisRotation
@@ -3453,7 +3454,7 @@ module.exports = {
           uvMappingDirty = true;
         }
 
-        const facesOrientation = object.content.facesOrientation || 'Y';
+        const facesOrientation = content.facesOrientation || 'Y';
         if (facesOrientation !== this._facesOrientation) {
           this._facesOrientation = facesOrientation;
           uvMappingDirty = true;
@@ -3483,12 +3484,12 @@ module.exports = {
        * for the method to work.
        */
       _updateTextureUvMapping() {
-        /** @type {THREE.BufferAttribute} */
-        // @ts-ignore - position is stored as a Float32BufferAttribute
-        const pos = this._threeObject.geometry.getAttribute('position');
-        /** @type {THREE.BufferAttribute} */
-        // @ts-ignore - uv is stored as a Float32BufferAttribute
-        const uvMapping = this._threeObject.geometry.getAttribute('uv');
+        const pos = /** @type {THREE.BufferAttribute} */ (
+          this._threeObject.geometry.getAttribute('position')
+        );
+        const uvMapping = /** @type {THREE.BufferAttribute} */ (
+          this._threeObject.geometry.getAttribute('uv')
+        );
         const startIndex = 0;
         const endIndex = 23;
         const tileScale = this._tileScale || 1;

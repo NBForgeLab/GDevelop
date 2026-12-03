@@ -55,7 +55,7 @@ namespace gdjs {
             scene.fog = null;
             return true;
           }
-          updatePreRender(target: gdjs.EffectsTarget): any {
+          updatePreRender(target: gdjs.EffectsTarget): void {
             this._updateFogDistances();
           }
           private _updateFogDistances(): void {

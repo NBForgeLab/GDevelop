@@ -34,7 +34,7 @@ describe('gdjs.Model3DManager', () => {
     objectUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
   });
 
-  /** @param {THREE_ADDONS.GLTF} model */
+  /** @param {gdjs.LoadedGLTFModel} model */
   const getMaterial = (model) => {
     let material = /** @type {THREE.MeshStandardMaterial | null} */ (null);
     model.scene.traverse((object) => {
@@ -49,7 +49,7 @@ describe('gdjs.Model3DManager', () => {
     return material;
   };
 
-  /** @param {THREE_ADDONS.GLTF} model */
+  /** @param {gdjs.LoadedGLTFModel} model */
   const getBaseColorTexture = (model) => {
     const texture = getMaterial(model).map;
     if (!texture) throw new Error('Expected the material to have a color map');
@@ -262,7 +262,7 @@ describe('gdjs.Model3DManager', () => {
       });
     });
     const manager = createManager([resource]);
-    /** @param {THREE_ADDONS.GLTF} model */
+    /** @param {gdjs.LoadedGLTFModel} model */
     const getTextures = (model) => {
       /** @type {THREE.Texture[]} */
       const textures = [];

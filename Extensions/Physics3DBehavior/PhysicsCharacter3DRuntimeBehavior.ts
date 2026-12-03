@@ -1550,6 +1550,10 @@ namespace gdjs {
     gdjs.PhysicsCharacter3DRuntimeBehavior
   );
 
+  export interface RuntimeInstanceContainer {
+    charactersManager?: gdjs.PhysicsCharacter3DRuntimeBehavior.CharactersManager;
+  }
+
   /** @category Behaviors > Physics 3D */
   export namespace PhysicsCharacter3DRuntimeBehavior {
     /**
@@ -1567,17 +1571,16 @@ namespace gdjs {
       /**
        * Get the characters manager of an instance container.
        */
-      static getManager(instanceContainer: gdjs.RuntimeInstanceContainer) {
-        // @ts-ignore
+      static getManager(
+        instanceContainer: gdjs.RuntimeInstanceContainer
+      ): gdjs.PhysicsCharacter3DRuntimeBehavior.CharactersManager {
         if (!instanceContainer.charactersManager) {
-          //Create the shared manager if necessary.
-          // @ts-ignore
+          // Create the shared manager if necessary.
           instanceContainer.charactersManager =
             new gdjs.PhysicsCharacter3DRuntimeBehavior.CharactersManager(
               instanceContainer
             );
         }
-        // @ts-ignore
         return instanceContainer.charactersManager;
       }
 

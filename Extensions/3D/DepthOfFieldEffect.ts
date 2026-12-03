@@ -74,7 +74,7 @@ namespace gdjs {
             this._isEnabled = false;
             return true;
           }
-          updatePreRender(target: gdjs.EffectsTarget): any {
+          updatePreRender(target: gdjs.EffectsTarget): void {
             if (!(target instanceof gdjs.Layer)) {
               return;
             }

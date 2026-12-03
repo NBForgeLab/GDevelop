@@ -87,25 +87,24 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
 
   /** @param {gdjs.RuntimeScene} runtimeScene */
   const addCharacter = (runtimeScene) => {
+    /** @type {BehaviorData & Record<string, unknown>} */
+    const characterBehaviorData = {
+      type: 'NavMeshPathfinding::NavMeshCharacterBehavior',
+      name: characterBehaviorName,
+      acceleration: 400,
+      maxSpeed: 200,
+      angularMaxSpeed: 180,
+      rotateObject: false,
+      angleOffset: 0,
+      radius: 0,
+      avoidanceSightRange: 120,
+    };
     const character = new gdjs.RuntimeObject(
       runtimeScene,
       {
         name: 'character',
         type: '',
-        behaviors: [
-          {
-            type: 'NavMeshPathfinding::NavMeshCharacterBehavior',
-            name: characterBehaviorName,
-            // @ts-ignore - properties are not typed
-            acceleration: 400,
-            maxSpeed: 200,
-            angularMaxSpeed: 180,
-            rotateObject: false,
-            angleOffset: 0,
-            radius: 0,
-            avoidanceSightRange: 120,
-          },
-        ],
+        behaviors: [characterBehaviorData],
         effects: [],
         variables: [],
       },
@@ -124,20 +123,19 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
 
   /** @param {gdjs.RuntimeScene} runtimeScene */
   const addObstacle = (runtimeScene, width = 100, height = 100) => {
+    /** @type {BehaviorData & Record<string, unknown>} */
+    const obstacleBehaviorData = {
+      type: 'NavMeshPathfinding::NavMeshObstacleBehavior',
+      name: 'NavMeshObstacle',
+      shape: 'Box',
+      meshShapeResourceName: '',
+    };
     const obstacle = new gdjs.RuntimeObject(
       runtimeScene,
       {
         name: 'obstacle',
         type: '',
-        behaviors: [
-          {
-            type: 'NavMeshPathfinding::NavMeshObstacleBehavior',
-            name: 'NavMeshObstacle',
-            // @ts-ignore - properties are not typed
-            shape: 'Box',
-            meshShapeResourceName: '',
-          },
-        ],
+        behaviors: [obstacleBehaviorData],
         effects: [],
         variables: [],
       },
@@ -337,6 +335,8 @@ describe('gdjs.NavMeshCharacterRuntimeBehavior', function () {
     runtimeScene.renderAndStep(1000 / 60);
 
     const navMeshObstaclesManager = runtimeScene.navMeshObstaclesManager;
+    expect(navMeshObstaclesManager).not.to.be(undefined);
+    if (!navMeshObstaclesManager) return;
     expect(navMeshObstaclesManager.navMesh).not.to.be(null);
     expect(navMeshObstaclesManager.crowd).not.to.be(null);
 

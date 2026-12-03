@@ -147,7 +147,7 @@ namespace gdjs {
             this._isEnabled = false;
             return true;
           }
-          updatePreRender(target: gdjs.EffectsTarget): any {
+          updatePreRender(target: gdjs.EffectsTarget): void {
             const scene = target.getRuntimeScene().getScene();
             const inverseWorldScale = scene.getRenderer3DInverseWorldScale();
 
@@ -463,7 +463,9 @@ namespace gdjs {
               t: this._top,
             };
           }
-          updateFromNetworkSyncData(syncData: any): void {
+          updateFromNetworkSyncData(
+            syncData: DirectionalLightFilterNetworkSyncData
+          ): void {
             this._light.intensity = syncData.i;
             this._light.color.setHex(syncData.c);
             this._elevation = syncData.e;

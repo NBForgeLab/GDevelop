@@ -1,4 +1,8 @@
 namespace gdjs {
+  export interface ThreeObject3DWithRuntimeObject extends THREE.Object3D {
+    gdjsRuntimeObject?: gdjs.RuntimeObject;
+  }
+
   /** @category Renderers */
   export abstract class RuntimeObject3DRenderer {
     protected _object: gdjs.RuntimeObject3D;
@@ -14,8 +18,9 @@ namespace gdjs {
       this._object = runtimeObject;
       this._threeObject3D = threeObject3D;
       this._threeObject3D.rotation.order = 'ZYX';
-      //@ts-ignore
-      this._threeObject3D.gdjsRuntimeObject = runtimeObject;
+      (
+        this._threeObject3D as ThreeObject3DWithRuntimeObject
+      ).gdjsRuntimeObject = runtimeObject;
 
       instanceContainer
         .getLayer('')

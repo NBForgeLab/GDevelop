@@ -121,11 +121,36 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
       effects: [],
       variables: [],
       behaviors,
-      // @ts-ignore
       content: {
         width: size.width,
         height: size.height,
         depth: size.depth,
+        enableTextureTransparency: false,
+        facesOrientation: 'Y',
+        frontFaceResourceName: '',
+        backFaceResourceName: '',
+        backFaceUpThroughWhichAxisRotation: 'X',
+        leftFaceResourceName: '',
+        rightFaceResourceName: '',
+        topFaceResourceName: '',
+        bottomFaceResourceName: '',
+        frontFaceResourceRepeat: false,
+        backFaceResourceRepeat: false,
+        leftFaceResourceRepeat: false,
+        rightFaceResourceRepeat: false,
+        topFaceResourceRepeat: false,
+        bottomFaceResourceRepeat: false,
+        tileScale: 1,
+        frontFaceVisible: false,
+        backFaceVisible: false,
+        leftFaceVisible: false,
+        rightFaceVisible: false,
+        topFaceVisible: false,
+        bottomFaceVisible: false,
+        tint: '255;255;255',
+        isCastingShadow: false,
+        isReceivingShadow: false,
+        materialType: 'Basic',
       },
     });
     runtimeScene.addObject(object);
@@ -182,9 +207,9 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
     );
     character.setPosition(x, y);
     character.setZ(z);
-    /** @type {gdjs.PhysicsCharacter3DRuntimeBehavior} */
-    // @ts-ignore
-    const behavior = character.getBehavior('PhysicsCharacter3D');
+    const behavior = /** @type {gdjs.PhysicsCharacter3DRuntimeBehavior} */ (
+      character.getBehavior('PhysicsCharacter3D')
+    );
     return { character, behavior };
   };
 
@@ -251,9 +276,9 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
       y: 225,
       z: 100,
     });
-    /** @type {gdjs.Physics3DRuntimeBehavior} */
-    // @ts-ignore
-    const physics3D = character.getBehavior('Physics3D');
+    const physics3D = /** @type {gdjs.Physics3DRuntimeBehavior} */ (
+      character.getBehavior('Physics3D')
+    );
 
     // Changed right after the character is created, like an action following
     // the creation of the object, before the character handles its body.
@@ -271,9 +296,9 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
   it('can change the body type while the character is deactivated, and uses its own body type once activated again', () => {
     const { runtimeScene, character, behavior } =
       createSceneWithCharacterOnPlatform();
-    /** @type {gdjs.Physics3DRuntimeBehavior} */
-    // @ts-ignore
-    const physics3D = character.getBehavior('Physics3D');
+    const physics3D = /** @type {gdjs.Physics3DRuntimeBehavior} */ (
+      character.getBehavior('Physics3D')
+    );
 
     behavior.activate(false);
     physics3D.setBodyType('Kinematic');
@@ -296,9 +321,9 @@ describe('gdjs.PhysicsCharacter3DRuntimeBehavior', () => {
   it('keeps its own body type when activated while the physics behavior is deactivated', () => {
     const { runtimeScene, character, behavior } =
       createSceneWithCharacterOnPlatform();
-    /** @type {gdjs.Physics3DRuntimeBehavior} */
-    // @ts-ignore
-    const physics3D = character.getBehavior('Physics3D');
+    const physics3D = /** @type {gdjs.Physics3DRuntimeBehavior} */ (
+      character.getBehavior('Physics3D')
+    );
 
     behavior.activate(false);
     physics3D.activate(false);

@@ -53,7 +53,7 @@ namespace gdjs {
             scene.fog = null;
             return true;
           }
-          updatePreRender(target: gdjs.EffectsTarget): any {
+          updatePreRender(target: gdjs.EffectsTarget): void {
             this._updateFogDensity();
           }
           private _updateFogDensity(): void {

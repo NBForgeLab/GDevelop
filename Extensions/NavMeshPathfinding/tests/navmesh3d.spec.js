@@ -80,7 +80,7 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
   /**
    * @param {gdjs.RuntimeScene} runtimeScene
    * @param {string} name
-   * @param {BehaviorData[]} behaviors
+   * @param {Array<BehaviorData & Record<string, unknown>>} behaviors
    */
   const addCube = (runtimeScene, name, behaviors) => {
     const object = new gdjs.Cube3DRuntimeObject(runtimeScene, {
@@ -89,8 +89,37 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
       effects: [],
       variables: [],
       behaviors,
-      // @ts-ignore - the content is not fully typed.
-      content: { width: 20, height: 20, depth: 20 },
+      content: {
+        width: 20,
+        height: 20,
+        depth: 20,
+        enableTextureTransparency: false,
+        facesOrientation: 'Y',
+        frontFaceResourceName: '',
+        backFaceResourceName: '',
+        backFaceUpThroughWhichAxisRotation: 'X',
+        leftFaceResourceName: '',
+        rightFaceResourceName: '',
+        topFaceResourceName: '',
+        bottomFaceResourceName: '',
+        frontFaceResourceRepeat: false,
+        backFaceResourceRepeat: false,
+        leftFaceResourceRepeat: false,
+        rightFaceResourceRepeat: false,
+        topFaceResourceRepeat: false,
+        bottomFaceResourceRepeat: false,
+        tileScale: 1,
+        frontFaceVisible: false,
+        backFaceVisible: false,
+        leftFaceVisible: false,
+        rightFaceVisible: false,
+        topFaceVisible: false,
+        bottomFaceVisible: false,
+        tint: '255;255;255',
+        isCastingShadow: false,
+        isReceivingShadow: false,
+        materialType: 'Basic',
+      },
     });
     runtimeScene.addObject(object);
     return object;
@@ -102,7 +131,6 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
       {
         type: 'NavMeshPathfinding::NavMeshObstacleBehavior',
         name: 'NavMeshObstacle',
-        // @ts-ignore - properties are not typed
         shape: 'Box',
         meshShapeResourceName: '',
         obstacleOnly,
@@ -115,7 +143,6 @@ describe('gdjs.NavMeshObstacleRuntimeBehavior (3D)', function () {
       {
         type: 'NavMeshPathfinding::NavMeshCharacterBehavior',
         name: characterBehaviorName,
-        // @ts-ignore - properties are not typed
         acceleration: 400,
         maxSpeed: 200,
         angularMaxSpeed: 180,

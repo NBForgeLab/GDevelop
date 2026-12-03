@@ -3,10 +3,31 @@ namespace gdjs {
 
   const epsilon = 1 / (1 << 16);
 
+  interface MaterialWithMetalness extends THREE.Material {
+    metalness: number;
+  }
+
+  interface MaterialWithColor extends THREE.Material {
+    color: THREE.Color;
+  }
+
+  interface MaterialWithMap extends THREE.Material {
+    map: THREE.Texture | null;
+  }
+
+  const hasMetalness = (
+    material: THREE.Material
+  ): material is MaterialWithMetalness =>
+    'metalness' in material && typeof material.metalness === 'number';
+
+  const hasColor = (material: THREE.Material): material is MaterialWithColor =>
+    'color' in material && material.color instanceof THREE.Color;
+
+  const hasMap = (material: THREE.Material): material is MaterialWithMap =>
+    'map' in material && material.map instanceof THREE.Texture;
+
   const removeMetalness = (material: THREE.Material): void => {
-    //@ts-ignore
-    if (material.metalness) {
-      //@ts-ignore
+    if (hasMetalness(material) && material.metalness) {
       material.metalness = 0;
     }
   };
@@ -33,14 +54,10 @@ namespace gdjs {
   ): THREE.MeshBasicMaterial => {
     const basicMaterial = new THREE.MeshBasicMaterial();
     basicMaterial.name = material.name;
-    //@ts-ignore
-    if (material.color) {
-      //@ts-ignore
+    if (hasColor(material)) {
       basicMaterial.color = material.color;
     }
-    //@ts-ignore
-    if (material.map) {
-      //@ts-ignore
+    if (hasMap(material)) {
       basicMaterial.map = material.map;
     }
     return basicMaterial;
@@ -70,7 +87,7 @@ namespace gdjs {
      * The 3D model stretched in a 1x1x1 cube.
      */
     private _threeObject: THREE.Object3D;
-    private _originalModel: THREE_ADDONS.GLTF;
+    private _originalModel: gdjs.LoadedGLTFModel;
     private _animationMixer: THREE.AnimationMixer;
     private _action: THREE.AnimationAction | null;
 
@@ -131,10 +148,9 @@ namespace gdjs {
     }
 
     getOriginPoint(): FloatPoint3D {
-      //@ts-ignore
-      const point: FloatPoint3D = gdjs.staticArray(
+      const point = gdjs.staticArray<float>(
         Model3DRuntimeObject3DRenderer.prototype.getOriginPoint
-      );
+      ) as FloatPoint3D;
       const originPoint = this._model3DRuntimeObject._originPoint;
       point[0] =
         originPoint[0] === null ? this._modelOriginPoint[0] : originPoint[0];
@@ -146,10 +162,9 @@ namespace gdjs {
     }
 
     getCenterPoint(): FloatPoint3D {
-      //@ts-ignore
-      const point: FloatPoint3D = gdjs.staticArray(
+      const point = gdjs.staticArray<float>(
         Model3DRuntimeObject3DRenderer.prototype.getCenterPoint
-      );
+      ) as FloatPoint3D;
       const centerPoint = this._model3DRuntimeObject._centerPoint;
       point[0] =
         centerPoint[0] === null ? this._modelOriginPoint[0] : centerPoint[0];

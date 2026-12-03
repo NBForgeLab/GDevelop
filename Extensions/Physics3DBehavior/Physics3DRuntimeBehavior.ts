@@ -1,5 +1,9 @@
 /// <reference path="./jolt-physics.d.ts" />
 
+interface Window {
+  Jolt?: typeof Jolt;
+}
+
 namespace Jolt {
   export interface Body {
     gdjsAssociatedBehavior: gdjs.Physics3DRuntimeBehavior | null;
@@ -17,9 +21,8 @@ namespace gdjs {
         throw new Error('No default export found in Jolt.');
       }
 
-      const Jolt = await initializeJoltPhysics();
-      //@ts-ignore
-      window.Jolt = Jolt;
+      const joltInstance = (await initializeJoltPhysics()) as typeof Jolt;
+      window.Jolt = joltInstance;
     } catch (err) {
       console.error('Unable to load Jolt physics library.', err);
       throw err;
@@ -93,8 +96,7 @@ namespace gdjs {
   const isModel3D = (
     object: gdjs.RuntimeObject
   ): object is gdjs.Model3DRuntimeObject => {
-    //@ts-ignore We are checking if the methods are present.
-    return object._modelResourceName;
+    return '_modelResourceName' in object && Boolean(object._modelResourceName);
   };
 
   /** @category Behaviors > Physics 3D */

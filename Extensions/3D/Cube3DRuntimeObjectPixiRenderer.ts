@@ -186,12 +186,12 @@ namespace gdjs {
      * @param faceIndex The face index to update. If undefined, updates all the faces.
      */
     updateTextureUvMapping(faceIndex?: number) {
-      // @ts-ignore - position is stored as a Float32BufferAttribute
-      const pos: THREE.BufferAttribute =
-        this._boxMesh.geometry.getAttribute('position');
-      // @ts-ignore - uv is stored as a Float32BufferAttribute
-      const uvMapping: THREE.BufferAttribute =
-        this._boxMesh.geometry.getAttribute('uv');
+      const pos = this._boxMesh.geometry.getAttribute(
+        'position'
+      ) as THREE.BufferAttribute;
+      const uvMapping = this._boxMesh.geometry.getAttribute(
+        'uv'
+      ) as THREE.BufferAttribute;
       const startIndex =
         faceIndex === undefined ? 0 : faceIndexToMaterialIndex[faceIndex] * 4;
       const endIndex =
