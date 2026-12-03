@@ -150,8 +150,7 @@ namespace gdjs {
     }
 
     updateAlignment(): void {
-      // @ts-ignore - assume align is always a valid value.
-      this._pixiObject.align = this._object._textAlign;
+      this._pixiObject.align = this._object._textAlign as PIXI.TextStyleAlign;
       this.updatePosition();
     }
 

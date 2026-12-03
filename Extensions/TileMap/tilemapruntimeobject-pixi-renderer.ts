@@ -198,8 +198,7 @@ namespace gdjs {
           this._pixiObject,
           tileMap,
           textureCache,
-          // @ts-ignore
-          this._object.getDisplayMode(),
+          this._object.getDisplayMode() as 'index' | 'visible' | 'all',
           this._object.getDisplayedLayerIndex(),
           leftBound,
           rightBound,
@@ -219,8 +218,7 @@ namespace gdjs {
   function isSimpleTileMap(
     object: gdjs.SimpleTileMapRuntimeObject | gdjs.TileMapRuntimeObject
   ): object is gdjs.SimpleTileMapRuntimeObject {
-    //@ts-ignore We are checking if the methods are present.
-    return object.getGridCoordinatesFromSceneCoordinates;
+    return typeof object.getGridCoordinatesFromSceneCoordinates === 'function';
   }
 
   /**

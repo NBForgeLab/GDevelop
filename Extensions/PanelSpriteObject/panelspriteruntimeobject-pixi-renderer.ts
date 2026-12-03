@@ -1,4 +1,8 @@
 namespace gdjs {
+  interface CachedDisplayObjectContainer extends PIXI.Container {
+    _initCachedDisplayObject: (renderer: PIXI.Renderer) => void;
+  }
+
   class PanelSpriteRuntimeObjectPixiRenderer {
     _object: gdjs.PanelSpriteRuntimeObject;
     /**
@@ -88,7 +92,8 @@ namespace gdjs {
      * it's displayed.
      */
     private _keepCachedBitmapScaleMode(): void {
-      const spritesContainer = this._spritesContainer as any;
+      const spritesContainer = this
+        ._spritesContainer as CachedDisplayObjectContainer;
       const initCachedDisplayObject = spritesContainer._initCachedDisplayObject;
       spritesContainer._initCachedDisplayObject = (renderer: PIXI.Renderer) => {
         initCachedDisplayObject.call(spritesContainer, renderer);

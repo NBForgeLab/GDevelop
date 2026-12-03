@@ -1,9 +1,9 @@
 namespace gdjs {
   class TextEntryRuntimeObjectPixiRenderer {
     _object: gdjs.TextEntryRuntimeObject;
-    _pressHandler: any;
-    _upHandler: any;
-    _downHandler: any;
+    _pressHandler: (evt: KeyboardEvent) => boolean | undefined;
+    _upHandler: (evt: KeyboardEvent) => boolean | undefined;
+    _downHandler: (evt: KeyboardEvent) => boolean | undefined;
 
     constructor(runtimeObject: gdjs.TextEntryRuntimeObject) {
       this._object = runtimeObject;
@@ -42,7 +42,6 @@ namespace gdjs {
         }
         return false;
       };
-      // @ts-expect-error ts-migrate(7030) FIXME: Not all code paths return a value.
       this._downHandler = function (evt: KeyboardEvent) {
         evt = evt || (window.event as KeyboardEvent);
         const charCode = evt.which || evt.keyCode;
@@ -54,6 +53,7 @@ namespace gdjs {
           }
           return false;
         }
+        return undefined;
       };
       document.addEventListener('keypress', this._pressHandler);
       document.addEventListener('keyup', this._upHandler);

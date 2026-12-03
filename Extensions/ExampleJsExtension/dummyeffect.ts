@@ -2,6 +2,10 @@
 namespace gdjs {
   const logger = new gdjs.Logger('Dummy effect');
 
+  type DummyFilterNetworkSyncData = {
+    opacity: number;
+  };
+
   class DummyPixiFilter extends PIXI.Filter {
     constructor() {
       const vertexShader = undefined;
@@ -108,10 +112,13 @@ namespace gdjs {
         parameterName: string,
         value: boolean
       ) {}
-      getNetworkSyncData(filter: PIXI.Filter): any {
+      getNetworkSyncData(filter: PIXI.Filter): DummyFilterNetworkSyncData {
         return { opacity: filter.uniforms.opacity };
       }
-      updateFromNetworkSyncData(filter: PIXI.Filter, data: any) {
+      updateFromNetworkSyncData(
+        filter: PIXI.Filter,
+        data: DummyFilterNetworkSyncData
+      ) {
         filter.uniforms.opacity = data.opacity;
       }
     })()

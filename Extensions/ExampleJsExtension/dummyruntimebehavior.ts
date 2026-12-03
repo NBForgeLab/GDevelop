@@ -1,6 +1,10 @@
 namespace gdjs {
   const logger = new gdjs.Logger('Dummy behavior');
 
+  type DummyBehaviorData = BehaviorData & {
+    property1: string;
+  };
+
   /**
    * The DummyRuntimeBehavior changes a variable in the object that is owning
    * it, at every tick before events are run, to set it to the string that was
@@ -13,7 +17,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData: any,
+      behaviorData: DummyBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);

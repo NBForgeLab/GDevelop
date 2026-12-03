@@ -13,12 +13,18 @@ namespace gdjs {
 
   type SupportedInputType = (typeof supportedInputTypes)[number];
   type SupportedTextAlign = (typeof supportedTextAlign)[number];
+
+  const isSupportedInputType = (value: string): value is SupportedInputType =>
+    (supportedInputTypes as readonly string[]).includes(value);
+
+  const isSupportedTextAlign = (value: string): value is SupportedTextAlign =>
+    (supportedTextAlign as readonly string[]).includes(value);
+
   const parseInputType = (potentialInputType: string): SupportedInputType => {
     const lowercasedNewInputType = potentialInputType.toLowerCase();
 
-    // @ts-ignore - we're actually checking that this value is correct.
-    if (supportedInputTypes.includes(lowercasedNewInputType))
-      return potentialInputType as SupportedInputType;
+    if (isSupportedInputType(lowercasedNewInputType))
+      return lowercasedNewInputType;
 
     return 'text';
   };
@@ -29,9 +35,8 @@ namespace gdjs {
     if (!potentialTextAlign) return 'left';
     const lowercasedNewTextAlign = potentialTextAlign.toLowerCase();
 
-    // @ts-ignore - we're actually checking that this value is correct.
-    if (supportedTextAlign.includes(lowercasedNewTextAlign))
-      return potentialTextAlign as SupportedTextAlign;
+    if (isSupportedTextAlign(lowercasedNewTextAlign))
+      return lowercasedNewTextAlign;
 
     return 'left';
   };

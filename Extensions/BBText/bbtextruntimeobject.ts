@@ -91,13 +91,13 @@ namespace gdjs {
       instanceData?: InstanceData
     ) {
       super(instanceContainer, objectData, instanceData);
-      // @ts-ignore - parseFloat should not be required, but GDevelop 5.0 beta 92 and below were storing it as a string.
-      this._opacity = parseFloat(objectData.content.opacity);
+      // parseFloat should not be required, but GDevelop 5.0 beta 92 and below were storing it as a string.
+      this._opacity = parseFloat(String(objectData.content.opacity));
       this._text = objectData.content.text;
       this._color = gdjs.rgbOrHexToRGBColor(objectData.content.color);
       this._fontFamily = objectData.content.fontFamily;
-      // @ts-ignore - parseFloat should not be required, but GDevelop 5.0 beta 92 and below were storing it as a string.
-      this._fontSize = parseFloat(objectData.content.fontSize);
+      // parseFloat should not be required, but GDevelop 5.0 beta 92 and below were storing it as a string.
+      this._fontSize = parseFloat(String(objectData.content.fontSize));
       this._textAlign = objectData.content.align;
       this._verticalTextAlignment =
         objectData.content.verticalTextAlignment || 'top';
@@ -116,10 +116,9 @@ namespace gdjs {
       return this._renderer.getRendererObject();
     }
 
-    // @ts-ignore
     override updateFromObjectData(
-      oldObjectData: BBTextObjectDataType,
-      newObjectData: BBTextObjectDataType
+      oldObjectData: BBTextObjectData,
+      newObjectData: BBTextObjectData
     ): boolean {
       if (oldObjectData.content.opacity !== newObjectData.content.opacity) {
         this.setOpacity(newObjectData.content.opacity);
@@ -415,6 +414,5 @@ namespace gdjs {
       );
     }
   }
-  // @ts-ignore
   gdjs.registerObject('BBText::BBText', gdjs.BBTextRuntimeObject);
 }

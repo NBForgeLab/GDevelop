@@ -17,9 +17,8 @@ namespace gdjs {
     _property1: string;
 
     // Create the renderer (see dummyruntimeobject-pixi-renderer.js)
-    _renderer: any;
-    // @ts-expect-error ts-migrate(2564) FIXME: Property 'opacity' has no initializer and is not d... Remove this comment to see the full error message
-    opacity: float;
+    _renderer: gdjs.DummyRuntimeObjectRenderer;
+    opacity: float = 255;
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,

@@ -1,8 +1,51 @@
 namespace gdjs {
+  /**
+   * Extra drawing methods added to `PIXI.Graphics.prototype` by `@pixi/graphics-extras`.
+   */
+  interface GraphicsWithExtras extends PIXI.Graphics {
+    drawFilletRect(
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      fillet: number
+    ): this;
+    drawChamferRect(
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      chamfer: number
+    ): this;
+    drawTorus(
+      x: number,
+      y: number,
+      innerRadius: number,
+      outerRadius: number,
+      startArc?: number,
+      endArc?: number
+    ): this;
+    drawRegularPolygon(
+      x: number,
+      y: number,
+      radius: number,
+      sides: number,
+      rotation?: number
+    ): this;
+    drawStar(
+      x: number,
+      y: number,
+      points: number,
+      radius: number,
+      innerRadius?: number,
+      rotation?: number
+    ): this;
+  }
+
   /** @category Renderers > Shape Painter */
   class ShapePainterRuntimeObjectPixiRenderer {
     _object: gdjs.ShapePainterRuntimeObject;
-    _graphics: PIXI.Graphics;
+    _graphics: GraphicsWithExtras;
     /**
      * Graphics positions can need updates when shapes are added,
      * this avoids to do it each time.
@@ -33,7 +76,7 @@ namespace gdjs {
       instanceContainer: gdjs.RuntimeInstanceContainer
     ) {
       this._object = runtimeObject;
-      this._graphics = new PIXI.Graphics();
+      this._graphics = new PIXI.Graphics() as GraphicsWithExtras;
       instanceContainer
         .getLayer('')
         .getRenderer()
@@ -151,7 +194,6 @@ namespace gdjs {
         this._object._fillColor,
         this._object._fillOpacity / 255
       );
-      //@ts-ignore from @pixi/graphics-extras
       this._graphics.drawFilletRect(x1, y1, x2 - x1, y2 - y1, fillet);
       this._graphics.closePath();
       this._graphics.endFill();
@@ -170,7 +212,6 @@ namespace gdjs {
         this._object._fillColor,
         this._object._fillOpacity / 255
       );
-      //@ts-ignore from @pixi/graphics-extras
       this._graphics.drawChamferRect(x1, y1, x2 - x1, y2 - y1, chamfer);
       this._graphics.closePath();
       this._graphics.endFill();
@@ -190,7 +231,6 @@ namespace gdjs {
         this._object._fillColor,
         this._object._fillOpacity / 255
       );
-      //@ts-ignore from @pixi/graphics-extras
       this._graphics.drawTorus(
         x1,
         y1,
@@ -216,7 +256,6 @@ namespace gdjs {
         this._object._fillColor,
         this._object._fillOpacity / 255
       );
-      //@ts-ignore from @pixi/graphics-extras
       this._graphics.drawRegularPolygon(
         x1,
         y1,
@@ -242,7 +281,6 @@ namespace gdjs {
         this._object._fillColor,
         this._object._fillOpacity / 255
       );
-      //@ts-ignore from @pixi/graphics-extras
       this._graphics.drawStar(
         x1,
         y1,

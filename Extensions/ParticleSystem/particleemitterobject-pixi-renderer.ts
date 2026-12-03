@@ -4,7 +4,55 @@ Copyright (c) 2010-2016 Florian Rival (Florian.Rival@gmail.com)
 This project is released under the MIT License.
 */
 namespace gdjs {
-  const setBoundsValues = (list: any, startValue: float, endValue: float) => {
+  interface MutablePropertyNode<V> {
+    time: number;
+    value: V;
+    next?: MutablePropertyNode<V>;
+  }
+
+  interface MutablePropertyList<V> {
+    first: MutablePropertyNode<V>;
+  }
+
+  interface RotationBehavior extends PIXI.particles.IEmitterBehavior {
+    minStart: number;
+    maxStart: number;
+    minSpeed: number;
+    maxSpeed: number;
+  }
+
+  interface MoveAccelerationBehavior extends PIXI.particles.IEmitterBehavior {
+    accel: PIXI.IPointData;
+    minStart: number;
+    maxStart: number;
+    rotate: boolean;
+  }
+
+  interface SpawnShapeBehavior extends PIXI.particles.IEmitterBehavior {
+    shape: { radius: number };
+  }
+
+  interface ColorBehavior extends PIXI.particles.IEmitterBehavior {
+    list: MutablePropertyList<Partial<PIXI.particles.Color>>;
+  }
+
+  interface ValueListBehavior extends PIXI.particles.IEmitterBehavior {
+    list: MutablePropertyList<number>;
+  }
+
+  interface BlendModeBehavior extends PIXI.particles.IEmitterBehavior {
+    value: string;
+  }
+
+  interface TextureSingleBehavior extends PIXI.particles.IEmitterBehavior {
+    texture: PIXI.Texture;
+  }
+
+  const setBoundsValues = (
+    list: MutablePropertyList<number>,
+    startValue: float,
+    endValue: float
+  ) => {
     const first = list.first;
     first.value = startValue;
     first.next = first.next || {
@@ -27,7 +75,7 @@ namespace gdjs {
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
       runtimeObject: gdjs.ParticleEmitterObject,
-      objectData: any
+      objectData: gdjs.ParticleEmitterObjectData
     ) {
       this.runtimeObject = runtimeObject;
       const pixiRenderer = instanceContainer
@@ -280,14 +328,20 @@ namespace gdjs {
 
     setAngle(angle1: float, angle2: float): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('rotation');
+      const behavior = this.emitter.getBehavior(
+        'rotation'
+      ) as RotationBehavior | null;
+      if (!behavior) return;
       behavior.minStart = gdjs.toRad(angle1);
       behavior.maxStart = gdjs.toRad(angle2);
     }
 
     setForce(min: float, max: float): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('moveAcceleration');
+      const behavior = this.emitter.getBehavior(
+        'moveAcceleration'
+      ) as MoveAccelerationBehavior | null;
+      if (!behavior) return;
       // If max force is zero, PIXI seems to not be able to compute correctly
       // the angle of the emitter, resulting in it staying at 0° or 180°.
       // See https://github.com/4ian/GDevelop/issues/4312.
@@ -297,7 +351,10 @@ namespace gdjs {
 
     setZoneRadius(radius: float): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('spawnShape');
+      const behavior = this.emitter.getBehavior(
+        'spawnShape'
+      ) as SpawnShapeBehavior | null;
+      if (!behavior) return;
       behavior.shape.radius = radius;
     }
 
@@ -308,7 +365,10 @@ namespace gdjs {
 
     setGravity(x: float, y: float): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('moveAcceleration');
+      const behavior = this.emitter.getBehavior(
+        'moveAcceleration'
+      ) as MoveAccelerationBehavior | null;
+      if (!behavior) return;
       behavior.accel.x = x;
       behavior.accel.y = y;
       this._updateRotateFlagFromSpeed();
@@ -320,9 +380,13 @@ namespace gdjs {
      * rotation calculated by from `rotation`.
      */
     private _updateRotateFlagFromSpeed() {
-      const rotation: any = this.emitter.getBehavior('rotation');
-      const moveAcceleration: any =
-        this.emitter.getBehavior('moveAcceleration');
+      const rotation = this.emitter.getBehavior(
+        'rotation'
+      ) as RotationBehavior | null;
+      const moveAcceleration = this.emitter.getBehavior(
+        'moveAcceleration'
+      ) as MoveAccelerationBehavior | null;
+      if (!rotation || !moveAcceleration) return;
       moveAcceleration.rotate =
         rotation.minSpeed === 0 &&
         rotation.maxSpeed === 0 &&
@@ -337,7 +401,10 @@ namespace gdjs {
 
     setColor(color1: number, color2: number): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('color');
+      const behavior = this.emitter.getBehavior(
+        'color'
+      ) as ColorBehavior | null;
+      if (!behavior) return;
       const first = behavior.list.first;
 
       {
@@ -361,13 +428,19 @@ namespace gdjs {
 
     setSize(size1: float, size2: float): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('scale');
+      const behavior = this.emitter.getBehavior(
+        'scale'
+      ) as ValueListBehavior | null;
+      if (!behavior) return;
       setBoundsValues(behavior.list, size1 / 100.0, size2 / 100.0);
     }
 
     setParticleRotationSpeed(min: float, max: float): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('rotation');
+      const behavior = this.emitter.getBehavior(
+        'rotation'
+      ) as RotationBehavior | null;
+      if (!behavior) return;
       behavior.minSpeed = gdjs.toRad(min);
       behavior.maxSpeed = gdjs.toRad(max);
       this._updateRotateFlagFromSpeed();
@@ -379,13 +452,19 @@ namespace gdjs {
 
     setAdditiveRendering(enabled: boolean): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('blendMode');
+      const behavior = this.emitter.getBehavior(
+        'blendMode'
+      ) as BlendModeBehavior | null;
+      if (!behavior) return;
       behavior.value = enabled ? 'ADD' : 'NORMAL';
     }
 
     setAlpha(alpha1: number, alpha2: number): void {
       // Access private members of the behavior to apply changes right away.
-      const behavior: any = this.emitter.getBehavior('alpha');
+      const behavior = this.emitter.getBehavior(
+        'alpha'
+      ) as ValueListBehavior | null;
+      if (!behavior) return;
       setBoundsValues(behavior.list, alpha1 / 255.0, alpha2 / 255.0);
     }
 
@@ -435,7 +514,10 @@ namespace gdjs {
         .getPIXITexture(texture);
       if (pixiTexture.valid && pixiTexture !== invalidPixiTexture) {
         // Access private members of the behavior to apply changes right away.
-        const behavior: any = this.emitter.getBehavior('textureSingle');
+        const behavior = this.emitter.getBehavior(
+          'textureSingle'
+        ) as TextureSingleBehavior | null;
+        if (!behavior) return;
         behavior.texture = pixiTexture;
       }
     }
@@ -469,6 +551,12 @@ namespace gdjs {
      * Returns false if there is no limit.
      */
     _mayHaveEndedEmission(): boolean {
+      const emitterRecord: object = this.emitter;
+      const emitterLife =
+        '_emitterLife' in emitterRecord &&
+        typeof emitterRecord._emitterLife === 'number'
+          ? emitterRecord._emitterLife
+          : undefined;
       return (
         // No end can be reached if there is no flow.
         this.emitter.frequency >
@@ -479,8 +567,7 @@ namespace gdjs {
         !this.emitter.emit &&
         // Pixi reset `_emitterLife` to `emitterLifetime` at the end of emission
         // so there is no way to know if it is the end or the start.
-        // @ts-ignore Use a private attribute.
-        this.emitter._emitterLife === this.emitter.emitterLifetime
+        emitterLife === this.emitter.emitterLifetime
       );
     }
 
@@ -505,7 +592,6 @@ namespace gdjs {
   }
 
   /** @category Renderers > Particle Emitter */
-  // @ts-ignore - Register the class to let the engine use it.
   export const ParticleEmitterObjectRenderer =
     ParticleEmitterObjectPixiRenderer;
   /** @category Renderers > Particle Emitter */

@@ -62,7 +62,7 @@ namespace gdjs {
     // navigated to another scene, and so should resume if we're back.
     _pausedAsScenePaused: boolean = false;
     _renderer: gdjs.VideoRuntimeObjectRenderer;
-    _playbackSpeed: any;
+    _playbackSpeed: float = 1;
 
     /**
      * @param instanceContainer The scene the object belongs to.

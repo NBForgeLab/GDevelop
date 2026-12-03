@@ -9,7 +9,7 @@ namespace gdjs {
     _object: gdjs.VideoRuntimeObject;
 
     // Load (or reset) the video
-    _pixiObject: any;
+    _pixiObject: PIXI.Sprite;
     _textureWasValid: boolean = false;
 
     /**
@@ -78,13 +78,19 @@ namespace gdjs {
     }
 
     updateLoop(): void {
-      this._pixiObject._texture.baseTexture.resource.source.loop =
-        this._object._loop;
+      const source = this._getHTMLVideoElementSource();
+      if (!source) {
+        return;
+      }
+      source.loop = this._object._loop;
     }
 
     updateVolume(): void {
-      this._pixiObject._texture.baseTexture.resource.source.volume =
-        this._object._volume / 100;
+      const source = this._getHTMLVideoElementSource();
+      if (!source) {
+        return;
+      }
+      source.volume = this._object._volume / 100;
     }
 
     updateAngle(): void {
@@ -132,11 +138,15 @@ namespace gdjs {
     _getHTMLVideoElementSource(): HTMLVideoElement | null {
       if (
         !this._pixiObject.texture ||
-        !this._pixiObject.texture.baseTexture.resource.source
+        !this._pixiObject.texture.baseTexture.resource
       ) {
         return null;
       }
-      const source = this._pixiObject.texture.baseTexture.resource.source;
+      const resource = this._pixiObject.texture.baseTexture.resource;
+      if (!('source' in resource)) {
+        return null;
+      }
+      const source = resource.source;
       if (!(source instanceof HTMLVideoElement)) {
         return null;
       }
@@ -210,7 +220,7 @@ namespace gdjs {
       if (!source) {
         return;
       }
-      this._pixiObject._texture.baseTexture.resource.source.muted = enable;
+      source.muted = enable;
     }
 
     /**

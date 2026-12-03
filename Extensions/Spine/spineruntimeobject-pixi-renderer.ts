@@ -1,5 +1,5 @@
 namespace gdjs {
-  const isSpine = (obj: any): obj is spine.Spine =>
+  const isSpine = (obj: unknown): obj is spine.Spine =>
     typeof spine !== 'undefined' && obj instanceof spine.Spine;
 
   const isPointAttachment = (

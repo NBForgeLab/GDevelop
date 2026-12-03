@@ -43,8 +43,11 @@ namespace gdjs {
     }
 
     update(instanceContainer: gdjs.RuntimeInstanceContainer): void {
-      if ((this._renderer as any).getString) {
-        this._str = (this._renderer as any).getString();
+      const renderer: gdjs.TextEntryRuntimeObjectRenderer & {
+        getString?: () => string;
+      } = this._renderer;
+      if (renderer.getString) {
+        this._str = renderer.getString();
       }
     }
 

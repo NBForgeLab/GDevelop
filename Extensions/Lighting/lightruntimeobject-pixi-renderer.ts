@@ -328,14 +328,19 @@ namespace gdjs {
         this._texture === null
           ? LightRuntimeObjectPixiRenderer.defaultFragmentShader
           : LightRuntimeObjectPixiRenderer.texturedFragmentShader;
-      const shaderUniforms = {
+      const shaderUniforms: {
+        center: Float32Array;
+        radius: number;
+        color: [number, number, number];
+        angle: number;
+        uSampler?: PIXI.Texture;
+      } = {
         center: this._center,
         radius: this._radius,
         color: this._color,
         angle: gdjs.toRad(this._object.getAngle()),
       };
       if (this._texture) {
-        // @ts-ignore
         shaderUniforms.uSampler = this._texture;
       }
       const shader = PIXI.Shader.from(
@@ -352,8 +357,7 @@ namespace gdjs {
         this._light.blendMode = PIXI.BLEND_MODES.ADD;
       } else {
         this._light.shader = shader;
-        // @ts-ignore - replacing the read-only geometry
-        this._light.geometry = geometry;
+        (this._light as { geometry: PIXI.Geometry }).geometry = geometry;
       }
     }
 
@@ -516,12 +520,10 @@ namespace gdjs {
       // twice the size of memory required, we could avoid re-allocation
       // and instead use a subarray. Otherwise, allocate new array buffers as
       // there would be memory wastage.
-      let isSubArrayUsed = false;
       let vertexBufferSubArray: Float32Array | null = null;
       let indexBufferSubArray: Uint16Array | null = null;
       if (this._vertexBuffer.length > 2 * verticesCount + 2) {
         if (this._vertexBuffer.length < 4 * verticesCount + 4) {
-          isSubArrayUsed = true;
           vertexBufferSubArray = this._vertexBuffer.subarray(
             0,
             2 * verticesCount + 2
@@ -558,18 +560,16 @@ namespace gdjs {
         }
       }
       this._light.shader.uniforms.center = this._center;
-      if (!isSubArrayUsed) {
+      if (vertexBufferSubArray && indexBufferSubArray) {
+        this._light.geometry
+          .getBuffer('aVertexPosition')
+          .update(vertexBufferSubArray);
+        this._light.geometry.getIndex().update(indexBufferSubArray);
+      } else {
         this._light.geometry
           .getBuffer('aVertexPosition')
           .update(this._vertexBuffer);
         this._light.geometry.getIndex().update(this._indexBuffer);
-      } else {
-        this._light.geometry
-          .getBuffer('aVertexPosition')
-          // @ts-ignore
-          .update(vertexBufferSubArray);
-        // @ts-ignore
-        this._light.geometry.getIndex().update(indexBufferSubArray);
       }
     }
 
@@ -610,8 +610,8 @@ namespace gdjs {
 
       // Bail out early if there are no obstacles.
       if (lightObstacles.length === 0) {
-        // @ts-ignore TODO the array should probably be pass as a parameter.
-        return lightObstacles;
+        this._filteredVerticesTemp.length = 0;
+        return this._filteredVerticesTemp;
       }
 
       // Synchronize light bounding polygon with the hitbox.
@@ -875,7 +875,6 @@ namespace gdjs {
   /**
    * @category Renderers > 2D Light
    */
-  // @ts-ignore - Register the class to let the engine use it.
   export const LightRuntimeObjectRenderer = LightRuntimeObjectPixiRenderer;
   /**
    * @category Renderers > 2D Light

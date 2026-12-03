@@ -6,7 +6,7 @@ namespace gdjs {
    */
   export class DummyRuntimeObjectPixiRenderer {
     _object: gdjs.DummyRuntimeObject;
-    _text: any;
+    _text: PIXI.Text;
 
     /**
      * @param runtimeObject The object to render
@@ -21,9 +21,7 @@ namespace gdjs {
       // Keep a reference to the object to read from it later.
 
       // Here we're going to create a dummy text as an example.
-      if (this._text === undefined) {
-        this._text = new PIXI.Text(runtimeObject.getText(), { align: 'left' });
-      }
+      this._text = new PIXI.Text(runtimeObject.getText(), { align: 'left' });
 
       // You can also create a PIXI sprite or other PIXI object
       // this._imageManager = instanceContainer.getGame().getImageManager();

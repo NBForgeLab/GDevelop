@@ -120,10 +120,9 @@ namespace gdjs {
       return this._renderer.getRendererObject();
     }
 
-    // @ts-ignore
     override updateFromObjectData(
-      oldObjectData: BitmapTextObjectDataType,
-      newObjectData: BitmapTextObjectDataType
+      oldObjectData: BitmapTextObjectData,
+      newObjectData: BitmapTextObjectData
     ): boolean {
       if (oldObjectData.content.opacity !== newObjectData.content.opacity) {
         this.setOpacity(newObjectData.content.opacity);
@@ -462,7 +461,6 @@ namespace gdjs {
   }
   gdjs.registerObject(
     'BitmapText::BitmapTextObject',
-    // @ts-ignore
     gdjs.BitmapTextRuntimeObject
   );
 }

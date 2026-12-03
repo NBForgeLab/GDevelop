@@ -1,6 +1,21 @@
 namespace gdjs {
   const logger = new gdjs.Logger('BBText renderer');
 
+  const getDefaultTextStyle = (
+    pixiObject: MultiStyleText
+  ): TextStyleExtended | null => {
+    const candidate: object = pixiObject;
+    if (
+      'textStyles' in candidate &&
+      typeof candidate.textStyles === 'object' &&
+      candidate.textStyles !== null &&
+      'default' in candidate.textStyles
+    ) {
+      return (candidate.textStyles as TextStyleSet).default;
+    }
+    return null;
+  };
+
   /**
    * The PIXI.js renderer for the BBCode Text runtime object.
    * @category Renderers > BBText
@@ -73,15 +88,13 @@ namespace gdjs {
     }
 
     updateWordWrap(): void {
-      //@ts-ignore Private member usage.
-      this._pixiObject._style.wordWrap = this._object._wrapping;
+      this._pixiObject.style.wordWrap = this._object._wrapping;
       this._pixiObject.dirty = true;
       this.updatePosition();
     }
 
     updateWrappingWidth(): void {
-      //@ts-ignore Private member usage.
-      this._pixiObject._style.wordWrapWidth = this._object._wrappingWidth;
+      this._pixiObject.style.wordWrapWidth = this._object._wrappingWidth;
       this._pixiObject.dirty = true;
       this.updatePosition();
     }
@@ -92,35 +105,40 @@ namespace gdjs {
     }
 
     updateColor(): void {
-      //@ts-ignore Private member usage.
-      this._pixiObject.textStyles.default.fill = gdjs.rgbToHexNumber(
-        this._object._color[0],
-        this._object._color[1],
-        this._object._color[2]
-      );
+      const defaultStyle = getDefaultTextStyle(this._pixiObject);
+      if (defaultStyle) {
+        defaultStyle.fill = gdjs.rgbToHexNumber(
+          this._object._color[0],
+          this._object._color[1],
+          this._object._color[2]
+        );
+      }
       this._pixiObject.dirty = true;
     }
 
     updateAlignment(): void {
-      //@ts-ignore Private member usage.
-      this._pixiObject._style.align = this._object._textAlign;
+      this._pixiObject.style.align = this._object
+        ._textAlign as PIXI.TextStyleAlign;
       this._pixiObject.dirty = true;
     }
 
     updateFontFamily(): void {
-      //@ts-ignore Private member usage.
-      this._pixiObject.textStyles.default.fontFamily = this._object
-        .getInstanceContainer()
-        .getGame()
-        .getFontManager()
-        .getFontFamily(this._object._fontFamily);
+      const defaultStyle = getDefaultTextStyle(this._pixiObject);
+      if (defaultStyle) {
+        defaultStyle.fontFamily = this._object
+          .getInstanceContainer()
+          .getGame()
+          .getFontManager()
+          .getFontFamily(this._object._fontFamily);
+      }
       this._pixiObject.dirty = true;
     }
 
     updateFontSize(): void {
-      //@ts-ignore Private member usage.
-      this._pixiObject.textStyles.default.fontSize =
-        this._object._fontSize + 'px';
+      const defaultStyle = getDefaultTextStyle(this._pixiObject);
+      if (defaultStyle) {
+        defaultStyle.fontSize = this._object._fontSize + 'px';
+      }
       this._pixiObject.dirty = true;
     }
 

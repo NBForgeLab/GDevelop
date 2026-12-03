@@ -1,7 +1,7 @@
 namespace gdjs {
   class TextRuntimeObjectPixiRenderer {
     _object: gdjs.TextRuntimeObject;
-    _fontManager: any;
+    _fontManager: gdjs.FontFaceObserverFontManager;
     _text: PIXI.Text;
     _justCreated: boolean = true;
 
@@ -59,8 +59,7 @@ namespace gdjs {
       } else {
         style.fillGradientType = PIXI.TEXT_GRADIENT.LINEAR_HORIZONTAL;
       }
-      // @ts-ignore
-      style.align = this._object._textAlign;
+      style.align = this._object._textAlign as PIXI.TextStyleAlign;
       style.wordWrap = this._object._wrapping;
       style.wordWrapWidth = this._object._wrappingWidth;
       style.breakWords = true;
@@ -94,7 +93,6 @@ namespace gdjs {
 
       // Manually ask the PIXI object to re-render as we changed a style property
       // see http://www.html5gamedevs.com/topic/16924-change-text-style-post-render/
-      // @ts-ignore
       this._text.dirty = true;
     }
 

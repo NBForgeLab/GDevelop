@@ -2345,7 +2345,7 @@ module.exports = {
       /**
        * @param {string} tilemapJsonFile
        * @param {string} tilesetJsonFile
-       * @param {(tileMap: TileMapHelper.EditableTileMap | null) => void} callback
+       * @param {(tileMap: TileMapHelper.TileMapFileContent | null) => void} callback
        */
       _loadTileMapWithCallback(tilemapJsonFile, tilesetJsonFile, callback) {
         this._loadTileMap(tilemapJsonFile, tilesetJsonFile).then(callback);
@@ -2366,7 +2366,7 @@ module.exports = {
           const tileMap =
             TilemapHelper.TileMapManager.identify(tileMapJsonData);
 
-          if (tileMap.kind === 'tiled') {
+          if (tileMap && tileMap.kind === 'tiled') {
             const tilesetJsonData = tilesetJsonFile
               ? await this._pixiResourcesLoader.getResourceJsonData(
                   this._project,
@@ -2472,8 +2472,7 @@ module.exports = {
             // Only set alpha on editable layers that are not hidden,
             // as others are not rendered.
             if (isLayerHidden) continue;
-            // @ts-ignore - only this type of layer has setAlpha.
-            if (layer.setAlpha) {
+            if ('setAlpha' in layer && typeof layer.setAlpha === 'function') {
               const editableLayer =
                 /** @type {TileMapHelper.EditableTileMapLayer} */ (layer);
               editableLayer.setAlpha(alphaForDisplay);
@@ -2735,6 +2734,10 @@ module.exports = {
                     textureCache
                   ) => {
                     if (this._wasDestroyed) return;
+                    if (!textureCache) {
+                      this._onLoadingError();
+                      return;
+                    }
                     this._onLoadingSuccess();
                     if (!this._editableTileMap) return;
 
@@ -2804,6 +2807,10 @@ module.exports = {
             textureCache
           ) => {
             if (this._wasDestroyed) return;
+            if (!textureCache) {
+              this._onLoadingError();
+              return;
+            }
             this._onLoadingSuccess();
             if (!this._editableTileMap) return;
 
@@ -2897,8 +2904,7 @@ module.exports = {
           objectToChange.alpha = alphaForDisplay;
           for (const layer of this._editableTileMap.getLayers()) {
             // Only update layers that are of type TileMapHelper.EditableTileMapLayer.
-            // @ts-ignore - only this type of layer has setAlpha.
-            if (layer.setAlpha) {
+            if ('setAlpha' in layer && typeof layer.setAlpha === 'function') {
               const editableLayer =
                 /** @type {TileMapHelper.EditableTileMapLayer} */ (layer);
               editableLayer.setAlpha(alphaForDisplay);
@@ -3103,7 +3109,7 @@ module.exports = {
       /**
        * @param {string} tilemapJsonFile
        * @param {string} tilesetJsonFile
-       * @param {(tileMap: TileMapHelper.EditableTileMap | null) => void} callback
+       * @param {(tileMap: TileMapHelper.TileMapFileContent | null) => void} callback
        */
       _loadTiledMapWithCallback(tilemapJsonFile, tilesetJsonFile, callback) {
         this._loadTileMap(tilemapJsonFile, tilesetJsonFile).then(callback);
@@ -3124,7 +3130,7 @@ module.exports = {
           const tileMap =
             TilemapHelper.TileMapManager.identify(tileMapJsonData);
 
-          if (tileMap.kind === 'tiled') {
+          if (tileMap && tileMap.kind === 'tiled') {
             const tilesetJsonData = tilesetJsonFile
               ? await this._pixiResourcesLoader.getResourceJsonData(
                   this._project,

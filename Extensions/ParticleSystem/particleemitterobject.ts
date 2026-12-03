@@ -168,7 +168,6 @@ namespace gdjs {
      */
     _isEmissionPaused: boolean = false;
 
-    // @ts-ignore
     _renderer: gdjs.ParticleEmitterObjectRenderer;
 
     width: float = 32;

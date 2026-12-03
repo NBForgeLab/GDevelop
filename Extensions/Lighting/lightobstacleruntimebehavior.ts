@@ -1,11 +1,31 @@
 namespace gdjs {
-  declare var rbush: any;
+  interface RBushBBox {
+    minX: float;
+    minY: float;
+    maxX: float;
+    maxY: float;
+  }
+
+  interface RBush<T extends RBushBBox> {
+    insert(item: T): void;
+    remove(item: T): void;
+    search(bbox: RBushBBox): T[];
+  }
+
+  declare var rbush: new <T extends RBushBBox>() => RBush<T>;
+
+  interface InstanceContainerWithLightObstaclesManager
+    extends gdjs.RuntimeInstanceContainer {
+    _lightObstaclesManager?: gdjs.LightObstaclesManager;
+  }
 
   /**
    * @category Behaviors > 2D Light Obstacle
    */
   export class LightObstaclesManager {
-    _obstacleRBush: any;
+    _obstacleRBush: RBush<
+      gdjs.BehaviorRBushAABB<gdjs.LightObstacleRuntimeBehavior>
+    >;
 
     constructor(instanceContainer: gdjs.RuntimeInstanceContainer) {
       this._obstacleRBush = new rbush();
@@ -17,15 +37,15 @@ namespace gdjs {
     static getManager(
       instanceContainer: gdjs.RuntimeInstanceContainer
     ): gdjs.LightObstaclesManager {
-      // @ts-ignore
-      if (!instanceContainer._lightObstaclesManager) {
+      const container =
+        instanceContainer as InstanceContainerWithLightObstaclesManager;
+      if (!container._lightObstaclesManager) {
         // Create the shared manager if necessary.
-        // @ts-ignore
-        instanceContainer._lightObstaclesManager =
-          new gdjs.LightObstaclesManager(instanceContainer);
+        container._lightObstaclesManager = new gdjs.LightObstaclesManager(
+          instanceContainer
+        );
       }
-      // @ts-ignore
-      return instanceContainer._lightObstaclesManager;
+      return container._lightObstaclesManager;
     }
 
     /**
@@ -43,7 +63,9 @@ namespace gdjs {
      * added before.
      */
     removeObstacle(obstacle: gdjs.LightObstacleRuntimeBehavior) {
-      this._obstacleRBush.remove(obstacle.currentRBushAABB);
+      if (obstacle.currentRBushAABB) {
+        this._obstacleRBush.remove(obstacle.currentRBushAABB);
+      }
     }
 
     /**
@@ -61,16 +83,12 @@ namespace gdjs {
       // is not necessarily in the middle of the object (for sprites for example).
       const x = object.getX();
       const y = object.getY();
-      const searchArea = gdjs.staticObject(
+      const searchArea = gdjs.staticObject<RBushBBox>(
         LightObstaclesManager.prototype.getAllObstaclesAround
       );
-      // @ts-ignore
       searchArea.minX = x - radius;
-      // @ts-ignore
       searchArea.minY = y - radius;
-      // @ts-ignore
       searchArea.maxX = x + radius;
-      // @ts-ignore
       searchArea.maxY = y + radius;
       const nearbyObstacles: gdjs.BehaviorRBushAABB<gdjs.LightObstacleRuntimeBehavior>[] =
         this._obstacleRBush.search(searchArea);
@@ -91,7 +109,7 @@ namespace gdjs {
     _oldHeight: float = 0;
     currentRBushAABB: gdjs.BehaviorRBushAABB<LightObstacleRuntimeBehavior> | null =
       null;
-    _manager: any;
+    _manager: gdjs.LightObstaclesManager;
     _registeredInManager: boolean = false;
 
     constructor(

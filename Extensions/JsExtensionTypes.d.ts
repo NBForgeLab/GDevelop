@@ -35,10 +35,16 @@ declare interface PixiResourcesLoader {
     fontResourceName: string
   ): Promise<string>;
   getFontFamily(project: gd.Project, resourceName: string): string;
-  getBitmapFontData(project: gd.Project, resourceName: string): Promise<any>;
+  getBitmapFontData(
+    project: gd.Project,
+    resourceName: string
+  ): Promise<string | XMLDocument | PIXI.BitmapFontData>;
   getInvalidPIXITexture(): PIXI.Texture;
   getLoadingPIXITexture(): PIXI.Texture;
-  getResourceJsonData(project: gd.Project, resourceName: string): Promise<any>;
+  getResourceJsonData(
+    project: gd.Project,
+    resourceName: string
+  ): Promise<Record<string, unknown>>;
 }
 
 /**
@@ -247,7 +253,7 @@ declare class Rendered3DInstance<
 declare type ObjectEditorConfiguration<
   TObjectConfiguration extends gd.ObjectConfiguration = gd.ObjectConfiguration,
 > = {
-  component: any;
+  component: unknown;
   createNewObject: (
     objectConfiguration: gd.ObjectConfiguration
   ) => gd.ObjectConfiguration;
@@ -269,14 +275,16 @@ declare interface ResourcesLoader {
   ) => string | null | undefined;
 }
 
-declare type InstanceRendererConstructor = (new (
+declare type InstanceRendererConstructor<
+  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+> = (new (
   project: gd.Project,
   instance: gd.InitialInstance,
   associatedObjectConfiguration: gd.ObjectConfiguration,
   pixiContainer: PIXI.Container,
   pixiResourcesLoader: PixiResourcesLoader,
   getPropertyOverridings?: (() => Map<string, string>) | null
-) => RenderedInstance<any>) & {
+) => RenderedInstance<TPixiObject>) & {
   getThumbnail: (
     project: gd.Project,
     resourcesLoader: ResourcesLoader,
@@ -284,7 +292,10 @@ declare type InstanceRendererConstructor = (new (
   ) => string;
 };
 
-declare type Instance3DRendererConstructor = new (
+declare type Instance3DRendererConstructor<
+  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  TThreeObject extends THREE.Object3D = THREE.Object3D,
+> = new (
   project: gd.Project,
   instance: gd.InitialInstance,
   associatedObjectConfiguration: gd.ObjectConfiguration,
@@ -292,7 +303,28 @@ declare type Instance3DRendererConstructor = new (
   threeGroup: THREE.Group | null,
   pixiResourcesLoader: PixiResourcesLoader,
   getPropertyOverridings?: (() => Map<string, string>) | null
-) => Rendered3DInstance<any, any>;
+) => Rendered3DInstance<TPixiObject, TThreeObject>;
+
+declare type MultiStyleTextEditorStyle = Partial<
+  Omit<PIXI.ITextStyle, 'align'>
+> & {
+  align?: string;
+  tagStyle?: string;
+  valign?: string | number;
+  debug?: boolean;
+};
+
+declare type MultiStyleTextEditorInstance = PIXI.Text & {
+  textStyles: { [key: string]: MultiStyleTextEditorStyle };
+  _style: PIXI.TextStyle;
+  dirty: boolean;
+  updateText: (respectDirty?: boolean) => void;
+};
+
+declare type MultiStyleTextEditorConstructor = new (
+  text: string,
+  styles: { [key: string]: MultiStyleTextEditorStyle }
+) => MultiStyleTextEditorInstance;
 
 declare type ObjectsRenderingService = {
   gd: GDNamespace;
@@ -301,15 +333,31 @@ declare type ObjectsRenderingService = {
   THREE_ADDONS: { SkeletonUtils: typeof THREE_ADDONS.SkeletonUtils };
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;
-  registerInstanceRenderer: (
+  registerInstanceRenderer: <
+    TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  >(
     objectType: string,
-    renderer: InstanceRendererConstructor
+    renderer: InstanceRendererConstructor<TPixiObject>
   ) => void;
-  registerInstance3DRenderer: (
+  registerInstance3DRenderer: <
+    TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+    TThreeObject extends THREE.Object3D = THREE.Object3D,
+  >(
     objectType: string,
-    renderer: Instance3DRendererConstructor
+    renderer: Instance3DRendererConstructor<TPixiObject, TThreeObject>
   ) => void;
-  requireModule: (dirname: string, moduleName: string) => any;
+  requireModule: {
+    (
+      dirname: string,
+      moduleName: 'pixi-multistyle-text/dist/pixi-multistyle-text.umd'
+    ): MultiStyleTextEditorConstructor;
+    (
+      dirname: string,
+      moduleName: 'pixi-tilemap/dist/pixi-tilemap.umd'
+    ): typeof PIXI.tilemap;
+    (dirname: string, moduleName: 'helper/TileMapHelper'): typeof TileMapHelper;
+    (dirname: string, moduleName: string): unknown;
+  };
   getThumbnail: (
     project: gd.Project,
     objectConfiguration: gd.ObjectConfiguration
@@ -320,9 +368,12 @@ declare type ObjectsRenderingService = {
 };
 
 declare type ObjectsEditorService = {
-  registerEditorConfiguration: (
+  registerEditorConfiguration: <
+    TObjectConfiguration extends gd.ObjectConfiguration =
+      gd.ObjectConfiguration,
+  >(
     objectType: string,
-    editorConfiguration: ObjectEditorConfiguration<any>
+    editorConfiguration: ObjectEditorConfiguration<TObjectConfiguration>
   ) => void;
   getDefaultObjectJsImplementationPropertiesEditor: (options: {
     helpPagePath: string;

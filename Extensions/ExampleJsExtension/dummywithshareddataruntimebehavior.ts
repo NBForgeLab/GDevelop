@@ -1,5 +1,14 @@
 namespace gdjs {
   const logger = new gdjs.Logger('Dummy behavior (with shared data)');
+
+  type DummyWithSharedDataBehaviorData = BehaviorData & {
+    property1: string;
+  };
+
+  type DummyBehaviorSharedData = BehaviorSharedData & {
+    sharedProperty1?: string;
+  };
+
   /**
    * @category Behaviors > Dummy
    * @internal This is an example extension.
@@ -9,7 +18,7 @@ namespace gdjs {
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      behaviorData: any,
+      behaviorData: DummyWithSharedDataBehaviorData,
       owner: gdjs.RuntimeObject
     ) {
       super(instanceContainer, behaviorData, owner);
@@ -21,8 +30,10 @@ namespace gdjs {
       // You can also access to the shared data:
       const sharedData = instanceContainer.getInitialSharedDataForBehavior(
         behaviorData.name
-      );
-      this._textToSet = (sharedData as any).sharedProperty1;
+      ) as DummyBehaviorSharedData | null;
+      if (sharedData && sharedData.sharedProperty1 !== undefined) {
+        this._textToSet = sharedData.sharedProperty1;
+      }
 
       // You can also run arbitrary code at the creation of the behavior:
       logger.log(
