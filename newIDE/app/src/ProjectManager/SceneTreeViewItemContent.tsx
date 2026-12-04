@@ -149,6 +149,7 @@ export class SceneTreeViewItemContent implements TreeViewItemContent {
   getDataSet(): HTMLDataset | null | undefined {
     return {
       scene: this.scene.getName(),
+      default: this._isStartScene() ? 'true' : undefined,
     };
   }
 
@@ -257,6 +258,16 @@ export class SceneTreeViewItemContent implements TreeViewItemContent {
 
   _isFirstScene(): boolean {
     return this.scene.getName() === this.props.project.getFirstLayout();
+  }
+
+  // When no start scene is set, the game starts with the first scene.
+  _isStartScene(): boolean {
+    const { project } = this.props;
+    if (project.getFirstLayout()) return this._isFirstScene();
+    return (
+      project.getLayoutsCount() > 0 &&
+      project.getLayoutAt(0).getName() === this.scene.getName()
+    );
   }
 
   renderRightComponent(i18n: I18nType): React.ReactNode | null | undefined {

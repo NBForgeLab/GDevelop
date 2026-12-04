@@ -284,6 +284,7 @@ export const PrivateGameTemplateStoreStateProvider = ({
       excludedTiers,
       defaultFirstSearchItemIds: firstGameTemplateIds,
       shuffleResults: false,
+      nameWeight: 8,
     });
 
   const privateGameTemplateListingDatasSearchResultsForShop:

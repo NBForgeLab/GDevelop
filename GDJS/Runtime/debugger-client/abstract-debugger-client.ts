@@ -1141,6 +1141,24 @@ namespace gdjs {
           ) {
             return '[Removed from the debugger]';
           }
+          // Typed arrays (heightmaps, geometry buffers...) can have millions of entries.
+          if (ArrayBuffer.isView(value)) {
+            return '[' + value.constructor.name + ' removed from the debugger]';
+          }
+          // Three.js objects have a `toJSON` (already applied to `value`) exporting all their buffers.
+          const originalValue =
+            this && typeof this === 'object'
+              ? (this as Record<string, unknown>)[key]
+              : undefined;
+          if (
+            originalValue &&
+            typeof originalValue === 'object' &&
+            (('isObject3D' in originalValue && originalValue.isObject3D) ||
+              ('isBufferGeometry' in originalValue &&
+                originalValue.isBufferGeometry))
+          ) {
+            return '[Three.js object removed from the debugger]';
+          }
           return value;
         },
         /* Limit maximum depth to prevent any crashes */

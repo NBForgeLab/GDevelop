@@ -819,6 +819,7 @@ export const AiRequestChat = React.forwardRef<AiRequestChatInterface, Props>(
                         : newChatPlaceholder
                     }
                     rows={getRowsAndHeight({ standAloneForm }).rows}
+                    maxRows={standAloneForm ? 10 : undefined}
                     controls={
                       <Column>
                         <LineStackLayout

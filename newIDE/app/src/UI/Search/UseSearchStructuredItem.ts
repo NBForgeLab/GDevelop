@@ -46,6 +46,8 @@ type SearchOptions = {
   excludedTiers: Set<string>;
   defaultFirstSearchItemIds: Array<string>;
   shuffleResults?: boolean;
+  // Set when the name is what the user sees, so that it ranks above tags.
+  nameWeight?: number;
 };
 
 /**
@@ -515,6 +517,7 @@ export const useSearchStructuredItem = <SearchItem extends SearchableItem>(
     excludedTiers,
     defaultFirstSearchItemIds,
     shuffleResults = true,
+    nameWeight = 2,
   }: SearchOptions
 ): Array<SearchResult<SearchItem>> | null | undefined => {
   const searchApiRef = React.useRef<Fuse<SearchItem> | null>(null);
@@ -559,7 +562,7 @@ export const useSearchStructuredItem = <SearchItem extends SearchableItem>(
         Object.values<SearchItem>(searchItemsById),
         {
           keys: [
-            { name: 'name', weight: 2 },
+            { name: 'name', weight: nameWeight },
             { name: 'fullName', weight: 5 },
             { name: 'shortDescription', weight: 1 },
             { name: 'tags', weight: 4 },
@@ -585,7 +588,7 @@ export const useSearchStructuredItem = <SearchItem extends SearchableItem>(
     } catch (error) {
       console.error('Error while indexing items: ', error);
     }
-  }, [searchItemsById]);
+  }, [searchItemsById, nameWeight]);
 
   // Update the search results according to the items, search term
   // chosen category and chosen filters.

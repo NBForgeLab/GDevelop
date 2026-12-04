@@ -25,23 +25,9 @@ import {
   type FileMetadata,
   type StorageProvider,
 } from '../../../../ProjectsStorage';
-import { type ResourceManagementProps } from '../../../../ResourcesList/ResourceSource';
-import Text from '../../../../UI/Text';
 import Grid from '@material-ui/core/Grid';
 import WalletWidget from '../../../../GameDashboard/Wallet/WalletWidget';
-import {
-  type NewProjectSetup,
-  type ExampleProjectSetup,
-} from '../../../../ProjectCreation/NewProjectSetupDialog';
-import { type ExampleShortHeader } from '../../../../Utils/GDevelopServices/Example';
-import {
-  type WindowSizeType,
-  useResponsiveWindowSize,
-} from '../../../../UI/Responsive/ResponsiveWindowMeasurer';
-import { type PrivateGameTemplateListingData } from '../../../../Utils/GDevelopServices/Shop';
-import FlatButton from '../../../../UI/FlatButton';
-import ChevronArrowRight from '../../../../UI/CustomSvgIcons/ChevronArrowRight';
-import ExampleStore from '../../../../AssetStore/ExampleStore';
+import { useResponsiveWindowSize } from '../../../../UI/Responsive/ResponsiveWindowMeasurer';
 import {
   checkIfHasTooManyCloudProjects,
   MaxProjectCountAlertMessage,
@@ -57,63 +43,17 @@ import {
 } from '../../../../Utils/GDevelopServices/Project';
 import InfoBar from '../../../../UI/Messages/InfoBar';
 import { getDefaultRegisterGameProperties } from '../../../../Utils/UseGameAndBuildsManager';
-import { type CreateProjectResult } from '../../../../Utils/UseCreateProject';
-import { AskAiStandAloneForm } from '../../../../AiGeneration/AskAiStandAloneForm';
-import { type OpenAskAiOptions } from '../../../../AiGeneration/Utils';
 import { AiRequestContext } from '../../../../AiGeneration/AiRequestContext';
-
-const getExampleItemsColumns = (
-  windowSize: WindowSizeType,
-  isLandscape: boolean
-) => {
-  switch (windowSize) {
-    case 'small':
-      return isLandscape ? 4 : 2;
-    case 'medium':
-      return 3;
-    case 'large':
-      return 4;
-    case 'xlarge':
-      return 6;
-    default:
-      return 4;
-  }
-};
 
 type Props = {
   project: gdProject | null | undefined;
   currentFileMetadata: FileMetadata | null | undefined;
   onOpenProject: (file: FileMetadataAndStorageProviderName) => Promise<void>;
   storageProviders: Array<StorageProvider>;
-  storageProvider: StorageProvider | null | undefined;
-  resourceManagementProps: ResourceManagementProps;
-  onCreateEmptyProject: (
-    newProjectSetup: NewProjectSetup
-  ) => Promise<CreateProjectResult>;
-  onOpenLayout: (
-    sceneName: string,
-    options: {
-      openEventsEditor: boolean;
-      openSceneEditor: boolean;
-      focusWhenOpened:
-        'scene-or-events-otherwise' | 'scene' | 'events' | 'none';
-    }
-  ) => void;
-  onWillInstallExtension: (extensionNames: Array<string>) => void;
-  onExtensionInstalled: (extensionNames: Array<string>) => void;
-  onCloseAskAi: () => void;
-  onOpenAskAi: (arg0: OpenAskAiOptions | null | undefined) => void;
   closeProject: () => Promise<void>;
   canOpen: boolean;
   onOpenProfile: () => void;
   askToCloseProject: () => Promise<boolean>;
-  onCreateProjectFromExample: (
-    exampleProjectSetup: ExampleProjectSetup
-  ) => Promise<CreateProjectResult>;
-  onSelectPrivateGameTemplateListingData: (
-    privateGameTemplateListingData: PrivateGameTemplateListingData
-  ) => void;
-  onSelectExampleShortHeader: (exampleShortHeader: ExampleShortHeader) => void;
   i18n: I18nType;
   games: Array<Game> | null | undefined;
   onRefreshGames: () => Promise<void>;
@@ -134,21 +74,10 @@ const CreateSection = ({
   currentFileMetadata,
   onOpenProject,
   storageProviders,
-  storageProvider,
-  resourceManagementProps,
-  onCreateEmptyProject,
-  onOpenLayout,
-  onWillInstallExtension,
-  onExtensionInstalled,
-  onCloseAskAi,
-  onOpenAskAi,
   closeProject,
   canOpen,
   onOpenProfile,
   askToCloseProject,
-  onCreateProjectFromExample,
-  onSelectPrivateGameTemplateListingData,
-  onSelectExampleShortHeader,
   i18n,
   games,
   onRefreshGames,
@@ -185,6 +114,7 @@ const CreateSection = ({
   );
   const hasAProjectOpenedNowOrRecentlyOrGameSaved =
     !!project || savedGames.length || !!allRecentProjectFiles.length;
+  const isNewUser = !profile || !hasAProjectOpenedNowOrRecentlyOrGameSaved;
   const hidePerformanceDashboard =
     !!limits &&
     !!limits.capabilities.classrooms &&
@@ -542,27 +472,12 @@ const CreateSection = ({
                 )
               : undefined
           }
-          showUrgentAnnouncements
+          showUrgentAnnouncements={!isNewUser}
         >
           <SectionRow expand>
-            <AskAiStandAloneForm
-              i18n={i18n}
-              project={project}
-              resourceManagementProps={resourceManagementProps}
-              fileMetadata={currentFileMetadata}
-              storageProvider={storageProvider}
-              onCreateProjectFromExample={onCreateProjectFromExample}
-              onCreateEmptyProject={onCreateEmptyProject}
-              onOpenLayout={onOpenLayout}
-              onWillInstallExtension={onWillInstallExtension}
-              onExtensionInstalled={onExtensionInstalled}
-              onCloseAskAi={onCloseAskAi}
-              onOpenAskAi={onOpenAskAi}
-              closeProject={closeProject}
-              dismissableIdentifier="home-page-create-section"
-            />
-            <ColumnStackLayout noMargin>
-              {hidePerformanceDashboard ? null : hasAProjectOpenedNowOrRecentlyOrGameSaved ? (
+            <ColumnStackLayout noMargin expand>
+              {hidePerformanceDashboard ||
+              !profile ? null : hasAProjectOpenedNowOrRecentlyOrGameSaved ? (
                 <ColumnStackLayout noMargin>
                   <Grid container spacing={2}>
                     <UserEarningsWidget
@@ -639,39 +554,6 @@ const CreateSection = ({
                   setFilter={setGamesListFilter}
                 />
               )}
-              {gamesListFilter !== 'deleted' &&
-                !hasAProjectOpenedNowOrRecentlyOrGameSaved && (
-                  <ColumnStackLayout noMargin>
-                    <Line noMargin justifyContent="space-between">
-                      <Text size="block-title" noMargin>
-                        <Trans>Start from a template</Trans>
-                      </Text>
-                      <FlatButton
-                        onClick={onOpenNewProjectSetupDialog}
-                        label={
-                          isMobile ? (
-                            <Trans>Browse</Trans>
-                          ) : (
-                            <Trans>Browse all templates</Trans>
-                          )
-                        }
-                        leftIcon={<ChevronArrowRight fontSize="small" />}
-                        disabled={isLoading}
-                      />
-                    </Line>
-                    <ExampleStore
-                      onSelectExampleShortHeader={onSelectExampleShortHeader}
-                      onSelectPrivateGameTemplateListingData={
-                        onSelectPrivateGameTemplateListingData
-                      }
-                      i18n={i18n}
-                      getColumnsFromWindowSize={getExampleItemsColumns}
-                      hideSearch
-                      onlyShowGames
-                      disabled={isLoading}
-                    />
-                  </ColumnStackLayout>
-                )}
             </ColumnStackLayout>
           </SectionRow>
           <InfoBar

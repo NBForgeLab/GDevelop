@@ -162,7 +162,7 @@ export const transformCloudProjectsIntoFileMetadataWithStorageProviderName = (
     );
 };
 
-const formatItemForGrid = ({
+export const formatItemForGrid = ({
   item,
   onSelectGameTemplate,
   onSelectExample,
