@@ -19,6 +19,7 @@ import {
 import { sceneFoldersKind } from './SceneTreeViewItemContent';
 import { externalLayoutFoldersKind } from './ExternalLayoutTreeViewItemContent';
 import { externalEventsFoldersKind } from './ExternalEventsTreeViewItemContent';
+import { extensionFoldersKind } from './ExtensionTreeViewItemContent';
 import { type SelectedFolderOrItems } from './UseProjectItemsSelection';
 
 type DeleteItems<TItem extends ProjectItem> = (
@@ -45,6 +46,7 @@ function useBulkProjectItemsOperations({
   onDeleteLayouts,
   onDeleteExternalLayouts,
   onDeleteExternalEventsList,
+  onDeleteEventsFunctionsExtensions,
   onDeleteGameplayTests,
   onProjectItemModified,
   forceUpdateList,
@@ -58,6 +60,7 @@ function useBulkProjectItemsOperations({
   onDeleteLayouts: DeleteItems<gdLayout>;
   onDeleteExternalLayouts: DeleteItems<gdExternalLayout>;
   onDeleteExternalEventsList: DeleteItems<gdExternalEvents>;
+  onDeleteEventsFunctionsExtensions: DeleteItems<gdEventsFunctionsExtension>;
   onDeleteGameplayTests: DeleteItems<gdTest>;
   onProjectItemModified: () => void;
   forceUpdateList: () => void;
@@ -160,6 +163,14 @@ function useBulkProjectItemsOperations({
           filterByConstructor(items, gd ? gd.ExternalEvents : undefined)
         );
       }
+      if (kind === extensionFoldersKind) {
+        return onDeleteEventsFunctionsExtensions(
+          filterByConstructor(
+            items,
+            gd ? gd.EventsFunctionsExtension : undefined
+          )
+        );
+      }
       return onDeleteGameplayTests(
         filterByConstructor(items, gd ? gd.Test : undefined)
       );
@@ -168,6 +179,7 @@ function useBulkProjectItemsOperations({
       onDeleteLayouts,
       onDeleteExternalLayouts,
       onDeleteExternalEventsList,
+      onDeleteEventsFunctionsExtensions,
       onDeleteGameplayTests,
     ]
   );

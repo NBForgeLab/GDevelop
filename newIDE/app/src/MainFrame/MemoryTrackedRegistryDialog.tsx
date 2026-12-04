@@ -25,6 +25,7 @@ const trackedClasses = [
   'EffectsContainer',
   'InitialInstancesContainer',
   'LayersContainer',
+  'ExtensionFolderOrExtension',
   'ExternalEventsFolderOrExternalEvents',
   'ExternalLayoutFolderOrExternalLayout',
   'LayoutFolderOrLayout',

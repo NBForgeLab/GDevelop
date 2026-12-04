@@ -7,7 +7,11 @@ import { removeFolderAndSubFolders } from '../Utils/Folders';
 import { exceptionallyGuardAgainstDeadObject } from '../Utils/IsNullPtr';
 
 export type ProjectItem =
-  gdLayout | gdExternalLayout | gdExternalEvents | gdTest;
+  | gdLayout
+  | gdExternalLayout
+  | gdExternalEvents
+  | gdTest
+  | gdEventsFunctionsExtension;
 
 /**
  * A node of the folder structure of a list of project items: the API shared

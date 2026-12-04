@@ -581,6 +581,7 @@ patchClassesForUseAfterFreeDetection(Module, {
     ['EffectsContainer', 'EffectsContainer'],
     ['InitialInstancesContainer', 'InitialInstancesContainer'],
     ['LayersContainer', 'LayersContainer'],
+    ['ExtensionFolderOrExtension', 'ExtensionFolderOrExtension'],
     [
       'ExternalEventsFolderOrExternalEvents',
       'ExternalEventsFolderOrExternalEvents',

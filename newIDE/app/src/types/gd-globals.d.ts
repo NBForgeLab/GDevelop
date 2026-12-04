@@ -107,6 +107,7 @@ declare global {
   type gdExtensionAndInstructionMetadata = gd.ExtensionAndInstructionMetadata;
   type gdExtensionAndObjectMetadata = gd.ExtensionAndObjectMetadata;
   type gdExtensionDependencyCache = gd.ExtensionDependencyCache;
+  type gdExtensionFolderOrExtension = gd.ExtensionFolderOrExtension;
   type gdExtensionProperties = gd.ExtensionProperties;
   type gdExternalEvents = gd.ExternalEvents;
   type gdExternalEventsFolderOrExternalEvents = gd.ExternalEventsFolderOrExternalEvents;
@@ -210,6 +211,8 @@ declare global {
   type gdRepeatEvent = gd.RepeatEvent;
   type gdResource = gd.Resource;
   type gdResourceExposer = gd.ResourceExposer;
+  type gdResourceUsage = gd.ResourceUsage;
+  type gdResourceUsagesFinder = gd.ResourceUsagesFinder;
   type gdResourcesContainer = gd.ResourcesContainer;
   type gdResourcesContainersList = gd.ResourcesContainersList;
   type gdResourcesInUseHelper = gd.ResourcesInUseHelper;
@@ -268,6 +271,7 @@ declare global {
   type gdVectorPolygon2d = gd.VectorPolygon2d;
   type gdVectorPropertyDescriptorChoice = gd.VectorPropertyDescriptorChoice;
   type gdVectorPropertyFolderOrProperty = gd.VectorPropertyFolderOrProperty;
+  type gdVectorResourceUsage = gd.VectorResourceUsage;
   type gdVectorScreenshot = gd.VectorScreenshot;
   type gdVectorSourceFileMetadata = gd.VectorSourceFileMetadata;
   type gdVectorString = gd.VectorString;
