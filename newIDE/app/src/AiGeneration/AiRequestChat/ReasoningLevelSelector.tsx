@@ -23,7 +23,7 @@ import { tooltipEnterDelay } from '../../UI/Tooltip';
 
 type Props = {
   chosenOrDefaultAiConfigurationPresetId: string;
-  setAiConfigurationPresetId: (presetId: string) => void;
+  onChooseAiConfigurationPresetId: (presetId: string) => void;
   aiConfigurationPresetsWithAvailability: Array<AiConfigurationPresetWithAvailability>;
   disabled?: boolean;
   showSelectedLabel?: boolean;
@@ -99,7 +99,7 @@ const getSubscriptionBadge = (
 
 export const ReasoningLevelSelector = ({
   chosenOrDefaultAiConfigurationPresetId,
-  setAiConfigurationPresetId,
+  onChooseAiConfigurationPresetId,
   aiConfigurationPresetsWithAvailability,
   disabled,
   showSelectedLabel,
@@ -117,27 +117,6 @@ export const ReasoningLevelSelector = ({
       ),
     [aiConfigurationPresetsWithAvailability]
   );
-
-  // Deselect the current preset if it becomes disabled
-  React.useEffect(() => {
-    const currentPreset = orchestratorPresets.find(
-      (preset) => preset.id === chosenOrDefaultAiConfigurationPresetId
-    );
-
-    if (currentPreset && currentPreset.disabled) {
-      const firstEnabledPreset = orchestratorPresets.find(
-        (preset) => !preset.disabled
-      );
-
-      if (firstEnabledPreset) {
-        setAiConfigurationPresetId(firstEnabledPreset.id);
-      }
-    }
-  }, [
-    chosenOrDefaultAiConfigurationPresetId,
-    orchestratorPresets,
-    setAiConfigurationPresetId,
-  ]);
 
   if (orchestratorPresets.length === 0) return null;
 
@@ -203,7 +182,7 @@ export const ReasoningLevelSelector = ({
                 disabled={preset.disabled}
                 selected={preset.id === chosenOrDefaultAiConfigurationPresetId}
                 onClick={() => {
-                  setAiConfigurationPresetId(preset.id);
+                  onChooseAiConfigurationPresetId(preset.id);
                   setAnchorEl(null);
                 }}
               >

@@ -287,6 +287,8 @@ module.exports = function (config) {
         nocache: false,
       },
       `${gdjsRuntimePath}/Extensions/NavMeshPathfinding/NavMeshObstacleRuntimeBehavior.js`,
+      `${gdjsRuntimePath}/Extensions/NavMeshPathfinding/NavMeshObstacleGeometry.js`,
+      `${gdjsRuntimePath}/Extensions/NavMeshPathfinding/NavMeshTileBuilder.js`,
       `${gdjsRuntimePath}/Extensions/NavMeshPathfinding/NavMeshCharacterRuntimeBehavior.js`,
       `${gdjsRuntimePath}/Extensions/PrimitiveDrawing/shapepainterruntimeobject.js`,
       `${gdjsRuntimePath}/Extensions/PrimitiveDrawing/shapepainterruntimeobject-pixi-renderer.js`,
@@ -412,6 +414,13 @@ module.exports = function (config) {
         included: false,
         served: true,
         nocache: true,
+      },
+      {
+        pattern: './GDJS/tests/games/capabilities/assets/spineboy.*',
+        watched: false,
+        included: false,
+        served: true,
+        nocache: false,
       },
       {
         pattern: './GDJS/tests/tests-utils/simple-tiled-map/*.json',

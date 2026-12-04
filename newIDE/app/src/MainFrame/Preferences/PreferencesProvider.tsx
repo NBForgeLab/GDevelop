@@ -227,6 +227,8 @@ export default class PreferencesProvider extends React.Component<Props, State> {
       this._setAutomaticallyUseCreditsForAiRequests.bind(this),
     setAutomaticallyApplyAiRequestEditsForProjectId:
       this._setAutomaticallyApplyAiRequestEditsForProjectId.bind(this),
+    setPreferredAiConfigurationPresetId:
+      this._setPreferredAiConfigurationPresetId.bind(this),
     setUseBackgroundSerializerForSaving:
       this._setUseBackgroundSerializerForSaving.bind(this),
     setShowJsTypeError: this._setShowJsTypeError.bind(this),
@@ -1340,6 +1342,18 @@ export default class PreferencesProvider extends React.Component<Props, State> {
             ...state.values.automaticallyApplyAiRequestEditsByProjectId,
             [projectId]: newValue,
           },
+        },
+      }),
+      () => this._persistValuesToLocalStorage(this.state)
+    );
+  }
+
+  _setPreferredAiConfigurationPresetId(newValue: string) {
+    this.setState(
+      (state) => ({
+        values: {
+          ...state.values,
+          preferredAiConfigurationPresetId: newValue,
         },
       }),
       () => this._persistValuesToLocalStorage(this.state)

@@ -677,19 +677,15 @@ const InstructionOrObjectSelector = React.forwardRef<
       return items.filter((item): item is TreeViewItem => Boolean(item));
     };
 
-    const hasResults = React.useMemo(() => {
-      if (!isSearching) return true;
-      if (displayedInstructionsList.length > 0) return true;
+    const [hasDisplayedItems, setHasDisplayedItems] = React.useState(true);
+    // The tree view filters its items when rendering: read the result after it.
+    React.useLayoutEffect(() => {
       const treeView = treeViewRef.current;
-      if (!treeView) return true;
-      // TODO An empty panel is displayed the first time there is no result
-      // and the placeholder only shows when the user add another character
-      // because this value is outdated.
-      return treeView.getDisplayedItemsCount() > 0;
-    }, [displayedInstructionsList, isSearching]);
+      if (treeView) setHasDisplayedItems(treeView.getDisplayedItemsCount() > 0);
+    }, [searchText, filteredInstructionsList]);
 
     const displayEmptyMessage = !isSearching && !allObjectsList.length;
-    const searchHasNoResults = isSearching && !hasResults;
+    const searchHasNoResults = isSearching && !hasDisplayedItems;
 
     return (
       <div
