@@ -3894,6 +3894,7 @@ declare global {
     export type ExternalLayoutFolderOrExternalLayout = _GdModule.ExternalLayoutFolderOrExternalLayout;
     export type ExternalEventsFolderOrExternalEvents = _GdModule.ExternalEventsFolderOrExternalEvents;
     export type TestFolderOrTest = _GdModule.TestFolderOrTest;
+    export type ExtensionFolderOrExtension = _GdModule.ExtensionFolderOrExtension;
     export type ObjectsContainersList = _GdModule.ObjectsContainersList;
     export type ProjectScopedContainers = _GdModule.ProjectScopedContainers;
     export type ExtensionProperties = _GdModule.ExtensionProperties;
@@ -4072,6 +4073,9 @@ declare global {
     export type ResourcesRenamer = _GdModule.ResourcesRenamer;
     export type ProjectResourcesCopier = _GdModule.ProjectResourcesCopier;
     export type ObjectsUsingResourceCollector = _GdModule.ObjectsUsingResourceCollector;
+    export type ResourceUsage = _GdModule.ResourceUsage;
+    export type VectorResourceUsage = _GdModule.VectorResourceUsage;
+    export type ResourceUsagesFinder = _GdModule.ResourceUsagesFinder;
     export type ResourcesInUseHelper = _GdModule.ResourcesInUseHelper;
     export type EditorSettings = _GdModule.EditorSettings;
     export type Point = _GdModule.Point;
