@@ -198,6 +198,12 @@ bool ExporterHelper::ExportProjectForPixiPreview(
     for (const auto &includeFile : usedExtensionsResult.GetUsedIncludeFiles()) {
       InsertUnique(includesFiles, includeFile);
     }
+    if (options.isInGameEdition) {
+      for (const auto &includeFile :
+           usedExtensionsResult.GetUsedInGameEditorIncludeFiles()) {
+        InsertUnique(includesFiles, includeFile);
+      }
+    }
     // Gameplay tests can only be run when a debugger client is included
     // (see `AddLibsInclude`): then, include the files adding helpers to the
     // gameplay test harness, for the extensions used by the project.
@@ -1154,6 +1160,9 @@ bool ExporterHelper::ExportElectronFiles(const gd::Project &project,
             .FindAndReplace(
                 "600 /*GDJS_WINDOW_HEIGHT*/",
                 gd::String::From<int>(project.GetGameResolutionHeight()))
+            .FindAndReplace(
+                "false /*GDJS_WINDOW_FULLSCREEN*/",
+                project.GetStartDesktopAppInFullscreen() ? "true" : "false")
             .FindAndReplace("'GDJS_GAME_NAME'", jsonName);
 
     if (!fs.WriteToFile(exportDir + "/main.js", str)) {

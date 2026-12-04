@@ -257,6 +257,11 @@ namespace gdjs {
         payload: gdjs.InGameEditorRaycastRequest;
       }
     | {
+        command: 'sendExtensionMessage';
+        extension: string;
+        payload: gdjs.AbstractDebuggerClient.ExtensionMessage;
+      }
+    | {
         command: 'gameplayTest.run';
         messageId: number;
         payload: gdjs.gameplayTests.GameplayTestRunPayload;
@@ -349,6 +354,11 @@ namespace gdjs {
     _inGameEditorExtensionErrors = new Map<
       string,
       { count: integer; lastSentTime: number }
+    >();
+
+    private extensionMessageListeners = new Map<
+      string,
+      gdjs.AbstractDebuggerClient.ExtensionMessageListener
     >();
 
     constructor(runtimeGame: RuntimeGame) {
@@ -735,6 +745,28 @@ namespace gdjs {
               this.sendRaycastResult(data.messageId, data.payload)
             );
           }
+        } else if (data.command === 'sendExtensionMessage') {
+          if (inGameEditor) {
+            let extensionMessageListener = this.extensionMessageListeners.get(
+              data.extension
+            );
+            if (!extensionMessageListener) {
+              extensionMessageListener =
+                gdjs.AbstractDebuggerClient.createExtensionMessageListener(
+                  data.extension,
+                  inGameEditor
+                );
+              if (extensionMessageListener) {
+                this.extensionMessageListeners.set(
+                  data.extension,
+                  extensionMessageListener
+                );
+              }
+            }
+            if (extensionMessageListener) {
+              extensionMessageListener.handleCommand(data.payload);
+            }
+          }
         } else if (data.command === 'gameplayTest.run') {
           if (gdjs.gameplayTests) {
             gdjs.gameplayTests
@@ -778,6 +810,16 @@ namespace gdjs {
       } catch (error) {
         this.onUncaughtException(error as Error);
       }
+    }
+
+    registerExtensionMessageListener(
+      extensionName: string,
+      extensionMessageListener: gdjs.AbstractDebuggerClient.ExtensionMessageListener
+    ) {
+      this.extensionMessageListeners.set(
+        extensionName,
+        extensionMessageListener
+      );
     }
 
     /**
@@ -1469,6 +1511,71 @@ namespace gdjs {
         location.reload();
       }
     }
+
+    sendExtensionMessage(
+      editorExtensionName: string,
+      extensionMessage: gdjs.AbstractDebuggerClient.ExtensionMessage
+    ): void {
+      const inGameEditor = this._runtimegame.getInGameEditor();
+      if (!inGameEditor) {
+        return;
+      }
+      this._sendMessage(
+        circularSafeStringify({
+          command: 'handleExtensionMessage',
+          editorId: inGameEditor.getEditorId(),
+          extension: editorExtensionName,
+          payload: extensionMessage,
+        })
+      );
+    }
+  }
+
+  export namespace AbstractDebuggerClient {
+    /** @internal */
+    export interface ExtensionMessage {
+      command: string;
+      payload: any;
+    }
+
+    /** @internal */
+    export class ExtensionMessageListener {
+      inGameEditor: gdjs.InGameEditor;
+
+      constructor(inGameEditor: gdjs.InGameEditor) {
+        this.inGameEditor = inGameEditor;
+      }
+      handleCommand(data: ExtensionMessage): void {}
+    }
+
+    /** @internal */
+    export const extensionMessageListenerClasses = new Map<
+      string,
+      typeof ExtensionMessageListener
+    >();
+
+    /** @internal */
+    export const createExtensionMessageListener = (
+      editorExtensionName: string,
+      inGameEditor: gdjs.InGameEditor
+    ): ExtensionMessageListener | undefined => {
+      const listenerClass =
+        gdjs.AbstractDebuggerClient.extensionMessageListenerClasses.get(
+          editorExtensionName
+        );
+      return listenerClass ? new listenerClass(inGameEditor) : undefined;
+    };
+
+    /** @internal */
+    export const registerExtensionMessageListener = (
+      editorExtensionName: string,
+      Ctor: typeof ExtensionMessageListener
+    ): void => {
+      gdjs.AbstractDebuggerClient.extensionMessageListenerClasses.set(
+        editorExtensionName,
+        Ctor
+      );
+    };
   }
 
   /**

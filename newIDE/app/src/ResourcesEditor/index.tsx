@@ -3,6 +3,7 @@ import { t } from '@lingui/macro';
 import * as React from 'react';
 import { I18n } from '@lingui/react';
 import ResourcesList, { type ResourcesListInterface } from '../ResourcesList';
+import { type ResourceUsagesNavigationProps } from './ResourcePropertiesEditor/ResourceUsagesList';
 import ResourcePropertiesEditor, {
   type ResourcePropertiesEditorInterface,
 } from './ResourcePropertiesEditor';
@@ -48,9 +49,11 @@ const styles: { container: React.CSSProperties } = {
 
 type State = {
   selectedResources: Array<gdResource>;
+  // Kept here so that the usages stay shown when selecting other resources.
+  areResourceUsagesExpanded: boolean;
 };
 
-type Props = {
+type Props = ResourceUsagesNavigationProps & {
   setToolbar: (node: React.ReactNode) => void;
   project: gdProject;
   onDeleteResource: (resource: gdResource, cb: (arg0: boolean) => void) => void;
@@ -84,6 +87,7 @@ export default class ResourcesEditor extends React.Component<Props, State> {
   resourcesLoader: typeof ResourcesLoader = ResourcesLoader;
   state: State = {
     selectedResources: [],
+    areResourceUsagesExpanded: false,
   };
 
   componentDidMount() {
@@ -101,6 +105,7 @@ export default class ResourcesEditor extends React.Component<Props, State> {
 
   refreshResourcesList() {
     if (this._resourcesList) this._resourcesList.forceUpdateList();
+    if (this._propertiesEditor) this._propertiesEditor.forceUpdate();
   }
 
   updateToolbar = () => {
@@ -356,6 +361,18 @@ export default class ResourcesEditor extends React.Component<Props, State> {
                 }}
                 resourceManagementProps={resourceManagementProps}
                 i18n={i18n}
+                onOpenLayout={this.props.onOpenLayout}
+                onOpenCustomObjectEditor={this.props.onOpenCustomObjectEditor}
+                onNavigateToEventFromGlobalSearch={
+                  this.props.onNavigateToEventFromGlobalSearch
+                }
+                onOpenEventsFunctionsExtension={
+                  this.props.onOpenEventsFunctionsExtension
+                }
+                areResourceUsagesExpanded={this.state.areResourceUsagesExpanded}
+                onResourceUsagesExpandedChange={(areResourceUsagesExpanded) =>
+                  this.setState({ areResourceUsagesExpanded })
+                }
               />
             )}
           </I18n>

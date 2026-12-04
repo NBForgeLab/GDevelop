@@ -59,6 +59,7 @@ type ProjectProperties = {
   gameResolutionWidth: number;
   gameResolutionHeight: number;
   adaptGameResolutionAtRuntime: boolean;
+  startDesktopAppInFullscreen: boolean;
   name: string;
   description: string;
   author: string;
@@ -91,6 +92,7 @@ const loadPropertiesFromProject = (project: gdProject): ProjectProperties => {
     gameResolutionWidth: project.getGameResolutionWidth(),
     gameResolutionHeight: project.getGameResolutionHeight(),
     adaptGameResolutionAtRuntime: project.getAdaptGameResolutionAtRuntime(),
+    startDesktopAppInFullscreen: project.getStartDesktopAppInFullscreen(),
     name: project.getName(),
     description: project.getDescription(),
     author: project.getAuthor(),
@@ -136,6 +138,7 @@ function applyPropertiesToProject(
     gameResolutionWidth,
     gameResolutionHeight,
     adaptGameResolutionAtRuntime,
+    startDesktopAppInFullscreen,
     name,
     description,
     authorIds,
@@ -163,6 +166,7 @@ function applyPropertiesToProject(
   } = newProperties;
   project.setGameResolutionSize(gameResolutionWidth, gameResolutionHeight);
   project.setAdaptGameResolutionAtRuntime(adaptGameResolutionAtRuntime);
+  project.setStartDesktopAppInFullscreen(startDesktopAppInFullscreen);
   project.setName(name);
   project.setDescription(description);
   const projectAuthorIds = project.getAuthorIds();
@@ -241,6 +245,8 @@ const ProjectPropertiesDialog = (props: Props) => {
   );
   let [adaptGameResolutionAtRuntime, setAdaptGameResolutionAtRuntime] =
     React.useState(initialProperties.adaptGameResolutionAtRuntime);
+  let [startDesktopAppInFullscreen, setStartDesktopAppInFullscreen] =
+    React.useState(initialProperties.startDesktopAppInFullscreen);
   let [author, setAuthor] = React.useState(initialProperties.author);
   let [version, setVersion] = React.useState(initialProperties.version);
   let [packageName, setPackageName] = React.useState(
@@ -340,6 +346,7 @@ const ProjectPropertiesDialog = (props: Props) => {
         gameResolutionWidth,
         gameResolutionHeight,
         adaptGameResolutionAtRuntime,
+        startDesktopAppInFullscreen,
         name,
         description,
         author,
@@ -701,6 +708,18 @@ const ProjectPropertiesDialog = (props: Props) => {
                   checked={adaptGameResolutionAtRuntime}
                   onCheck={(e, checked) => {
                     setAdaptGameResolutionAtRuntime(checked);
+                    notifyOfChange();
+                  }}
+                />
+                <Checkbox
+                  label={
+                    <Trans>
+                      Start in fullscreen on desktop (Windows, macOS, Linux)
+                    </Trans>
+                  }
+                  checked={startDesktopAppInFullscreen}
+                  onCheck={(e, checked) => {
+                    setStartDesktopAppInFullscreen(checked);
                     notifyOfChange();
                   }}
                 />

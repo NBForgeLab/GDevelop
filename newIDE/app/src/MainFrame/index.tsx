@@ -62,7 +62,10 @@ import {
 import { renderDebuggerEditorContainer } from './EditorContainers/DebuggerEditorContainer';
 import { renderEventsEditorContainer } from './EditorContainers/EventsEditorContainer';
 import { renderExternalEventsEditorContainer } from './EditorContainers/ExternalEventsEditorContainer';
-import { renderSceneEditorContainer } from './EditorContainers/SceneEditorContainer';
+import {
+  SceneEditorContainer,
+  renderSceneEditorContainer,
+} from './EditorContainers/SceneEditorContainer';
 import { renderExternalLayoutEditorContainer } from './EditorContainers/ExternalLayoutEditorContainer';
 import { renderEventsFunctionsExtensionEditorContainer } from './EditorContainers/EventsFunctionsExtensionEditorContainer';
 import { renderCustomObjectEditorContainer } from './EditorContainers/CustomObjectEditorContainer';
@@ -110,7 +113,11 @@ import SlowGraphicsRenderingIndicator from '../SlowGraphicsRendering/SlowGraphic
 import { LineStackLayout } from '../UI/Layout';
 import { renderResourcesEditorContainer } from './EditorContainers/ResourcesEditorContainer';
 import { renderGlobalEventsSearchEditorContainer } from './EditorContainers/GlobalEventsSearchEditorContainer';
-import { type RenderEditorContainerPropsWithRef } from './EditorContainers/BaseEditor';
+import {
+  type RenderEditorContainerPropsWithRef,
+  type OpenLayoutOptions,
+  type OpenCustomObjectEditorOptions,
+} from './EditorContainers/BaseEditor';
 import {
   type SceneEventsOutsideEditorChanges,
   type InstancesOutsideEditorChanges,
@@ -3387,18 +3394,14 @@ const MainFrame = (props: Props): React.ReactElement => {
   const openLayout = React.useCallback(
     (
       name: string,
-      options: {
-        openEventsEditor: boolean;
-        openSceneEditor: boolean;
-        focusWhenOpened:
-          'scene-or-events-otherwise' | 'scene' | 'events' | 'none';
-      } = {
+      options: OpenLayoutOptions = {
         openEventsEditor: true,
         openSceneEditor: true,
         focusWhenOpened: 'scene',
       },
       editorTabs?: EditorTabsState
     ): void => {
+      const selectedObjectName = options.selectedObjectName;
       setState((state) => ({
         ...state,
         editorTabs: getEditorsTabStateWithScene(
@@ -3410,7 +3413,19 @@ const MainFrame = (props: Props): React.ReactElement => {
             focusWhenOpened: options.focusWhenOpened,
           }
         ),
-      }));
+      })).then((newState) => {
+        if (!selectedObjectName) return;
+        const openedTab = getEditorTabOpenedWithKey(
+          newState.editorTabs,
+          `layout ${name}`
+        );
+        if (
+          openedTab &&
+          openedTab.editorTab.editorRef instanceof SceneEditorContainer
+        ) {
+          openedTab.editorTab.editorRef.selectObjectByName(selectedObjectName);
+        }
+      });
     },
     [setState, getEditorsTabStateWithScene]
   );
@@ -3657,46 +3672,76 @@ const MainFrame = (props: Props): React.ReactElement => {
     (
       eventsFunctionsExtension: gdEventsFunctionsExtension,
       eventsBasedObject: gdEventsBasedObject,
-      variantName: string
+      variantName: string,
+      options?: OpenCustomObjectEditorOptions
     ) => {
       const { currentProject, editorTabs } = state;
       if (!currentProject) return;
 
+      const selectedObjectName = options ? options.selectedObjectName : null;
       const foundTab = getCustomObjectEditor(
         editorTabs,
         eventsFunctionsExtension,
         eventsBasedObject,
         variantName
       );
-      if (foundTab) {
-        setState((state) => ({
-          ...state,
-          editorTabs: changeCurrentTab(
-            editorTabs,
-            foundTab.paneIdentifier,
-            foundTab.tabIndex
-          ),
-        }));
-      } else {
-        // Open a new editor for the extension and the given function
-        setState((state) => ({
-          ...state,
-          editorTabs: openEditorTab(state.editorTabs, {
-            ...getEditorOpeningOptions({
-              kind: 'custom object',
-              name: makeCustomObjectEditorTabName({
-                extensionName: eventsFunctionsExtension.getName(),
-                objectName: eventsBasedObject.getName(),
-                variantName: eventsBasedObject
-                  .getVariants()
-                  .hasVariantNamed(variantName)
-                  ? variantName
-                  : undefined,
+      const stateUpdatePromise = foundTab
+        ? setState((state) => ({
+            ...state,
+            editorTabs: changeCurrentTab(
+              editorTabs,
+              foundTab.paneIdentifier,
+              foundTab.tabIndex
+            ),
+          }))
+        : // Open a new editor for the extension and the given function
+          setState((state) => ({
+            ...state,
+            editorTabs: openEditorTab(state.editorTabs, {
+              ...getEditorOpeningOptions({
+                kind: 'custom object',
+                name: makeCustomObjectEditorTabName({
+                  extensionName: eventsFunctionsExtension.getName(),
+                  objectName: eventsBasedObject.getName(),
+                  variantName: eventsBasedObject
+                    .getVariants()
+                    .hasVariantNamed(variantName)
+                    ? variantName
+                    : undefined,
+                }),
+                project: currentProject,
               }),
-              project: currentProject,
             }),
-          }),
-        }));
+          }));
+
+      if (selectedObjectName) {
+        const extensionName = eventsFunctionsExtension.getName();
+        const eventsBasedObjectName = eventsBasedObject.getName();
+        stateUpdatePromise.then((newState) => {
+          const project = newState.currentProject;
+          if (
+            !project ||
+            !project.hasEventsFunctionsExtensionNamed(extensionName)
+          ) {
+            return;
+          }
+          const extension = project.getEventsFunctionsExtension(extensionName);
+          if (!extension.getEventsBasedObjects().has(eventsBasedObjectName)) {
+            return;
+          }
+          const latestEventsBasedObject = extension
+            .getEventsBasedObjects()
+            .get(eventsBasedObjectName);
+          const customObjectEditor = getCustomObjectEditor(
+            newState.editorTabs,
+            extension,
+            latestEventsBasedObject,
+            variantName
+          );
+          if (customObjectEditor) {
+            customObjectEditor.editor.selectObjectByName(selectedObjectName);
+          }
+        });
       }
     },
     [getEditorOpeningOptions, setState, state]

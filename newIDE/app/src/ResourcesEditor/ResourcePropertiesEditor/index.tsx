@@ -26,6 +26,10 @@ import {
 } from '../../ResourcesList/ResourceUtils';
 import useForceUpdate from '../../Utils/UseForceUpdate';
 import { EmbeddedResourcesMappingTable } from './EmbeddedResourcesMappingTable';
+import {
+  ResourceUsagesList,
+  type ResourceUsagesNavigationProps,
+} from './ResourceUsagesList';
 import { Spacer } from '../../UI/Grid';
 import ScrollView from '../../UI/ScrollView';
 import { ColumnStackLayout } from '../../UI/Layout';
@@ -33,13 +37,15 @@ import AlertMessage from '../../UI/AlertMessage';
 import Text from '../../UI/Text';
 import { triggerOnResourceExternallyChanged } from '../../MainFrame/ResourcesWatcher';
 
-type Props = {
+type Props = ResourceUsagesNavigationProps & {
   project: gdProject;
   resourcesLoader: typeof ResourcesLoader;
   resources: Array<gdResource>;
   onResourcePathUpdated: () => void;
   resourceManagementProps: ResourceManagementProps;
   i18n: I18nType;
+  areResourceUsagesExpanded?: boolean;
+  onResourceUsagesExpandedChange?: (expanded: boolean) => void;
 };
 
 export type ResourcePropertiesEditorInterface = {
@@ -196,6 +202,12 @@ const ResourcePropertiesEditor = React.forwardRef<
       onResourcePathUpdated,
       resourceManagementProps,
       i18n,
+      onOpenLayout,
+      onOpenCustomObjectEditor,
+      onNavigateToEventFromGlobalSearch,
+      onOpenEventsFunctionsExtension,
+      areResourceUsagesExpanded,
+      onResourceUsagesExpandedChange,
     },
     ref
   ) => {
@@ -409,6 +421,18 @@ const ResourcePropertiesEditor = React.forwardRef<
                 </AlertMessage>
               )}
             <EmbeddedResourcesMappingTable resources={resources} />
+            <ResourceUsagesList
+              project={project}
+              resources={resources}
+              onOpenLayout={onOpenLayout}
+              onOpenCustomObjectEditor={onOpenCustomObjectEditor}
+              onNavigateToEventFromGlobalSearch={
+                onNavigateToEventFromGlobalSearch
+              }
+              onOpenEventsFunctionsExtension={onOpenEventsFunctionsExtension}
+              areResourceUsagesExpanded={areResourceUsagesExpanded}
+              onResourceUsagesExpandedChange={onResourceUsagesExpandedChange}
+            />
           </ColumnStackLayout>
         </ScrollView>
       </Background>

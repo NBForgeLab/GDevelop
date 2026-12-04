@@ -38,6 +38,17 @@ import type {
   WillDeleteExtensionItemChanges,
 } from '../../EditorFunctions/OutsideEditorChanges';
 
+export type OpenLayoutOptions = {
+  openEventsEditor: boolean;
+  openSceneEditor: boolean;
+  focusWhenOpened: 'scene-or-events-otherwise' | 'scene' | 'events' | 'none';
+  readonly selectedObjectName?: string | null;
+};
+
+export type OpenCustomObjectEditorOptions = {
+  readonly selectedObjectName?: string | null;
+};
+
 export type EditorContainerExtraProps = {
   // Events function extension editor
   initiallyFocusedFunctionName?: string | null;
@@ -85,22 +96,15 @@ export type RenderEditorContainerProps = {
   showRestartInGameEditorAfterErrorButton: boolean;
   // Opening other editors:
   onOpenExternalEvents: (arg0: string) => void;
-  onOpenLayout: (
-    sceneName: string,
-    options?: {
-      openEventsEditor: boolean;
-      openSceneEditor: boolean;
-      focusWhenOpened:
-        'scene-or-events-otherwise' | 'scene' | 'events' | 'none';
-    }
-  ) => void;
+  onOpenLayout: (sceneName: string, options?: OpenLayoutOptions) => void;
   onOpenEvents: (sceneName: string) => void;
   onOpenExternalLayout: (externalLayoutName: string) => void;
   openInstructionOrExpression: (type: string) => void;
   onOpenCustomObjectEditor: (
     eventsFunctionsExtension: gdEventsFunctionsExtension,
     eventsBasedObject: gdEventsBasedObject,
-    variantName: string
+    variantName: string,
+    options?: OpenCustomObjectEditorOptions
   ) => void;
   onOpenEventsFunctionsExtension: (
     extensionName: string,

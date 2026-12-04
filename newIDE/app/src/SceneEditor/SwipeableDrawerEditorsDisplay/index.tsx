@@ -5,6 +5,7 @@ import { I18n } from '@lingui/react';
 import InstancesEditor from '../../InstancesEditor';
 import LayersList, { type LayersListInterface } from '../../LayersList';
 import ObjectsList, { type ObjectsListInterface } from '../../ObjectsList';
+import { type ObjectFolderOrObjectWithContext } from '../../ObjectsList/EnumerateObjectFolderOrObject';
 import ObjectGroupsList, {
   type ObjectGroupsListInterface,
 } from '../../ObjectGroupsList';
@@ -145,6 +146,20 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
   const forceUpdateObjectsList = React.useCallback(() => {
     if (objectsListRef.current) objectsListRef.current.forceUpdateList();
   }, []);
+  const scrollObjectsListToObjectFolderOrObject = React.useCallback(
+    (objectFolderOrObjectWithContext: ObjectFolderOrObjectWithContext) => {
+      objectsListDoNowOrAfterRender(
+        (objectsList: ObjectsListInterface | null | undefined) => {
+          if (objectsList) {
+            objectsList.scrollToObjectFolderOrObject(
+              objectFolderOrObjectWithContext
+            );
+          }
+        }
+      );
+    },
+    [objectsListDoNowOrAfterRender]
+  );
   const forceUpdateObjectGroupsList = React.useCallback(() => {
     if (objectGroupsListRef.current) objectGroupsListRef.current.forceUpdate();
   }, []);
@@ -230,6 +245,7 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
       forceUpdateInstancesList,
       forceUpdatePropertiesEditor,
       forceUpdateObjectsList,
+      scrollObjectsListToObjectFolderOrObject,
       forceUpdateObjectGroupsList,
       scrollObjectGroupsListToObjectGroup,
       forceUpdateLayersList,
@@ -533,6 +549,7 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
                         props.onRenderer3DWorldScaleFieldChanged
                       }
                       openSceneVariables={props.openSceneVariables}
+                      previewDebuggerServer={props.previewDebuggerServer}
                     />
                   )}
                 </I18n>

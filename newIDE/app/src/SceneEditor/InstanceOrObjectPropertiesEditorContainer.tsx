@@ -22,6 +22,7 @@ import {
 } from '../ObjectGroupEditor/CompactObjectGroupPropertiesEditor';
 import { type ObjectGroupEditorTab } from '../ObjectGroupEditor/EditedObjectGroupEditorDialog';
 import EmptyMessage from '../UI/EmptyMessage';
+import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
 
 export const styles = {
   paper: {
@@ -82,6 +83,7 @@ type Props = {
   editInstanceVariables: (initialInstance: gdInitialInstance) => void;
   tileMapTileSelection: TileMapTileSelection | null | undefined;
   onSelectTileMapTile: (arg0: TileMapTileSelection | null | undefined) => void;
+  previewDebuggerServer: PreviewDebuggerServer | null | undefined;
   // For layers:
   layer: gdLayer | null;
   onEditLayer: (layer: gdLayer) => void;
@@ -203,6 +205,7 @@ export const InstanceOrObjectPropertiesEditorContainer = React.forwardRef<
     layout,
     objectsContainer,
     globalObjectsContainer,
+    previewDebuggerServer,
 
     // For scenes
     onBackgroundColorChanged,
@@ -236,6 +239,7 @@ export const InstanceOrObjectPropertiesEditorContainer = React.forwardRef<
           resourceManagementProps={resourceManagementProps}
           unsavedChanges={unsavedChanges}
           i18n={i18n}
+          previewDebuggerServer={previewDebuggerServer}
         />
       ) : lastSelectionType === 'object' &&
         objects.length === 1 &&

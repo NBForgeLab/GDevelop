@@ -579,6 +579,8 @@ export default class SceneEditor extends React.Component<Props, State> {
         defaultWidth,
         defaultHeight,
         defaultDepth,
+        stringProperties,
+        numberProperties,
       } = instanceData;
       const instance = getInstanceInLayoutWithPersistentUuid(
         this.props.initialInstances,
@@ -611,6 +613,13 @@ export default class SceneEditor extends React.Component<Props, State> {
       instance.setDefaultWidth(defaultWidth || 0);
       instance.setDefaultHeight(defaultHeight || 0);
       instance.setDefaultDepth(defaultDepth || 0);
+
+      for (const property of stringProperties) {
+        instance.setRawStringProperty(property.name, property.value);
+      }
+      for (const property of numberProperties) {
+        instance.setRawDoubleProperty(property.name, property.value);
+      }
 
       modifiedInstances.push(instance);
     });
@@ -1261,6 +1270,27 @@ export default class SceneEditor extends React.Component<Props, State> {
       this.editorDisplay.ensureEditorVisible('properties');
   };
 
+  selectObjectByName = (objectName: string) => {
+    const objectFolderOrObjectWithContext =
+      getObjectFolderOrObjectWithContextFromObjectName(
+        this.props.globalObjectsContainer,
+        this.props.objectsContainer,
+        objectName
+      );
+    if (!objectFolderOrObjectWithContext) return;
+
+    this._onObjectFolderOrObjectsWithContextSelected([
+      objectFolderOrObjectWithContext,
+    ]);
+    const editorDisplay = this.editorDisplay;
+    if (editorDisplay) {
+      editorDisplay.ensureEditorVisible('objects-list');
+      editorDisplay.scrollObjectsListToObjectFolderOrObject(
+        objectFolderOrObjectWithContext
+      );
+    }
+  };
+
   _editObjectGroup = (
     group: gdObjectGroup,
     initialTab?: ObjectGroupEditorTab | null
@@ -1811,6 +1841,22 @@ export default class SceneEditor extends React.Component<Props, State> {
     tileMapTileSelection: TileMapTileSelection | null | undefined
   ) => {
     this.setState({ tileMapTileSelection });
+
+    const { previewDebuggerServer } = this.props;
+    if (previewDebuggerServer) {
+      previewDebuggerServer
+        .getExistingEmbeddedGameFrameDebuggerIds()
+        .forEach((debuggerId) => {
+          previewDebuggerServer.sendMessage(debuggerId, {
+            command: 'sendExtensionMessage',
+            extension: 'TileMap::SimpleTileMap',
+            payload: {
+              command: 'setTool',
+              payload: tileMapTileSelection,
+            },
+          });
+        });
+    }
   };
 
   _setSelectedInstances = (
@@ -3555,6 +3601,7 @@ export default class SceneEditor extends React.Component<Props, State> {
                       this.props.onEventsBasedObjectChildrenEdited
                     }
                     openSceneVariables={this.openSceneVariables}
+                    previewDebuggerServer={this.props.previewDebuggerServer}
                   />
                   <React.Fragment>
                     {editedObjectWithContext && (

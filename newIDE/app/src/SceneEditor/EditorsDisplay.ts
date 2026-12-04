@@ -20,6 +20,7 @@ import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/Even
 import { type TileMapTileSelection } from '../InstancesEditor/TileSetVisualizer';
 import { type EditorViewPosition2D } from '../InstancesEditor';
 import { type ObjectGroupEditorTab } from '../ObjectGroupEditor/EditedObjectGroupEditorDialog';
+import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
 
 export type LastSelectionType = 'instance' | 'object' | 'layer' | 'objectGroup';
 
@@ -183,6 +184,7 @@ export type SceneEditorsDisplayProps = {
       hasResourceChanged?: boolean;
     }
   ) => void;
+  previewDebuggerServer: PreviewDebuggerServer | null | undefined;
 };
 
 export type SceneEditorsDisplayInterface = {
@@ -190,6 +192,9 @@ export type SceneEditorsDisplayInterface = {
   forceUpdateInstancesList: () => void;
   forceUpdatePropertiesEditor: () => void;
   forceUpdateObjectsList: () => void;
+  scrollObjectsListToObjectFolderOrObject: (
+    objectFolderOrObjectWithContext: ObjectFolderOrObjectWithContext
+  ) => void;
   forceUpdateObjectGroupsList: () => void;
   scrollObjectGroupsListToObjectGroup: (objectGroup: gdObjectGroup) => void;
   forceUpdateLayersList: () => void;

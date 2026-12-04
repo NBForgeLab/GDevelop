@@ -228,6 +228,12 @@ export class CustomObjectEditorContainer extends React.Component<RenderEditorCon
     // No thing to be done.
   }
 
+  selectObjectByName(objectName: string) {
+    if (this.editor) {
+      this.editor.selectObjectByName(objectName);
+    }
+  }
+
   /** True when the changes target the variant of the custom object edited here. */
   _isTargetingThisVariant(changes: {
     readonly eventsBasedObject?: gdEventsBasedObject | null;

@@ -17,7 +17,7 @@ const { findJsExtensionModules } = require('./LocalJsExtensionsFinder');
  * @returns {number}
  */
 function getExpectedNumberOfJSExtensionModules({ filterExamples }) {
-  return 30 + (filterExamples ? 0 : 1);
+  return 31 + (filterExamples ? 0 : 1);
 }
 
 /**
