@@ -24,8 +24,6 @@ import UnsavedChangesContext, {
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const fontFamily = '"Lucida Console", Monaco, monospace';
 const MINIMUM_EDITOR_HEIGHT = 200;
 const EDITOR_PADDING = 100;
@@ -88,19 +86,19 @@ export default class JsCodeEvent extends React.Component<
   _inlineCodeBeforeChanges: string | null | undefined;
 
   onFocus = () => {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     this._inlineCodeBeforeChanges = jsCodeEvent.getInlineCode();
   };
 
   onBlur = () => {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     const inlineCodeAfterChanges = jsCodeEvent.getInlineCode();
     if (this._inlineCodeBeforeChanges !== inlineCodeAfterChanges)
       this.props.onEndEditingEvent();
   };
 
   onChange = (newValue: string) => {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     jsCodeEvent.setInlineCode(newValue);
 
     // The JS Event is modified live as the user types, so flag the
@@ -119,7 +117,7 @@ export default class JsCodeEvent extends React.Component<
     cursorLine: number;
   }): void => {
     const jsCodeEvent = exceptionallyGuardAgainstDeadObject(
-      gd.asJsCodeEvent(asEvent(this.props.event))
+      gd.asJsCodeEvent(this.props.event)
     );
     if (!jsCodeEvent) {
       return;
@@ -130,7 +128,7 @@ export default class JsCodeEvent extends React.Component<
   };
 
   editObject = (domEvent: React.SyntheticEvent<HTMLSpanElement>) => {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     const parameterObjects = jsCodeEvent.getParameterObjects();
 
     // We should not need to use a timeout, but
@@ -160,7 +158,7 @@ export default class JsCodeEvent extends React.Component<
   cancelObjectEditing = () => {
     this.endObjectEditing();
 
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     const { editingPreviousValue } = this.state;
     if (editingPreviousValue != null) {
       jsCodeEvent.setParameterObjects(editingPreviousValue);
@@ -173,7 +171,7 @@ export default class JsCodeEvent extends React.Component<
 
     // Put back the focus after closing the inline popover.
     if (anchorEl) anchorEl.focus();
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     const { editingPreviousValue } = this.state;
     if (editingPreviousValue !== jsCodeEvent.getParameterObjects()) {
       this.props.onEndEditingEvent();
@@ -186,12 +184,12 @@ export default class JsCodeEvent extends React.Component<
   };
 
   toggleExpanded = () => {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     jsCodeEvent.setEventsSheetExpanded(!jsCodeEvent.isEventsSheetExpanded());
   };
 
   _getCodeEditorHeight = (): number => {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
 
     // Always use the minimum height when collapsed.
     if (!jsCodeEvent.isEventsSheetExpanded()) {
@@ -204,7 +202,7 @@ export default class JsCodeEvent extends React.Component<
   };
 
   render(): React.ReactNode {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(this.props.event));
+    const jsCodeEvent = gd.asJsCodeEvent(this.props.event);
     const parameterObjects = jsCodeEvent.getParameterObjects();
 
     const textStyle = this.props.disabled ? styles.comment : undefined;

@@ -116,7 +116,6 @@ module.exports = {
         '',
         'res/conditions/surObjet24.png',
         'InterfaceElement',
-        //@ts-ignore The class hierarchy is incorrect leading to a type error, but this is valid.
         interfaceElementBehavior,
         new gd.BehaviorsSharedData()
       )

@@ -61,8 +61,6 @@ import { ProjectScopedContainersAccessor } from '../../InstructionOrExpression/E
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const eventsSheetEventsDnDType = 'events-sheet-events-dnd-type';
 
 // Events are dragged from their handle (the colored bar on their left).
@@ -260,14 +258,14 @@ const EventContainer = (props: EventsContainerProps) => {
   const eventType = event.getType();
   const coloredHandleStyle = (() => {
     if (eventType === 'BuiltinCommonInstructions::Comment') {
-      const commentEvent = gd.asCommentEvent(asEvent(event));
+      const commentEvent = gd.asCommentEvent(event);
       return {
         backgroundColor: `rgb(${commentEvent.getBackgroundColorRed()}, ${commentEvent.getBackgroundColorGreen()}, ${commentEvent.getBackgroundColorBlue()})`,
         filter: 'brightness(0.8)',
       };
     }
     if (eventType === 'BuiltinCommonInstructions::Group') {
-      const groupEvent = gd.asGroupEvent(asEvent(event));
+      const groupEvent = gd.asGroupEvent(event);
       return {
         backgroundColor: `rgb(${groupEvent.getBackgroundColorR()}, ${groupEvent.getBackgroundColorG()}, ${groupEvent.getBackgroundColorB()})`,
         filter: 'brightness(0.8)',

@@ -9,8 +9,6 @@ const gd: LibGDevelopWithTranslation = (
   global as typeof globalThis & { gd: LibGDevelopWithTranslation }
 ).gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 // Returned as the events text when rendering fails entirely.
 export const eventsTextRenderingErrorText =
   'Error while rendering events as text.';
@@ -148,7 +146,7 @@ const eventsTextRenderers: {
     eventPath,
     renderingErrors,
   }) => {
-    const standardEvent = gd.asStandardEvent(asEvent(event));
+    const standardEvent = gd.asStandardEvent(event);
     const conditions = renderInstructionsAsText({
       instructionsList: standardEvent.getConditions(),
       padding: padding,
@@ -172,7 +170,7 @@ ${actions}`,
     };
   },
   'BuiltinCommonInstructions::Comment': ({ event, padding }) => {
-    const commentEvent = gd.asCommentEvent(asEvent(event));
+    const commentEvent = gd.asCommentEvent(event);
     const fullText = commentEvent.getComment();
     const maxLength = 400;
     const text =
@@ -188,7 +186,7 @@ ${actions}`,
     eventPath,
     renderingErrors,
   }) => {
-    const whileEvent = gd.asWhileEvent(asEvent(event));
+    const whileEvent = gd.asWhileEvent(event);
     const indexVarText = whileEvent.getLoopIndexVariableName()
       ? ` (loop index variable: \`${whileEvent.getLoopIndexVariableName()}\`)`
       : '';
@@ -230,7 +228,7 @@ ${actions}`,
     eventPath,
     renderingErrors,
   }) => {
-    const repeatEvent = gd.asRepeatEvent(asEvent(event));
+    const repeatEvent = gd.asRepeatEvent(event);
     const indexVarText = repeatEvent.getLoopIndexVariableName()
       ? ` (loop index variable: \`${repeatEvent.getLoopIndexVariableName()}\`)`
       : '';
@@ -265,7 +263,7 @@ ${actions}`,
     eventPath,
     renderingErrors,
   }) => {
-    const forEachEvent = gd.asForEachEvent(asEvent(event));
+    const forEachEvent = gd.asForEachEvent(event);
     const indexVarText = forEachEvent.getLoopIndexVariableName()
       ? ` (loop index variable: \`${forEachEvent.getLoopIndexVariableName()}\`)`
       : '';
@@ -306,9 +304,7 @@ ${actions}`,
     eventPath,
     renderingErrors,
   }) => {
-    const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-      asEvent(event)
-    );
+    const forEachChildVariableEvent = gd.asForEachChildVariableEvent(event);
     const indexVarText = forEachChildVariableEvent.getLoopIndexVariableName()
       ? ` (loop index variable: \`${forEachChildVariableEvent.getLoopIndexVariableName()}\`)`
       : '';
@@ -347,7 +343,7 @@ ${padding}${actions}`,
     };
   },
   'BuiltinCommonInstructions::Group': ({ event, padding }) => {
-    const groupEvent = gd.asGroupEvent(asEvent(event));
+    const groupEvent = gd.asGroupEvent(event);
     return { content: `${padding}Group called "${groupEvent.getName()}":` };
   },
   'BuiltinCommonInstructions::Else': ({
@@ -357,7 +353,7 @@ ${padding}${actions}`,
     eventPath,
     renderingErrors,
   }) => {
-    const elseEvent = gd.asElseEvent(asEvent(event));
+    const elseEvent = gd.asElseEvent(event);
     const hasConditions = elseEvent.getConditions().size() > 0;
     const elseLabel = hasConditions ? 'Else if' : 'Else';
 
@@ -386,7 +382,7 @@ ${padding}${actions}`,
     };
   },
   'BuiltinCommonInstructions::Link': ({ event, padding }) => {
-    const linkEvent = gd.asLinkEvent(asEvent(event));
+    const linkEvent = gd.asLinkEvent(event);
     return {
       content: `${padding}(link to events in events sheet called "${linkEvent.getTarget()}")`,
     };

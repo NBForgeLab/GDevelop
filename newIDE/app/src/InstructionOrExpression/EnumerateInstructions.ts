@@ -668,7 +668,6 @@ const enumerateBehaviorInstructions = (
         extension,
         behaviorType,
         prefix,
-        // $FlowFixMe[incompatible-type]
         scope,
         project,
         i18n

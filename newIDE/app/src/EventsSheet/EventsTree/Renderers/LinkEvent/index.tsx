@@ -28,8 +28,6 @@ import Text from '../../../../UI/Text';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles: Record<string, React.CSSProperties> = {
   container: {
     height: '4em',
@@ -68,7 +66,7 @@ export default class LinkEvent extends React.Component<
   };
 
   edit = (domEvent: React.SyntheticEvent<HTMLElement>) => {
-    const linkEvent = gd.asLinkEvent(asEvent(this.props.event));
+    const linkEvent = gd.asLinkEvent(this.props.event);
     const target = linkEvent.getTarget();
 
     // We should not need to use a timeout, but
@@ -98,7 +96,7 @@ export default class LinkEvent extends React.Component<
 
   openTarget = (i18n: I18nType) => {
     const { project, event, onOpenLayout, onOpenExternalEvents } = this.props;
-    const linkEvent = gd.asLinkEvent(asEvent(event));
+    const linkEvent = gd.asLinkEvent(event);
     const target = linkEvent.getTarget();
 
     if (project.hasExternalEventsNamed(target)) {
@@ -117,7 +115,7 @@ export default class LinkEvent extends React.Component<
   cancelEditing = () => {
     this.endEditing();
 
-    const linkEvent = gd.asLinkEvent(asEvent(this.props.event));
+    const linkEvent = gd.asLinkEvent(this.props.event);
     const { editingPreviousValue } = this.state;
     if (editingPreviousValue != null) {
       linkEvent.setTarget(editingPreviousValue);
@@ -127,7 +125,7 @@ export default class LinkEvent extends React.Component<
 
   endEditing = () => {
     const { anchorEl } = this.state;
-    const linkEvent = gd.asLinkEvent(asEvent(this.props.event));
+    const linkEvent = gd.asLinkEvent(this.props.event);
 
     // Put back the focus after closing the inline popover.
     if (anchorEl) anchorEl.focus();
@@ -161,7 +159,7 @@ export default class LinkEvent extends React.Component<
   };
 
   render(): React.ReactNode {
-    const linkEvent = gd.asLinkEvent(asEvent(this.props.event));
+    const linkEvent = gd.asLinkEvent(this.props.event);
     const target = linkEvent.getTarget();
 
     return (

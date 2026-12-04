@@ -19,8 +19,6 @@ import {
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 /**
  * An extension with a free function using an object parameter in its events,
  * a behavior function and a custom object function (both with the implicit
@@ -47,7 +45,7 @@ const createFakeProjectWithFunctions = () => {
   deleteAction.setType('Delete');
   deleteAction.setParametersCount(2);
   deleteAction.setParameter(0, 'Target');
-  gd.asStandardEvent(asEvent(event)).getActions().insert(deleteAction, 0);
+  gd.asStandardEvent(event).getActions().insert(deleteAction, 0);
   deleteAction.delete();
 
   const eventsBasedBehavior = extension
@@ -195,7 +193,7 @@ describe('ParameterChanges', () => {
 
   const getDeleteActionObjectName = (): string =>
     gd
-      .asStandardEvent(asEvent(freeFunction.getEvents().getEventAt(0)))
+      .asStandardEvent(freeFunction.getEvents().getEventAt(0))
       .getActions()
       .get(0)
       .getParameter(0)

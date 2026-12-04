@@ -1266,8 +1266,50 @@ namespace gdjs {
       }
     }
 
-    class SimpleTileMapMessageListener extends gdjs.AbstractDebuggerClient
-      .ExtensionMessageListener {
+    type TileCoordinates = { x: integer; y: integer };
+
+    type PickedTiles = {
+      coordinates: [TileCoordinates, TileCoordinates];
+      flipHorizontally: boolean;
+      flipVertically: boolean;
+    };
+
+    const isTileCoordinates = (value: unknown): value is TileCoordinates =>
+      typeof value === 'object' &&
+      value !== null &&
+      'x' in value &&
+      typeof value.x === 'number' &&
+      Number.isSafeInteger(value.x) &&
+      value.x >= 0 &&
+      'y' in value &&
+      typeof value.y === 'number' &&
+      Number.isSafeInteger(value.y) &&
+      value.y >= 0;
+
+    const hasPickedTiles = (payload: object): payload is PickedTiles => {
+      if (
+        !('coordinates' in payload) ||
+        !Array.isArray(payload.coordinates) ||
+        payload.coordinates.length !== 2 ||
+        !('flipHorizontally' in payload) ||
+        typeof payload.flipHorizontally !== 'boolean' ||
+        !('flipVertically' in payload) ||
+        typeof payload.flipVertically !== 'boolean'
+      ) {
+        return false;
+      }
+      const [first, last]: unknown[] = payload.coordinates;
+      return (
+        isTileCoordinates(first) &&
+        isTileCoordinates(last) &&
+        first.x <= last.x &&
+        first.y <= last.y
+      );
+    };
+
+    class SimpleTileMapMessageListener
+      extends gdjs.AbstractDebuggerClient.ExtensionMessageListener
+    {
       simpleTileMapEditor: SimpleTileMapEditor;
 
       constructor(inGameEditor: gdjs.InGameEditor) {
@@ -1275,51 +1317,55 @@ namespace gdjs {
         this.simpleTileMapEditor = new SimpleTileMapEditor(inGameEditor);
       }
 
-      override handleCommand(
-        data: gdjs.AbstractDebuggerClient.ExtensionMessage
-      ): void {
-        if (data.command === 'setTool') {
-          if (!data.payload) {
-            this.simpleTileMapEditor.switchToNoTool();
-            return;
-          }
-          const tool = data.payload.kind;
-          switch (tool) {
-            case 'freehand':
+      override handleCommand(data: unknown): void {
+        if (
+          typeof data !== 'object' ||
+          data === null ||
+          !('command' in data) ||
+          data.command !== 'setTool'
+        ) {
+          return;
+        }
+
+        const payload = 'payload' in data ? data.payload : undefined;
+        if (payload === null || payload === undefined) {
+          this.simpleTileMapEditor.switchToNoTool();
+          return;
+        }
+        if (typeof payload !== 'object' || !('kind' in payload)) return;
+
+        switch (payload.kind) {
+          case 'freehand':
+          case 'rectangle':
+          case 'floodfill':
+            if (!hasPickedTiles(payload)) return;
+            if (payload.kind === 'freehand') {
               this.simpleTileMapEditor.switchToFreeHand();
-              this.setPickedTiles(data.payload);
-              break;
-
-            case 'rectangle':
+            } else if (payload.kind === 'rectangle') {
               this.simpleTileMapEditor.switchToRectangle();
-              this.setPickedTiles(data.payload);
-              break;
-
-            case 'floodfill':
+            } else {
               this.simpleTileMapEditor.switchToFloodFill();
-              this.setPickedTiles(data.payload);
-              break;
+            }
+            this.setPickedTiles(payload);
+            break;
 
-            case 'picker':
-              this.simpleTileMapEditor.switchToPicker();
-              break;
+          case 'picker':
+            this.simpleTileMapEditor.switchToPicker();
+            break;
 
-            case 'erase':
-              this.simpleTileMapEditor.switchToEraser();
-              break;
-
-            default:
-              break;
-          }
+          case 'erase':
+            this.simpleTileMapEditor.switchToEraser();
+            break;
         }
       }
 
-      private setPickedTiles(payload: any): void {
+      private setPickedTiles(payload: PickedTiles): void {
+        const [first, last] = payload.coordinates;
         this.simpleTileMapEditor.setPickedTiles(
-          payload.coordinates[0].x,
-          payload.coordinates[0].y,
-          payload.coordinates[1].x,
-          payload.coordinates[1].y
+          first.x,
+          first.y,
+          last.x,
+          last.y
         );
         this.simpleTileMapEditor.setPickedTilesFlippedHorizontally(
           payload.flipHorizontally

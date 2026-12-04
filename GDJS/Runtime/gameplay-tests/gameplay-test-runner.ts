@@ -5239,7 +5239,7 @@ namespace gdjs {
      * `> Function:L:C` in Firefox), or null when the stack does not tell.
      */
     const getTestSourceLineOfError = (
-      error: any,
+      error: unknown,
       source: string
     ): string | null => {
       const testScriptFramePattern = /(?:<anonymous>|> Function):(\d+):\d+/;
@@ -5273,7 +5273,10 @@ namespace gdjs {
      * Explains a `TypeError` on an `undefined` or `null` value, which is
      * almost always a lookup of the test that found nothing.
      */
-    const getEmptyLookupHint = (error: any, source: string): string | null => {
+    const getEmptyLookupHint = (
+      error: unknown,
+      source: string
+    ): string | null => {
       if (!(error instanceof TypeError)) return null;
       if (!/\b(undefined|null)\b/.test(error.message)) return null;
       const sourceLine = getTestSourceLineOfError(error, source);

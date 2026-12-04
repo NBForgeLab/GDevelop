@@ -69,7 +69,6 @@ export type TestProject = {
  * @param gd The GD instance to use to create the project.
  */
 export const makeTestProject = (gd: libGDevelop): TestProject => {
-  const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
   const pushBackInstruction = (
     list: gdInstructionsList,
     instruction: gdInstruction
@@ -548,10 +547,10 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
 
   evt2.setAiGeneratedEventId('fake-ai-generated-event-id-1');
 
-  const groupEvent = gd.asGroupEvent(asEvent(evt6));
+  const groupEvent = gd.asGroupEvent(evt6);
   groupEvent.setName('Group #1');
 
-  const jsCodeEvent = gd.asJsCodeEvent(asEvent(evt8));
+  const jsCodeEvent = gd.asJsCodeEvent(evt8);
   jsCodeEvent.setInlineCode('console.log("Hello, World!");');
   jsCodeEvent.setParameterObjects('MyObject');
 
@@ -579,7 +578,7 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
     return action; // This leaks memory if not deleted
   };
 
-  var standardEvt = gd.asStandardEvent(asEvent(evt));
+  var standardEvt = gd.asStandardEvent(evt);
   pushBackInstruction(
     standardEvt.getConditions(),
     makeKeyPressedCondition('Space')
@@ -590,15 +589,15 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
   );
 
   pushBackInstruction(
-    gd.asStandardEvent(asEvent(evtWithInvalidParameters)).getConditions(),
+    gd.asStandardEvent(evtWithInvalidParameters).getConditions(),
     makeKeyPressedCondition('')
   );
   pushBackInstruction(
-    gd.asStandardEvent(asEvent(evtWithInvalidParameters)).getConditions(),
+    gd.asStandardEvent(evtWithInvalidParameters).getConditions(),
     makeKeyPressedCondition('Invalid key')
   );
   pushBackInstruction(
-    gd.asStandardEvent(asEvent(evtWithInvalidParameters)).getConditions(),
+    gd.asStandardEvent(evtWithInvalidParameters).getConditions(),
     makeMouseButtonPressedCondition('')
   );
 
@@ -607,7 +606,7 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
     const subEvent = evt
       .getSubEvents()
       .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-    const subStandardEvt = gd.asStandardEvent(asEvent(subEvent));
+    const subStandardEvt = gd.asStandardEvent(subEvent);
     pushBackInstruction(
       subStandardEvt.getConditions(),
       makeKeyPressedCondition('Space')
@@ -625,7 +624,7 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
     const subEvent = evt
       .getSubEvents()
       .insertNewEvent(project, 'BuiltinCommonInstructions::Comment', 0);
-    const subCommentEvt = gd.asCommentEvent(asEvent(subEvent));
+    const subCommentEvt = gd.asCommentEvent(subEvent);
     subCommentEvt.setComment(
       'Kain is deified. The clans tell tales of him, few know the truth. He was mortal once, as were we all. However, his contempt for humanity drove him to create me and my brethren. I am Raziel, first born of his lieutenants. I stood with Kain and my brethren at the dawn of the empire. I have served him a millennium. Over time we became less human and more ... divine.'
     );
@@ -639,7 +638,7 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
         'BuiltinCommonInstructions::Standard',
         testLayout.getEvents().getEventsCount()
       );
-    const standardEvt = gd.asStandardEvent(asEvent(evt));
+    const standardEvt = gd.asStandardEvent(evt);
 
     pushBackInstruction(
       standardEvt.getConditions(),
@@ -660,7 +659,7 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
         'BuiltinCommonInstructions::Standard',
         testLayout.getEvents().getEventsCount()
       );
-    const disabledStandardEvt = gd.asStandardEvent(asEvent(disabledEvent));
+    const disabledStandardEvt = gd.asStandardEvent(disabledEvent);
     disabledStandardEvt.setDisabled(true);
     pushBackInstruction(
       disabledStandardEvt.getConditions(),
@@ -674,7 +673,7 @@ export const makeTestProject = (gd: libGDevelop): TestProject => {
     const subEvent = disabledStandardEvt
       .getSubEvents()
       .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-    const subStandardEvt = gd.asStandardEvent(asEvent(subEvent));
+    const subStandardEvt = gd.asStandardEvent(subEvent);
     pushBackInstruction(
       subStandardEvt.getConditions(),
       makeKeyPressedCondition('Space')

@@ -15,8 +15,6 @@ import { PixiResourcesLoaderMock } from '../fixtures/TestPixiResourcesLoader';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 describe('object raw JSON and renames', () => {
   let project: gdProject;
   let scene: gdLayout;
@@ -113,7 +111,7 @@ describe('object raw JSON and renames', () => {
     parameterIndex: number
   ): string =>
     gd
-      .asStandardEvent(asEvent(eventsList.getEventAt(0)))
+      .asStandardEvent(eventsList.getEventAt(0))
       .getActions()
       .get(actionIndex)
       .getParameter(parameterIndex)

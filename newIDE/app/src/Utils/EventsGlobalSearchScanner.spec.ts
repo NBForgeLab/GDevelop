@@ -7,8 +7,6 @@ import { makeTestProject } from '../fixtures/TestProject';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const makeInputs = (overrides: { searchText: string }): GlobalSearchInputs => ({
   searchText: overrides.searchText,
 
@@ -43,7 +41,7 @@ describe('EventsGlobalSearchScanner', () => {
       'BuiltinCommonInstructions::Comment',
       0
     );
-    gd.asCommentEvent(asEvent(commentEvent)).setComment('Needle in a comment');
+    gd.asCommentEvent(commentEvent).setComment('Needle in a comment');
 
     // Event 1: standard event with "Needle" in a condition parameter — should match.
     const matchingEvent = events.insertNewEvent(
@@ -51,7 +49,7 @@ describe('EventsGlobalSearchScanner', () => {
       'BuiltinCommonInstructions::Standard',
       1
     );
-    const matchingStd = gd.asStandardEvent(asEvent(matchingEvent));
+    const matchingStd = gd.asStandardEvent(matchingEvent);
     const matchingCondition = new gd.Instruction();
     matchingCondition.setType('KeyPressed');
     matchingCondition.setParametersCount(2);
@@ -71,7 +69,7 @@ describe('EventsGlobalSearchScanner', () => {
       'BuiltinCommonInstructions::Standard',
       2
     );
-    const noMatchStd = gd.asStandardEvent(asEvent(noMatchEvent));
+    const noMatchStd = gd.asStandardEvent(noMatchEvent);
     const unrelatedCondition = new gd.Instruction();
     unrelatedCondition.setType('KeyPressed');
     unrelatedCondition.setParametersCount(2);

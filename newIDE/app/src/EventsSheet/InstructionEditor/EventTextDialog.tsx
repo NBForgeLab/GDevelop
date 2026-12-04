@@ -12,8 +12,6 @@ import SemiControlledTextField from '../../UI/SemiControlledTextField';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles = {
   sizeTextField: {
     width: 90,
@@ -60,7 +58,7 @@ const EventTextDialog = (props: Props): React.ReactNode => {
 
   React.useEffect(() => {
     if (eventType === 'BuiltinCommonInstructions::Comment') {
-      const commentEvent = gd.asCommentEvent(asEvent(event));
+      const commentEvent = gd.asCommentEvent(event);
 
       setTextColor({
         r: commentEvent.getTextColorRed(),
@@ -74,9 +72,9 @@ const EventTextDialog = (props: Props): React.ReactNode => {
         b: commentEvent.getBackgroundColorBlue(),
       });
 
-      setTextValue(gd.asCommentEvent(asEvent(event)).getComment());
+      setTextValue(gd.asCommentEvent(event).getComment());
     } else if (eventType === 'BuiltinCommonInstructions::Group') {
-      const groupEvent = gd.asGroupEvent(asEvent(event));
+      const groupEvent = gd.asGroupEvent(event);
       const r = groupEvent.getBackgroundColorR(),
         g = groupEvent.getBackgroundColorG(),
         b = groupEvent.getBackgroundColorB();
@@ -92,7 +90,7 @@ const EventTextDialog = (props: Props): React.ReactNode => {
         b: groupEvent.getBackgroundColorB(),
       });
 
-      setTextValue(gd.asGroupEvent(asEvent(event)).getName());
+      setTextValue(gd.asGroupEvent(event).getName());
     } else {
       console.error(
         'Dialog was opened for an unsupported event type: ' + eventType
@@ -103,27 +101,27 @@ const EventTextDialog = (props: Props): React.ReactNode => {
   const onApply = React.useCallback(() => {
     if (eventType === 'BuiltinCommonInstructions::Comment') {
       //Text value
-      gd.asCommentEvent(asEvent(event)).setComment(textValue);
+      gd.asCommentEvent(event).setComment(textValue);
 
       //Text color
-      gd.asCommentEvent(asEvent(event)).setTextColor(
+      gd.asCommentEvent(event).setTextColor(
         textColor.r,
         textColor.g,
         textColor.b
       );
       //Background color
-      gd.asCommentEvent(asEvent(event)).setBackgroundColor(
+      gd.asCommentEvent(event).setBackgroundColor(
         backgroundColor.r,
         backgroundColor.g,
         backgroundColor.b
       );
     } else if (eventType === 'BuiltinCommonInstructions::Group') {
       //Text value
-      gd.asGroupEvent(asEvent(event)).setName(textValue);
+      gd.asGroupEvent(event).setName(textValue);
 
       //Text color for group not supported in Core, instead GroupEvent.js handle this
       //Background color
-      gd.asGroupEvent(asEvent(event)).setBackgroundColor(
+      gd.asGroupEvent(event).setBackgroundColor(
         backgroundColor.r,
         backgroundColor.g,
         backgroundColor.b

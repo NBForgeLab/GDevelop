@@ -666,10 +666,15 @@ namespace gdjs {
 
   const isTextObject = (
     object: gdjs.RuntimeObject
-  ): object is gdjs.RuntimeObject & TextSizeInterface => {
-    //@ts-ignore We are checking if the methods are present.
-    return object.getWrappingWidth && object.getRequestedHeight;
-  };
+  ): object is gdjs.RuntimeObject & TextSizeInterface =>
+    'getWrappingWidth' in object &&
+    typeof object.getWrappingWidth === 'function' &&
+    'getRequestedHeight' in object &&
+    typeof object.getRequestedHeight === 'function' &&
+    'setWrapping' in object &&
+    typeof object.setWrapping === 'function' &&
+    'isWrapping' in object &&
+    typeof object.isWrapping === 'function';
 
   type ScreenArea = {
     minX: float;
@@ -1172,10 +1177,9 @@ namespace gdjs {
     bounds: AABB3D
   ): AABB3D => {
     const angle = (instance.getAngle() * Math.PI) / 180;
-    //@ts-ignore
-    const isFlippedX = instance.isFlippedX && instance.isFlippedX();
-    //@ts-ignore
-    const isFlippedY = instance.isFlippedY && instance.isFlippedY();
+    const flippable: gdjs.RuntimeObject & Partial<gdjs.Flippable> = instance;
+    const isFlippedX = flippable.isFlippedX?.();
+    const isFlippedY = flippable.isFlippedY?.();
     const unrotatedAABB = getUnrotatedInstanceAABB(instance, bounds);
     if (angle === 0 && !isFlippedX && !isFlippedY) {
       return unrotatedAABB;
@@ -1665,7 +1669,7 @@ namespace gdjs {
       return position;
     }
 
-    _getOrCreateInstanceAngle(instance: gdjs.RuntimeObject): any {
+    _getOrCreateInstanceAngle(instance: gdjs.RuntimeObject): number {
       const initialAngle = this._instanceAngles.get(instance);
       if (initialAngle !== undefined) return initialAngle;
 
@@ -3545,6 +3549,9 @@ namespace gdjs {
         : runtimeObject.getOriginalDepth();
 
       const oldData = this._getInstanceData(runtimeObject.persistentUuid);
+      const objectWithStringProperties: gdjs.RuntimeObject & {
+        getStringProperties?: () => InstanceStringProperty[];
+      } = runtimeObject;
       const instanceData: InstanceDataWithDefaultSize = {
         name: runtimeObject.getName(),
         zOrder: runtimeObject.getZOrder(),
@@ -3579,11 +3586,8 @@ namespace gdjs {
         flippedZ: oldData ? oldData.flippedZ : undefined,
         // TODO: how to transmit/should we transmit other properties?
         numberProperties: [],
-        //@ts-ignore
-        stringProperties: runtimeObject.getStringProperties
-          ? //@ts-ignore
-            runtimeObject.getStringProperties()
-          : [],
+        stringProperties:
+          objectWithStringProperties.getStringProperties?.() ?? [],
         initialVariables: [],
         defaultWidth,
         defaultHeight,

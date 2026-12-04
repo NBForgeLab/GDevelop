@@ -42,10 +42,7 @@ namespace gdjs {
 
     private _isTextDirty(): boolean {
       return (
-        // @ts-ignore `dirty` and `localStyleID` are internal to PIXI.Text.
-        this._text.dirty ||
-        // @ts-ignore
-        this._text.localStyleID !== this._text.style.styleID
+        this._text.dirty || this._text.localStyleID !== this._text.style.styleID
       );
     }
 

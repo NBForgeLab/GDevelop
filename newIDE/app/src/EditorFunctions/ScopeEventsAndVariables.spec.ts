@@ -14,8 +14,6 @@ import { EXTENSION_STORE_ORIGIN_NAME } from './SimplifiedProject/SimplifiedExten
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 /**
  * A project with a scene and an extension "UI" holding:
  * - a free function `ShowToast`,
@@ -602,21 +600,17 @@ describe('scope of the events and variables functions', () => {
         .insertNewEvent(project, 'BuiltinCommonInstructions::Comment', 0);
       const sceneEvents = project.getLayout('Level').getEvents();
       gd.asLinkEvent(
-        asEvent(
-          sceneEvents.insertNewEvent(
-            project,
-            'BuiltinCommonInstructions::Link',
-            0
-          )
+        sceneEvents.insertNewEvent(
+          project,
+          'BuiltinCommonInstructions::Link',
+          0
         )
       ).setTarget('Movement');
       gd.asLinkEvent(
-        asEvent(
-          sceneEvents.insertNewEvent(
-            project,
-            'BuiltinCommonInstructions::Link',
-            1
-          )
+        sceneEvents.insertNewEvent(
+          project,
+          'BuiltinCommonInstructions::Link',
+          1
         )
       ).setTarget('Missing');
 
@@ -646,7 +640,7 @@ describe('scope of the events and variables functions', () => {
         .getLayout('Level')
         .getEvents()
         .insertNewEvent(project, 'BuiltinCommonInstructions::Link', 0);
-      gd.asLinkEvent(asEvent(linkEvent)).setTarget('Shared');
+      gd.asLinkEvent(linkEvent).setTarget('Shared');
       linkEvent.setDisabled(true);
 
       const result = await launch('read_events_source', {
@@ -690,7 +684,7 @@ describe('scope of the events and variables functions', () => {
           .getEventsFunction('ShowToast')
           .getEvents()
           .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0);
-        gd.asJsCodeEvent(asEvent(jsCodeEvent)).setInlineCode(lines.join('\n'));
+        gd.asJsCodeEvent(jsCodeEvent).setInlineCode(lines.join('\n'));
       });
 
       it('is read by ranges of lines, following the notes', async () => {

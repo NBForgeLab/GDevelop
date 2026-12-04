@@ -60,7 +60,7 @@ describe('ObjectAnimationsRefactoring', () => {
     parameterIndex: number
   ): string =>
     gd
-      .asStandardEvent(eventsList.getEventAt(0) as unknown as Event)
+      .asStandardEvent(eventsList.getEventAt(0))
       .getActions()
       .get(actionIndex)
       .getParameter(parameterIndex)

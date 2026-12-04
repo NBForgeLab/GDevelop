@@ -1553,7 +1553,7 @@ namespace gdjs {
     /** @internal */
     export interface ExtensionMessage {
       command: string;
-      payload: any;
+      payload: unknown;
     }
 
     /** @internal */
@@ -1563,7 +1563,7 @@ namespace gdjs {
       constructor(inGameEditor: gdjs.InGameEditor) {
         this.inGameEditor = inGameEditor;
       }
-      handleCommand(data: ExtensionMessage): void {}
+      handleCommand(data: unknown): void {}
     }
 
     /** @internal */

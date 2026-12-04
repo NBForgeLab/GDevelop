@@ -26,8 +26,6 @@ import { Trans, t } from '@lingui/macro';
 import { I18n } from '@lingui/react';
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles: Record<string, React.CSSProperties> = {
   container: {
     display: 'flex',
@@ -125,7 +123,7 @@ export default class ForEachEvent extends React.Component<
   };
 
   editObject = (domEvent: React.SyntheticEvent<HTMLSpanElement>) => {
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     const objectName = forEachEvent.getObjectToPick();
 
     // We should not need to use a timeout, but
@@ -155,7 +153,7 @@ export default class ForEachEvent extends React.Component<
   cancelEditingObject = () => {
     this.endEditingObject();
 
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     const { editingObjectPreviousValue } = this.state;
     if (editingObjectPreviousValue != null) {
       forEachEvent.setObjectToPick(editingObjectPreviousValue);
@@ -176,7 +174,7 @@ export default class ForEachEvent extends React.Component<
   };
 
   applyEditingObject = () => {
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     const { editingObjectPreviousValue } = this.state;
     if (
       editingObjectPreviousValue != null &&
@@ -189,7 +187,7 @@ export default class ForEachEvent extends React.Component<
   };
 
   editOrderBy = (domEvent: React.SyntheticEvent<HTMLSpanElement>) => {
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     const anchorEl = domEvent.currentTarget;
     setTimeout(
       () =>
@@ -213,7 +211,7 @@ export default class ForEachEvent extends React.Component<
     const { orderByAnchorEl, editingOrderByPreviousValue } = this.state;
     if (orderByAnchorEl) orderByAnchorEl.focus();
 
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     if (
       editingOrderByPreviousValue != null &&
       editingOrderByPreviousValue !== forEachEvent.getOrderBy()
@@ -230,7 +228,7 @@ export default class ForEachEvent extends React.Component<
   };
 
   editLimit = (domEvent: React.SyntheticEvent<HTMLSpanElement>) => {
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     const anchorEl = domEvent.currentTarget;
     setTimeout(
       () =>
@@ -254,7 +252,7 @@ export default class ForEachEvent extends React.Component<
     const { limitAnchorEl, editingLimitPreviousValue } = this.state;
     if (limitAnchorEl) limitAnchorEl.focus();
 
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     if (
       editingLimitPreviousValue != null &&
       editingLimitPreviousValue !== forEachEvent.getLimit()
@@ -271,7 +269,7 @@ export default class ForEachEvent extends React.Component<
   };
 
   render(): React.ReactNode {
-    const forEachEvent = gd.asForEachEvent(asEvent(this.props.event));
+    const forEachEvent = gd.asForEachEvent(this.props.event);
     const objectName = forEachEvent.getObjectToPick();
     const orderByExpression = forEachEvent.getOrderByExpression();
     const orderBy = orderByExpression.getPlainString();

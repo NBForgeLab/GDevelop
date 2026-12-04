@@ -22,8 +22,6 @@ import ParameterRenderingService from '../../ParameterRenderingService';
 import { Trans } from '@lingui/macro';
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles: Record<string, React.CSSProperties> = {
   container: {
     display: 'flex',
@@ -55,7 +53,7 @@ export default class RepeatEvent extends React.Component<
   };
 
   edit = (domEvent: React.SyntheticEvent<HTMLSpanElement>) => {
-    const repeatEvent = gd.asRepeatEvent(asEvent(this.props.event));
+    const repeatEvent = gd.asRepeatEvent(this.props.event);
     const expression = repeatEvent.getRepeatExpression().getPlainString();
 
     // We should not need to use a timeout, but
@@ -85,7 +83,7 @@ export default class RepeatEvent extends React.Component<
   cancelEditing = () => {
     this.endEditing();
 
-    const repeatEvent = gd.asRepeatEvent(asEvent(this.props.event));
+    const repeatEvent = gd.asRepeatEvent(this.props.event);
     const { editingPreviousValue } = this.state;
     if (editingPreviousValue != null) {
       repeatEvent.setRepeatExpressionPlainString(editingPreviousValue);
@@ -107,7 +105,7 @@ export default class RepeatEvent extends React.Component<
   };
 
   applyEditing = () => {
-    const repeatEvent = gd.asRepeatEvent(asEvent(this.props.event));
+    const repeatEvent = gd.asRepeatEvent(this.props.event);
     const { editingPreviousValue } = this.state;
     if (
       editingPreviousValue != null &&
@@ -121,7 +119,7 @@ export default class RepeatEvent extends React.Component<
   };
 
   render(): React.ReactNode {
-    const repeatEvent = gd.asRepeatEvent(asEvent(this.props.event));
+    const repeatEvent = gd.asRepeatEvent(this.props.event);
     const expression = repeatEvent.getRepeatExpression();
     const expressionPlainString = expression.getPlainString();
 

@@ -296,11 +296,7 @@ describe('Scope', () => {
       gd.asLinkEvent(
         level
           .getEvents()
-          .insertNewEvent(
-            project,
-            'BuiltinCommonInstructions::Link',
-            0
-          ) as unknown as Event
+          .insertNewEvent(project, 'BuiltinCommonInstructions::Link', 0)
       ).setTarget('Movement');
       const linked = getResolvedLayout();
       expect(linked.layout).toBe(level);

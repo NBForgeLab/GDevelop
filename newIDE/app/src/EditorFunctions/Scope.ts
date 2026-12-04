@@ -428,7 +428,7 @@ const hasLinkTo = (eventsList: gdEventsList, target: string): boolean => {
     const event = eventsList.getEventAt(i);
     if (
       event.getType() === 'BuiltinCommonInstructions::Link' &&
-      gd.asLinkEvent(event as unknown as Event).getTarget() === target
+      gd.asLinkEvent(event).getTarget() === target
     )
       return true;
     if (event.canHaveSubEvents() && hasLinkTo(event.getSubEvents(), target))

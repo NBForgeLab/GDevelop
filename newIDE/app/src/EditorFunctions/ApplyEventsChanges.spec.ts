@@ -13,8 +13,6 @@ import {
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 /** The resolved scope of a scene, as the editor functions build it. */
 const makeSceneScope = (project: gdProject, scene: gdLayout): ResolvedScope => {
   const resolvedScope = resolveScope(project, {
@@ -88,12 +86,10 @@ describe('applyEventsChanges', () => {
     index: number;
   }) => {
     const jsCodeEvent = gd.asJsCodeEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::JsCode',
-          index
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::JsCode',
+        index
       )
     );
     jsCodeEvent.setInlineCode(inlineCode);
@@ -160,11 +156,7 @@ describe('applyEventsChanges', () => {
     const types = [];
     for (let i = 0; i < list.getEventsCount(); i++) {
       types.push(
-        gd
-          .asStandardEvent(asEvent(list.getEventAt(i)))
-          .getActions()
-          .get(0)
-          .getType()
+        gd.asStandardEvent(list.getEventAt(i)).getActions().get(0).getType()
       );
     }
     return types;
@@ -234,12 +226,10 @@ describe('applyEventsChanges', () => {
   it('should delete a sub-event', () => {
     sceneEventsList.clear();
     const parentEvent = gd.asGroupEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Group',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Group',
+        0
       )
     );
     const subEvents = parentEvent.getSubEvents();
@@ -884,9 +874,7 @@ describe('applyEventsChanges', () => {
       });
 
       // Verify the Repeat event has replaced actions
-      const repeatEvent = gd.asRepeatEvent(
-        asEvent(sceneEventsList.getEventAt(3))
-      );
+      const repeatEvent = gd.asRepeatEvent(sceneEventsList.getEventAt(3));
       expect({
         permDescription,
         actionsCount: repeatEvent.getActions().size(),
@@ -1094,7 +1082,7 @@ describe('applyEventsChanges', () => {
       'BuiltinCommonInstructions::JsCode',
     ]);
     const insertedEvent = sceneEventsList.getEventAt(1);
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(insertedEvent));
+    const jsCodeEvent = gd.asJsCodeEvent(insertedEvent);
     // The code is stored exactly as generated (nothing is reformatted).
     expect(jsCodeEvent.getInlineCode()).toBe(inlineCode);
     expect(jsCodeEvent.getParameterObjects()).toBe('Enemies');
@@ -1136,9 +1124,7 @@ describe('applyEventsChanges', () => {
     expect(result.applied).toBe(2);
     expect(result.errors).toEqual([]);
     expect(sceneEventsList.getEventsCount()).toBe(1);
-    const jsCodeEvent = gd.asJsCodeEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const jsCodeEvent = gd.asJsCodeEvent(sceneEventsList.getEventAt(0));
     expect(jsCodeEvent.getInlineCode()).toBe(
       'runtimeScene.getGame().pause(false);'
     );
@@ -1176,7 +1162,7 @@ describe('applyEventsChanges', () => {
     expect(result.errors).toEqual([]);
     expect(sceneEventsList.getEventsCount()).toBe(1);
     expect(
-      gd.asJsCodeEvent(asEvent(sceneEventsList.getEventAt(0))).getInlineCode()
+      gd.asJsCodeEvent(sceneEventsList.getEventAt(0)).getInlineCode()
     ).toBe('console.log("after");');
   });
 
@@ -1207,9 +1193,7 @@ describe('applyEventsChanges', () => {
     expect(result.applied).toBe(2);
     expect(result.errors).toEqual([]);
     expect(sceneEventsList.getEventsCount()).toBe(1);
-    const jsCodeEvent = gd.asJsCodeEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const jsCodeEvent = gd.asJsCodeEvent(sceneEventsList.getEventAt(0));
     expect(jsCodeEvent.getInlineCode()).toBe('console.log("after");');
     expect(jsCodeEvent.getParameterObjects()).toBe('MyObject');
     // The generation always writes the default settings: the ones of the
@@ -1248,7 +1232,7 @@ describe('applyEventsChanges', () => {
     expect(result.errors).toEqual([]);
     expect(sceneEventsList.getEventsCount()).toBe(1);
     expect(
-      gd.asJsCodeEvent(asEvent(sceneEventsList.getEventAt(0))).getInlineCode()
+      gd.asJsCodeEvent(sceneEventsList.getEventAt(0)).getInlineCode()
     ).toBe('console.log("after");');
     expect(getJsCodeEventSettings(0)).toEqual({
       useStrict: false,
@@ -1547,12 +1531,10 @@ describe('applyEventsChanges', () => {
     sceneEventsList.clear();
     // Create a Group event with sub-events
     const groupEvent = gd.asGroupEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Group',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Group',
+        0
       )
     );
     groupEvent.setName('TestGroup');
@@ -1603,12 +1585,10 @@ describe('applyEventsChanges', () => {
     sceneEventsList.clear();
     // Create a Group event with one sub-event
     const groupEvent = gd.asGroupEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Group',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Group',
+        0
       )
     );
     const subEvents = groupEvent.getSubEvents();
@@ -2295,9 +2275,7 @@ describe('applyEventsChanges', () => {
       eventOperations,
       fakeGeneratedEventId
     );
-    const resultEvent = gd.asStandardEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const resultEvent = gd.asStandardEvent(sceneEventsList.getEventAt(0));
     expect(resultEvent.getActions().size()).toBe(1);
     expect(resultEvent.getActions().get(0).getType()).toBe('NewAction');
     expect(resultEvent.getConditions().size()).toBe(1);
@@ -2419,12 +2397,10 @@ describe('applyEventsChanges', () => {
   it('should copy actions and conditions at end with insert_actions_conditions_at_end', () => {
     sceneEventsList.clear();
     const standardEvent = gd.asStandardEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Standard',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Standard',
+        0
       )
     );
     // Add one existing action and condition
@@ -2461,9 +2437,7 @@ describe('applyEventsChanges', () => {
       fakeGeneratedEventId
     );
 
-    const resultEvent = gd.asStandardEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const resultEvent = gd.asStandardEvent(sceneEventsList.getEventAt(0));
     // Check actions: existing first, new at end
     expect(resultEvent.getActions().size()).toBe(2);
     expect(result.applied).toBe(1);
@@ -2481,12 +2455,10 @@ describe('applyEventsChanges', () => {
   it('should copy while conditions at end for While events with insert_actions_conditions_at_end', () => {
     sceneEventsList.clear();
     const whileEvent = gd.asWhileEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::While',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::While',
+        0
       )
     );
     // Add one existing while condition
@@ -2518,7 +2490,7 @@ describe('applyEventsChanges', () => {
       fakeGeneratedEventId
     );
 
-    const resultEvent = gd.asWhileEvent(asEvent(sceneEventsList.getEventAt(0)));
+    const resultEvent = gd.asWhileEvent(sceneEventsList.getEventAt(0));
     expect(resultEvent.getWhileConditions().size()).toBe(2);
     expect(resultEvent.getWhileConditions().get(0).getType()).toBe(
       'ExistingWhileCondition'
@@ -2533,12 +2505,10 @@ describe('applyEventsChanges', () => {
   it('should copy actions and conditions at start with insert_actions_conditions_at_start', () => {
     sceneEventsList.clear();
     const standardEvent = gd.asStandardEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Standard',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Standard',
+        0
       )
     );
     // Add existing action and condition
@@ -2575,9 +2545,7 @@ describe('applyEventsChanges', () => {
       fakeGeneratedEventId
     );
 
-    const resultEvent = gd.asStandardEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const resultEvent = gd.asStandardEvent(sceneEventsList.getEventAt(0));
     // Check actions: new first, existing at end
     expect(resultEvent.getActions().size()).toBe(2);
     expect(result.applied).toBe(1);
@@ -2595,12 +2563,10 @@ describe('applyEventsChanges', () => {
   it('should replace all actions with replace_all_actions', () => {
     sceneEventsList.clear();
     const standardEvent = gd.asStandardEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Standard',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Standard',
+        0
       )
     );
     // Add existing actions
@@ -2636,9 +2602,7 @@ describe('applyEventsChanges', () => {
       fakeGeneratedEventId
     );
 
-    const resultEvent = gd.asStandardEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const resultEvent = gd.asStandardEvent(sceneEventsList.getEventAt(0));
     // Only the replacement action should remain
     expect(resultEvent.getActions().size()).toBe(1);
     expect(result.applied).toBe(1);
@@ -2649,12 +2613,10 @@ describe('applyEventsChanges', () => {
   it('should replace all conditions with replace_all_conditions', () => {
     sceneEventsList.clear();
     const standardEvent = gd.asStandardEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Standard',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Standard',
+        0
       )
     );
     // Add existing conditions
@@ -2690,9 +2652,7 @@ describe('applyEventsChanges', () => {
       fakeGeneratedEventId
     );
 
-    const resultEvent = gd.asStandardEvent(
-      asEvent(sceneEventsList.getEventAt(0))
-    );
+    const resultEvent = gd.asStandardEvent(sceneEventsList.getEventAt(0));
     // Only the replacement condition should remain
     expect(resultEvent.getConditions().size()).toBe(1);
     expect(result.applied).toBe(1);
@@ -2705,12 +2665,10 @@ describe('applyEventsChanges', () => {
   it('should replace while conditions with replace_all_conditions for While events', () => {
     sceneEventsList.clear();
     const whileEvent = gd.asWhileEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::While',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::While',
+        0
       )
     );
     // Add existing while conditions
@@ -2742,7 +2700,7 @@ describe('applyEventsChanges', () => {
       fakeGeneratedEventId
     );
 
-    const resultEvent = gd.asWhileEvent(asEvent(sceneEventsList.getEventAt(0)));
+    const resultEvent = gd.asWhileEvent(sceneEventsList.getEventAt(0));
     expect(resultEvent.getWhileConditions().size()).toBe(1);
     expect(resultEvent.getWhileConditions().get(0).getType()).toBe(
       'ReplacementWhileCondition'
@@ -2946,7 +2904,7 @@ describe('applyEventsChanges', () => {
           sceneEventsList.getEventAt(5).getSubEvents()
         ),
       }).toEqual({ permDescription, event3SubTypes: ['InsertedSub3'] });
-      const event3 = gd.asStandardEvent(asEvent(sceneEventsList.getEventAt(5)));
+      const event3 = gd.asStandardEvent(sceneEventsList.getEventAt(5));
       expect({
         permDescription,
         event3ConditionTypes: [event3.getConditions().get(0).getType()],
@@ -3026,12 +2984,10 @@ describe('applyEventsChanges', () => {
   it('should find nested event by aiGeneratedEventId', () => {
     sceneEventsList.clear();
     const parentEvent = gd.asGroupEvent(
-      asEvent(
-        sceneEventsList.insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Group',
-          0
-        )
+      sceneEventsList.insertNewEvent(
+        project,
+        'BuiltinCommonInstructions::Group',
+        0
       )
     );
     const subEvents = parentEvent.getSubEvents();
@@ -3153,7 +3109,7 @@ describe('applyEventsChanges', () => {
         project,
         'BuiltinCommonInstructions::Group',
         index
-      ) as unknown as Event
+      )
     );
     groupEvent.setName(name);
     return groupEvent;
@@ -3192,9 +3148,9 @@ describe('applyEventsChanges', () => {
     ]);
     const keyboardGroup = gd.asGroupEvent(
       gd
-        .asGroupEvent(sceneEventsList.getEventAt(1) as unknown as Event)
+        .asGroupEvent(sceneEventsList.getEventAt(1))
         .getSubEvents()
-        .getEventAt(0) as unknown as Event
+        .getEventAt(0)
     );
     expect(keyboardGroup.getName()).toBe('Keyboard');
     expect(getEventTypes(keyboardGroup.getSubEvents())).toEqual([

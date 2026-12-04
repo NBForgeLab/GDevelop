@@ -13,8 +13,6 @@ import { EXTENSION_STORE_ORIGIN_NAME } from '../SimplifiedProject/SimplifiedExte
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 /** An action calling `Ext::Fn` in the events of a function. */
 const addActionCallingFunction = (
   project: gdProject,
@@ -26,17 +24,13 @@ const addActionCallingFunction = (
     .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
   const action = new gd.Instruction();
   action.setType(instructionType);
-  gd.asStandardEvent(asEvent(event)).getActions().insert(action, 0);
+  gd.asStandardEvent(event).getActions().insert(action, 0);
   action.delete();
 };
 
 const getFirstActionType = (eventsFunction: gdEventsFunction): string => {
   const events = eventsFunction.getEvents();
-  return gd
-    .asStandardEvent(asEvent(events.getEventAt(0)))
-    .getActions()
-    .get(0)
-    .getType();
+  return gd.asStandardEvent(events.getEventAt(0)).getActions().get(0).getType();
 };
 
 /**

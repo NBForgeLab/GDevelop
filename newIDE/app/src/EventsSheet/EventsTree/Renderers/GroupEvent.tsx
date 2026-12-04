@@ -23,8 +23,6 @@ import UnsavedChangesContext, {
 } from '../../../MainFrame/UnsavedChangesContext';
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles = {
   container: {
     height: '2.5em',
@@ -58,7 +56,7 @@ export default class GroupEvent extends React.Component<
 
   edit = () => {
     if (this.state.editing) return;
-    const groupEvent = gd.asGroupEvent(asEvent(this.props.event));
+    const groupEvent = gd.asGroupEvent(this.props.event);
     if (!this.state.editingPreviousValue) {
       this.setState({ editingPreviousValue: groupEvent.getName() });
     }
@@ -76,7 +74,7 @@ export default class GroupEvent extends React.Component<
     this.setState({
       editing: false,
     });
-    const groupEvent = gd.asGroupEvent(asEvent(this.props.event));
+    const groupEvent = gd.asGroupEvent(this.props.event);
     if (groupEvent.getName() !== this.state.editingPreviousValue) {
       this.props.onEndEditingEvent();
       this.setState({ editingPreviousValue: null });
@@ -84,7 +82,7 @@ export default class GroupEvent extends React.Component<
   };
 
   render(): React.ReactNode {
-    const groupEvent = gd.asGroupEvent(asEvent(this.props.event));
+    const groupEvent = gd.asGroupEvent(this.props.event);
 
     const r = groupEvent.getBackgroundColorR(),
       g = groupEvent.getBackgroundColorG(),

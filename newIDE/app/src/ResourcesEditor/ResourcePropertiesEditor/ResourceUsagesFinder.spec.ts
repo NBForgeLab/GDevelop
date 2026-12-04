@@ -49,9 +49,7 @@ const addPlaySoundEvent = (
   action.setParametersCount(5);
   action.setParameter(1, soundResourceName);
   action.setParameter(3, volume);
-  gd.asStandardEvent(event as unknown as Event)
-    .getActions()
-    .insert(action, 0);
+  gd.asStandardEvent(event).getActions().insert(action, 0);
   action.delete();
   return event;
 };

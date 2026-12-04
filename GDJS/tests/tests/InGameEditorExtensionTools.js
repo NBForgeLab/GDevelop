@@ -300,4 +300,160 @@ describe('Tools of extensions in the in-game editor', function () {
     expect(showToolbarWithColor('#00ff00')).to.be(colorInput);
     expect(colorInput.value).to.be('#00ff00');
   });
+
+  it('validates real-time tile painting commands before changing tools or selection', async () => {
+    const inGameEditor = await createInGameEditor();
+    const listener = gdjs.AbstractDebuggerClient.createExtensionMessageListener(
+      'TileMap::SimpleTileMap',
+      inGameEditor
+    );
+    if (!listener) throw new Error('The tile map command listener is missing.');
+
+    const editorPrototype = gdjs.SimpleTileMapEditor.prototype;
+    const switchToFreeHand = sinon.spy(editorPrototype, 'switchToFreeHand');
+    const switchToNoTool = sinon.spy(editorPrototype, 'switchToNoTool');
+    const setPickedTiles = sinon.spy(editorPrototype, 'setPickedTiles');
+    const setFlippedHorizontally = sinon.spy(
+      editorPrototype,
+      'setPickedTilesFlippedHorizontally'
+    );
+    try {
+      listener.handleCommand(null);
+      for (const payload of [
+        { kind: 'freehand' },
+        {
+          kind: 'freehand',
+          coordinates: [
+            { x: 0, y: 0 },
+            { x: 1, y: 2 },
+          ],
+          flipHorizontally: 'false',
+          flipVertically: false,
+        },
+        {
+          kind: 'freehand',
+          coordinates: [
+            { x: 1, y: 0 },
+            { x: 0, y: 2 },
+          ],
+          flipHorizontally: true,
+          flipVertically: false,
+        },
+      ]) {
+        listener.handleCommand({ command: 'setTool', payload });
+      }
+      expect(switchToFreeHand.callCount).to.be(0);
+      expect(setPickedTiles.callCount).to.be(0);
+
+      listener.handleCommand({
+        command: 'setTool',
+        payload: {
+          kind: 'freehand',
+          coordinates: [
+            { x: 0, y: 0 },
+            { x: 1, y: 2 },
+          ],
+          flipHorizontally: true,
+          flipVertically: false,
+        },
+      });
+      expect(switchToFreeHand.callCount).to.be(1);
+      expect(setPickedTiles.firstCall.args).to.eql([0, 0, 1, 2]);
+      expect(setFlippedHorizontally.firstCall.args).to.eql([true]);
+
+      listener.handleCommand({ command: 'setTool', payload: null });
+      expect(switchToNoTool.callCount).to.be(1);
+    } finally {
+      switchToFreeHand.restore();
+      switchToNoTool.restore();
+      setPickedTiles.restore();
+      setFlippedHorizontally.restore();
+    }
+  });
+
+  it('paints a selected tile in the real-time editor and restores it on Escape', async () => {
+    const inGameEditor = await createInGameEditor();
+    const scene = inGameEditor.getCurrentScene();
+    if (!scene) throw new Error('The in-game editor scene is missing.');
+
+    const atlas = document.createElement('canvas');
+    atlas.width = 32;
+    atlas.height = 16;
+    const texture = PIXI.Texture.from(atlas);
+    const getTexture = sinon.stub(
+      inGameEditor.getRuntimeGame().getImageManager(),
+      'getPIXITexture'
+    );
+    getTexture.callThrough();
+    getTexture.withArgs('test-atlas').returns(texture);
+    /** @type {gdjs.SimpleTileMapObjectData} */
+    const tileMapData = {
+      name: 'Map',
+      type: 'TileMap::SimpleTileMap',
+      variables: [],
+      behaviors: [],
+      effects: [],
+      content: {
+        atlasImage: 'test-atlas',
+        columnCount: 2,
+        rowCount: 1,
+        tileSize: 16,
+        tilesWithHitBox: '',
+      },
+    };
+    scene.registerObject(tileMapData);
+    const tileMap = scene.createObject('Map');
+    if (!(tileMap instanceof gdjs.SimpleTileMapRuntimeObject)) {
+      throw new Error('The tile map object is missing.');
+    }
+    const selection = sinon
+      .stub(inGameEditor, 'getSelectedObjects')
+      .returns([tileMap]);
+    const cursor = sinon
+      .stub(inGameEditor, '_getProjectedCursor')
+      .returns([8, 8]);
+    try {
+      const listener =
+        gdjs.AbstractDebuggerClient.createExtensionMessageListener(
+          'TileMap::SimpleTileMap',
+          inGameEditor
+        );
+      if (!listener)
+        throw new Error('The tile map command listener is missing.');
+
+      // Run a frame so the extension notices the selected tile map.
+      isPressedForToolsDuringFrame(inGameEditor);
+      const originalTile = tileMap.getTileAtPosition(8, 8);
+      listener.handleCommand({
+        command: 'setTool',
+        payload: {
+          kind: 'freehand',
+          coordinates: [
+            { x: 1, y: 0 },
+            { x: 1, y: 0 },
+          ],
+          flipHorizontally: false,
+          flipVertically: false,
+        },
+      });
+
+      const input = inGameEditor.getRuntimeGame().getInputManager();
+      input.onMouseButtonPressed(0);
+      isPressedForToolsDuringFrame(inGameEditor);
+      expect(tileMap.getTileAtPosition(8, 8)).to.be(1);
+
+      input.onKeyPressed(gdjs.evtTools.input.keysNameToCode.Escape);
+      isPressedForToolsDuringFrame(inGameEditor);
+      input.onKeyReleased(gdjs.evtTools.input.keysNameToCode.Escape);
+      input.onMouseButtonReleased(0);
+      cursor.returns([24, 8]);
+      isPressedForToolsDuringFrame(inGameEditor);
+      expect(tileMap.getTileAtPosition(8, 8)).to.be(originalTile);
+    } finally {
+      selection.restore();
+      cursor.restore();
+      getTexture.restore();
+      texture.destroy(true);
+    }
+  });
 });

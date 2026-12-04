@@ -9,8 +9,6 @@ import { renderEventSourceById } from '../../EventsSheet/EventsTree/TextRenderer
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const fakeAiGeneratedEventId = 'fake-ai-generated-event-id';
 
 /**
@@ -22,11 +20,9 @@ const createFakeProject = (project: gdProject) => {
   const scene = project.insertNewLayout('Level', 0);
   scene.getObjects().insertNewObject(project, 'Sprite', 'Player', 0);
   const comment = gd.asCommentEvent(
-    asEvent(
-      scene
-        .getEvents()
-        .insertNewEvent(project, 'BuiltinCommonInstructions::Comment', 0)
-    )
+    scene
+      .getEvents()
+      .insertNewEvent(project, 'BuiltinCommonInstructions::Comment', 0)
   );
   comment.setComment('The events of the level');
 
@@ -450,7 +446,7 @@ describe('generate_events when its target changes while generating', () => {
 
     const resultPromise = launch(makeReplaceCommentArgs(), { generateEvents });
     await generationStarted;
-    gd.asCommentEvent(asEvent(scene.getEvents().getEventAt(0))).setComment(
+    gd.asCommentEvent(scene.getEvents().getEventAt(0)).setComment(
       'Rewritten by the user'
     );
     finishGeneration();
@@ -463,7 +459,7 @@ describe('generate_events when its target changes while generating', () => {
     // The event the user rewrote is still there, untouched.
     expect(scene.getEvents().getEventsCount()).toBe(1);
     expect(
-      gd.asCommentEvent(asEvent(scene.getEvents().getEventAt(0))).getComment()
+      gd.asCommentEvent(scene.getEvents().getEventAt(0)).getComment()
     ).toBe('Rewritten by the user');
     expect(onSceneEventsModifiedOutsideEditor).not.toHaveBeenCalled();
   });

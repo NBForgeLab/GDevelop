@@ -19,8 +19,6 @@ import UnsavedChangesContext, {
 } from '../../../MainFrame/UnsavedChangesContext';
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const commentTextStyle: React.CSSProperties = {
   width: '100%',
   fontSize: 'inherit',
@@ -71,7 +69,7 @@ export default class CommentEvent extends React.Component<
 
   edit = () => {
     if (this.state.editing) return;
-    const commentEvent = gd.asCommentEvent(asEvent(this.props.event));
+    const commentEvent = gd.asCommentEvent(this.props.event);
     this.setState(
       {
         editing: true,
@@ -92,7 +90,7 @@ export default class CommentEvent extends React.Component<
   };
 
   onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const commentEvent = gd.asCommentEvent(asEvent(this.props.event));
+    const commentEvent = gd.asCommentEvent(this.props.event);
     commentEvent.setComment(e.target.value);
 
     // The comment is modified live as the user types, so flag the
@@ -106,7 +104,7 @@ export default class CommentEvent extends React.Component<
 
   endEditing = () => {
     if (!this._textField) return;
-    const commentEvent = gd.asCommentEvent(asEvent(this.props.event));
+    const commentEvent = gd.asCommentEvent(this.props.event);
     if (this.state.editingPreviousValue !== commentEvent.getComment()) {
       this.props.onEndEditingEvent();
     }
@@ -121,7 +119,7 @@ export default class CommentEvent extends React.Component<
   };
 
   _getCommentHTML = (): string => {
-    const commentEvent = gd.asCommentEvent(asEvent(this.props.event));
+    const commentEvent = gd.asCommentEvent(this.props.event);
     return commentEvent
       .getComment()
       .replace(/&/g, '&amp;')
@@ -147,7 +145,7 @@ export default class CommentEvent extends React.Component<
   }
 
   render(): React.ReactNode {
-    const commentEvent = gd.asCommentEvent(asEvent(this.props.event));
+    const commentEvent = gd.asCommentEvent(this.props.event);
 
     const backgroundColor = `#${rgbToHex(
       commentEvent.getBackgroundColorRed(),

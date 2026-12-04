@@ -6,8 +6,6 @@ import type { SearchFilterParams } from './Search';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 export type GlobalSearchMatchContext = {
   conditionText: string;
   actionText: string;
@@ -239,28 +237,25 @@ const getEventContext = (
   const eventType = event.getType();
   switch (eventType) {
     case 'BuiltinCommonInstructions::Comment': {
-      const comment = gd.asCommentEvent(asEvent(event)).getComment().trim();
+      const comment = gd.asCommentEvent(event).getComment().trim();
       return otherContext(comment);
     }
     case 'BuiltinCommonInstructions::Group': {
-      const groupName = gd.asGroupEvent(asEvent(event)).getName().trim();
+      const groupName = gd.asGroupEvent(event).getName().trim();
       return otherContext(groupName ? `Group: ${groupName}` : 'Group');
     }
     case 'BuiltinCommonInstructions::JsCode': {
-      const inlineCode = gd
-        .asJsCodeEvent(asEvent(event))
-        .getInlineCode()
-        .trim();
+      const inlineCode = gd.asJsCodeEvent(event).getInlineCode().trim();
       return otherContext(
         inlineCode ? `JavaScript: ${inlineCode}` : 'JavaScript event'
       );
     }
     case 'BuiltinCommonInstructions::Link': {
-      const target = gd.asLinkEvent(asEvent(event)).getTarget().trim();
+      const target = gd.asLinkEvent(event).getTarget().trim();
       return otherContext(target ? `Link to: ${target}` : 'Link event');
     }
     case 'BuiltinCommonInstructions::Standard': {
-      const standartEvent = gd.asStandardEvent(asEvent(event));
+      const standartEvent = gd.asStandardEvent(event);
       return getEventContextFromConditionsAndActions(
         standartEvent.getConditions(),
         standartEvent.getActions(),
@@ -269,7 +264,7 @@ const getEventContext = (
       );
     }
     case 'BuiltinCommonInstructions::Else': {
-      const elseEvent = gd.asElseEvent(asEvent(event));
+      const elseEvent = gd.asElseEvent(event);
       return getEventContextFromConditionsAndActions(
         elseEvent.getConditions(),
         elseEvent.getActions(),
@@ -278,7 +273,7 @@ const getEventContext = (
       );
     }
     case 'BuiltinCommonInstructions::While': {
-      const whileEvent = gd.asWhileEvent(asEvent(event));
+      const whileEvent = gd.asWhileEvent(event);
       return getEventContextFromConditionsAndActions(
         whileEvent.getConditions(),
         whileEvent.getActions(),
@@ -287,7 +282,7 @@ const getEventContext = (
       );
     }
     case 'BuiltinCommonInstructions::Repeat': {
-      const repeatEvent = gd.asRepeatEvent(asEvent(event));
+      const repeatEvent = gd.asRepeatEvent(event);
       return getEventContextFromConditionsAndActions(
         repeatEvent.getConditions(),
         repeatEvent.getActions(),
@@ -296,7 +291,7 @@ const getEventContext = (
       );
     }
     case 'BuiltinCommonInstructions::ForEach': {
-      const forEachEvent = gd.asForEachEvent(asEvent(event));
+      const forEachEvent = gd.asForEachEvent(event);
       return getEventContextFromConditionsAndActions(
         forEachEvent.getConditions(),
         forEachEvent.getActions(),
@@ -305,9 +300,7 @@ const getEventContext = (
       );
     }
     case 'BuiltinCommonInstructions::ForEachChildVariable': {
-      const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-        asEvent(event)
-      );
+      const forEachChildVariableEvent = gd.asForEachChildVariableEvent(event);
       return getEventContextFromConditionsAndActions(
         forEachChildVariableEvent.getConditions(),
         forEachChildVariableEvent.getActions(),

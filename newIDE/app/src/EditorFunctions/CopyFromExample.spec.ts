@@ -243,11 +243,9 @@ describe('copy_from_example', () => {
     expect(scene.getObjects().getObjectGroups().has('Enemies')).toBe(true);
     expect(project.getVariables().get('Lives').getValue()).toBe(9);
     expect(project.getVariables().has('UnusedVariable')).toBe(false);
-    expect(
-      gd
-        .asLinkEvent(scene.getEvents().getEventAt(3) as unknown as Event)
-        .getTarget()
-    ).toBe('Logic2');
+    expect(gd.asLinkEvent(scene.getEvents().getEventAt(3)).getTarget()).toBe(
+      'Logic2'
+    );
     expect(project.getExternalLayout('Bonus').getAssociatedLayout()).toBe(
       'Level2'
     );

@@ -5,8 +5,6 @@ import { makeSimplifiedProjectBuilder } from './SimplifiedProject/SimplifiedProj
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const GAME_SCOPE = { type: 'scene', scene_name: 'Game' };
 const LEVEL1_SCOPE = {
   type: 'external_layout',
@@ -177,7 +175,7 @@ describe('external layouts as a scope of the container tools', () => {
       action.setType('BuiltinExternalLayouts::CreateObjectsFromExternalLayout');
       action.setParametersCount(5);
       action.setParameter(1, '"Level1"');
-      gd.asStandardEvent(asEvent(event)).getActions().insert(action, 0);
+      gd.asStandardEvent(event).getActions().insert(action, 0);
       action.delete();
 
       const result: EditorFunctionGenericOutput =
@@ -201,7 +199,7 @@ describe('external layouts as a scope of the container tools', () => {
       expect(project.hasExternalLayoutNamed('Level1')).toBe(false);
       expect(
         gd
-          .asStandardEvent(asEvent(game.getEvents().getEventAt(0)))
+          .asStandardEvent(game.getEvents().getEventAt(0))
           .getActions()
           .get(0)
           .getParameter(1)

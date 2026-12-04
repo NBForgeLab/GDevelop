@@ -163,7 +163,7 @@ describe('ResourceUtils', () => {
     ).toBe('Image1');
     expect(
       gd
-        .asStandardEvent(scene.getEvents().getEventAt(0) as unknown as Event)
+        .asStandardEvent(scene.getEvents().getEventAt(0))
         .getActions()
         .get(0)
         .getParameter(1)

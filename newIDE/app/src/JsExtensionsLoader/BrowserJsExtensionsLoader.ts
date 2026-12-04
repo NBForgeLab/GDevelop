@@ -133,7 +133,6 @@ const jsExtensions = [
   },
   {
     name: 'InterfaceElement',
-    // $FlowFixMe[cannot-resolve-module]
     extensionModule: require('GDJS-for-web-app-only/Runtime/Extensions/InterfaceElement/JsExtension.js'),
     objectsRenderingServiceModules: {},
   },

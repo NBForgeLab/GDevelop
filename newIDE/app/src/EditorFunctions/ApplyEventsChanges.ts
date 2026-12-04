@@ -14,8 +14,6 @@ import type { EventPath } from '../Utils/EventPath';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 /**
  * Recursively collects the paths of all events sharing the given aiGeneratedEventId.
  * A whole generation batch shares one id, so an id can match several events.
@@ -104,8 +102,7 @@ const findAllGroupEventPathsByName = (
 
     if (
       event.getType() === 'BuiltinCommonInstructions::Group' &&
-      gd.asGroupEvent(asEvent(event)).getName().toLowerCase().trim() ===
-        lowerCaseName
+      gd.asGroupEvent(event).getName().toLowerCase().trim() === lowerCaseName
     ) {
       foundPaths.push(eventPath);
     }
@@ -347,15 +344,15 @@ const copyInstructions = (
 const getEventConditions = (event: gdBaseEvent): gdInstructionsList | null => {
   const eventType = event.getType();
   if (eventType === 'BuiltinCommonInstructions::Standard') {
-    return gd.asStandardEvent(asEvent(event)).getConditions();
+    return gd.asStandardEvent(event).getConditions();
   } else if (eventType === 'BuiltinCommonInstructions::While') {
-    return gd.asWhileEvent(asEvent(event)).getConditions();
+    return gd.asWhileEvent(event).getConditions();
   } else if (eventType === 'BuiltinCommonInstructions::Repeat') {
-    return gd.asRepeatEvent(asEvent(event)).getConditions();
+    return gd.asRepeatEvent(event).getConditions();
   } else if (eventType === 'BuiltinCommonInstructions::ForEach') {
-    return gd.asForEachEvent(asEvent(event)).getConditions();
+    return gd.asForEachEvent(event).getConditions();
   } else if (eventType === 'BuiltinCommonInstructions::ForEachChildVariable') {
-    return gd.asForEachChildVariableEvent(asEvent(event)).getConditions();
+    return gd.asForEachChildVariableEvent(event).getConditions();
   }
   return null;
 };
@@ -366,15 +363,15 @@ const getEventConditions = (event: gdBaseEvent): gdInstructionsList | null => {
 const getEventActions = (event: gdBaseEvent): gdInstructionsList | null => {
   const eventType = event.getType();
   if (eventType === 'BuiltinCommonInstructions::Standard') {
-    return gd.asStandardEvent(asEvent(event)).getActions();
+    return gd.asStandardEvent(event).getActions();
   } else if (eventType === 'BuiltinCommonInstructions::While') {
-    return gd.asWhileEvent(asEvent(event)).getActions();
+    return gd.asWhileEvent(event).getActions();
   } else if (eventType === 'BuiltinCommonInstructions::Repeat') {
-    return gd.asRepeatEvent(asEvent(event)).getActions();
+    return gd.asRepeatEvent(event).getActions();
   } else if (eventType === 'BuiltinCommonInstructions::ForEach') {
-    return gd.asForEachEvent(asEvent(event)).getActions();
+    return gd.asForEachEvent(event).getActions();
   } else if (eventType === 'BuiltinCommonInstructions::ForEachChildVariable') {
-    return gd.asForEachChildVariableEvent(asEvent(event)).getActions();
+    return gd.asForEachChildVariableEvent(event).getActions();
   }
   return null;
 };
@@ -386,7 +383,7 @@ const getEventWhileConditions = (
   event: gdBaseEvent
 ): gdInstructionsList | null => {
   if (event.getType() === 'BuiltinCommonInstructions::While') {
-    return gd.asWhileEvent(asEvent(event)).getWhileConditions();
+    return gd.asWhileEvent(event).getWhileConditions();
   }
   return null;
 };

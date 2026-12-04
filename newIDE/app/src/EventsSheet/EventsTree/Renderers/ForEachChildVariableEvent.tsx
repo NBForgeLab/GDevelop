@@ -28,8 +28,6 @@ import ParameterRenderingService from '../../ParameterRenderingService';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 export const getVariableSourceOrSceneIcon = (
   projectScopedContainersAccessor: ProjectScopedContainersAccessor,
   variableName: string
@@ -96,7 +94,7 @@ export default class ForEachChildVariableEvent extends React.Component<
     anchorEl: HTMLSpanElement
   ) => {
     const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-      asEvent(this.props.event)
+      this.props.event
     );
     const valueIteratorName =
       forEachChildVariableEvent.getValueIteratorVariableName();
@@ -144,7 +142,7 @@ export default class ForEachChildVariableEvent extends React.Component<
     this.endEditing();
 
     const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-      asEvent(this.props.event)
+      this.props.event
     );
     const {
       editingPreviousValue,
@@ -184,7 +182,7 @@ export default class ForEachChildVariableEvent extends React.Component<
 
   applyEditing = () => {
     const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-      asEvent(this.props.event)
+      this.props.event
     );
     const {
       editingPreviousValue,
@@ -212,7 +210,7 @@ export default class ForEachChildVariableEvent extends React.Component<
 
   render(): React.ReactNode {
     const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-      asEvent(this.props.event)
+      this.props.event
     );
     const valueIteratorName =
       forEachChildVariableEvent.getValueIteratorVariableName();

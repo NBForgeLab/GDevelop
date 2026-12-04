@@ -17,8 +17,6 @@ import { Trans } from '@lingui/macro';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles: Record<string, React.CSSProperties> = {
   actionsList: {
     flex: 1,
@@ -27,7 +25,7 @@ const styles: Record<string, React.CSSProperties> = {
 
 export default class ElseEvent extends React.Component<EventRendererProps> {
   render(): React.ReactNode {
-    const elseEvent = gd.asElseEvent(asEvent(this.props.event));
+    const elseEvent = gd.asElseEvent(this.props.event);
     const { isValidElseEvent } = this.props;
 
     return (

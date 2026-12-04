@@ -21,8 +21,6 @@ import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/Even
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const expectProjectScopedContainersAccessor =
   (): ProjectScopedContainersAccessor => {
     return expect.any(ProjectScopedContainersAccessor);
@@ -558,11 +556,9 @@ describe('SelectionHandler', () => {
       currentSelection,
       {
         isCondition: true,
-        instrsList: gd
-          .asStandardEvent(asEvent(standardEvent1_2))
-          .getConditions(),
+        instrsList: gd.asStandardEvent(standardEvent1_2).getConditions(),
         instruction: gd
-          .asStandardEvent(asEvent(standardEvent1_2))
+          .asStandardEvent(standardEvent1_2)
           .getConditions()
           .get(1),
         indexInList: 1,
@@ -606,28 +602,25 @@ describe('SelectionHandler', () => {
     expect(
       isInstructionSelected(
         currentSelection,
-        gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions().get(0)
+        gd.asStandardEvent(standardEvent1_2).getConditions().get(0)
       )
     ).toBe(false);
     expect(
       isInstructionSelected(
         currentSelection,
-        gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions().get(1)
+        gd.asStandardEvent(standardEvent1_2).getConditions().get(1)
       )
     ).toBe(true);
     expect(getSelectedInstructions(currentSelection)).toEqual([
-      gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions().get(1),
+      gd.asStandardEvent(standardEvent1_2).getConditions().get(1),
     ]);
     expect(getSelectedInstructionsLocatingEvents(currentSelection)).toEqual([
       standardEvent1_2,
     ]);
     expect(getLastSelectedInstructionContext(currentSelection)).toEqual({
       isCondition: true,
-      instrsList: gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions(),
-      instruction: gd
-        .asStandardEvent(asEvent(standardEvent1_2))
-        .getConditions()
-        .get(1),
+      instrsList: gd.asStandardEvent(standardEvent1_2).getConditions(),
+      instruction: gd.asStandardEvent(standardEvent1_2).getConditions().get(1),
       indexInList: 1,
       eventContext: {
         event: standardEvent1_2,
@@ -650,13 +643,8 @@ describe('SelectionHandler', () => {
       currentSelection,
       {
         isCondition: false,
-        instrsList: gd
-          .asStandardEvent(asEvent(standardEvent1_2_1))
-          .getActions(),
-        instruction: gd
-          .asStandardEvent(asEvent(standardEvent1_2_1))
-          .getActions()
-          .get(0),
+        instrsList: gd.asStandardEvent(standardEvent1_2_1).getActions(),
+        instruction: gd.asStandardEvent(standardEvent1_2_1).getActions().get(0),
         indexInList: 0,
       },
       true
@@ -698,30 +686,30 @@ describe('SelectionHandler', () => {
     expect(
       isInstructionSelected(
         currentSelection,
-        gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions().get(0)
+        gd.asStandardEvent(standardEvent1_2).getConditions().get(0)
       )
     ).toBe(false);
     expect(
       isInstructionSelected(
         currentSelection,
-        gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions().get(1)
+        gd.asStandardEvent(standardEvent1_2).getConditions().get(1)
       )
     ).toBe(true);
     expect(
       isInstructionSelected(
         currentSelection,
-        gd.asStandardEvent(asEvent(standardEvent1_2_1)).getActions().get(0)
+        gd.asStandardEvent(standardEvent1_2_1).getActions().get(0)
       )
     ).toBe(true);
     expect(
       isInstructionSelected(
         currentSelection,
-        gd.asStandardEvent(asEvent(standardEvent1_2_1)).getActions().get(1)
+        gd.asStandardEvent(standardEvent1_2_1).getActions().get(1)
       )
     ).toBe(false);
     expect(getSelectedInstructions(currentSelection)).toEqual([
-      gd.asStandardEvent(asEvent(standardEvent1_2)).getConditions().get(1),
-      gd.asStandardEvent(asEvent(standardEvent1_2_1)).getActions().get(0),
+      gd.asStandardEvent(standardEvent1_2).getConditions().get(1),
+      gd.asStandardEvent(standardEvent1_2_1).getActions().get(0),
     ]);
     expect(getSelectedInstructionsLocatingEvents(currentSelection)).toEqual([
       standardEvent1_2,
@@ -729,11 +717,8 @@ describe('SelectionHandler', () => {
     ]);
     expect(getLastSelectedInstructionContext(currentSelection)).toEqual({
       isCondition: false,
-      instrsList: gd.asStandardEvent(asEvent(standardEvent1_2_1)).getActions(),
-      instruction: gd
-        .asStandardEvent(asEvent(standardEvent1_2_1))
-        .getActions()
-        .get(0),
+      instrsList: gd.asStandardEvent(standardEvent1_2_1).getActions(),
+      instruction: gd.asStandardEvent(standardEvent1_2_1).getActions().get(0),
       indexInList: 0,
       eventContext: {
         event: standardEvent1_2_1,

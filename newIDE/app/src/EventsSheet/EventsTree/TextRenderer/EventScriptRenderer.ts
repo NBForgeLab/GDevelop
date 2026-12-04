@@ -14,8 +14,6 @@ import { mapFor, mapVector } from '../../../Utils/MapFor';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 // A failure to render an event/instruction as EventScript, with `path`
 // locating the node (same paths as the events text renderer: `event-1.2`).
 export type EventScriptRenderingError = {
@@ -267,18 +265,16 @@ const renderLocalVariableLines = (
 const getLoopIndexVariableName = (event: gdBaseEvent): string => {
   const type = event.getType();
   if (type === 'BuiltinCommonInstructions::Repeat') {
-    return gd.asRepeatEvent(asEvent(event)).getLoopIndexVariableName();
+    return gd.asRepeatEvent(event).getLoopIndexVariableName();
   }
   if (type === 'BuiltinCommonInstructions::ForEach') {
-    return gd.asForEachEvent(asEvent(event)).getLoopIndexVariableName();
+    return gd.asForEachEvent(event).getLoopIndexVariableName();
   }
   if (type === 'BuiltinCommonInstructions::While') {
-    return gd.asWhileEvent(asEvent(event)).getLoopIndexVariableName();
+    return gd.asWhileEvent(event).getLoopIndexVariableName();
   }
   if (type === 'BuiltinCommonInstructions::ForEachChildVariable') {
-    return gd
-      .asForEachChildVariableEvent(asEvent(event))
-      .getLoopIndexVariableName();
+    return gd.asForEachChildVariableEvent(event).getLoopIndexVariableName();
   }
   return '';
 };
@@ -306,7 +302,7 @@ const buildEventScriptParts = (
   const type = event.getType();
 
   if (type === 'BuiltinCommonInstructions::Standard') {
-    const standardEvent = gd.asStandardEvent(asEvent(event));
+    const standardEvent = gd.asStandardEvent(event);
     const conditions = renderConditionsListExpression(
       standardEvent.getConditions(),
       eventPath,
@@ -318,7 +314,7 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::Else') {
-    const elseEvent = gd.asElseEvent(asEvent(event));
+    const elseEvent = gd.asElseEvent(event);
     const conditions = renderConditionsListExpression(
       elseEvent.getConditions(),
       eventPath,
@@ -330,7 +326,7 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::While') {
-    const whileEvent = gd.asWhileEvent(asEvent(event));
+    const whileEvent = gd.asWhileEvent(event);
     const whileConditions = renderConditionsListExpression(
       whileEvent.getWhileConditions(),
       eventPath,
@@ -351,7 +347,7 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::Repeat') {
-    const repeatEvent = gd.asRepeatEvent(asEvent(event));
+    const repeatEvent = gd.asRepeatEvent(event);
     const conditions = renderConditionsListExpression(
       repeatEvent.getConditions(),
       eventPath,
@@ -371,7 +367,7 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::ForEach') {
-    const forEachEvent = gd.asForEachEvent(asEvent(event));
+    const forEachEvent = gd.asForEachEvent(event);
     const conditions = renderConditionsListExpression(
       forEachEvent.getConditions(),
       eventPath,
@@ -396,9 +392,7 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::ForEachChildVariable') {
-    const forEachChildVariableEvent = gd.asForEachChildVariableEvent(
-      asEvent(event)
-    );
+    const forEachChildVariableEvent = gd.asForEachChildVariableEvent(event);
     const conditions = renderConditionsListExpression(
       forEachChildVariableEvent.getConditions(),
       eventPath,
@@ -420,13 +414,13 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::Group') {
-    const groupEvent = gd.asGroupEvent(asEvent(event));
+    const groupEvent = gd.asGroupEvent(event);
     return {
       header: `group "${escapeStringLiteral(groupEvent.getName())}"`,
     };
   }
   if (type === 'BuiltinCommonInstructions::Comment') {
-    const commentEvent = gd.asCommentEvent(asEvent(event));
+    const commentEvent = gd.asCommentEvent(event);
     return {
       standaloneLine: `comment "${escapeStringLiteral(
         commentEvent.getComment()
@@ -434,13 +428,13 @@ const buildEventScriptParts = (
     };
   }
   if (type === 'BuiltinCommonInstructions::Link') {
-    const linkEvent = gd.asLinkEvent(asEvent(event));
+    const linkEvent = gd.asLinkEvent(event);
     return {
       standaloneLine: `link "${escapeStringLiteral(linkEvent.getTarget())}"`,
     };
   }
   if (type === 'BuiltinCommonInstructions::JsCode') {
-    const jsCodeEvent = gd.asJsCodeEvent(asEvent(event));
+    const jsCodeEvent = gd.asJsCodeEvent(event);
     const parameterObjects = jsCodeEvent.getParameterObjects().trim();
     const inlineCode = jsCodeEvent.getInlineCode();
     return {

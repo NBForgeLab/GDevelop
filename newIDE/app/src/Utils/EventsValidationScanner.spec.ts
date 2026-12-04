@@ -8,8 +8,6 @@ import { makeTestProject } from '../fixtures/TestProject';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 describe('EventsValidationScanner', () => {
   describe('scanProjectForValidationErrors', () => {
     it('returns empty array for a project without events with errors', () => {
@@ -29,7 +27,7 @@ describe('EventsValidationScanner', () => {
         'BuiltinCommonInstructions::Standard',
         0
       );
-      const standardEvent = gd.asStandardEvent(asEvent(event));
+      const standardEvent = gd.asStandardEvent(event);
       const actions = standardEvent.getActions();
       const invalidAction = new gd.Instruction();
       invalidAction.setType('NonExistentExtension::NonExistentAction');
@@ -64,7 +62,7 @@ describe('EventsValidationScanner', () => {
         'BuiltinCommonInstructions::Standard',
         0
       );
-      const standardEvent = gd.asStandardEvent(asEvent(event));
+      const standardEvent = gd.asStandardEvent(event);
       const conditions = standardEvent.getConditions();
       const invalidCondition = new gd.Instruction();
       invalidCondition.setType('NonExistentExtension::NonExistentCondition');
@@ -94,7 +92,7 @@ describe('EventsValidationScanner', () => {
         'BuiltinCommonInstructions::Standard',
         0
       );
-      const standardEvent = gd.asStandardEvent(asEvent(event));
+      const standardEvent = gd.asStandardEvent(event);
       const actions = standardEvent.getActions();
       const invalidAction = new gd.Instruction();
       invalidAction.setType('Test::InvalidAction');
@@ -125,7 +123,7 @@ describe('EventsValidationScanner', () => {
           0
         );
         event.setDisabled(true);
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const invalidAction = new gd.Instruction();
         invalidAction.setType('Disabled::InvalidAction');
         standardEvent.getActions().insert(invalidAction, 0);
@@ -153,7 +151,7 @@ describe('EventsValidationScanner', () => {
         const childEvent = parentEvent
           .getSubEvents()
           .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-        const childStandard = gd.asStandardEvent(asEvent(childEvent));
+        const childStandard = gd.asStandardEvent(childEvent);
         const invalidAction = new gd.Instruction();
         invalidAction.setType('DisabledChild::InvalidAction');
         childStandard.getActions().insert(invalidAction, 0);
@@ -179,7 +177,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::Standard',
           0
         );
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const actions = standardEvent.getActions();
         const invalidAction = new gd.Instruction();
         invalidAction.setType('External::InvalidAction');
@@ -211,7 +209,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::Standard',
           0
         );
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const actions = standardEvent.getActions();
         const invalidAction = new gd.Instruction();
         invalidAction.setType('AssociatedLayout::InvalidAction');
@@ -240,7 +238,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::While',
           0
         );
-        const whileEvent = gd.asWhileEvent(asEvent(event));
+        const whileEvent = gd.asWhileEvent(event);
         const conditions = whileEvent.getConditions();
         const invalidCondition = new gd.Instruction();
         invalidCondition.setType('While::InvalidCondition');
@@ -268,7 +266,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::While',
           0
         );
-        const whileEvent = gd.asWhileEvent(asEvent(event));
+        const whileEvent = gd.asWhileEvent(event);
         const whileConditions = whileEvent.getWhileConditions();
         const invalidCondition = new gd.Instruction();
         invalidCondition.setType('While::InvalidWhileCondition');
@@ -295,7 +293,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::While',
           0
         );
-        const whileEvent = gd.asWhileEvent(asEvent(event));
+        const whileEvent = gd.asWhileEvent(event);
         const actions = whileEvent.getActions();
         const invalidAction = new gd.Instruction();
         invalidAction.setType('While::InvalidAction');
@@ -328,7 +326,7 @@ describe('EventsValidationScanner', () => {
         const event = fn
           .getEvents()
           .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const invalidAction = new gd.Instruction();
         invalidAction.setType('ExtFree::InvalidAction');
         standardEvent.getActions().insert(invalidAction, 0);
@@ -366,7 +364,7 @@ describe('EventsValidationScanner', () => {
         const event = fn
           .getEvents()
           .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const invalidAction = new gd.Instruction();
         invalidAction.setType('ExtBhv::InvalidAction');
         standardEvent.getActions().insert(invalidAction, 0);
@@ -404,7 +402,7 @@ describe('EventsValidationScanner', () => {
         const event = fn
           .getEvents()
           .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const invalidAction = new gd.Instruction();
         invalidAction.setType('ExtObj::InvalidAction');
         standardEvent.getActions().insert(invalidAction, 0);
@@ -440,7 +438,7 @@ describe('EventsValidationScanner', () => {
         const event = fn
           .getEvents()
           .insertNewEvent(project, 'BuiltinCommonInstructions::Standard', 0);
-        const standardEvent = gd.asStandardEvent(asEvent(event));
+        const standardEvent = gd.asStandardEvent(event);
         const invalidAction = new gd.Instruction();
         invalidAction.setType('Store::InvalidAction');
         standardEvent.getActions().insert(invalidAction, 0);
@@ -465,7 +463,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::ForEach',
           0
         );
-        const forEachEvent = gd.asForEachEvent(asEvent(event));
+        const forEachEvent = gd.asForEachEvent(event);
         const conditions = forEachEvent.getConditions();
         const invalidCondition = new gd.Instruction();
         invalidCondition.setType('ForEach::InvalidCondition');
@@ -493,7 +491,7 @@ describe('EventsValidationScanner', () => {
           'BuiltinCommonInstructions::ForEach',
           0
         );
-        const forEachEvent = gd.asForEachEvent(asEvent(event));
+        const forEachEvent = gd.asForEachEvent(event);
         const actions = forEachEvent.getActions();
         const invalidAction = new gd.Instruction();
         invalidAction.setType('ForEach::InvalidAction');

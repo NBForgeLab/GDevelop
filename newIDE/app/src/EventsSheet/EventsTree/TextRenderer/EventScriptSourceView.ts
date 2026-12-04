@@ -8,8 +8,6 @@ import { containsNameUsedAsIdentifier } from './EventScriptIdentifiers';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const INDENT = '  ';
 
 type EventNode = {
@@ -365,7 +363,7 @@ const getJsCodeExcerpt = ({
   note: string;
 } => {
   const lines = gd
-    .asJsCodeEvent(asEvent(event))
+    .asJsCodeEvent(event)
     .getInlineCode()
     .replace(/\r\n/g, '\n')
     .split('\n');
@@ -542,7 +540,7 @@ const resolveEventIdOrGroupName = (
   const matchingPaths: Array<string> = [];
   for (const [path, node] of nodesByPath) {
     if (node.event.getType() === 'BuiltinCommonInstructions::Group') {
-      const groupEvent = gd.asGroupEvent(asEvent(node.event));
+      const groupEvent = gd.asGroupEvent(node.event);
       if (groupEvent.getName().toLowerCase().trim() === lowerCaseName) {
         matchingPaths.push(path);
       }

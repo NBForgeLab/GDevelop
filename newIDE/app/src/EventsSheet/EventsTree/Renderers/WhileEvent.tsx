@@ -15,8 +15,6 @@ import ConditionsActionsColumns from '../ConditionsActionsColumns';
 import { Trans } from '@lingui/macro';
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles: Record<string, React.CSSProperties> = {
   container: {
     display: 'flex',
@@ -32,7 +30,7 @@ const styles: Record<string, React.CSSProperties> = {
 
 export default class WhileEvent extends React.Component<EventRendererProps> {
   render(): React.ReactNode {
-    const whileEvent = gd.asWhileEvent(asEvent(this.props.event));
+    const whileEvent = gd.asWhileEvent(this.props.event);
 
     return (
       <div

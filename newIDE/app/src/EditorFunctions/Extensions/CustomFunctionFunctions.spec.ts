@@ -24,8 +24,6 @@ import { unserializeFromJSObject } from '../../Utils/Serializer';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const extensionScope = { type: 'extension', extension_name: 'MyExt' };
 const behaviorScope = {
   type: 'custom_behavior',
@@ -122,7 +120,7 @@ const getParameterTypes = (eventsFunction: gdEventsFunction): Array<string> => {
 /** The type of the action the skeleton of a function uses to return a value. */
 const getFirstActionType = (eventsFunction: gdEventsFunction): string =>
   gd
-    .asStandardEvent(asEvent(eventsFunction.getEvents().getEventAt(0)))
+    .asStandardEvent(eventsFunction.getEvents().getEventAt(0))
     .getActions()
     .get(0)
     .getType();
@@ -383,7 +381,7 @@ describe('CustomFunctionFunctions', () => {
       // The skeleton returns a string, not a number.
       expect(
         gd
-          .asStandardEvent(asEvent(eventsFunction.getEvents().getEventAt(0)))
+          .asStandardEvent(eventsFunction.getEvents().getEventAt(0))
           .getActions()
           .get(0)
           .getType()
@@ -615,9 +613,7 @@ describe('CustomFunctionFunctions', () => {
       expect(output.success).toBe(true);
       expect(
         gd
-          .asStandardEvent(
-            asEvent(getFreeFunction('IsReady').getEvents().getEventAt(0))
-          )
+          .asStandardEvent(getFreeFunction('IsReady').getEvents().getEventAt(0))
           .getActions()
           .get(0)
           .getType()
@@ -868,7 +864,7 @@ describe('CustomFunctionFunctions', () => {
       ).toBe('Enemy');
       expect(
         gd
-          .asStandardEvent(asEvent(setter.getEvents().getEventAt(0)))
+          .asStandardEvent(setter.getEvents().getEventAt(0))
           .getActions()
           .get(0)
           .getParameter(0)
@@ -913,7 +909,7 @@ describe('CustomFunctionFunctions', () => {
       expect(output.success).toBe(true);
       expect(
         gd
-          .asStandardEvent(asEvent(getter.getEvents().getEventAt(0)))
+          .asStandardEvent(getter.getEvents().getEventAt(0))
           .getConditions()
           .get(0)
           .getType()
@@ -965,7 +961,7 @@ describe('CustomFunctionFunctions', () => {
       // The condition of the setter now compares a number.
       expect(
         gd
-          .asStandardEvent(asEvent(setter.getEvents().getEventAt(0)))
+          .asStandardEvent(setter.getEvents().getEventAt(0))
           .getConditions()
           .get(0)
           .getType()
@@ -1016,7 +1012,7 @@ describe('CustomFunctionFunctions', () => {
       // The `Value` of the setter is now a text.
       expect(
         gd
-          .asStandardEvent(asEvent(setter.getEvents().getEventAt(0)))
+          .asStandardEvent(setter.getEvents().getEventAt(0))
           .getConditions()
           .get(0)
           .getType()
@@ -1052,7 +1048,7 @@ describe('CustomFunctionFunctions', () => {
       action.setParameter(2, '3');
       action.setParameter(3, '1');
       action.setParameter(4, '2');
-      gd.asStandardEvent(asEvent(event)).getActions().insert(action, 0);
+      gd.asStandardEvent(event).getActions().insert(action, 0);
       action.delete();
 
       const { output } = await launchFunction(changeCustomFunction, project, {
@@ -1063,7 +1059,7 @@ describe('CustomFunctionFunctions', () => {
 
       expect(output.success).toBe(true);
       const movedAction = gd
-        .asStandardEvent(asEvent(layout.getEvents().getEventAt(0)))
+        .asStandardEvent(layout.getEvents().getEventAt(0))
         .getActions()
         .get(0);
       expect(
@@ -1200,7 +1196,7 @@ describe('CustomFunctionFunctions', () => {
       expect(output.success).toBe(true);
       expect(
         gd
-          .asStandardEvent(asEvent(setter.getEvents().getEventAt(0)))
+          .asStandardEvent(setter.getEvents().getEventAt(0))
           .getConditions()
           .get(0)
           .getParameter(0)
@@ -1238,7 +1234,7 @@ describe('CustomFunctionFunctions', () => {
       action.setParameter(3, '3');
       action.setParameter(4, '1');
       action.setParameter(5, '2');
-      gd.asStandardEvent(asEvent(event)).getActions().insert(action, 0);
+      gd.asStandardEvent(event).getActions().insert(action, 0);
       action.delete();
 
       const { output } = await launchFunction(changeCustomFunction, project, {
@@ -1249,7 +1245,7 @@ describe('CustomFunctionFunctions', () => {
 
       expect(output.success).toBe(true);
       const movedAction = gd
-        .asStandardEvent(asEvent(layout.getEvents().getEventAt(0)))
+        .asStandardEvent(layout.getEvents().getEventAt(0))
         .getActions()
         .get(0);
       expect(
@@ -1458,12 +1454,12 @@ describe('CustomFunctionFunctions', () => {
       action.setParameter(0, 'Player');
       action.setParameter(1, 'MyBehavior');
       action.setParameter(2, '10');
-      gd.asStandardEvent(asEvent(event)).getActions().insert(action, 0);
+      gd.asStandardEvent(event).getActions().insert(action, 0);
       action.delete();
     };
     const getSceneActionType = (): string =>
       gd
-        .asStandardEvent(asEvent(layout.getEvents().getEventAt(0)))
+        .asStandardEvent(layout.getEvents().getEventAt(0))
         .getActions()
         .get(0)
         .getType();

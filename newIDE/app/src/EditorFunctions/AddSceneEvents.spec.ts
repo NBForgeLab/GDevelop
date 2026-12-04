@@ -9,8 +9,6 @@ import { unserializeFromJSObject } from '../Utils/Serializer';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 describe('add_scene_events', () => {
   let project: gdProject;
 
@@ -306,11 +304,9 @@ describe('add_scene_events', () => {
       const externalEvents = project.insertNewExternalEvents('Movement', 0);
       externalEvents.setAssociatedLayout('TestScene');
       const jsCodeEvent = gd.asJsCodeEvent(
-        asEvent(
-          externalEvents
-            .getEvents()
-            .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0)
-        )
+        externalEvents
+          .getEvents()
+          .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0)
       );
       jsCodeEvent.setInlineCode('const speed = 1;');
       const onSceneEventsModifiedOutsideEditor = jest.fn();
@@ -392,12 +388,10 @@ describe('add_scene_events', () => {
       project.insertNewLayout('OtherScene', 0);
       project.insertNewExternalEvents('Movement', 0);
       gd.asLinkEvent(
-        asEvent(
-          project
-            .getLayout('TestScene')
-            .getEvents()
-            .insertNewEvent(project, 'BuiltinCommonInstructions::Link', 0)
-        )
+        project
+          .getLayout('TestScene')
+          .getEvents()
+          .insertNewEvent(project, 'BuiltinCommonInstructions::Link', 0)
       ).setTarget('Movement');
       const generateEvents = jest.fn().mockResolvedValue({
         generationAborted: true,
@@ -588,11 +582,9 @@ describe('add_scene_events', () => {
   it('sends the fenced source of a `js` event as the reference of a replace placement', async () => {
     const scene = project.getLayout('TestScene');
     const jsCodeEvent = gd.asJsCodeEvent(
-      asEvent(
-        scene
-          .getEvents()
-          .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0)
-      )
+      scene
+        .getEvents()
+        .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0)
     );
     jsCodeEvent.setInlineCode('runtimeScene.getGame().pause(true);');
     jsCodeEvent.setParameterObjects('Player');
@@ -637,11 +629,7 @@ describe('add_scene_events', () => {
       project
         .getLayout('TestScene')
         .getEvents()
-        .insertNewEvent(
-          project,
-          'BuiltinCommonInstructions::Group',
-          0
-        ) as unknown as Event
+        .insertNewEvent(project, 'BuiltinCommonInstructions::Group', 0)
     );
     groupEvent.setName('Race');
     groupEvent
@@ -707,12 +695,10 @@ describe('add_scene_events', () => {
 
     const addJsCodeEvent = (code: string) => {
       const jsCodeEvent = gd.asJsCodeEvent(
-        asEvent(
-          project
-            .getLayout('TestScene')
-            .getEvents()
-            .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0)
-        )
+        project
+          .getLayout('TestScene')
+          .getEvents()
+          .insertNewEvent(project, 'BuiltinCommonInstructions::JsCode', 0)
       );
       jsCodeEvent.setInlineCode(code);
       jsCodeEvent.setParameterObjects('Player');
@@ -720,9 +706,7 @@ describe('add_scene_events', () => {
 
     const getJsCode = () =>
       gd
-        .asJsCodeEvent(
-          asEvent(project.getLayout('TestScene').getEvents().getEventAt(0))
-        )
+        .asJsCodeEvent(project.getLayout('TestScene').getEvents().getEventAt(0))
         .getInlineCode();
 
     it('changes the code of a `js` event directly and returns the lines around the change', async () => {

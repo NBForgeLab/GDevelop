@@ -7,8 +7,6 @@ import { SafeExtractor } from '../Utils/SafeExtractor';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 // The generation API refuses larger event scripts (they are stored with the
 // generated events, in an item of 400KB at most).
 const MAX_EVENT_SCRIPT_LENGTH = 100000;
@@ -98,7 +96,7 @@ const getEditableEventSource = ({
   return {
     eventId,
     text: gd
-      .asJsCodeEvent(asEvent(foundEvent.event))
+      .asJsCodeEvent(foundEvent.event)
       .getInlineCode()
       .replace(/\r\n/g, '\n'),
     indentation: foundEvent.indentation,
@@ -409,7 +407,7 @@ export const applyJsCodeEdits = ({
     eventIdOrGroupName: eventId,
   });
   if (!foundEvent) return;
-  gd.asJsCodeEvent(asEvent(foundEvent.event)).setInlineCode(editedText);
+  gd.asJsCodeEvent(foundEvent.event).setInlineCode(editedText);
 };
 
 /**

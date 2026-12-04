@@ -138,8 +138,6 @@ import { type VariableDialogOpeningProps } from '../VariablesList/VariablesEdito
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 type LoopEvent =
   gdWhileEvent | gdRepeatEvent | gdForEachEvent | gdForEachChildVariableEvent;
 
@@ -1340,13 +1338,13 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
   _asLoopEvent = (event: gdBaseEvent): LoopEvent | null => {
     const eventType = event.getType();
     if (eventType === 'BuiltinCommonInstructions::While')
-      return gd.asWhileEvent(asEvent(event));
+      return gd.asWhileEvent(event);
     if (eventType === 'BuiltinCommonInstructions::Repeat')
-      return gd.asRepeatEvent(asEvent(event));
+      return gd.asRepeatEvent(event);
     if (eventType === 'BuiltinCommonInstructions::ForEach')
-      return gd.asForEachEvent(asEvent(event));
+      return gd.asForEachEvent(event);
     if (eventType === 'BuiltinCommonInstructions::ForEachChildVariable')
-      return gd.asForEachChildVariableEvent(asEvent(event));
+      return gd.asForEachChildVariableEvent(event);
     return null;
   };
 
@@ -1381,7 +1379,7 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     if (!eventContext) return false;
     if (eventContext.event.getType() !== 'BuiltinCommonInstructions::ForEach')
       return false;
-    const forEachEvent = gd.asForEachEvent(asEvent(eventContext.event));
+    const forEachEvent = gd.asForEachEvent(eventContext.event);
     return !!forEachEvent.getOrderBy();
   };
 
@@ -1391,7 +1389,7 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     if (eventContext.event.getType() !== 'BuiltinCommonInstructions::ForEach')
       return;
 
-    const forEachEvent = gd.asForEachEvent(asEvent(eventContext.event));
+    const forEachEvent = gd.asForEachEvent(eventContext.event);
     const objectName = forEachEvent.getObjectToPick();
     const objectPrefix = objectName || '<Object>';
     forEachEvent.setOrderBy(`${objectPrefix}.`);
@@ -1414,7 +1412,7 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
     if (eventContext.event.getType() !== 'BuiltinCommonInstructions::ForEach')
       return;
 
-    const forEachEvent = gd.asForEachEvent(asEvent(eventContext.event));
+    const forEachEvent = gd.asForEachEvent(eventContext.event);
     forEachEvent.setOrderBy('');
     forEachEvent.setLimit('');
 
@@ -2291,7 +2289,7 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
       'BuiltinCommonInstructions::Standard',
       eventContext.indexInList
     );
-    const standardEvt = gd.asStandardEvent(asEvent(newEvent));
+    const standardEvt = gd.asStandardEvent(newEvent);
 
     const action = createNewInstructionForEventsFunction(
       extensionName,
@@ -2320,7 +2318,7 @@ export class EventsSheetComponentWithoutHandle extends React.Component<
       'BuiltinCommonInstructions::Group',
       eventContext.indexInList
     );
-    const groupEvent = gd.asGroupEvent(asEvent(newEvent));
+    const groupEvent = gd.asGroupEvent(newEvent);
 
     groupEvent.setName('Grouped events');
     groupEvent.setFolded(true);

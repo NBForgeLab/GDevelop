@@ -270,9 +270,7 @@ describe('ResourceUsagesList', () => {
     action.setType('PlaySound');
     action.setParametersCount(5);
     action.setParameter(1, 'jump.ogg');
-    gd.asStandardEvent(event as unknown as Event)
-      .getActions()
-      .insert(action, 0);
+    gd.asStandardEvent(event).getActions().insert(action, 0);
     action.delete();
 
     const onNavigateToEventFromGlobalSearch = jest.fn();

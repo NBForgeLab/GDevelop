@@ -12,8 +12,6 @@ import ConditionsActionsColumns from '../ConditionsActionsColumns';
 
 const gd: libGDevelop = global.gd;
 
-const asEvent = (event: gdBaseEvent): Event => event as unknown as Event;
-
 const styles: Record<string, React.CSSProperties> = {
   actionsList: {
     flex: 1,
@@ -22,7 +20,7 @@ const styles: Record<string, React.CSSProperties> = {
 
 export default class StandardEvent extends React.Component<EventRendererProps> {
   render(): React.ReactNode {
-    const standardEvent = gd.asStandardEvent(asEvent(this.props.event));
+    const standardEvent = gd.asStandardEvent(this.props.event);
 
     return (
       <div
