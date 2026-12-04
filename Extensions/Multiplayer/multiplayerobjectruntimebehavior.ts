@@ -491,6 +491,11 @@ namespace gdjs {
         return;
       }
 
+      gdjs.multiplayerMessageManager.markInstanceAsDestroyed({
+        sceneNetworkId,
+        instanceNetworkId,
+      });
+
       // Ensure we send a final update before the object is destroyed, if it had a networkId.
       const { messageName: updateMessageName, messageData: updateMessageData } =
         gdjs.multiplayerMessageManager.createUpdateInstanceMessage({

@@ -88,6 +88,7 @@ export type ObjectSummary = {
   name: string;
   fullName: string;
   description: string;
+  searchPhrases?: Array<string>;
   properties?: Array<PropertySummary>;
   actions: Array<InstructionSummary>;
   conditions: Array<InstructionSummary>;
@@ -98,6 +99,7 @@ export type BehaviorSummary = {
   name: string;
   fullName: string;
   description: string;
+  searchPhrases?: Array<string>;
   objectType?: string;
   properties: Array<PropertySummary>;
   sharedProperties: Array<PropertySummary>;
@@ -123,6 +125,7 @@ export type ExtensionSummary = {
   description: string;
   shortDescription: string;
   dimension: string;
+  searchPhrases?: Array<string>;
   freeActions: Array<InstructionSummary>;
   freeConditions: Array<InstructionSummary>;
   freeExpressions: Array<ExpressionSummary>;
@@ -135,6 +138,17 @@ export type ExtensionSummary = {
   effects: {
     [key: string]: EffectSummary;
   };
+};
+
+/**
+ * The phrases describing when to use an extension, a behavior or an object:
+ * only written when there are some.
+ */
+const getSearchPhrasesSummary = (
+  searchPhrases: gdVectorString | null | undefined
+): { searchPhrases?: Array<string> } => {
+  const searchPhrasesArray = searchPhrases ? searchPhrases.toJSArray() : [];
+  return searchPhrasesArray.length ? { searchPhrases: searchPhrasesArray } : {};
 };
 
 const normalizeType = (parameterType: string) => {
@@ -413,6 +427,9 @@ export const buildExtensionSummary = ({
         name: objectMetadata.getName(),
         fullName: objectMetadata.getFullName(),
         description: objectMetadata.getDescription(),
+        ...getSearchPhrasesSummary(
+          eventsBasedObject ? eventsBasedObject.getSearchPhrases() : null
+        ),
         properties: eventsBasedObject
           ? getPropertiesSummary({
               propertiesContainer: eventsBasedObject.getPropertyDescriptors(),
@@ -457,10 +474,23 @@ export const buildExtensionSummary = ({
         objectMetadata: null,
       };
 
+      const behaviorName =
+        behaviorType.split('::').pop() || 'Unrecognized behavior type format';
+      const eventsBasedBehaviors = eventsFunctionsExtension
+        ? eventsFunctionsExtension.getEventsBasedBehaviors()
+        : null;
+      const eventsBasedBehavior =
+        eventsBasedBehaviors && eventsBasedBehaviors.has(behaviorName)
+          ? eventsBasedBehaviors.get(behaviorName)
+          : null;
+
       const behaviorSummary: BehaviorSummary = {
         name: behaviorMetadata.getName(),
         fullName: behaviorMetadata.getFullName(),
         description: behaviorMetadata.getDescription(),
+        ...getSearchPhrasesSummary(
+          eventsBasedBehavior ? eventsBasedBehavior.getSearchPhrases() : null
+        ),
         properties: getPropertiesSummary({
           propertiesMetadata: behaviorMetadata.getProperties(),
         }),
@@ -523,6 +553,11 @@ export const buildExtensionSummary = ({
     description: extension.getDescription(),
     shortDescription: extension.getShortDescription(),
     dimension: extension.getDimension(),
+    ...getSearchPhrasesSummary(
+      eventsFunctionsExtension
+        ? eventsFunctionsExtension.getSearchPhrases()
+        : null
+    ),
     freeActions: generateInstructionsSummaries({
       instructionsMetadata: extension.getAllActions(),
       functionsOwner: NO_FUNCTIONS_OWNER,

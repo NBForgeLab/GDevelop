@@ -46,7 +46,13 @@ const LIFECYCLE_FUNCTION_NAMES: {
     'doStepPostEvents',
     'onDestroy',
   ],
-  object: ['onCreated', 'doStepPostEvents', 'onDestroy', 'onHotReloading'],
+  object: [
+    'onCreated',
+    'doStepPreEvents',
+    'doStepPostEvents',
+    'onDestroy',
+    'onHotReloading',
+  ],
 };
 
 export const getLifecycleFunctionNames = (

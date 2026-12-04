@@ -2742,6 +2742,7 @@ export class AbstractEventsBasedEntity extends EmscriptenObject {
   getPreviewIconUrl(): string;
   getIconUrl(): string;
   getHelpPath(): string;
+  getSearchPhrases(): VectorString;
   serializeTo(element: SerializerElement): void;
   unserializeFrom(project: Project, element: SerializerElement): void;
 }
@@ -2944,6 +2945,7 @@ export class EventsFunctionsExtension extends EmscriptenObject {
   setCategory(category: string): EventsFunctionsExtension;
   getCategory(): string;
   getTags(): VectorString;
+  getSearchPhrases(): VectorString;
   getAuthorIds(): VectorString;
   setAuthor(author: string): EventsFunctionsExtension;
   getAuthor(): string;

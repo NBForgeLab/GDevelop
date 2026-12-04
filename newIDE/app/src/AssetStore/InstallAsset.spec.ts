@@ -37,6 +37,7 @@ import {
 } from '../Utils/GDevelopServices/Extension';
 import * as Asset from '../Utils/GDevelopServices/Asset';
 import { isDefaultVariantReplacedByUpdates } from '../Utils/Extension/ExtensionOrigin';
+import { serializeToJSObject } from '../Utils/Serializer';
 
 const gd: libGDevelop = global.gd;
 
@@ -436,6 +437,75 @@ describe('InstallAsset', () => {
           )
           .isSmooth()
       ).toBe(false);
+    });
+
+    it('gives each child of a custom object its own renamed variant', async () => {
+      const { project } = makeTestProject(gd);
+      const layout = project.insertNewLayout('MyTestLayout', 0);
+      const extension = project.insertNewEventsFunctionsExtension('UI', 0);
+      const button = extension.getEventsBasedObjects().insertNew('Button', 0);
+      extension.getEventsBasedObjects().insertNew('Dialog', 1);
+      // The asset variants will be renamed because these names are taken.
+      button.getVariants().insertNewVariant('Green', 0);
+      button.getVariants().insertNewVariant('Pink', 1);
+
+      await addAssetToProject({
+        project,
+        objectsContainer: layout.getObjects(),
+        asset: {
+          ...fakeAsset1,
+          objectAssets: [
+            {
+              object: { name: 'Dialog', type: 'UI::Dialog', variant: 'Themed' },
+              resources: [],
+              variants: [
+                {
+                  objectType: 'UI::Button',
+                  variant: { name: 'Green', objects: [] },
+                },
+                {
+                  objectType: 'UI::Button',
+                  variant: { name: 'Pink', objects: [] },
+                },
+                {
+                  objectType: 'UI::Dialog',
+                  variant: {
+                    name: 'Themed',
+                    objects: [
+                      {
+                        name: 'YesButton',
+                        type: 'UI::Button',
+                        variant: 'Green',
+                      },
+                      { name: 'NoButton', type: 'UI::Button', variant: 'Pink' },
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      });
+
+      const themedDialogChildren = project
+        .getEventsBasedObject('UI::Dialog')
+        .getVariants()
+        .getVariant('Themed')
+        .getObjects();
+      expect(
+        gd
+          .asCustomObjectConfiguration(
+            themedDialogChildren.getObject('YesButton').getConfiguration()
+          )
+          .getVariantName()
+      ).toBe('Green2');
+      expect(
+        gd
+          .asCustomObjectConfiguration(
+            themedDialogChildren.getObject('NoButton').getConfiguration()
+          )
+          .getVariantName()
+      ).toBe('Pink2');
     });
   });
 
@@ -1077,6 +1147,52 @@ describe('InstallAsset', () => {
       expect(isDefaultVariantReplacedByUpdates(eventsFunctionsExtension)).toBe(
         true
       );
+    });
+
+    it('gives the variants of custom objects what an update added to the default variant', () => {
+      makeTestExtensions(gd);
+      const { project } = makeTestProject(gd);
+      const extension = project.insertNewEventsFunctionsExtension(
+        'MyDialogs',
+        0
+      );
+      const dialog = extension.getEventsBasedObjects().insertNew('Dialog', 0);
+      dialog.getObjects().insertNewObject(project, 'Sprite', 'Panel', 0);
+      // A variant installed with an asset, made for the first version of the
+      // extension.
+      dialog
+        .getVariants()
+        .insertVariant(dialog.getDefaultVariant(), 0)
+        .setName('Blue');
+      // The new version of the extension adds a behavior to the panel.
+      dialog
+        .getObjects()
+        .getObject('Panel')
+        .addNewBehavior(project, 'DraggableBehavior::Draggable', 'Draggable');
+      const updatedExtension = serializeToJSObject(extension) as unknown as {
+        name: string;
+        eventsBasedObjects: Array<{ variants: Array<unknown> }>;
+      };
+      // The variants of the project are kept by the update.
+      updatedExtension.eventsBasedObjects[0].variants = [];
+
+      addSerializedExtensionsToProject(
+        mockEventsFunctionsExtensionsState,
+        project,
+        [updatedExtension],
+        {
+          fromStoreExtensionNames: ['MyDialogs'],
+          fromFileExtensionNames: [],
+        }
+      );
+
+      const variantPanel = project
+        .getEventsBasedObject('MyDialogs::Dialog')
+        .getVariants()
+        .getVariant('Blue')
+        .getObjects()
+        .getObject('Panel');
+      expect(variantPanel.hasBehaviorNamed('Draggable')).toBe(true);
     });
 
     it('keeps the origin written in the file of an imported extension', () => {

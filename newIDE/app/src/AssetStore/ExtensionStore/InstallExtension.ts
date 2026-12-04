@@ -31,6 +31,7 @@ import InAppTutorialContext from '../../InAppTutorial/InAppTutorialContext';
 import PromisePool from '@supercharge/promise-pool';
 import { retryIfFailed } from '../../Utils/RetryIfFailed';
 import { IMPORTED_FILE_ORIGIN_NAME } from '../../Utils/Extension/ExtensionOrigin';
+import { complyVariantsToEventsBasedObjectOf } from '../InstallAsset';
 import ExtensionChangesToKeepContext, {
   type ChooseExtensionChangesToKeep,
 } from './ExtensionChangesToKeep/ExtensionChangesToKeepContext';
@@ -609,6 +610,26 @@ export const addSerializedExtensionsToProject = async (
       .getEventsFunctionsExtension(extensionName)
       .setOrigin(IMPORTED_FILE_ORIGIN_NAME, extensionName);
   });
+
+  // The variants of the custom objects (like the ones installed from the asset
+  // store) get what a new version of the extension added to the default variant
+  // (like the behaviors of the children).
+  const objectTypes: Array<string> = [];
+  serializedExtensions.forEach(({ name }) => {
+    if (!project.hasEventsFunctionsExtensionNamed(name)) return;
+    const eventsBasedObjects = project
+      .getEventsFunctionsExtension(name)
+      .getEventsBasedObjects();
+    for (let index = 0; index < eventsBasedObjects.getCount(); index++) {
+      objectTypes.push(
+        gd.PlatformExtension.getObjectFullType(
+          name,
+          eventsBasedObjects.getAt(index).getName()
+        )
+      );
+    }
+  });
+  complyVariantsToEventsBasedObjectOf(project, objectTypes);
 
   await eventsFunctionsExtensionsState.loadProjectEventsFunctionsExtensions(
     project
