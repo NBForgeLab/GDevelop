@@ -51,6 +51,7 @@ const allowedPreferenceKeys: ReadonlyArray<
   'showAiAskButtonInTitleBar',
   'automaticallyUseCreditsForAiRequests',
   'canonicalEventSerialization',
+  'showExtensionChangesToKeepOnUpdate',
 ];
 
 const allowedPreferences: Set<string> = new Set(allowedPreferenceKeys);

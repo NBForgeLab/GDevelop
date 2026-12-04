@@ -7,6 +7,7 @@ import { Column } from '../UI/Grid';
 import { ColumnStackLayout } from '../UI/Layout';
 import RaisedButton from '../UI/RaisedButton';
 import Text from '../UI/Text';
+import AlertMessage from '../UI/AlertMessage';
 import { mapFor } from '../Utils/MapFor';
 import Upload from '../UI/CustomSvgIcons/Upload';
 import {
@@ -37,7 +38,7 @@ import { isPlainRecord } from '../Utils/SafeExtractor';
 
 const gd: libGDevelop = global.gd;
 
-const excludedObjectType = [
+const objectTypesUnsupportedByTheAssetStore = [
   'BBText::BBText',
   'Lighting::LightObject',
   'PrimitiveDrawing::Drawer',
@@ -143,17 +144,6 @@ const enumerateAllObjects = (
   } else {
     allObjects.push({ object: objectTreeItem.getObject(), path: folderPath });
   }
-};
-
-const enumerateAllObjectsOfScene = (
-  scene: gdLayout,
-  folderPath: string,
-  allObjects: Array<EnumeratedObject>
-) => {
-  const objectTreeItem = scene.getObjects().getRootFolder();
-  mapFor(0, objectTreeItem.getChildrenCount(), (i) => {
-    enumerateAllObjects(objectTreeItem.getChildAt(i), folderPath, allObjects);
-  });
 };
 
 const zipAssets = async (
@@ -274,15 +264,51 @@ const zipAssets = async (
 
 type Props = {
   project: gdProject;
-  layout: gdLayout;
+  /** Name of the pack, used in the dialog title and as the file name. */
+  packName: string;
+  /**
+   * The objects and folders of objects to export. Folders are exported with
+   * their content, and the folder structure is kept in the pack.
+   */
+  objectFolderOrObjects: Array<gdObjectFolderOrObject>;
+  /**
+   * Skip the objects that can't be submitted to the asset store, when all the
+   * objects of a scene are exported.
+   */
+  shouldSkipObjectsUnsupportedByTheAssetStore: boolean;
   onClose: () => void;
 };
 
 const ObjectExporterDialog = ({
   project,
-  layout: scene,
+  packName,
+  objectFolderOrObjects,
+  shouldSkipObjectsUnsupportedByTheAssetStore,
   onClose,
 }: Props): React.ReactNode => {
+  const { exportedObjects, skippedObjects } = React.useMemo<{
+    exportedObjects: Array<EnumeratedObject>;
+    skippedObjects: Array<EnumeratedObject>;
+  }>(() => {
+    const enumeratedObjects: Array<EnumeratedObject> = [];
+    for (const objectFolderOrObject of objectFolderOrObjects) {
+      enumerateAllObjects(objectFolderOrObject, '', enumeratedObjects);
+    }
+    if (!shouldSkipObjectsUnsupportedByTheAssetStore) {
+      return { exportedObjects: enumeratedObjects, skippedObjects: [] };
+    }
+    const isSupportedByTheAssetStore = ({ object }: EnumeratedObject) =>
+      !objectTypesUnsupportedByTheAssetStore.includes(object.getType());
+    return {
+      exportedObjects: enumeratedObjects.filter(isSupportedByTheAssetStore),
+      skippedObjects: enumeratedObjects.filter(
+        (enumeratedObject) => !isSupportedByTheAssetStore(enumeratedObject)
+      ),
+    };
+  }, [objectFolderOrObjects, shouldSkipObjectsUnsupportedByTheAssetStore]);
+  const skippedObjectNames = skippedObjects
+    .map(({ object }) => object.getName())
+    .join(', ');
   const [zippedSceneAssetsBlob, setZippedSceneAssetsBlob] =
     React.useState<Blob | null>(null);
   const {
@@ -302,14 +328,9 @@ const ObjectExporterDialog = ({
     (async () => {
       setZippedSceneAssetsBlob(null);
 
-      const enumeratedObjects: Array<EnumeratedObject> = [];
-      enumerateAllObjectsOfScene(scene, '', enumeratedObjects);
-      enumeratedObjects.filter(
-        ({ object }) => !excludedObjectType.includes(object.getType())
-      );
       const zippedLayerAssetsBlob = await zipAssets(
         project,
-        enumeratedObjects,
+        exportedObjects,
         ensureDownloadResourcesAsBlobsIsDone
       );
       setZippedSceneAssetsBlob(zippedLayerAssetsBlob);
@@ -318,11 +339,11 @@ const ObjectExporterDialog = ({
     return () => {
       setZippedSceneAssetsBlob(null);
     };
-  }, [project, ensureDownloadResourcesAsBlobsIsDone, scene]);
+  }, [project, ensureDownloadResourcesAsBlobsIsDone, exportedObjects]);
 
   return (
     <Dialog
-      title={<Trans>Export {scene.getName()} assets</Trans>}
+      title={<Trans>Export {packName} assets</Trans>}
       secondaryActions={[
         <HelpButton
           key="free-pack-help"
@@ -350,10 +371,20 @@ const ObjectExporterDialog = ({
       <ColumnStackLayout expand>
         <Text>
           <Trans>
-            Export the scene objects to a file and learn more about the
-            submission process in the documentation.
+            Export the objects to a file to import them in another project.
+            Learn more about submitting them to the asset store in the
+            documentation.
           </Trans>
         </Text>
+        {skippedObjects.length > 0 && (
+          <AlertMessage kind="info">
+            <Trans>
+              These objects are not exported because the asset store doesn't
+              support them: {skippedObjectNames}. Export them individually to
+              include them in a pack.
+            </Trans>
+          </AlertMessage>
+        )}
         <Column alignItems="center">
           {zippedSceneAssetsBlob ? (
             <BlobDownloadUrlHolder blob={zippedSceneAssetsBlob}>
@@ -362,10 +393,7 @@ const ObjectExporterDialog = ({
                   icon={<Upload />}
                   primary
                   onClick={() =>
-                    openBlobDownloadUrl(
-                      blobDownloadUrl,
-                      scene.getName() + '.gdo'
-                    )
+                    openBlobDownloadUrl(blobDownloadUrl, packName + '.gdo')
                   }
                   label={<Trans>Export as a pack</Trans>}
                 />

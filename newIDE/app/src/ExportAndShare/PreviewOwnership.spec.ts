@@ -105,7 +105,7 @@ const makePreviewOptions = (
   onCaptureFinished: async () => {},
   inAppTutorialMessageInPreview: '',
   inAppTutorialMessagePositionInPreview: '',
-  editorCameraState3D: null,
+  editorCameraState: null,
   inGameEditorSettings: null,
   numberOfWindows: 0,
   previewWindows: null,

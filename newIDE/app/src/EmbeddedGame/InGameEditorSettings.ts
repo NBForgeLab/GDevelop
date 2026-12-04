@@ -3,6 +3,7 @@ import GDevelopThemeContext from '../UI/Theme/GDevelopThemeContext';
 import { useShortcutMap } from '../KeyboardShortcuts';
 import { type ShortcutMap } from '../KeyboardShortcuts/DefaultShortcuts';
 import { getCommandNamesHandledByInGameEditor } from '../CommandPalette/CommandsList';
+import PreferencesContext from '../MainFrame/Preferences/PreferencesContext';
 
 export type InGameEditorSettings = {
   theme: {
@@ -18,6 +19,7 @@ export type InGameEditorSettings = {
    * means that the command has no shortcut.
    */
   shortcuts: ShortcutMap;
+  isRealTime2DEditorEnabled: boolean;
 };
 
 const commandNamesHandledByInGameEditor =
@@ -49,6 +51,10 @@ export const useInGameEditorSettings = (): InGameEditorSettings => {
     [shortcutMap]
   );
 
+  const {
+    values: { useRealTime2DEditor },
+  } = React.useContext(PreferencesContext);
+
   const inGameEditorSettings = React.useMemo<InGameEditorSettings>(
     () => ({
       theme: {
@@ -59,6 +65,7 @@ export const useInGameEditorSettings = (): InGameEditorSettings => {
         textColorPrimary,
       },
       shortcuts,
+      isRealTime2DEditorEnabled: useRealTime2DEditor,
     }),
     [
       iconButtonSelectedBackgroundColor,
@@ -67,6 +74,7 @@ export const useInGameEditorSettings = (): InGameEditorSettings => {
       toolbarSeparatorColor,
       textColorPrimary,
       shortcuts,
+      useRealTime2DEditor,
     ]
   );
 

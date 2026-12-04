@@ -111,6 +111,7 @@ export type EditorTabsPaneCommonProps = {
   gamesPlatformFrameTools: GamesPlatformFrameTools;
   gameEditorMode: 'embedded-game' | 'instances-editor';
   setGameEditorMode: (arg0: 'embedded-game' | 'instances-editor') => void;
+  setEditorMode: (arg0: '2d-editor' | '3d-editor') => void;
   toolbarButtons: Array<ToolbarButtonConfig>;
   projectPath: string | null | undefined;
   triggerNpmScript: TriggerNpmScript;
@@ -480,6 +481,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
     areSidePanesDrawers,
     gameEditorMode,
     setGameEditorMode,
+    setEditorMode,
     onRestartInGameEditor,
     showRestartInGameEditorAfterErrorButton,
     toolbarButtons,
@@ -805,6 +807,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
                     paneIdentifier,
                     gameEditorMode,
                     setGameEditorMode,
+                    setEditorMode,
                     isActive: isCurrentTab,
                     extraEditorProps: editorTab.extraEditorProps,
                     project: currentProject,

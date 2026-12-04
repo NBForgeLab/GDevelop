@@ -19,10 +19,7 @@ import Window from '../../../Utils/Window';
 import { getGDevelopResourceJwtToken } from '../../../Utils/GDevelopServices/Project';
 import { isNativeMobileApp } from '../../../Utils/Platform';
 import { getIDEVersionWithHash } from '../../../Version';
-import {
-  setEmbeddedGameFramePreviewLocation,
-  type EditorCameraState,
-} from '../../../EmbeddedGame/EmbeddedGameFrame';
+import { setEmbeddedGameFramePreviewLocation } from '../../../EmbeddedGame/EmbeddedGameFrame';
 import { immediatelyOpenNewPreviewWindow } from '../BrowserPreview/BrowserPreviewWindow';
 
 type State = {
@@ -222,20 +219,21 @@ export default class BrowserS3PreviewLauncher extends React.Component<
               previewOptions.captureOptions.previewVideo.isRecordedByUser
             );
           }
-          if (previewOptions.editorCameraState3D) {
-            // EmbeddedGameFrame.d.ts currently declares rotationX/rotationY instead of elevationAngle.
-            const editorCameraState3D =
-              previewOptions.editorCameraState3D as EditorCameraState & {
-                elevationAngle: number;
-              };
+          const editorCameraState = previewOptions.editorCameraState;
+          if (editorCameraState) {
             previewExportOptions.setEditorCameraState3D(
-              editorCameraState3D.cameraMode,
-              editorCameraState3D.positionX,
-              editorCameraState3D.positionY,
-              editorCameraState3D.positionZ,
-              editorCameraState3D.rotationAngle,
-              editorCameraState3D.elevationAngle,
-              editorCameraState3D.distance
+              editorCameraState.camera3D.cameraMode,
+              editorCameraState.camera3D.positionX,
+              editorCameraState.camera3D.positionY,
+              editorCameraState.camera3D.positionZ,
+              editorCameraState.camera3D.rotationAngle,
+              editorCameraState.camera3D.elevationAngle,
+              editorCameraState.camera3D.distance
+            );
+            previewExportOptions.setEditorCameraState2D(
+              editorCameraState.camera2D.centerX,
+              editorCameraState.camera2D.centerY,
+              editorCameraState.camera2D.zoom
             );
           }
           if (previewOptions.inGameEditorSettings) {

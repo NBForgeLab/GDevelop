@@ -129,8 +129,12 @@ export type ObjectShortHeader = ExtensionRegistryItemHeader & {
  */
 export type SerializedExtension = {
   name: string;
-  // This type is inexact because the typing is not complete.
+  fullName?: string;
+  version?: string;
   requiredExtensions?: Array<ExtensionDependency>;
+  origin?: { name: string; identifier: string };
+  // The other fields of a serialized `gdEventsFunctionsExtension` are not typed.
+  [key: string]: unknown;
 };
 
 export type ExtensionsRegistry = {
@@ -183,7 +187,7 @@ type ExtensionHeaderWithTagsAsString = Omit<ExtensionHeader, 'tags'> & {
  * The SerializedExtension returned by the API, with tags being a string
  * (which is kept in the API for compatibility with older GDevelop versions).
  */
-type SerializedExtensionWithTagsAsString = Omit<SerializedExtension, 'tags'> & {
+type SerializedExtensionWithTagsAsString = SerializedExtension & {
   tags: string;
 };
 
@@ -359,9 +363,8 @@ export const getExtension = (
 ): Promise<SerializedExtension> => {
   return cdnClient.get(extensionHeader.url).then((response) => {
     const data: SerializedExtensionWithTagsAsString = response.data;
-    const transformedData: SerializedExtension =
-      transformTagsAsStringToTagsAsArray(data);
-    return transformedData;
+    const transformedData = transformTagsAsStringToTagsAsArray(data);
+    return { ...transformedData, name: data.name };
   });
 };
 

@@ -60,6 +60,7 @@ describe('Multiplayer', () => {
         gridColor: 0,
         gridAlpha: 0,
         snap: false,
+        windowMask: false,
       },
       objects: [
         /** @type {gdjs.SpriteObjectData} */ ({

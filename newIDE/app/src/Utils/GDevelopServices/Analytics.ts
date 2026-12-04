@@ -54,6 +54,14 @@ export type GameMetrics = {
       }
     | null
     | undefined;
+  /** The number is not defined for the days before it was counted (2026-11). */
+  platforms?:
+    | {
+        /** Number of players for this day on a device with a touch screen (mostly phones and tablets). */
+        d0TouchPlayers?: number | null | undefined;
+      }
+    | null
+    | undefined;
 };
 
 export const client: AxiosInstance = axios.create({

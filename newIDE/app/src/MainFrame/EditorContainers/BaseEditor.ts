@@ -56,6 +56,7 @@ export type RenderEditorContainerProps = {
   paneIdentifier: string;
   gameEditorMode: 'embedded-game' | 'instances-editor';
   setGameEditorMode: (arg0: 'embedded-game' | 'instances-editor') => void;
+  setEditorMode: (arg0: '2d-editor' | '3d-editor') => void;
   projectItemName: string | null | undefined;
   editorId: string;
   project: gdProject | null | undefined;

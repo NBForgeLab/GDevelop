@@ -502,7 +502,14 @@ type Props = {
     eventsBasedObjectName: string,
     variantName: string
   ) => void;
-  onExportAssets: () => void;
+  /**
+   * Export objects as an asset pack.
+   * @param objectFolderOrObjectsWithContext The objects and folders to export,
+   * or null to export all the objects of the scene.
+   */
+  onExportAssets: (
+    objectFolderOrObjectsWithContext: Array<ObjectFolderOrObjectWithContext> | null
+  ) => void;
   onImportAssets: () => void;
   onObjectCreated: (
     objects: Array<gdObject>,
@@ -1072,6 +1079,7 @@ const ObjectsList = React.forwardRef<ObjectsListInterface, Props>(
       onMovedObjectFolderOrObjectToAnotherFolderInSameContainer,
       onSetAsGlobalObject,
       beforeSetAsGlobalObject,
+      onExportAssets,
       showDeleteConfirmation,
       forceUpdateList,
       onNewFolderCreated,
@@ -1125,6 +1133,7 @@ const ObjectsList = React.forwardRef<ObjectsListInterface, Props>(
         onObjectModified,
         onObjectCreated,
         swapObjectAsset,
+        onExportAssets,
         onMovedObjectFolderOrObjectToAnotherFolderInSameContainer,
         canSetAsGlobalObject,
         setAsGlobalObject,
@@ -1155,6 +1164,7 @@ const ObjectsList = React.forwardRef<ObjectsListInterface, Props>(
         onObjectModified,
         onObjectCreated,
         swapObjectAsset,
+        onExportAssets,
         onMovedObjectFolderOrObjectToAnotherFolderInSameContainer,
         canSetAsGlobalObject,
         setAsGlobalObject,
@@ -1182,6 +1192,7 @@ const ObjectsList = React.forwardRef<ObjectsListInterface, Props>(
           expandFolders,
           addFolder,
           onAddNewObject,
+          onExportAssets,
           onMovedObjectFolderOrObjectToAnotherFolderInSameContainer,
           onRenameObjectFolderOrObjectWithContextFinish,
           onDeleteObjects,
@@ -1203,6 +1214,7 @@ const ObjectsList = React.forwardRef<ObjectsListInterface, Props>(
           expandFolders,
           addFolder,
           onAddNewObject,
+          onExportAssets,
           onMovedObjectFolderOrObjectToAnotherFolderInSameContainer,
           onRenameObjectFolderOrObjectWithContextFinish,
           onDeleteObjects,
@@ -1342,8 +1354,8 @@ const ObjectsList = React.forwardRef<ObjectsListInterface, Props>(
                 },
                 { type: 'separator' },
                 {
-                  label: i18n._(t`Export as assets`),
-                  click: () => onExportAssets(),
+                  label: i18n._(t`Export all objects as assets`),
+                  click: () => onExportAssets(null),
                 },
                 {
                   label: i18n._(t`Import assets`),

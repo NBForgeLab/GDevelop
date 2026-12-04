@@ -21,6 +21,7 @@ export type InstancesEditorSettings = {
   /** The name of the layer selected to place instances on. */
   selectedLayer: string;
   gameEditorMode: 'embedded-game' | 'instances-editor';
+  editorMode: '2d-editor' | '3d-editor';
 };
 
 export const getRecommendedInitialZoomFactor = (
@@ -81,6 +82,14 @@ export const prepareInstancesEditorSettings = (
       object.gameEditorMode === 'instances-editor'
         ? object.gameEditorMode
         : 'instances-editor',
+    editorMode:
+      object.editorMode === '2d-editor' || object.editorMode === '3d-editor'
+        ? object.editorMode
+        : // Compatibility with GD <= 5.6.286
+          object.gameEditorMode === 'embedded-game'
+          ? '3d-editor'
+          : '2d-editor',
+    // end of compatibility code
   };
 };
 
@@ -88,6 +97,7 @@ export const cloneInstancesEditorSettings = (
   instancesEditorSettings: InstancesEditorSettings
 ): {
   gameEditorMode: 'embedded-game' | 'instances-editor';
+  editorMode: '2d-editor' | '3d-editor';
   grid: boolean;
   gridAlpha: number;
   gridColor: number;

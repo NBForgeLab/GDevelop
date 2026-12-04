@@ -55,6 +55,9 @@ type Props = {
   ) => void;
   onSetAsGlobalObject: (object: gdObject) => void;
   beforeSetAsGlobalObject: ((objectName: string) => boolean) | null | undefined;
+  onExportAssets: (
+    objectFolderOrObjectsWithContext: Array<ObjectFolderOrObjectWithContext>
+  ) => void;
   showDeleteConfirmation: (
     showConfirmDeleteDialogOptions: ShowConfirmDeleteDialogOptions
   ) => Promise<boolean>;
@@ -86,6 +89,7 @@ function useBulkObjectOperations({
   onMovedObjectFolderOrObjectToAnotherFolderInSameContainer,
   onSetAsGlobalObject,
   beforeSetAsGlobalObject,
+  onExportAssets,
   showDeleteConfirmation,
   forceUpdateList,
   onNewFolderCreated,
@@ -521,13 +525,21 @@ function useBulkObjectOperations({
                 },
               ],
             },
-        canSetAllAsGlobal
-          ? {
+        {
+          label: i18n._(t`More`),
+          submenu: [
+            {
               label: i18n._(t`Set as global object`),
               enabled: !isListLocked,
               click: () => bulkSetAsGlobalObject(i18n),
-            }
-          : null,
+              visible: canSetAllAsGlobal,
+            },
+            {
+              label: i18n._(t`Export as assets`),
+              click: () => onExportAssets(topLevelSelectedItems),
+            },
+          ],
+        },
       ];
       return menuItems.filter((item): item is MenuItemTemplate =>
         Boolean(item)
@@ -548,6 +560,7 @@ function useBulkObjectOperations({
       bulkMoveToFolder,
       bulkMoveToNewFolder,
       bulkSetAsGlobalObject,
+      onExportAssets,
     ]
   );
 

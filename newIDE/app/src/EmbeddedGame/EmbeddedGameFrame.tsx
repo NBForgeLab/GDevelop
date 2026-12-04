@@ -98,13 +98,20 @@ type ChangeViewPositionCommand =
 type SwitchToSceneEditionOptions = PreviewInGameEditorTarget & HotReloadSteps;
 
 export type EditorCameraState = {
-  cameraMode: 'free' | 'orbit';
-  positionX: number;
-  positionY: number;
-  positionZ: number;
-  rotationAngle: number;
-  elevationAngle: number;
-  distance: number;
+  camera2D: {
+    centerX: number;
+    centerY: number;
+    zoom: number;
+  };
+  camera3D: {
+    cameraMode: 'free' | 'orbit';
+    positionX: number;
+    positionY: number;
+    positionZ: number;
+    rotationAngle: number;
+    elevationAngle: number;
+    distance: number;
+  };
 };
 
 let onSetEmbededGameFramePreviewLocation:
@@ -212,11 +219,12 @@ type Props = {
   onLaunchPreviewForInGameEdition: (
     arg0: PreviewInGameEditorTarget &
       HotReloadSteps & {
-        editorCameraState3D: EditorCameraState | null;
+        editorCameraState: EditorCameraState | null;
       }
   ) => Promise<void>;
   // Shown at the bottom of the game, above it (like indicators).
   children?: React.ReactNode;
+  editorMode: '3d-editor' | '2d-editor';
 };
 
 const DropTarget = makeDropTarget<Record<string, unknown>>(
@@ -244,6 +252,7 @@ export const EmbeddedGameFrame = ({
   enabled,
   onEnable,
   children,
+  editorMode,
 }: Props): React.ReactElement => {
   const [previewIndexHtmlLocation, setPreviewIndexHtmlLocation] =
     React.useState<string>('');
@@ -502,7 +511,7 @@ export const EmbeddedGameFrame = ({
           shouldReloadResources,
           shouldHardReload,
           reasons,
-          editorCameraState3D: cameraStates.current.get(editorId) || null,
+          editorCameraState: cameraStates.current.get(editorId) || null,
         }).finally(() => {
           // A game that is (re)loading must tell the editor it started before
           // anything else is exported: an export erases the files it is still
@@ -915,7 +924,7 @@ export const EmbeddedGameFrame = ({
               >
                 {canDrop && (
                   <div className={classes.hintText}>
-                    {isDraggedItem3D ? (
+                    {isDraggedItem3D || editorMode === '2d-editor' ? (
                       <Text color="inherit">
                         <Trans>Drag here to add to the scene</Trans>
                       </Text>

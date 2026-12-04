@@ -42,6 +42,7 @@ describe('gdjs.SceneStack', () => {
         gridColor: 0,
         gridAlpha: 1,
         snap: false,
+        windowMask: false,
       },
     };
   };

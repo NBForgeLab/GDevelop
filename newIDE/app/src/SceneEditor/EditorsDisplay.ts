@@ -100,7 +100,9 @@ export type SceneEditorsDisplayProps = {
     arg0: Array<ObjectFolderOrObjectWithContext>
   ) => void;
   onSetAsGlobalObject: (object: gdObject) => void;
-  onExportAssets: () => void;
+  onExportAssets: (
+    objectFolderOrObjectsWithContext: Array<ObjectFolderOrObjectWithContext> | null
+  ) => void;
   onImportAssets: () => void;
   onDeleteObjects: (
     i18n: I18nType,

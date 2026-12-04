@@ -60,6 +60,7 @@ describe('gdjs.PathfindingRuntimeBehavior', function () {
             gridColor: 0,
             gridAlpha: 1,
             snap: false,
+            windowMask: false,
           },
         },
         usedExtensionsWithVariablesData: [],

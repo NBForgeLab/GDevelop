@@ -204,6 +204,7 @@ const PoppedOutEditorContainerWindow = (props: Props): React.ReactNode => {
                         paneIdentifier: 'center',
                         gameEditorMode: props.gameEditorMode,
                         setGameEditorMode: props.setGameEditorMode,
+                        setEditorMode: props.setEditorMode,
                         isActive: true,
                         extraEditorProps: editorTab.extraEditorProps,
                         project: props.currentProject,
