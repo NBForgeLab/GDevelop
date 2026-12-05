@@ -18,11 +18,27 @@ const collectFrames = (preview, count, markTimeline = false) =>
     { count, markTimeline }
   );
 
-const recordPreviewTrace = async (preview, cdp, testInfo) => {
+const recordPreviewTrace = async (
+  preview,
+  cdp,
+  testInfo,
+  expectedShadowCache
+) => {
   const traceEvents = [];
   const onTraceData = ({ value }) => traceEvents.push(...value);
   await preview.bringToFront();
   await collectFrames(preview, 60);
+  let shadowCacheEnabled;
+  if (expectedShadowCache !== undefined) {
+    shadowCacheEnabled = await preview.evaluate(() => {
+      const scene = globalThis.playwrightSceneStack.getCurrentScene();
+      const world = scene.getLayer('').getRenderer().getThreeScene();
+      const light = world.children.find((object) => object.isDirectionalLight);
+      const renderer = scene.getGame().getRenderer().getThreeRenderer();
+      return !!globalThis.gdjs.DirectionalShadowCache.getStats(renderer, light);
+    });
+    expect(shadowCacheEnabled).toBe(expectedShadowCache);
+  }
   const { frameTree } = await cdp.send('Page.getFrameTree');
   cdp.on('Tracing.dataCollected', onTraceData);
 
@@ -66,7 +82,11 @@ const recordPreviewTrace = async (preview, cdp, testInfo) => {
   const framePath = testInfo.outputPath('game-preview-frames.json');
   await writeFile(
     framePath,
-    JSON.stringify({ frameId: frameTree.frame.id, frameIntervalsMs }, null, 2)
+    JSON.stringify(
+      { frameId: frameTree.frame.id, shadowCacheEnabled, frameIntervalsMs },
+      null,
+      2
+    )
   );
   await testInfo.attach('Preview animation frame intervals', {
     path: framePath,

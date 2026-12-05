@@ -79,3 +79,37 @@ It includes trace events from the browser process as well as the preview
 renderer. Callback intervals measure scheduling, while frame presentation and
 GPU activity are inspected in the timeline.
 
+## Saved city driving project
+
+Set `GDEVELOP_DRIVING_PROJECT` to the JSON of the saved **Flat School (3D Car
+Coin Hunt)** project and run the driving scenario. For example, in PowerShell:
+
+```powershell
+$env:GDEVELOP_DRIVING_PROJECT = 'C:\path\to\Flat School (3D Car Coin Hunt).json'
+npm.cmd test -- --headed -g "opens the city"
+```
+
+The browser opens the project and its resources from a temporary loopback server.
+Electron opens a copy under the test output directory. The test starts the game
+from its menu, verifies that the keyboard moves and steers the car, and records
+a CPU profile while accelerating and a performance trace while steering.
+
+Set `GDEVELOP_DRIVING_COMPARE=1` to also save `city-driving-comparison.json`.
+During steering, it counts how often the directional shadow's projection
+stays identical between renders. It also measures game steps at the configured
+and uncapped frame rates.
+
+At a fixed camera position, it compares stock rendering with spatially grouped
+Three.js instances and a prototype that copies cached static shadow depth before
+drawing dynamic casters. The cache uses the original PCF filtering and falls
+back to the ordinary pass when the light's projection changes. The test compares
+framebuffer pixels, including a comparison with the car at a different position.
+It reports CPU draw time, draw calls, shadow draw calls, and callback intervals.
+It also measures complete shadow map reuse at that fixed camera position and a
+direct Three.js render of the same 3D layer as controls.
+
+Set `GDEVELOP_DRIVING_SHADOW_TILES=1` to test the directional light's
+**Cache static shadows** setting while driving. The test alternates the tiled
+and ordinary shadow passes and saves `city-driving-shadow-tiles.json` with
+timings, tile reuse counts, draw counts, and pixel comparisons at matched
+camera poses. This setting uses the fitted shadow rendering mode.
