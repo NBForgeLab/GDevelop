@@ -196,6 +196,7 @@ const Toolbar: React.ComponentType<Props> = React.memo<Props>(function Toolbar({
           color="default"
           onClick={undo}
           disabled={!canUndo}
+          id="toolbar-undo-events-button"
           tooltip={t`Undo the last changes`}
           acceleratorString={'CmdOrCtrl+Z'}
         >
@@ -207,6 +208,7 @@ const Toolbar: React.ComponentType<Props> = React.memo<Props>(function Toolbar({
           color="default"
           onClick={redo}
           disabled={!canRedo}
+          id="toolbar-redo-events-button"
           tooltip={t`Redo the last changes`}
           acceleratorString={'CmdOrCtrl+Shift+Z'}
         >

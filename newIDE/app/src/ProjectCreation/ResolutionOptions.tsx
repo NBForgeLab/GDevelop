@@ -170,6 +170,7 @@ const ResolutionOptionButton = ({
   return (
     <ButtonBase
       onClick={onClick}
+      aria-pressed={selected}
       style={{
         ...styles.buttonBase,
       }}

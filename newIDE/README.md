@@ -59,6 +59,9 @@ npm run check-types # or yarn check-types
 npm run format # or yarn format
 ```
 
+See [editor end-to-end tests](./e2e-tests/README.md) for the Playwright suite
+that runs the editor in Chromium and Electron.
+
 ### Theming
 
 It's pretty easy to create new themes. Check the [README about themes](./README-themes.md)

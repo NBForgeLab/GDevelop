@@ -1,0 +1,15 @@
+{
+  "name": "gdevelop-e2e-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:profile": "node --test profile-analysis.test.js",
+    "profile:analyze": "node profile-analysis.js",
+    "test:web": "playwright test --project=web",
+    "test:electron": "playwright test --project=electron"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

@@ -805,6 +805,7 @@ const NewProjectSetupDialog = ({
                 )}
                 <Spacer />
                 <TextField
+                  id="new-project-name"
                   type="text"
                   errorText={projectNameError}
                   disabled={isLoading}
@@ -826,6 +827,7 @@ const NewProjectSetupDialog = ({
                   fullWidth
                 />
                 <SelectField
+                  id="new-project-storage"
                   fullWidth
                   disabled={isLoading}
                   floatingLabelText={<Trans>Where to store this project</Trans>}

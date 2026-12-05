@@ -74,7 +74,12 @@ app.on('remote-require', (event, _webContents, moduleName) => {
   event.returnValue = require(moduleName);
 });
 
-const args = parseGDevelopArgs(process.argv.slice(isDev ? 2 : 1));
+const commandLine = process.argv.slice(1);
+// Electron switches (including Playwright's) can precede the app entry path.
+const appPathIndex = process.defaultApp
+  ? commandLine.findIndex((argument) => !argument.startsWith('-'))
+  : -1;
+const args = parseGDevelopArgs(commandLine.slice(appPathIndex + 1));
 // `--mcp`: serve the editor functions of the project on stdin/stdout, in its
 // own (headless) process, until the MCP client closes stdin.
 if (args['mcp']) args['run-command'] = 'SERVE_MCP';
