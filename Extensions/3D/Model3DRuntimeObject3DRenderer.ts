@@ -426,6 +426,10 @@ namespace gdjs {
     _updateShadow() {
       this._threeObject.traverse((child) => {
         child.castShadow = this._model3DRuntimeObject._isCastingShadow;
+        gdjs.DirectionalShadowCache?.setStaticCaster(
+          child,
+          this._model3DRuntimeObject._isStaticShadowCaster
+        );
         child.receiveShadow = this._model3DRuntimeObject._isReceivingShadow;
       });
     }

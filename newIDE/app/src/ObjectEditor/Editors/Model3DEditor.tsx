@@ -570,6 +570,10 @@ const Model3DEditor = ({
           />
           <PropertyCheckbox
             objectConfiguration={objectConfiguration}
+            propertyName="isStaticShadowCaster"
+          />
+          <PropertyCheckbox
+            objectConfiguration={objectConfiguration}
             propertyName="isReceivingShadow"
           />
           <Text size="block-title">Animations</Text>

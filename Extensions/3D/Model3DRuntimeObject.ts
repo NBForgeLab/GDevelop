@@ -44,6 +44,7 @@ namespace gdjs {
       animations: Model3DAnimation[];
       crossfadeDuration: float;
       isCastingShadow: boolean;
+      isStaticShadowCaster?: boolean;
       isReceivingShadow: boolean;
     };
   }
@@ -112,6 +113,7 @@ namespace gdjs {
     _animationPaused: boolean = false;
     _crossfadeDuration: float = 0;
     _isCastingShadow: boolean = true;
+    _isStaticShadowCaster = false;
     _isReceivingShadow: boolean = true;
     _data: Model3DObjectData;
 
@@ -139,6 +141,7 @@ namespace gdjs {
       );
       this._crossfadeDuration = objectData.content.crossfadeDuration || 0;
 
+      this._isStaticShadowCaster = !!objectData.content.isStaticShadowCaster;
       this.setIsCastingShadow(objectData.content.isCastingShadow);
       this.setIsReceivingShadow(objectData.content.isReceivingShadow);
       this.onModelChanged(objectData);
@@ -221,8 +224,12 @@ namespace gdjs {
       }
       if (
         oldObjectData.content.isCastingShadow !==
-        newObjectData.content.isCastingShadow
+          newObjectData.content.isCastingShadow ||
+        this._isStaticShadowCaster !==
+          !!newObjectData.content.isStaticShadowCaster
       ) {
+        this._isStaticShadowCaster =
+          !!newObjectData.content.isStaticShadowCaster;
         this.setIsCastingShadow(newObjectData.content.isCastingShadow);
       }
       if (

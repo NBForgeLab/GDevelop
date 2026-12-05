@@ -117,6 +117,10 @@ bool Model3DObjectConfiguration::UpdateProperty(const gd::String &propertyName,
     isReceivingShadow = newValue == "1";
     return true;
   }
+  if (propertyName == "isStaticShadowCaster") {
+    isStaticShadowCaster = newValue == "1";
+    return true;
+  }
 
   return false;
 }
@@ -234,6 +238,13 @@ Model3DObjectConfiguration::GetProperties() const {
       .SetLabel(_("Shadow receiving"))
       .SetGroup(_("Lighting"));
 
+  objectProperties["isStaticShadowCaster"]
+      .SetValue(isStaticShadowCaster ? "true" : "false")
+      .SetType("boolean")
+      .SetLabel(_("Static shadow caster"))
+      .SetDescription(_("Cache this object's shadow immediately when static shadow caching is enabled on the directional light. Use for scenery that rarely moves."))
+      .SetGroup(_("Lighting"));
+
 
 
   return objectProperties;
@@ -269,6 +280,7 @@ void Model3DObjectConfiguration::DoUnserializeFrom(
   keepAspectRatio = content.GetBoolAttribute("keepAspectRatio");
   crossfadeDuration = content.GetDoubleAttribute("crossfadeDuration");
   isCastingShadow = content.GetBoolAttribute("isCastingShadow");
+  isStaticShadowCaster = content.GetBoolAttribute("isStaticShadowCaster", false);
   isReceivingShadow = content.GetBoolAttribute("isReceivingShadow");
 
   RemoveAllAnimations();
@@ -300,6 +312,7 @@ void Model3DObjectConfiguration::DoSerializeTo(
   content.SetAttribute("keepAspectRatio", keepAspectRatio);
   content.SetAttribute("crossfadeDuration", crossfadeDuration);
   content.SetAttribute("isCastingShadow", isCastingShadow);
+  content.SetAttribute("isStaticShadowCaster", isStaticShadowCaster);
   content.SetAttribute("isReceivingShadow", isReceivingShadow);
 
   auto &animationsElement = content.AddChild("animations");

@@ -185,6 +185,7 @@ private:
 
   bool keepAspectRatio;
   bool isCastingShadow;
+  bool isStaticShadowCaster = false;
   bool isReceivingShadow;
 
   std::vector<Model3DAnimation> animations;

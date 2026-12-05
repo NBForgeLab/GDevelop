@@ -2287,6 +2287,7 @@ module.exports = {
         .markAsNotWorkingForObjects()
         .markAsOnlyWorkingFor3D()
         .setHelpPath('/objects/3d-light')
+        .addIncludeFile('Extensions/3D/DirectionalShadowCache.js')
         .addIncludeFile('Extensions/3D/DirectionalLight.js');
       const properties = effect.getProperties();
       properties
@@ -2376,6 +2377,18 @@ module.exports = {
         )
         .setType('number')
         .setGroup(_('Shadows'));
+      properties
+        .getOrCreate('cacheStaticShadows')
+        .setValue('false')
+        .setLabel(_('Cache static shadows'))
+        .setType('boolean')
+        .setGroup(_('Shadows'))
+        .setDescription(
+          _(
+            'Reuses shadow depth for stationary 3D meshes. Requires the fitted shadow rendering mode.'
+          )
+        )
+        .setAdvanced(true);
       properties
         .getOrCreate('shadowSoftness')
         .setValue('1')

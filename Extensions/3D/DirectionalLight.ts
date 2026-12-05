@@ -7,6 +7,16 @@ namespace gdjs {
     t: string;
   }
   const shadowHelper = false;
+  const shadowCaches = new WeakMap<
+    gdjs.RuntimeScene,
+    Set<gdjs.DirectionalShadowCache>
+  >();
+  gdjs.registerRuntimeSceneUnloadedCallback((scene) => {
+    const caches = shadowCaches.get(scene);
+    if (!caches) return;
+    for (const cache of caches) cache.dispose();
+    shadowCaches.delete(scene);
+  });
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::DirectionalLight',
     new (class implements gdjs.PixiFiltersTools.FilterCreator {
@@ -23,6 +33,8 @@ namespace gdjs {
           private _rotation: float = 0;
           private _shadowMapSize: float = 1024;
           private _minimumShadowBias: float = 0;
+          private _cacheStaticShadows = false;
+          private _shadowCache: gdjs.DirectionalShadowCache | null = null;
           private _shadowNormalBias: float = 0;
           private _distanceFromCamera: float = 1500;
           private _frustumSize: float = 4000;
@@ -141,6 +153,7 @@ namespace gdjs {
             }
             scene.remove(this._light);
             scene.remove(this._light.target);
+            this._disposeShadowCache(target.getRuntimeScene().getScene());
             if (this._shadowCameraHelper) {
               scene.remove(this._shadowCameraHelper);
             }
@@ -208,6 +221,43 @@ namespace gdjs {
             this._light.position
               .copy(this._shadowCenter)
               .add(this._lightOffset);
+
+            const game = scene.getGame();
+            const renderer = game.getRenderer().getThreeRenderer();
+            if (
+              renderer &&
+              this._cacheStaticShadows &&
+              this._light.castShadow &&
+              this._isShadowFittedToCamera &&
+              this._isEnabled &&
+              !game.isInGameEdition()
+            ) {
+              if (!this._shadowCache) {
+                this._shadowCache = new gdjs.DirectionalShadowCache(
+                  renderer,
+                  this._light
+                );
+                let caches = shadowCaches.get(scene);
+                if (!caches) shadowCaches.set(scene, (caches = new Set()));
+                caches.add(this._shadowCache);
+                this._shadowCache.setEnabled(true);
+              }
+              const maxFPS = game.getMaximumFps();
+              const targetFrameMs = maxFPS > 0 ? 1000 / maxFPS : 1000 / 60;
+              this._shadowCache.setFrameTiming(
+                game.getCurrentStepStartTime(),
+                game.getLastStepDuration(),
+                targetFrameMs
+              );
+            } else {
+              this._disposeShadowCache(scene);
+            }
+          }
+          private _disposeShadowCache(scene: gdjs.RuntimeScene) {
+            if (!this._shadowCache) return;
+            this._shadowCache.dispose();
+            shadowCaches.get(scene)?.delete(this._shadowCache);
+            this._shadowCache = null;
           }
           /**
            * Center the shadow on the part of the camera frustum closer than
@@ -452,6 +502,9 @@ namespace gdjs {
           updateBooleanParameter(parameterName: string, value: boolean): void {
             if (parameterName === 'isCastingShadow') {
               this._light.castShadow = value;
+            }
+            if (parameterName === 'cacheStaticShadows') {
+              this._cacheStaticShadows = value;
             }
           }
           getNetworkSyncData(): DirectionalLightFilterNetworkSyncData {

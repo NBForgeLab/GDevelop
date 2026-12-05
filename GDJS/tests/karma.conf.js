@@ -311,6 +311,7 @@ module.exports = function (config) {
       `${gdjsRuntimePath}/Extensions/3D/BrightnessAndContrastEffect.js`,
       `${gdjsRuntimePath}/Extensions/3D/DepthOfFieldEffect.js`,
       `${gdjsRuntimePath}/Extensions/3D/N8AOEffect.js`,
+      `${gdjsRuntimePath}/Extensions/3D/DirectionalShadowCache.js`,
       `${gdjsRuntimePath}/Extensions/3D/DirectionalLight.js`,
       `${gdjsRuntimePath}/Extensions/3D/AmbientLight.js`,
       `${gdjsRuntimePath}/Extensions/3D/HemisphereLight.js`,
