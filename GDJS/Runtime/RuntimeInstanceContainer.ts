@@ -820,6 +820,10 @@ namespace gdjs {
           runtimeObject.setLayer('');
         }
       }
+      // Release effects that hold render targets before dropping the layer.
+      for (const effectName of Object.keys(existingLayer.getRendererEffects())) {
+        existingLayer.removeEffect(effectName);
+      }
       this._layers.remove(layerName);
       const layerIndex = this._orderedLayers.indexOf(existingLayer);
       this._orderedLayers.splice(layerIndex, 1);

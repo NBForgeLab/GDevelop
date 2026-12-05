@@ -204,6 +204,8 @@ namespace gdjs {
     _namedEasingsManager: gdjs.NamedEasingsManager;
     _maxFPS: integer;
     _minFPS: integer;
+    private _currentStepStartTime: float = NaN;
+    private _lastStepDuration: float = Infinity;
     _gameResolutionWidth: integer;
     _gameResolutionHeight: integer;
     _originalWidth: float;
@@ -1342,6 +1344,8 @@ namespace gdjs {
         // The standard game loop
         let lastFrameSceneName: string | null = null;
         let accumulatedElapsedTime = 0;
+        let frameScheduleElapsedTime = 0;
+        let scheduledMaxFPS = this._maxFPS;
         this._hasJustResumed = false;
         this._renderer.startGameLoop((lastCallElapsedTime: number) => {
           try {
@@ -1366,17 +1370,31 @@ namespace gdjs {
               this._inGameEditor.updateTargetFramerate(lastCallElapsedTime);
             }
 
-            // Skip the frame if we rendering frames too fast.
+            // Keep presentation scheduling separate from the real time passed
+            // to the game. On a 100 Hz display, starting the next 60 FPS
+            // interval from each late frame would always wait two callbacks.
             accumulatedElapsedTime += lastCallElapsedTime;
-            if (
-              this._maxFPS > 0 &&
-              1000.0 / accumulatedElapsedTime > this._maxFPS + 7
-            ) {
-              // Only skip frame if the framerate is 7 frames above the maximum framerate.
-              // Most browser/engines will try to run at slightly more than 60 frames per second.
-              // If game is set to have a maximum FPS to 60, then one out of two frames will be dropped.
-              // Hence, we use a 7 frames margin to ensure that we're not skipping frames too much.
-              return true;
+            if (scheduledMaxFPS !== this._maxFPS) {
+              scheduledMaxFPS = this._maxFPS;
+              frameScheduleElapsedTime = 0;
+            }
+            if (scheduledMaxFPS > 0 && Number.isFinite(scheduledMaxFPS)) {
+              const frameDuration = 1000 / scheduledMaxFPS;
+              frameScheduleElapsedTime += lastCallElapsedTime;
+
+              // Use the display callback closest to the scheduled frame.
+              const tolerance =
+                Math.min(lastCallElapsedTime, frameDuration) / 2;
+              if (frameScheduleElapsedTime + tolerance < frameDuration) {
+                return true;
+              }
+
+              frameScheduleElapsedTime -= frameDuration;
+              if (frameScheduleElapsedTime >= frameDuration) {
+                // Restart scheduling after a stall to avoid a burst of short
+                // frames. The game still receives the entire elapsed time.
+                frameScheduleElapsedTime = 0;
+              }
             }
             const elapsedTime = accumulatedElapsedTime;
             accumulatedElapsedTime = 0;
@@ -1412,8 +1430,15 @@ namespace gdjs {
             } else {
               // The game is not paused (and so, not edited): both the rendering
               // and game logic (a full "step") is executed.
-              if (!this._sceneStack.step(elapsedTime)) {
-                return false; // Return if game asked to be stopped.
+              const stepStartTime = performance.now();
+              this._currentStepStartTime = stepStartTime;
+              try {
+                if (!this._sceneStack.step(elapsedTime)) {
+                  return false; // Return if game asked to be stopped.
+                }
+              } finally {
+                this._lastStepDuration = performance.now() - stepStartTime;
+                this._currentStepStartTime = NaN;
               }
               this._hasJustResumed = false;
             }
@@ -1827,6 +1852,29 @@ namespace gdjs {
      */
     setMaximumFps(maximumFps: integer) {
       this._maxFPS = maximumFps;
+    }
+
+    /**
+     * Get the configured maximum FPS of the game (0 means unlimited).
+     */
+    getMaximumFps(): integer {
+      return this._maxFPS;
+    }
+
+    /**
+     * Get the high-resolution timestamp (`performance.now()`) when the
+     * current game step started, or `NaN` outside of a step.
+     */
+    getCurrentStepStartTime(): float {
+      return this._currentStepStartTime;
+    }
+
+    /**
+     * Get the CPU duration in milliseconds of the last completed game step,
+     * or `Infinity` before the first step finishes.
+     */
+    getLastStepDuration(): float {
+      return this._lastStepDuration;
     }
 
     /**
