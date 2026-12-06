@@ -51,5 +51,16 @@ namespace gdjs {
       this._nameToContent.clear();
       this._fileToContent.clear();
     }
+
+    getValues(): Set<C> {
+      const values = new Set<C>();
+      for (const value of this._nameToContent.values()) {
+        values.add(value);
+      }
+      for (const value of this._fileToContent.values()) {
+        values.add(value);
+      }
+      return values;
+    }
   }
 }

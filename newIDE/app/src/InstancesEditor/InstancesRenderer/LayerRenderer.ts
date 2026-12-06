@@ -671,7 +671,8 @@ export default class LayerRenderer {
         skyColor: 0xffffff,
         groundColor: 0x404040,
         up: { x: 0, y: 0.7071, z: 0.7071 },
-        intensity: 1,
+        // Match Three.js HemisphereLight scaling, which divided intensity by Math.PI.
+        intensity: 1 / Math.PI,
       },
     });
     this._view3D = view3D;

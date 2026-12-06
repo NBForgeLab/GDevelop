@@ -408,6 +408,14 @@ namespace gdjs {
       if (!this._view3D) {
         return;
       }
+      if (
+        this._postProcessingPasses.some(
+          (postProcessingPass) => postProcessingPass.pass === pass
+        )
+      ) {
+        this.updatePostProcessingPassesOrder();
+        return;
+      }
       this._postProcessingPasses.push({ pass, effectName });
       this.updatePostProcessingPassesOrder();
     }
@@ -436,7 +444,7 @@ namespace gdjs {
     }
 
     hasPostProcessingPass(): boolean {
-      return this._postProcessingPasses.length > 0;
+      return this._postProcessingPasses.some(({ pass }) => pass.enabled);
     }
 
     /**
@@ -500,7 +508,6 @@ namespace gdjs {
         height: layerHeight,
         camera,
         autoResize: false,
-        cull: 'off',
         toneMapping: 'none',
         exposure: 1,
       });

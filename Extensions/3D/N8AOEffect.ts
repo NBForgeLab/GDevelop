@@ -25,6 +25,7 @@ namespace gdjs {
         return new (class implements gdjs.PixiFiltersTools.Filter {
           pass: PIXI3D.SsaoEffect;
           _isEnabled: boolean;
+          _isApplied: boolean;
           // In scene units: converted to world units before each rendering,
           // as the world scale can change in the editor.
           _radius: float = 100;
@@ -38,7 +39,9 @@ namespace gdjs {
               samples: qualitySamples.Performance,
               resolution: 1,
             });
+            this.pass.enabled = false;
             this._isEnabled = false;
+            this._isApplied = false;
           }
 
           isEnabled(effectTarget: EffectsTarget): boolean {
@@ -48,20 +51,23 @@ namespace gdjs {
             if (this._isEnabled === enabled) {
               return true;
             }
-            if (enabled) {
-              return this.applyEffect(effectTarget);
-            } else {
-              return this.removeEffect(effectTarget);
+            if (!this._isApplied) {
+              return enabled ? this.applyEffect(effectTarget) : true;
             }
+            this.pass.enabled = enabled;
+            this._isEnabled = enabled;
+            return true;
           }
           applyEffect(effectTarget: EffectsTarget): boolean {
             if (!(effectTarget instanceof gdjs.Layer)) {
               return false;
             }
+            this.pass.enabled = true;
+            this._isEnabled = true;
+            this._isApplied = true;
             effectTarget
               .getRenderer()
               .addPostProcessingPass(this.pass, effectData.name);
-            this._isEnabled = true;
             return true;
           }
           removeEffect(effectTarget: EffectsTarget): boolean {
@@ -69,7 +75,9 @@ namespace gdjs {
               return false;
             }
             effectTarget.getRenderer().removePostProcessingPass(this.pass);
+            this.pass.enabled = false;
             this._isEnabled = false;
+            this._isApplied = false;
             return true;
           }
           updatePreRender(effectTarget: gdjs.EffectsTarget): void {

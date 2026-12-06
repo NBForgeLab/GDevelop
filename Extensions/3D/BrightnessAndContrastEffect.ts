@@ -78,10 +78,13 @@ namespace gdjs {
         return new (class implements gdjs.PixiFiltersTools.Filter {
           pass: BrightnessAndContrastPostEffect;
           _isEnabled: boolean;
+          _isApplied: boolean;
 
           constructor() {
             this.pass = new BrightnessAndContrastPostEffect();
+            this.pass.enabled = false;
             this._isEnabled = false;
+            this._isApplied = false;
           }
 
           isEnabled(target: EffectsTarget): boolean {
@@ -91,20 +94,23 @@ namespace gdjs {
             if (this._isEnabled === enabled) {
               return true;
             }
-            if (enabled) {
-              return this.applyEffect(target);
-            } else {
-              return this.removeEffect(target);
+            if (!this._isApplied) {
+              return enabled ? this.applyEffect(target) : true;
             }
+            this.pass.enabled = enabled;
+            this._isEnabled = enabled;
+            return true;
           }
           applyEffect(target: EffectsTarget): boolean {
             if (!(target instanceof gdjs.Layer)) {
               return false;
             }
+            this.pass.enabled = true;
+            this._isEnabled = true;
+            this._isApplied = true;
             target
               .getRenderer()
               .addPostProcessingPass(this.pass, effectData.name);
-            this._isEnabled = true;
             return true;
           }
           removeEffect(target: EffectsTarget): boolean {
@@ -112,7 +118,9 @@ namespace gdjs {
               return false;
             }
             target.getRenderer().removePostProcessingPass(this.pass);
+            this.pass.enabled = false;
             this._isEnabled = false;
+            this._isApplied = false;
             return true;
           }
           updatePreRender(target: gdjs.EffectsTarget): void {}

@@ -40,7 +40,8 @@ namespace gdjs {
               skyColor: this._skyColor,
               groundColor: this._groundColor,
               up: this._up,
-              intensity: this._intensity,
+              // Three.js HemisphereLight divided intensity by PI; @pixi/3d applies it linearly.
+              intensity: this._intensity / Math.PI,
             };
             this.updateRotation();
           }
@@ -82,7 +83,7 @@ namespace gdjs {
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'intensity') {
               this._intensity = value;
-              this._environment.intensity = value;
+              this._environment.intensity = value / Math.PI;
             } else if (parameterName === 'elevation') {
               this._elevation = value;
               this.updateRotation();
@@ -170,7 +171,7 @@ namespace gdjs {
             syncData: HemisphereLightFilterNetworkSyncData
           ): void {
             this._intensity = syncData.i;
-            this._environment.intensity = syncData.i;
+            this._environment.intensity = syncData.i / Math.PI;
             this._skyColor = syncData.sc;
             this._environment.skyColor = syncData.sc;
             this._groundColor = syncData.gc;

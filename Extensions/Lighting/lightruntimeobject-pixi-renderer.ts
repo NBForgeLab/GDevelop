@@ -202,9 +202,13 @@ namespace gdjs {
         this._debugGraphics = null;
       }
       if (this._light) {
+        const geometry = this._light.geometry;
         this._light.removeFromParent();
         this._light.destroy();
         this._light = null;
+        geometry.destroy(true);
+        this._pixiVertexBuffer = null;
+        this._pixiIndexBuffer = null;
       }
       // We dot not destroy the texture, as it is managed by the PixiImageManager.
     }
@@ -488,8 +492,10 @@ namespace gdjs {
         this._light = new PIXI.Mesh({ geometry, shader });
         this._light.blendMode = 'add';
       } else {
+        const oldGeometry = this._light.geometry;
         this._light.shader = shader;
         this._light.geometry = geometry;
+        oldGeometry.destroy(true);
       }
       this._meshLightVerticesVersion = -1;
     }

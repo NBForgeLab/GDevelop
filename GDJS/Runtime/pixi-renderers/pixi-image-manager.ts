@@ -605,6 +605,15 @@ namespace gdjs {
      * Clear caches of loaded textures and materials.
      */
     dispose(): void {
+      for (const texture of this._loadedTextures.getValues()) {
+        if (
+          texture &&
+          texture !== this._invalidTexture &&
+          !texture.destroyed
+        ) {
+          texture.destroy(true);
+        }
+      }
       this._loadedTextures.clear();
 
       for (const tex of this._loadedRepeating3DTextures.values()) {
@@ -628,7 +637,7 @@ namespace gdjs {
           continue;
         }
 
-        pixiTexture.destroy();
+        pixiTexture.destroy(true);
       }
       this._diskTextures.clear();
 
@@ -637,7 +646,7 @@ namespace gdjs {
           continue;
         }
 
-        pixiTexture.destroy();
+        pixiTexture.destroy(true);
       }
       this._rectangleTextures.clear();
 
@@ -646,7 +655,7 @@ namespace gdjs {
           continue;
         }
 
-        pixiTexture.destroy();
+        pixiTexture.destroy(true);
       }
       this._scaledTextures.clear();
     }

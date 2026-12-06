@@ -963,4 +963,319 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(planeMesh.scale.y).to.be.lessThan(largePlaneScaleY);
     expect(planeMesh.scale.y).to.be.within(150, 210);
   });
+
+  it('loads LoadingScreenRenderer GDevelop splash logo texture from data URL and destroys it on unload', async () => {
+    const projectData = gdjs.createProjectData({
+      propertiesOverrides: { windowWidth: 480, windowHeight: 270 },
+    });
+    runtimeGame = new gdjs.RuntimeGame(projectData);
+    gameContainer = document.createElement('div');
+    document.body.appendChild(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+
+    const logoCanvas = document.createElement('canvas');
+    logoCanvas.width = 4;
+    logoCanvas.height = 4;
+    const prevLogo = gdjs.gdevelopLogo;
+    gdjs.gdevelopLogo = gdjs.gdevelopLogo || logoCanvas.toDataURL('image/png');
+
+    try {
+      const loadingScreen = new gdjs.LoadingScreenRenderer(
+        runtimeGame.getRenderer(),
+        /** @type {gdjs.PixiImageManager} */ (runtimeGame.getImageManager()),
+        {
+          backgroundImageResourceName: '',
+          showGDevelopSplash: true,
+          showProgressBar: false,
+          minDuration: 0,
+          backgroundColor: 0x000000,
+          backgroundFadeInDuration: 0,
+          logoAndProgressFadeInDuration: 0,
+          logoAndProgressLogoFadeInDelay: 0,
+          progressBarWidthPercent: 50,
+          progressBarMinWidth: 0,
+          progressBarMaxWidth: 0,
+          progressBarHeight: 10,
+          progressBarColor: 0xffffff,
+        },
+        false,
+        true
+      );
+
+      const logoSprite = loadingScreen._gdevelopLogoSprite;
+      expect(logoSprite).to.be.ok();
+      if (!logoSprite) throw new Error('Expected GDevelop logo sprite');
+      const logoTexture = logoSprite.texture;
+      expect(logoTexture).to.not.be(PIXI.Texture.EMPTY);
+      const logoSource = logoTexture.source;
+
+      const logoImage = /** @type {HTMLImageElement} */ (logoSource.resource);
+      expect(logoImage instanceof HTMLImageElement).to.be(true);
+      if (!logoImage.complete) {
+        await new Promise((resolve, reject) => {
+          logoImage.addEventListener('load', resolve, { once: true });
+          logoImage.addEventListener('error', reject, { once: true });
+        });
+      }
+      expect(logoImage.naturalWidth).to.be.greaterThan(0);
+      expect(gdjs.PixiImageManager.isTextureValid(logoTexture)).to.be(true);
+
+      await loadingScreen.unload();
+      expect(logoTexture.destroyed).to.be(true);
+      expect(logoSource.destroyed).to.be(true);
+    } finally {
+      gdjs.gdevelopLogo = prevLogo;
+    }
+  });
+
+  it('destroys generated and loaded textures and TextureSources in PixiImageManager.dispose()', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-white',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d',
+      },
+    ];
+    const { game } = await createRenderedScene(resources, layers, [], []);
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    expect(pixiRenderer).to.be.ok();
+    if (!pixiRenderer) throw new Error('Expected PIXI Renderer');
+
+    const imageManager = /** @type {gdjs.PixiImageManager} */ (
+      game.getImageManager()
+    );
+    const loadedTex = imageManager.getPIXITexture('tex-white');
+    const loadedSource = loadedTex.source;
+    const diskTex = imageManager.getOrCreateDiskTexture(12, pixiRenderer);
+    const diskSource = diskTex.source;
+    const rectTex = imageManager.getOrCreateRectangleTexture(
+      16,
+      10,
+      pixiRenderer
+    );
+    const rectSource = rectTex.source;
+    const scaledTex = imageManager.getOrCreateScaledTexture(
+      'tex-white',
+      24,
+      18,
+      pixiRenderer
+    );
+    const scaledSource = scaledTex.source;
+    const invalidTex = imageManager.getInvalidPIXITexture();
+
+    imageManager.dispose();
+
+    expect(loadedTex.destroyed).to.be(true);
+    expect(loadedSource.destroyed).to.be(true);
+    expect(diskTex.destroyed).to.be(true);
+    expect(diskSource.destroyed).to.be(true);
+    expect(rectTex.destroyed).to.be(true);
+    expect(rectSource.destroyed).to.be(true);
+    expect(scaledTex.destroyed).to.be(true);
+    expect(scaledSource.destroyed).to.be(true);
+    expect(invalidTex.destroyed).to.be(false);
+  });
+
+  it('scales HemisphereLight by 1/PI, toggles 3D post-processing via pass.enabled, and enables runtime frustum culling', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-white',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [
+          {
+            name: 'SkyLight',
+            effectType: 'Scene3D::HemisphereLight',
+            doubleParameters: { intensity: 2, elevation: 90, rotation: 0 },
+            stringParameters: {
+              skyColor: '255;255;255',
+              groundColor: '128;128;128',
+              top: 'Z+',
+            },
+            booleanParameters: {},
+          },
+          {
+            name: 'BloomFx',
+            effectType: 'Scene3D::Bloom',
+            doubleParameters: { strength: 0.5, radius: 0.4, threshold: 0.85 },
+            stringParameters: {},
+            booleanParameters: {},
+          },
+          {
+            name: 'Bcfx',
+            effectType: 'Scene3D::BrightnessAndContrast',
+            doubleParameters: { brightness: 0.1, contrast: 0 },
+            stringParameters: {},
+            booleanParameters: {},
+          },
+        ],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'Box',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 100,
+          height: 100,
+          depth: 100,
+          enableTextureTransparency: false,
+          facesOrientation: 'Y',
+          frontFaceResourceName: 'tex-white',
+          backFaceResourceName: 'tex-white',
+          leftFaceResourceName: 'tex-white',
+          rightFaceResourceName: 'tex-white',
+          topFaceResourceName: 'tex-white',
+          bottomFaceResourceName: 'tex-white',
+          frontFaceVisible: true,
+          backFaceVisible: true,
+          leftFaceVisible: true,
+          rightFaceVisible: true,
+          topFaceVisible: true,
+          bottomFaceVisible: true,
+          tint: '255;0;0',
+          isCastingShadow: false,
+          isReceivingShadow: false,
+          materialType: 'Basic',
+        },
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'Box',
+        persistentUuid: 'culled-ok-box',
+        x: 190,
+        y: 85,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 100,
+        height: 100,
+        depth: 100,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { game, scene } = await createRenderedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+
+    const layer = scene.getLayer('');
+    const layerRenderer = layer.getRenderer();
+    const view3D = layerRenderer.getView3D();
+    expect(view3D).to.be.ok();
+    if (!view3D) throw new Error('Expected View3D');
+
+    // Runtime frustum culling must be enabled (not 'off').
+    expect(view3D.cull).to.not.be('off');
+
+    // HemisphereLight intensity matches Three.js 1/PI scaling while preserving parameter value.
+    const hemiEnv = /** @type {PIXI3D.Hemisphere} */ (view3D.environment);
+    expect(hemiEnv).to.be.ok();
+    expect(Math.abs((hemiEnv.intensity ?? 0) - 2 / Math.PI)).to.be.lessThan(
+      1e-6
+    );
+    const hemiFilter = layer.getRendererEffects()['SkyLight'];
+    expect(hemiFilter.getDoubleParameter('intensity')).to.be(2);
+
+    layer.setEffectDoubleParameter('SkyLight', 'intensity', Math.PI);
+    expect(Math.abs((hemiEnv.intensity ?? 0) - 1)).to.be.lessThan(1e-6);
+    expect(hemiFilter.getDoubleParameter('intensity')).to.be(Math.PI);
+
+    const syncData = hemiFilter.getNetworkSyncData();
+    hemiFilter.updateFromNetworkSyncData({ ...syncData, i: 6.28 });
+    expect(Math.abs((hemiEnv.intensity ?? 0) - 6.28 / Math.PI)).to.be.lessThan(
+      1e-6
+    );
+
+    // 3D post-processing effects toggle pass.enabled without dropping from view3D.passes.
+    expect(view3D.passes.length).to.be(2);
+    expect(view3D.passes[0].enabled).to.be(true);
+    expect(view3D.passes[1].enabled).to.be(true);
+    expect(layerRenderer.hasPostProcessingPass()).to.be(true);
+
+    layer.enableEffect('BloomFx', false);
+    expect(view3D.passes.length).to.be(2);
+    expect(view3D.passes[0].enabled).to.be(false);
+    expect(view3D.passes[1].enabled).to.be(true);
+    expect(layer.isEffectEnabled('BloomFx')).to.be(false);
+    expect(layerRenderer.hasPostProcessingPass()).to.be(true);
+
+    layer.enableEffect('Bcfx', false);
+    expect(view3D.passes.length).to.be(2);
+    expect(view3D.passes[0].enabled).to.be(false);
+    expect(view3D.passes[1].enabled).to.be(false);
+    expect(layerRenderer.hasPostProcessingPass()).to.be(false);
+
+    layer.enableEffect('BloomFx', true);
+    expect(view3D.passes.length).to.be(2);
+    expect(view3D.passes[0].enabled).to.be(true);
+    expect(layer.isEffectEnabled('BloomFx')).to.be(true);
+    expect(layerRenderer.hasPostProcessingPass()).to.be(true);
+
+    // Cube still renders with frustum culling active.
+    scene.renderAndStep(1000 / 60);
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    const gl = /** @type {any} */ (pixiRenderer).gl;
+    const pixel = new Uint8Array(4);
+    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.greaterThan(150);
+
+    layer.removeEffect('BloomFx');
+    expect(view3D.passes.length).to.be(1);
+  });
 });

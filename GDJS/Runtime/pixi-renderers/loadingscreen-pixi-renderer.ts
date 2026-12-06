@@ -30,6 +30,7 @@ namespace gdjs {
     _loadingScreenContainer: PIXI.Container;
     _backgroundSprite: PIXI.Sprite | null = null;
     _gdevelopLogoSprite: PIXI.Sprite | null = null;
+    private _gdevelopLogoTexture: PIXI.Texture | null = null;
     _progressBarGraphics: PIXI.Graphics | null = null;
 
     _state: LoadingScreenState = LoadingScreenState.NOT_STARTED;
@@ -69,8 +70,28 @@ namespace gdjs {
         this._loadingScreenContainer.addChild(this._backgroundSprite);
       }
 
-      if (loadingScreenData.showGDevelopSplash && isFirstScene) {
-        this._gdevelopLogoSprite = PIXI.Sprite.from(gdjs.gdevelopLogo);
+      if (
+        loadingScreenData.showGDevelopSplash &&
+        isFirstScene &&
+        gdjs.gdevelopLogo
+      ) {
+        const logoImage = new Image();
+        const logoSource = new PIXI.ImageSource({
+          resource: logoImage,
+          label: 'gdevelop-logo',
+        });
+        const logoTexture = new PIXI.Texture({
+          source: logoSource,
+          label: 'gdevelop-logo',
+        });
+        logoImage.addEventListener('load', () => {
+          if (!logoSource.destroyed) {
+            logoSource.update();
+          }
+        });
+        logoImage.src = gdjs.gdevelopLogo;
+        this._gdevelopLogoTexture = logoTexture;
+        this._gdevelopLogoSprite = new PIXI.Sprite(logoTexture);
         this._gdevelopLogoSprite.alpha = 0;
         this._gdevelopLogoSprite.anchor.x = 0.5;
         this._gdevelopLogoSprite.anchor.y = 0.5;
@@ -282,6 +303,14 @@ namespace gdjs {
       return true;
     }
 
+    private _finishLoadingScreen(): void {
+      this._state = LoadingScreenState.FINISHED;
+      if (this._gdevelopLogoTexture && !this._gdevelopLogoTexture.destroyed) {
+        this._gdevelopLogoTexture.destroy(true);
+      }
+      this._gdevelopLogoTexture = null;
+    }
+
     unload(): Promise<void> {
       const totalElapsedTime = (performance.now() - this._startTimeInMs) / 1000;
 
@@ -312,7 +341,7 @@ namespace gdjs {
         // set in game settings.
         totalElapsedTime > this._loadingScreenData.minDuration
       ) {
-        this._state = LoadingScreenState.FINISHED;
+        this._finishLoadingScreen();
         return Promise.resolve();
       }
       const remainingTime =
@@ -320,7 +349,7 @@ namespace gdjs {
       this.setPercent(100);
       return new Promise((resolve) =>
         setTimeout(() => {
-          this._state = LoadingScreenState.FINISHED;
+          this._finishLoadingScreen();
           resolve();
         }, remainingTime * 1000)
       );

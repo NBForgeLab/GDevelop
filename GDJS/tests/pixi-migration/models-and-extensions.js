@@ -645,4 +645,111 @@ describe('Pixi migration - models and extensions', function () {
       expect(modelObj.getDepth()).to.be.greaterThan(0);
     }
   });
+
+  it('destroys previous LightRuntimeObjectPixiRenderer geometry and buffers on updateMesh() and destroy()', async () => {
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 30,
+        ambientLightColorG: 30,
+        ambientLightColorB: 30,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d',
+      },
+      {
+        name: 'Lighting',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 120,
+        ambientLightColorG: 120,
+        ambientLightColorB: 120,
+        isLightingLayer: true,
+        followBaseLayerCamera: false,
+        renderingType: '2d',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'Torch',
+        type: 'Lighting::LightObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          radius: 80,
+          color: '255;200;120',
+          texture: '',
+          debugMode: false,
+        },
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'Torch',
+        persistentUuid: 'torch-1',
+        x: 120,
+        y: 120,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: 'Lighting',
+        zOrder: 1,
+        customSize: false,
+        width: 0,
+        height: 0,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { scene } = await createLoadedScene([], layers, objects, instances);
+    scene.renderAndStep(1000 / 60);
+
+    const lightObj = /** @type {gdjs.LightRuntimeObject} */ (
+      scene.getInstancesOf('Torch')[0]
+    );
+    expect(lightObj).to.be.ok();
+    const renderer = /** @type {gdjs.LightRuntimeObjectPixiRenderer} */ (
+      lightObj._renderer
+    );
+    expect(renderer._light).to.be.ok();
+    if (!renderer._light) throw new Error('Expected Light mesh');
+
+    const firstGeometry = renderer._light.geometry;
+    const firstVertexBuffer = renderer._pixiVertexBuffer;
+    const firstIndexBuffer = renderer._pixiIndexBuffer;
+    expect(firstGeometry).to.be.ok();
+    expect(firstVertexBuffer).to.be.ok();
+    expect(firstIndexBuffer).to.be.ok();
+
+    renderer.updateMesh();
+    expect(firstGeometry.buffers).to.be(null);
+    expect(firstVertexBuffer && firstVertexBuffer.destroyed).to.be(true);
+    expect(firstIndexBuffer && firstIndexBuffer.destroyed).to.be(true);
+    expect(renderer._light).to.be.ok();
+    expect(renderer._light.geometry).to.not.be(firstGeometry);
+
+    const secondGeometry = renderer._light.geometry;
+    const secondVertexBuffer = renderer._pixiVertexBuffer;
+    const secondIndexBuffer = renderer._pixiIndexBuffer;
+    lightObj.deleteFromScene();
+    scene.renderAndStep(1000 / 60);
+
+    expect(secondGeometry.buffers).to.be(null);
+    expect(secondVertexBuffer && secondVertexBuffer.destroyed).to.be(true);
+    expect(secondIndexBuffer && secondIndexBuffer.destroyed).to.be(true);
+    expect(renderer._light).to.be(null);
+  });
 });
