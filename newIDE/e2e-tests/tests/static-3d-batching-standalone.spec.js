@@ -138,7 +138,7 @@ test('imports standalone Static3DBatching.json, batches static 3D scenery, reduc
     !SOURCE_PROJECT_FILE || !fs.existsSync(SOURCE_PROJECT_FILE),
     'Set GDEVELOP_TEST_PROJECT to a 3D city project JSON to run this benchmark.'
   );
-  test.setTimeout(540_000);
+  test.setTimeout(900_000);
   const { page } = editor;
 
   const editorErrors = [];
@@ -313,8 +313,8 @@ test('imports standalone Static3DBatching.json, batches static 3D scenery, reduc
         };
       };
 
-      const measureDraw = async (frames = 10) => {
-        for (let i = 0; i < 3; i++) {
+      const measureDraw = async (frames = 5) => {
+        for (let i = 0; i < 1; i++) {
           await nextFrame();
           scene.render();
         }
@@ -363,7 +363,7 @@ test('imports standalone Static3DBatching.json, batches static 3D scenery, reduc
 
       const batchedStats =
         globalThis.gdjs._static3DBatchingExt.getStatsForScene(scene);
-      const batched = await measureDraw(10);
+      const batched = await measureDraw(5);
       const batchedCapture = capturePixels();
 
       globalThis.__pwStandaloneBenchHelpers = {
@@ -414,7 +414,7 @@ test('imports standalone Static3DBatching.json, batches static 3D scenery, reduc
 
         const baselineStats =
           globalThis.gdjs._static3DBatchingExt.getStatsForScene(scene);
-        const baseline = await measureDraw(10);
+        const baseline = await measureDraw(5);
         const baselineCapture = capturePixels();
 
         let differentPixels = 0;

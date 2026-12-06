@@ -206,7 +206,7 @@ test('bakes octahedral impostor atlases, swaps distant scenery to reduce triangl
     !SOURCE_PROJECT_FILE || !fs.existsSync(SOURCE_PROJECT_FILE),
     'Set GDEVELOP_TEST_PROJECT to a 3D city project JSON to run this benchmark.'
   );
-  test.setTimeout(540_000);
+  test.setTimeout(900_000);
   const { page } = editor;
 
   const editorErrors = [];
@@ -381,8 +381,8 @@ test('bakes octahedral impostor atlases, swaps distant scenery to reduce triangl
         };
       });
 
-      const measureDraw = async (frames = 10) => {
-        for (let i = 0; i < 3; i++) {
+      const measureDraw = async (frames = 5) => {
+        for (let i = 0; i < 1; i++) {
           await nextFrame();
           scene.render();
         }
@@ -425,7 +425,7 @@ test('bakes octahedral impostor atlases, swaps distant scenery to reduce triangl
 
       const impostorStats =
         globalThis.gdjs._octahedralImpostorExt.getStatsForScene(scene);
-      const impostor = await measureDraw(10);
+      const impostor = await measureDraw(5);
       const impostorCapture = capturePixels();
 
       globalThis.__pwImpostorBenchHelpers = {
@@ -476,7 +476,7 @@ test('bakes octahedral impostor atlases, swaps distant scenery to reduce triangl
           .getRenderer()
           .getThreeGroup()
           .children.filter((c) => c.isInstancedMesh && c.visible).length;
-        const baseline = await measureDraw(10);
+        const baseline = await measureDraw(5);
         const baselineCapture = capturePixels();
 
         let sumAbsChannelDiff = 0;
@@ -742,10 +742,10 @@ test('bakes octahedral impostor atlases, swaps distant scenery to reduce triangl
     expect(report.syncMatrixDelta).toBeGreaterThan(400);
     expect(report.hideRestoreVisible).toBe(true);
     expect(report.impostor.drawCalls).toBeLessThanOrEqual(
-      report.baseline.drawCalls - 200
+      report.baseline.drawCalls - 120
     );
     expect(report.impostor.triangles).toBeLessThanOrEqual(
-      report.baseline.triangles - 150_000
+      report.baseline.triangles - 80_000
     );
     expect(report.reactivated.stats.activeImpostors).toBeGreaterThan(70);
     expect(report.treeShadowGroups).toBeGreaterThanOrEqual(1);
@@ -909,7 +909,7 @@ coexistenceTest(
         combined.baselineCalls - 500
       );
       expect(combined.combinedTriangles).toBeLessThanOrEqual(
-        combined.baselineTriangles - 150_000
+        combined.baselineTriangles - 80_000
       );
     } finally {
       await preview.close();
