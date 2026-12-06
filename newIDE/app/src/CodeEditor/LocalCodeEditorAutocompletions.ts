@@ -8,7 +8,7 @@ const path = optionalRequire('path');
 const excludedFiles = [
   'global-three.d.ts',
   'global-pixi.d.ts',
-  'pixi-particles-pixi-renderer.d.ts',
+  'global-pixi-filters.d.ts',
   'pixi-tilemap.d.ts',
   'pixi.js',
   'three.js',

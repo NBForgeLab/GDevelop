@@ -124,16 +124,15 @@ namespace gdjs {
           endsWith(srcFilename, 'sha256.js') ||
           // Don't reload shopify-buy library.
           endsWith(srcFilename, 'shopify-buy.umd.polyfilled.min.js') ||
-          // Don't reload pixi-multistyle-text library.
-          endsWith(srcFilename, 'pixi-multistyle-text.umd.js') ||
+          // Don't reload pixi-filters library.
+          endsWith(srcFilename, 'pixi-filters.js') ||
+          // Don't reload spine-pixi-v8 library.
+          endsWith(srcFilename, 'spine-pixi-v8.js') ||
           // Don't reload pixi-tilemap library.
           endsWith(srcFilename, 'pixi-tilemap.umd.js') ||
           // Don't reload bondage.js library.
           endsWith(srcFilename, 'bondage.min.js') ||
-          // Don't reload pixi-particles library.
-          endsWith(srcFilename, 'pixi-particles-pixi-renderer.min.js') ||
-          // Don't reload pixi-tilemap amd pixi-tilemap-helper libraries.
-          endsWith(srcFilename, 'pixi-tilemap.umd.js') ||
+          // Don't reload pixi-tilemap-helper library.
           endsWith(srcFilename, 'pixi-tilemap-helper.js') ||
           // Don't reload pako library (used in pixi-tilemap)
           endsWith(srcFilename, 'pako/dist/pako.min')

@@ -1,4 +1,4 @@
-import * as spine from '@esotericsoftware/spine-pixi-v7';
+import * as spine from '@esotericsoftware/spine-pixi-v8';
 
 export = spine;
 export as namespace spine;

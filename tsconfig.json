@@ -46,9 +46,10 @@
     "GDJS/Runtime/Electron",
     "GDJS/Runtime/FacebookInstantGames",
     "GDJS/Runtime/libs/CocoonJS",
-    "Extensions/Effects/pixi-filters/filter-alpha.js",
+    "Extensions/Effects/pixi-filters/pixi-filters.js",
+    "Extensions/TileMap/pixi-tilemap/dist/pixi-tilemap.umd.js",
     "SharedLibs/TileMapHelper/**/*",
-    "Extensions/Spine/spine-pixi-v7/**/*",
+    "Extensions/Spine/spine-pixi-v8/**/*",
     "Extensions/Physics2Behavior/Box2D_v2.3.1_min.wasm.js",
     "Extensions/P2P/A_peer.js",
     "Extensions/Multiplayer/peer.js"

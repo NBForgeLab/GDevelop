@@ -48,12 +48,9 @@ const untransformedPaths = [
   // Extensions pre-built files:
   'Extensions/Leaderboards/sha256.js',
   'Extensions/Firebase/A_firebasejs',
-  'Extensions/BBText/pixi-multistyle-text/dist',
-  'Extensions/DialogueTree/bondage.js/dist',
   'Extensions/Effects/pixi-filters',
   'Extensions/P2P/A_peer.js',
   'Extensions/Multiplayer/peer.js',
-  'Extensions/ParticleSystem/pixi-particles-pixi-renderer.min.js',
   'Extensions/Physics2Behavior/Box2D_v2.3.1_min.wasm.js',
   'Extensions/PhysicsBehavior/box2djs',
   'Extensions/Shopify/shopify-buy.umd.polyfilled.min.js',
@@ -61,7 +58,7 @@ const untransformedPaths = [
   'Extensions/TileMap/pako/dist/pako.min.js',
   'Extensions/TileMap/pixi-tilemap/dist/pixi-tilemap.umd.js',
   'Extensions/TileMap/helper/TileMapHelper.js',
-  'Extensions/Spine/spine-pixi-v7',
+  'Extensions/Spine/spine-pixi-v8',
 ].map((untransformedPath) => path.resolve(gdevelopRootPath, untransformedPath));
 
 /**
