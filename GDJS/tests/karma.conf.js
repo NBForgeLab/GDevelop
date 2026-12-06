@@ -440,6 +440,20 @@ module.exports = function (config) {
         served: true,
         nocache: false,
       },
+      {
+        pattern: './Static3DBatching.json',
+        watched: true,
+        included: false,
+        served: true,
+        nocache: true,
+      },
+      {
+        pattern: './OctahedralImpostor.json',
+        watched: true,
+        included: false,
+        served: true,
+        nocache: true,
+      },
 
       ...(config.benchmarksOnly ? [] : testFiles),
       ...(config.enableBenchmarks || config.benchmarksOnly
