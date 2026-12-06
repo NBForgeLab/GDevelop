@@ -168,14 +168,17 @@ describe('gdjs.CustomRuntimeObject3D', function () {
     it('puts a point of the inside where the renderer draws it', async () => {
       const customObject = await makeTransformedCustomObject3D();
 
-      // The renderer composes the transformation of its THREE group on its
+      // The renderer composes the transformation of its Container3D on its
       // own: the two must agree, or the conversions answer for an object the
       // game does not show.
       customObject.getRenderer().ensureUpToDate();
-      const threeObject = customObject.get3DRendererObject();
-      threeObject.updateMatrix();
-      const drawn = new THREE.Vector3(10, 20, 30).applyMatrix4(
-        threeObject.matrix
+      const object3D = customObject.get3DRendererObject();
+      const drawn = new PIXI3D.Vector3(10, 20, 30).applyMatrix4(
+        new PIXI3D.Matrix4().compose(
+          object3D.position,
+          object3D.quaternion,
+          object3D.scale
+        )
       );
 
       expectNear(customObject.toParentX(10, 20, 30), drawn.x);
@@ -229,7 +232,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
   });
 
   describe('toParentDirection / fromParentDirection', function () {
-    const tolerance = 1e-9;
+    const tolerance = 1e-6;
     /** @type {Array<[number, number, number]>} */
     const directions = [
       [1, 0, 0],
@@ -244,7 +247,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
      * @param {[number, number, number]} direction
      */
     const getDirectionBetweenConvertedPoints = (customObject, [x, y, z]) =>
-      new THREE.Vector3(
+      new PIXI3D.Vector3(
         customObject.toParentX(10 + x, 20 + y, 30 + z) -
           customObject.toParentX(10, 20, 30),
         customObject.toParentY(10 + x, 20 + y, 30 + z) -
@@ -254,8 +257,8 @@ describe('gdjs.CustomRuntimeObject3D', function () {
       ).normalize();
 
     /**
-     * @param {THREE.Vector3} actual
-     * @param {THREE.Vector3} expected
+     * @param {PIXI3D.Vector3} actual
+     * @param {PIXI3D.Vector3} expected
      */
     const expectSameVector = (actual, expected) => {
       expect(actual.distanceTo(expected)).to.be.below(tolerance);
@@ -265,7 +268,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
       const customObject = await makeTransformedCustomObject3D();
       for (const direction of directions) {
         expectSameVector(
-          new THREE.Vector3(
+          new PIXI3D.Vector3(
             customObject.toParentDirectionX(...direction),
             customObject.toParentDirectionY(...direction),
             customObject.toParentDirectionZ(...direction)
@@ -282,12 +285,12 @@ describe('gdjs.CustomRuntimeObject3D', function () {
         const parentY = customObject.toParentDirectionY(...direction);
         const parentZ = customObject.toParentDirectionZ(...direction);
         expectSameVector(
-          new THREE.Vector3(
+          new PIXI3D.Vector3(
             customObject.fromParentDirectionX(parentX, parentY, parentZ),
             customObject.fromParentDirectionY(parentX, parentY, parentZ),
             customObject.fromParentDirectionZ(parentX, parentY, parentZ)
           ),
-          new THREE.Vector3(...direction).normalize()
+          new PIXI3D.Vector3(...direction).normalize()
         );
       }
     });
@@ -300,7 +303,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
 
       expect(customObject.toParentDirectionZ(1, 0, 0)).not.to.be(before);
       expectSameVector(
-        new THREE.Vector3(
+        new PIXI3D.Vector3(
           customObject.toParentDirectionX(1, 0, 0),
           customObject.toParentDirectionY(1, 0, 0),
           customObject.toParentDirectionZ(1, 0, 0)

@@ -273,9 +273,10 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
       },
       instancesHandlers: {
         getContentAABB: editor ? editor.getContentAABB : () => null,
-        getSelectionAABB: editor
-          ? editor.selectedInstances.getSelectionAABB
-          : () => new Rectangle(),
+        getSelectionAABB: () =>
+          editor && editor.selectedInstances
+            ? editor.selectedInstances.getSelectionAABB()
+            : new Rectangle(),
         addInstances: editor ? editor.addInstances : () => [],
         clearHighlightedInstance: editor
           ? editor.clearHighlightedInstance

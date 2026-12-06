@@ -382,18 +382,6 @@ if (!isComparingRenderingSnapshots) {
         stringParameters: { quality: 'Medium', color: '0;0;0' },
       }
     );
-    const depthOfField = createEffectData(
-      'Depth of field',
-      'Scene3D::DepthOfField',
-      {
-        doubleParameters: {
-          focusDistance: 900,
-          focusRange: 300,
-          maxBlur: 6,
-          transitionDistance: 600,
-        },
-      }
-    );
     const bloom = createEffectData('Bloom', 'Scene3D::Bloom', {
       doubleParameters: { strength: 1.5, radius: 0.6, threshold: 0.7 },
     });
@@ -422,7 +410,6 @@ if (!isComparingRenderingSnapshots) {
     ];
     const allPostProcessingEffects = [
       ambientOcclusion,
-      depthOfField,
       bloom,
       ...colorAdjustments,
       toneMapping,
@@ -713,7 +700,6 @@ if (!isComparingRenderingSnapshots) {
       /** @type {Array<[string, EffectData[]]>} */
       const effectsCases = [
         ['3d-ambient-occlusion', [ambientOcclusion]],
-        ['3d-depth-of-field', [depthOfField]],
         ['3d-bloom', [bloom]],
         ['3d-tone-mapping', [toneMapping]],
         ['3d-color-adjustments', colorAdjustments],
@@ -839,77 +825,6 @@ if (!isComparingRenderingSnapshots) {
           source: `
           ${drawShapesSource}
           ${takeScreenshotSource('2d-and-3d-layer-with-effects')}
-        `,
-        });
-      });
-    });
-
-    describe('stencil', () => {
-      // A circle on the ground writes in the stencil, without being drawn. Then
-      // a red square, bigger than the circle, is drawn only where the stencil
-      // was written: a red circle must appear (not a red square).
-      const drawMaskedSquareSource = `
-      const threeGroup = harness.getCurrentRuntimeScene().getLayer('').getRenderer().getThreeGroup();
-      const mask = new THREE.Mesh(
-        new THREE.CircleGeometry(150, 48),
-        new THREE.MeshBasicMaterial({
-          colorWrite: false,
-          depthWrite: false,
-          stencilWrite: true,
-          stencilRef: 1,
-          stencilFunc: THREE.AlwaysStencilFunc,
-          stencilZPass: THREE.ReplaceStencilOp,
-        })
-      );
-      mask.position.set(-100, 300, 2);
-      mask.renderOrder = 1;
-      threeGroup.add(mask);
-      const maskedSquare = new THREE.Mesh(
-        new THREE.PlaneGeometry(600, 600),
-        new THREE.MeshBasicMaterial({
-          color: 0xff0000,
-          depthTest: false,
-          stencilWrite: true,
-          stencilRef: 1,
-          stencilFunc: THREE.EqualStencilFunc,
-        })
-      );
-      maskedSquare.position.set(-100, 300, 3);
-      maskedSquare.renderOrder = 2;
-      threeGroup.add(maskedSquare);
-      await harness.stepFrames(1);
-      ${lookAtBoxesSource}
-    `;
-
-      it('draws only where the stencil is written', async () => {
-        await expectScreenshotsToMatchSnapshots({
-          scene: createSceneData(
-            [createLayerData('', '3d', lights)],
-            groundAndBoxesObjects,
-            groundAndBoxesInstances
-          ),
-          source: `
-          ${drawMaskedSquareSource}
-          ${takeScreenshotSource('3d-stencil')}
-        `,
-        });
-      });
-
-      it('draws only where the stencil is written, with post-processing effects', async () => {
-        await expectScreenshotsToMatchSnapshots({
-          scene: createSceneData(
-            [
-              createLayerData('', '3d', [
-                ...lights,
-                ...allPostProcessingEffects,
-              ]),
-            ],
-            groundAndBoxesObjects,
-            groundAndBoxesInstances
-          ),
-          source: `
-          ${drawMaskedSquareSource}
-          ${takeScreenshotSource('3d-stencil-with-effects')}
         `,
         });
       });

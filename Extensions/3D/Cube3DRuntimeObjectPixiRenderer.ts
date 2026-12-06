@@ -112,10 +112,25 @@ namespace gdjs {
   // CW in local space -> CCW in `_world3DContainer` (`scale.y = -invScale`).
   const CW_QUAD_INDICES = new Uint16Array([0, 1, 2, 2, 1, 3]);
 
+  let transparentMaterial: PIXI3D.FlatMaterial | null = null;
+  const getTransparentMaterial = (): PIXI3D.FlatMaterial => {
+    if (!transparentMaterial || transparentMaterial.destroyed) {
+      transparentMaterial = new PIXI3D.FlatMaterial({
+        baseColor: [1, 1, 1, 0],
+        alphaMode: 'mask',
+        alphaCutoff: 1,
+      });
+    }
+    return transparentMaterial;
+  };
+
   const getFaceMaterial = (
     runtimeObject: gdjs.Cube3DRuntimeObject,
     faceIndex: integer
   ): PIXI3D.BaseMaterial3D => {
+    if (!runtimeObject.isFaceAtIndexVisible(faceIndex)) {
+      return getTransparentMaterial();
+    }
     const useRepeat =
       runtimeObject.shouldRepeatTextureOnFaceAtIndex(faceIndex);
     return runtimeObject
@@ -158,7 +173,6 @@ namespace gdjs {
           castShadow: runtimeObject._isCastingShadow,
           receiveShadow: runtimeObject._isReceivingShadow,
         });
-        mesh.visible = runtimeObject.isFaceAtIndexVisible(faceIndex);
         container.addChild(mesh);
         return mesh;
       });
@@ -184,7 +198,7 @@ namespace gdjs {
         );
 
       for (const faceMesh of this._faceMeshes) {
-        const colorAttr = faceMesh.geometry.attributes.aColor0;
+        const colorAttr = faceMesh.geometry.attributes.aColor;
         if (!colorAttr) continue;
         const data = colorAttr.buffer.data as Float32Array;
         for (let i = 0; i < 4; i++) {
@@ -218,12 +232,11 @@ namespace gdjs {
       const faceMesh = this._faceMeshes[meshIndex];
       const isVisible =
         this._cube3DRuntimeObject.isFaceAtIndexVisible(faceIndex);
-      faceMesh.visible = isVisible;
+      faceMesh.material = getFaceMaterial(
+        this._cube3DRuntimeObject,
+        faceIndex
+      );
       if (isVisible) {
-        faceMesh.material = getFaceMaterial(
-          this._cube3DRuntimeObject,
-          faceIndex
-        );
         this.updateTextureUvMapping(faceIndex);
       }
     }

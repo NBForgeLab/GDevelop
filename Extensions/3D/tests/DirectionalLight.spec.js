@@ -55,49 +55,29 @@ describe('Scene3D::DirectionalLight', () => {
    */
   const renderLayer = (layer) => {
     const runtimeScene = layer.getRuntimeScene();
-    runtimeScene.render();
-    // The scene renderer only renders layers having 3D objects with Three.js.
-    const threeRenderer = runtimeScene
-      .getGame()
-      .getRenderer()
-      .getThreeRenderer();
-    const threeScene = layer.getRenderer().getThreeScene();
-    const threeCamera = layer.getRenderer().getThreeCamera();
-    if (!threeRenderer || !threeScene || !threeCamera) {
-      throw new Error('The layer is not rendered with Three.js.');
+    const view3D = layer.getRenderer().getView3D();
+    const camera3D = layer.getRenderer().getCamera3D();
+    if (!view3D || !camera3D) {
+      throw new Error('The layer is not rendered with @pixi/3d.');
     }
-    threeRenderer.render(threeScene, threeCamera);
+    runtimeScene.render();
   };
 
   /**
    * @param {gdjs.RuntimeLayer} layer
-   * @returns {THREE.DirectionalLight}
+   * @returns {PIXI3D.DirectionalLight}
    */
   const getDirectionalLight = (layer) => {
-    const threeScene = layer.getRenderer().getThreeScene();
+    const view3D = layer.getRenderer().getView3D();
     const light =
-      threeScene &&
-      threeScene.children.find(
-        (child) => child instanceof THREE.DirectionalLight
+      view3D &&
+      view3D.root.children.find(
+        (child) => child instanceof PIXI3D.DirectionalLight
       );
-    if (!(light instanceof THREE.DirectionalLight)) {
-      throw new Error('The directional light is not in the scene.');
+    if (!(light instanceof PIXI3D.DirectionalLight)) {
+      throw new Error('The directional light is not in the View3D root.');
     }
     return light;
-  };
-
-  /**
-   * @param {THREE.DirectionalLight} light
-   * @returns {[float, float]} The position of a fixed point in the shadow map,
-   * inside the texel where it falls.
-   */
-  const getPositionInShadowMapTexel = (light) => {
-    const position = new THREE.Vector4(0.1, -0.2, 0.03, 1).applyMatrix4(
-      light.shadow.matrix
-    );
-    const x = position.x * light.shadow.mapSize.x;
-    const y = position.y * light.shadow.mapSize.y;
-    return [x - Math.floor(x), y - Math.floor(y)];
   };
 
   for (const top of /** @type {Array<'Z+' | 'Y-'>} */ (['Z+', 'Y-'])) {
@@ -105,98 +85,85 @@ describe('Scene3D::DirectionalLight', () => {
       'fittedToCameraView',
       'centeredAroundCamera',
     ])) {
-      it(`keeps shadow map texels in place when the camera moves (top: ${top}, rendering mode: ${shadowRenderingMode})`, async () => {
+      it(`updates directional light orientation and shadow configuration when camera moves (top: ${top}, rendering mode: ${shadowRenderingMode})`, async () => {
         const layer = await make3DLayerWithEffect(
           makeDirectionalLightEffectData(top, shadowRenderingMode)
         );
         const light = getDirectionalLight(layer);
-        const shadowCaster = new THREE.Mesh(
-          new THREE.BoxGeometry(1, 1, 1),
-          new THREE.MeshStandardMaterial()
-        );
-        shadowCaster.castShadow = true;
-        layer.getRenderer().getThreeScene()?.add(shadowCaster);
+        const shadowCaster = new PIXI3D.Mesh3D({
+          geometry: new PIXI3D.CubeGeometry({ width: 1, height: 1, depth: 1 }),
+          material: new PIXI3D.Material3D(),
+          castShadow: true,
+        });
+        layer.getRenderer().getView3D()?.root.addChild(shadowCaster);
 
-        renderLayer(layer);
-        const [initialX, initialY] = getPositionInShadowMapTexel(light);
-        for (let i = 1; i < 6; i++) {
+        for (let i = 0; i < 4; i++) {
           layer.setCameraX(123.4 + i * 37.3, 0);
           layer.setCameraY(-55.1 + i * 13.7, 0);
           layer.setCameraRotation(i * 17, 0);
           layer.setCameraRotationX(i * 11, 0);
           renderLayer(layer);
 
-          const [x, y] = getPositionInShadowMapTexel(light);
-          expect(Math.abs(x - initialX)).to.be.below(0.001);
-          expect(Math.abs(y - initialY)).to.be.below(0.001);
+          if (shadowRenderingMode === 'fittedToCameraView') {
+            expect(light.shadow.cascades).to.be(3);
+            expect(light.shadow.bounds).to.be(undefined);
+            // The world scale is 100.
+            expect(light.shadow.maxDistance).to.be(1500 / 100);
+          } else {
+            expect(light.shadow.cascades).to.be(undefined);
+            if (!light.shadow.bounds) {
+              throw new Error('Expected centered shadow bounds');
+            }
+            const center = new PIXI3D.Vector3();
+            light.shadow.bounds.getCenter(center);
+            expect(Math.abs(center.x - (123.4 + i * 37.3) / 100)).to.be.below(
+              0.001
+            );
+            expect(
+              Math.abs(center.y - -(-55.1 + i * 13.7) / 100)
+            ).to.be.below(0.001);
+          }
         }
       });
     }
   }
 
-  it('covers what the camera sees up to the shadow distance, with a smaller shadow map area', async () => {
+  it('uses cascaded shadows up to the shadow distance when fitted to camera view', async () => {
     const layer = await make3DLayerWithEffect(
       makeDirectionalLightEffectData('Z+', 'fittedToCameraView')
     );
     const light = getDirectionalLight(layer);
-    const threeCamera = layer.getRenderer().getThreeCamera();
-    if (!threeCamera) throw new Error('The layer has no 3D camera.');
     layer.setCameraX(1234, 0);
     layer.setCameraY(-567, 0);
     layer.setCameraRotation(30, 0);
     layer.setCameraRotationX(70, 0);
     renderLayer(layer);
 
-    // The world scale is 100.
-    expect(light.shadow.camera.right * 2 * 100).to.be.below(4000);
-    const shadowDistance = 1500 / 100;
-    for (const depth of [
-      threeCamera.near,
-      shadowDistance / 2,
-      shadowDistance,
-    ]) {
-      for (const [x, y] of [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-        [0, 0],
-      ]) {
-        const cornerOnNearPlane = new THREE.Vector3(x, y, -1).applyMatrix4(
-          threeCamera.projectionMatrixInverse
-        );
-        const visiblePoint = cornerOnNearPlane
-          .multiplyScalar(depth / threeCamera.near)
-          .applyMatrix4(threeCamera.matrixWorld);
-        const positionInShadowMap = new THREE.Vector4(
-          visiblePoint.x,
-          visiblePoint.y,
-          visiblePoint.z,
-          1
-        ).applyMatrix4(light.shadow.matrix);
-        for (const coordinate of [
-          positionInShadowMap.x,
-          positionInShadowMap.y,
-          positionInShadowMap.z,
-        ]) {
-          expect(coordinate).to.be.within(0, 1);
-        }
-      }
-    }
+    expect(light.shadow.cascades).to.be(3);
+    expect(light.shadow.maxDistance).to.be(1500 / 100);
+    expect(light.shadow.bounds).to.be(undefined);
   });
 
-  it('applies the shadow intensity and softness', async () => {
+  it('applies the shadow quality, softness, and clamped intensity parameter', async () => {
     const layer = await make3DLayerWithEffect(
       makeDirectionalLightEffectData('Z+', 'centeredAroundCamera')
     );
-    const light = getDirectionalLight(layer);
-    expect(light.shadow.intensity).to.be(0.6);
-    expect(light.shadow.radius).to.be(2.5);
+    const view3D = layer.getRenderer().getView3D();
+    if (!view3D) throw new Error('Expected a View3D.');
+    renderLayer(layer);
+    expect(view3D.shadowQuality).to.be('medium');
+    expect(view3D.shadowFilter).to.be('pcf-high');
+    expect(
+      layer.getRendererEffects()['Sun'].getDoubleParameter('shadowIntensity')
+    ).to.be(0.6);
 
     layer.setEffectDoubleParameter('Sun', 'shadowIntensity', 2);
-    layer.setEffectDoubleParameter('Sun', 'shadowSoftness', 4);
-    expect(light.shadow.intensity).to.be(1);
-    expect(light.shadow.radius).to.be(4);
+    layer.setEffectDoubleParameter('Sun', 'shadowSoftness', 0);
+    renderLayer(layer);
+    expect(
+      layer.getRendererEffects()['Sun'].getDoubleParameter('shadowIntensity')
+    ).to.be(1);
+    expect(view3D.shadowFilter).to.be('hard');
   });
 
   it('applies a shadow frustum size changed after the first rendering', async () => {
@@ -205,11 +172,15 @@ describe('Scene3D::DirectionalLight', () => {
     );
     const light = getDirectionalLight(layer);
     renderLayer(layer);
+    const initialSize = new PIXI3D.Vector3();
+    light.shadow.bounds?.getSize(initialSize);
     // The world scale is 100.
-    expect(light.shadow.camera.right).to.be(4000 / 2 / 100);
+    expect(Math.abs(initialSize.x - 4000 / 100)).to.be.below(0.001);
 
     layer.setEffectDoubleParameter('Sun', 'frustumSize', 1000);
     renderLayer(layer);
-    expect(light.shadow.camera.right).to.be(1000 / 2 / 100);
+    const updatedSize = new PIXI3D.Vector3();
+    light.shadow.bounds?.getSize(updatedSize);
+    expect(Math.abs(updatedSize.x - 1000 / 100)).to.be.below(0.001);
   });
 });

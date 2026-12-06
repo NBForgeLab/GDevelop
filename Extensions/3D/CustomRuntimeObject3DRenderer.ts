@@ -118,6 +118,9 @@ namespace gdjs {
 
     updateAngle(): void {
       this._isContainerDirty = true;
+      if (this._basis) {
+        this._basis.isDirty = true;
+      }
     }
 
     updatePosition() {

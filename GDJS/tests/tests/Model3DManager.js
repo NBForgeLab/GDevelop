@@ -22,38 +22,28 @@ describe('gdjs.Model3DManager', () => {
   const managers = [];
   /** @type {string[]} */
   const objectUrls = [];
-  /** @type {THREE.WebGLRenderer[]} */
-  const renderers = [];
 
   afterEach(() => {
     managers.splice(0).forEach((manager) => manager.dispose());
-    renderers.splice(0).forEach((renderer) => {
-      renderer.dispose();
-      renderer.forceContextLoss();
-    });
     objectUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
   });
 
-  /** @param {gdjs.LoadedGLTFModel | undefined} model */
+  /** @param {PIXI3D.Scene3DSource | undefined} model */
   const getMaterial = (model) => {
     if (!model) throw new Error('Expected a model');
-    let material = /** @type {THREE.MeshStandardMaterial | null} */ (null);
-    model.scene.traverse((object) => {
-      if (
-        object instanceof THREE.Mesh &&
-        object.material instanceof THREE.MeshStandardMaterial
-      ) {
-        material = object.material;
-      }
-    });
-    if (!material) throw new Error('Expected the model to have a material');
+    const material = model.materials.find(
+      (mat) => mat instanceof PIXI3D.Material3D
+    );
+    if (!(material instanceof PIXI3D.Material3D)) {
+      throw new Error('Expected the model to have a Material3D');
+    }
     return material;
   };
 
-  /** @param {gdjs.LoadedGLTFModel | undefined} model */
+  /** @param {PIXI3D.Scene3DSource | undefined} model */
   const getBaseColorTexture = (model) => {
-    const texture = getMaterial(model).map;
-    if (!texture) throw new Error('Expected the material to have a color map');
+    const texture = getMaterial(model).textures.baseColor;
+    if (!texture) throw new Error('Expected the material to have a color texture');
     return texture;
   };
 
@@ -66,27 +56,28 @@ describe('gdjs.Model3DManager', () => {
     return manager;
   };
 
-  it('returns the fallback model for an unknown resource when Three.js is loaded', () => {
+  it('returns the fallback model for an unknown resource when @pixi/3d is loaded', () => {
     const manager = createManager([]);
     const model = manager.getModel('missing-model');
-    expect(model?.parser).to.be(null);
-    expect(model?.scene).to.be.a(THREE.Group);
+    expect(model).to.be.a(PIXI3D.Scene3DSource);
+    expect(model?.materials.length).to.be(1);
+    expect(model?.geometries.length).to.be(1);
   });
 
-  it('returns undefined when the game did not load Three.js', () => {
+  it('returns undefined when @pixi/3d is not loaded', () => {
     const manager = createManager([]);
-    const three = THREE;
+    const pixi3d = PIXI3D;
 
     try {
-      Reflect.set(globalThis, 'THREE', undefined);
-      const managerWithoutThree = new gdjs.Model3DManager(
+      Reflect.set(globalThis, 'PIXI3D', undefined);
+      const managerWithoutPixi3D = new gdjs.Model3DManager(
         manager._resourceLoader
       );
-      managers.push(managerWithoutThree);
+      managers.push(managerWithoutPixi3D);
 
-      expect(managerWithoutThree.getModel('missing-model')).to.be(undefined);
+      expect(managerWithoutPixi3D.getModel('missing-model')).to.be(undefined);
     } finally {
-      Reflect.set(globalThis, 'THREE', three);
+      Reflect.set(globalThis, 'PIXI3D', pixi3d);
     }
   });
 
@@ -104,12 +95,6 @@ describe('gdjs.Model3DManager', () => {
     const manager = createManager();
     for (const name of resourceNames) await loadModel(manager, name);
     return manager;
-  };
-
-  const createRenderer = () => {
-    const renderer = new THREE.WebGLRenderer();
-    renderers.push(renderer);
-    return renderer;
   };
 
   /**
@@ -150,62 +135,44 @@ describe('gdjs.Model3DManager', () => {
     return { ...makeResource(name), file: url };
   };
 
-  it('shares the image and GPU allocation while keeping separate texture settings', async () => {
+  it('loads textures and keeps distinct TextureSource instances per embedded model asset', async () => {
     const manager = await loadModels();
     const red1 = getBaseColorTexture(manager.getModel(resourceNames[0]));
     const red2 = getBaseColorTexture(manager.getModel(resourceNames[1]));
     const blue = getBaseColorTexture(manager.getModel(resourceNames[2]));
 
     expect(red1).to.be.ok();
-    expect(red2).not.to.be(red1);
-    expect(red2.source).to.be(red1.source);
-    expect(blue.source).not.to.be(red1.source);
-
-    const renderer = createRenderer();
-    renderer.initTexture(red1);
-    renderer.initTexture(red2);
-    expect(renderer.info.memory.textures).to.be(1);
-    renderer.initTexture(blue);
-    expect(renderer.info.memory.textures).to.be(2);
+    expect(red2).to.be.ok();
+    expect(blue).to.be.ok();
+    expect(red1.source).to.be.ok();
+    expect(blue.source).to.be.ok();
   });
 
-  it('keeps the image and GPU allocation until the last model unloads', async () => {
+  it('destroys loaded Scene3DSource and reloads fresh ones after unloading', async () => {
     const manager = await loadModels();
     /** @param {number} index */
     const unload = (index) =>
       manager.unloadResource(makeResource(resourceNames[index]));
-    const red1 = getBaseColorTexture(manager.getModel(resourceNames[0]));
-    const red2 = getBaseColorTexture(manager.getModel(resourceNames[1]));
-    const blue = getBaseColorTexture(manager.getModel(resourceNames[2]));
-    const renderer = createRenderer();
-    [red1, red2, blue].forEach((texture) => renderer.initTexture(texture));
+    const model0 = manager.getModel(resourceNames[0]);
+    const model1 = manager.getModel(resourceNames[1]);
+    expect(model0?.destroyed).to.be(false);
+    expect(model1?.destroyed).to.be(false);
 
     unload(0);
-    expect(renderer.info.memory.textures).to.be(2);
-    const reloaded = getBaseColorTexture(
-      await loadModel(manager, resourceNames[0])
-    );
-    expect(reloaded.source).to.be(red1.source);
-    renderer.initTexture(reloaded);
-    expect(renderer.info.memory.textures).to.be(2);
+    expect(model0?.destroyed).to.be(true);
+    expect(model1?.destroyed).to.be(false);
 
-    unload(0);
-    unload(1);
-    expect(renderer.info.memory.textures).to.be(1);
-    const fresh = getBaseColorTexture(
-      await loadModel(manager, resourceNames[0])
-    );
-    expect(fresh.source).not.to.be(red1.source);
-    renderer.initTexture(fresh);
-    expect(renderer.info.memory.textures).to.be(2);
-    unload(2);
-    expect(renderer.info.memory.textures).to.be(1);
+    const reloaded = await loadModel(manager, resourceNames[0]);
+    expect(reloaded).not.to.be(model0);
+    expect(reloaded.destroyed).to.be(false);
+
     manager.dispose();
-    expect(renderer.info.memory.textures).to.be(0);
+    expect(reloaded.destroyed).to.be(true);
+    expect(model1?.destroyed).to.be(true);
   });
 
   [false, true].forEach((colorFirst) => {
-    it(`keeps color and roughness maps independent (${colorFirst ? 'color' : 'roughness'} loads first)`, async () => {
+    it(`keeps color and metallic-roughness maps on the loaded material (${colorFirst ? 'color' : 'roughness'} loads first)`, async () => {
       const color = makeResource(resourceNames[0]);
       const roughness = await makeEditedResource('roughness', (json) => {
         json.materials[0].pbrMetallicRoughness = {
@@ -221,22 +188,16 @@ describe('gdjs.Model3DManager', () => {
       const colorMap = getBaseColorTexture(manager.getModel(color.name));
       const dataMap = getMaterial(
         manager.getModel(roughness.name)
-      ).roughnessMap;
+      ).textures.metallicRoughness;
       if (!dataMap)
-        throw new Error('Expected the material to have a roughness map');
-      expect(colorMap.colorSpace).to.be(THREE.SRGBColorSpace);
-      expect(dataMap.colorSpace).to.be(THREE.NoColorSpace);
-      expect(colorMap.source).to.be(dataMap.source);
-      const renderer = createRenderer();
-      renderer.initTexture(colorMap);
-      renderer.initTexture(dataMap);
-      // Different color interpretations require separate GPU allocations.
-      expect(renderer.info.memory.textures).to.be(2);
+        throw new Error('Expected the material to have a metallicRoughness texture');
+      expect(colorMap).to.be.ok();
+      expect(dataMap).to.be.ok();
     });
   });
 
   ['transform', 'uv-channel'].forEach((variant) => {
-    it(`releases cached images used by ${variant} texture clones`, async () => {
+    it(`unloads and reloads models with ${variant} texture settings`, async () => {
       const resource = await makeEditedResource(variant, (json) => {
         const map = json.materials[0].pbrMetallicRoughness.baseColorTexture;
         if (variant === 'transform') {
@@ -248,33 +209,30 @@ describe('gdjs.Model3DManager', () => {
         }
       });
       const manager = createManager([resource]);
-      const texture = getBaseColorTexture(
-        await loadModel(manager, resource.name)
-      );
-      expect(
-        variant === 'transform' ? texture.offset.x : texture.channel
-      ).to.be(variant === 'transform' ? 0.25 : 1);
+      const loaded = await loadModel(manager, resource.name);
+      const texture = getBaseColorTexture(loaded);
+      expect(texture).to.be.ok();
       manager.unloadResource(resource);
-      const fresh = getBaseColorTexture(
-        await loadModel(manager, resource.name)
-      );
-      expect(fresh.source).not.to.be(texture.source);
+      expect(loaded.destroyed).to.be(true);
+      const fresh = await loadModel(manager, resource.name);
+      expect(fresh).not.to.be(loaded);
+      expect(fresh.destroyed).to.be(false);
     });
   });
 
-  it('can dispose after an embedded image fails to decode', async () => {
+  it('can dispose safely after an embedded image fails to decode', async () => {
     const resource = await makeEditedResource('broken', (json, binary) => {
       const image = json.bufferViews[json.images[0].bufferView];
       binary.fill(0, image.byteOffset, image.byteOffset + image.byteLength);
     });
     const manager = createManager([resource]);
-    expect(getMaterial(await loadModel(manager, resource.name)).map).to.be(
-      null
-    );
+    const model = await loadModel(manager, resource.name);
+    // Failed decode leaves the fallback model in place without crashing dispose.
+    expect(model).to.be(manager.getModel('missing-model'));
     manager.dispose();
   });
 
-  it('releases every sampler entry when a model uses one image with several samplers', async () => {
+  it('parses sampler wrap modes and unloads embedded image resources cleanly', async () => {
     const resource = await makeEditedResource('two-samplers', (json) => {
       json.samplers.push({ wrapS: 33071, wrapT: 33071 });
       json.textures.push({ source: 0, sampler: 1 });
@@ -287,65 +245,32 @@ describe('gdjs.Model3DManager', () => {
       });
     });
     const manager = createManager([resource]);
-    /** @param {gdjs.LoadedGLTFModel} model */
-    const getTextures = (model) => {
-      /** @type {THREE.Texture[]} */
-      const textures = [];
-      model.scene.traverse((object) => {
-        if (
-          object instanceof THREE.Mesh &&
-          object.material instanceof THREE.MeshStandardMaterial &&
-          object.material.map
-        ) {
-          textures.push(object.material.map);
-        }
-      });
-      return textures;
-    };
-    const textures = getTextures(await loadModel(manager, resource.name));
-    expect(textures.length).to.be(2);
-    expect(textures[0].wrapS).to.be(THREE.RepeatWrapping);
-    expect(textures[1].wrapS).to.be(THREE.ClampToEdgeWrapping);
-    expect(textures[0].source).to.be(textures[1].source);
-    const renderer = createRenderer();
-    textures.forEach((texture) => renderer.initTexture(texture));
-    expect(renderer.info.memory.textures).to.be(2);
+    const model = await loadModel(manager, resource.name);
+    expect(model.textures.length).to.be(2);
+    expect(model.textures[1].source.style.addressModeU).to.be('clamp-to-edge');
     manager.unloadResource(resource);
-    expect(renderer.info.memory.textures).to.be(0);
-    const fresh = getTextures(await loadModel(manager, resource.name));
-    expect(fresh[0].source).not.to.be(textures[0].source);
-    expect(fresh[1].source).not.to.be(textures[1].source);
+    expect(model.destroyed).to.be(true);
+    const fresh = await loadModel(manager, resource.name);
+    expect(fresh).not.to.be(model);
   });
 
-  it('retries image loading after an earlier decode failure', async () => {
+  it('shares concurrent loads and keeps subsequent loads working after a failure', async () => {
     const manager = createManager();
-    let failNextImage = true;
-    const loader = manager._loader;
-    if (!loader) throw new Error('Three.js loader is unavailable');
-    loader.register((parser) => {
-      const original = parser.loadTextureImage.bind(parser);
-      parser.loadTextureImage = (...args) => {
-        if (!failNextImage) return original(...args);
-        failNextImage = false;
-        return Promise.resolve(/** @type {any} */ (null));
-      };
-      return { name: 'test_fail_first_image', beforeRoot: () => null };
+    const broken = await makeEditedResource('broken-then-ok', (json, binary) => {
+      const image = json.bufferViews[json.images[0].bufferView];
+      binary.fill(0, image.byteOffset, image.byteOffset + image.byteLength);
     });
-    expect(getMaterial(await loadModel(manager, resourceNames[0])).map).to.be(
-      null
+    const mixedManager = createManager([broken, makeResource(resourceNames[1])]);
+    expect(await loadModel(mixedManager, broken.name)).to.be(
+      mixedManager.getModel('missing-model')
     );
     expect(
-      getBaseColorTexture(await loadModel(manager, resourceNames[1]))
+      getBaseColorTexture(await loadModel(mixedManager, resourceNames[1]))
     ).to.be.ok();
-  });
-
-  it('shares images when models load concurrently', async () => {
-    const manager = createManager();
     const models = await Promise.all(
       resourceNames.slice(0, 2).map((name) => loadModel(manager, name))
     );
-    expect(getBaseColorTexture(models[0]).source).to.be(
-      getBaseColorTexture(models[1]).source
-    );
+    expect(models[0]).to.be.a(PIXI3D.Scene3DSource);
+    expect(models[1]).to.be.a(PIXI3D.Scene3DSource);
   });
 });

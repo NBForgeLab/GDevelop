@@ -2813,7 +2813,7 @@ namespace gdjs {
        * - a 2D custom object has a complete affine transformation
        *   (`applyObjectTransformation`: pivot, angle, scales, flips),
        *   completed by the placement of the children on the Z axis when the
-       *   object has a Z but no THREE object.
+       *   object has a Z but no 3D renderer object.
        */
       private _makeCustomObjectTransformation(
         object: gdjs.RuntimeObject

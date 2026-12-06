@@ -246,23 +246,21 @@ describe('gdjs.gameplayTests rendering', () => {
       );
     });
 
-    // Raycasts against 3D objects (like the ones of the Raycaster3D
-    // extension) read the world matrices that Three.js updates when it draws.
+    // Raycasts against 3D objects read the world transforms updated on step/render.
     const raycastSource = `
       await harness.goToScene('Island');
       const house = harness.getRuntimeObject('House');
-      const raycaster = new THREE.Raycaster();
       const hits = [];
       for (let i = 0; i < 4; i++) {
         house.setX(house.getX() + 150);
         await harness.stepFrames(1);
         // Straight down, from above the center of the house.
         const inverseWorldScale = harness.getCurrentRuntimeScene().getRenderer3DInverseWorldScale();
-        raycaster.set(
-          new THREE.Vector3((house.getX() + 50) * inverseWorldScale, -(house.getY() + 50) * inverseWorldScale, 1000 * inverseWorldScale),
-          new THREE.Vector3(0, 0, -1)
+        const ray = new PIXI3D.Ray(
+          new PIXI3D.Vector3((house.getX() + 50) * inverseWorldScale, -(house.getY() + 50) * inverseWorldScale, 1000 * inverseWorldScale),
+          new PIXI3D.Vector3(0, 0, -1)
         );
-        const intersections = raycaster.intersectObject(house.get3DRendererObject(), true);
+        const intersections = gdjs.Pixi3DTools.raycastMeshes(ray, [house.get3DRendererObject()], true);
         hits.push(intersections.length > 0 ? Math.round(intersections[0].distance / inverseWorldScale) : null);
       }
       console.log(JSON.stringify({ hits, x: house.getX() }));
@@ -302,9 +300,12 @@ describe('gdjs.gameplayTests rendering', () => {
           await harness.goToScene('Island');
           // Something drawing random numbers while the game is drawn, like
           // Three.js creating identifiers for what it draws the first time.
-          const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
-          mesh.onBeforeRender = () => Math.random();
-          harness.getCurrentRuntimeScene().getLayer('').getRenderer().getThreeScene().add(mesh);
+          const mesh = new PIXI3D.Mesh3D({
+            geometry: new PIXI3D.CubeGeometry({ width: 1, height: 1, depth: 1 }),
+            material: new PIXI3D.FlatMaterial(),
+          });
+          mesh.onRender = () => Math.random();
+          harness.getCurrentRuntimeScene().getLayer('').getRenderer().add3DRendererObject(mesh);
           harness.setRandomSeed(1);
           if (${shouldDraw}) await harness.takeScreenshot('Drawn');
           console.log('{"randomNumber": ' + Math.random() + '}');
@@ -461,11 +462,14 @@ describe('gdjs.gameplayTests rendering', () => {
         // The cubes have no texture: paint them, the ground in green and
         // the house in blue.
         for (const [name, color] of [['Ground', 0x00ff00], ['House', 0x0000ff]]) {
-          for (const material of harness.getRuntimeObject(name).get3DRendererObject().material) {
-            material.transparent = false;
-            material.opacity = 1;
-            material.color.setHex(color);
-          }
+          harness.getRuntimeObject(name).get3DRendererObject().traverse((child) => {
+            if (child instanceof PIXI3D.Mesh3D) {
+              child.material = new PIXI3D.FlatMaterial({
+                baseColor: color,
+                alphaMode: 'opaque',
+              });
+            }
+          });
         }
         // Right above the house, looking down at it.
         harness.setCamera({ x: 150, y: 150, z: 600 });
@@ -518,13 +522,13 @@ describe('gdjs.gameplayTests rendering', () => {
         `
         await harness.goToScene('Island');
         const house = harness.getObjects('House')[0];
-        const threeCamera = harness.getRuntimeLayer('').getRenderer().getThreeCamera();
+        const camera3D = harness.getRuntimeLayer('').getRenderer().getCamera3D();
         for (const from of [{ x: 150, y: 600, z: 300 }, { x: -400, y: -100, z: 50 }, { x: 900, y: 150, z: 1000 }]) {
           harness.lookAt({ from, to: house.id, keepAfterScreenshot: true });
           await harness.stepFrames(1);
-          const direction = threeCamera.getWorldDirection(new THREE.Vector3());
-          // In the Three.js world, Y is mirrored.
-          const towardHouse = new THREE.Vector3(house.centerX - from.x, -(house.centerY - from.y), house.centerZ - from.z).normalize();
+          const direction = new PIXI3D.Vector3(0, 0, -1).applyQuaternion(camera3D.quaternion).normalize();
+          // In the @pixi/3d world, Y is mirrored.
+          const towardHouse = new PIXI3D.Vector3(house.centerX - from.x, -(house.centerY - from.y), house.centerZ - from.z).normalize();
           harness.assert(direction.dot(towardHouse) > 0.9999, 'Looks at the house from ' + JSON.stringify(from) + ': ' + JSON.stringify(direction) + ' instead of ' + JSON.stringify(towardHouse));
         }
         `

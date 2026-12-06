@@ -2070,7 +2070,7 @@ describe('gdjs.gameplayTests', () => {
           }
         );
       }
-      // The custom objects of a 3D extension are rendered with a THREE group
+      // The custom objects of a 3D extension are rendered with a Container3D
       // holding their complete transformation.
       const types3D = [
         TANK_EXTENSION_NAME + '::Barrel3D',
@@ -2507,12 +2507,12 @@ describe('gdjs.gameplayTests', () => {
       );
     });
 
-    it('moves a point with the Z and Z scale of a parent without a THREE object', () => {
+    it('moves a point with the Z and Z scale of a parent without a 3D object', () => {
       const harness = makeStartedHarness(makeRuntimeGame());
       // A 3D custom object places its children at
       // parentZ + childZ * parentScaleZ (see
-      // `CustomRuntimeObject3DRenderer._updateThreeGroup`) - the fallback
-      // used when the object has no THREE object (no 3D rendering).
+      // `CustomRuntimeObject3DRenderer._updateContainer3D`) - the fallback
+      // used when the object has no 3D object (no 3D rendering).
       const parentObject = /** @type {any} */ ({
         /**
          * @param {number} x
@@ -2886,16 +2886,26 @@ describe('gdjs.gameplayTests', () => {
       const runtimeCube = getRuntimeCube3D(harness);
       runtimeCube.setRotationX(90);
 
-      // An independent oracle: the box THREE itself computes from the
-      // geometry of the mesh of the cube and the LOCAL matrix of this mesh.
+      // An independent oracle: the box computed directly from the unit cube's
+      // local vertices and the LOCAL transform of this container.
       // The barrel transforms nothing, so this local box is also the box of
       // the cube in the scene.
-      const mesh = runtimeCube.get3DRendererObject();
-      mesh.updateMatrix();
-      mesh.geometry.computeBoundingBox();
-      const meshBounds = mesh.geometry.boundingBox
-        .clone()
-        .applyMatrix4(mesh.matrix);
+      const cubeContainer = runtimeCube.get3DRendererObject();
+      const localTransform = new PIXI3D.Matrix4().compose(
+        cubeContainer.position,
+        cubeContainer.quaternion,
+        cubeContainer.scale
+      );
+      const meshBounds = new PIXI3D.Box().makeEmpty();
+      const corner = new PIXI3D.Vector3();
+      for (const sx of [-0.5, 0.5]) {
+        for (const sy of [-0.5, 0.5]) {
+          for (const sz of [-0.5, 0.5]) {
+            corner.set(sx, sy, sz).applyMatrix4(localTransform);
+            meshBounds.expandByPoint(corner);
+          }
+        }
+      }
 
       // The oracle is the 10x4x6 box expected of the rotated cube (and not
       // the 10x6x4 one it has when it is not rotated).
@@ -3151,10 +3161,10 @@ describe('gdjs.gameplayTests', () => {
         );
         if (!emptyShell3D) throw new Error('EmptyShell3D was not spawned.');
 
-        // What the ParticleEmitter3D extension does in `onCreated`: its own
-        // Three.js renderer takes the place of the stock one.
+        // What a custom 3D extension does in `onCreated`: its own
+        // @pixi/3d renderer takes the place of the stock one.
         emptyShell3D._renderer = {
-          get3DRendererObject: () => new THREE.Object3D(),
+          get3DRendererObject: () => new PIXI3D.Container3D(),
         };
 
         expect(getWarningsAbout(harness, 'EmptyShell3D').length).to.be(0);
@@ -3193,8 +3203,13 @@ describe('gdjs.gameplayTests', () => {
             .getLayer(object.getLayer())
             .getRenderer();
           if (is3D) {
-            object._renderer._threeGroup = new THREE.Object3D();
-            layerRenderer.add3DRendererObject(new THREE.Mesh());
+            object._renderer._container3D = new PIXI3D.Container3D();
+            layerRenderer.add3DRendererObject(
+              new PIXI3D.Mesh3D({
+                geometry: new PIXI3D.CubeGeometry(),
+                material: new PIXI3D.FlatMaterial(),
+              })
+            );
           } else {
             layerRenderer.addRendererObject(new PIXI.Graphics(), 0);
           }
@@ -3223,7 +3238,12 @@ describe('gdjs.gameplayTests', () => {
         }
 
         emptyShell.getRendererObject().addChild(new PIXI.Graphics());
-        emptyShell3D.get3DRendererObject().add(new THREE.Mesh());
+        emptyShell3D.get3DRendererObject().addChild(
+          new PIXI3D.Mesh3D({
+            geometry: new PIXI3D.CubeGeometry(),
+            material: new PIXI3D.FlatMaterial(),
+          })
+        );
 
         expect(getWarningsAbout(harness, 'EmptyShell').length).to.be(0);
         expect(getWarningsAbout(harness, 'EmptyShell3D').length).to.be(0);

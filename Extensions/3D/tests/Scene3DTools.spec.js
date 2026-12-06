@@ -27,9 +27,9 @@ describe('gdjs.scene3d.camera', () => {
     object.getCenterYInScene = () => 300;
     Object.assign(object, { getZ: () => 500 });
 
-    const camera = runtimeScene.getLayer('').getRenderer().getThreeCamera();
+    const layer = runtimeScene.getLayer('');
+    const camera = layer.getRenderer().getCamera3D();
     if (!camera) throw new Error('Expected a 3D camera');
-    const lookAt = sinon.spy(camera, 'lookAt');
 
     gdjs.scene3d.camera.turnCameraTowardObject(
       runtimeScene,
@@ -39,6 +39,18 @@ describe('gdjs.scene3d.camera', () => {
       true
     );
 
-    expect(lookAt.firstCall.args).to.eql([2, -3, 5]);
+    const cameraZ = layer.getCameraZ(
+      camera.mode === 'orthographic' ? null : camera.fov
+    );
+    const expectedDx = 200 - layer.getCameraX();
+    const expectedDy = 300 - layer.getCameraY();
+    const expectedDz = 500 - cameraZ;
+    const expectedLen = Math.hypot(expectedDx, expectedDy, expectedDz);
+    const dot =
+      (layer.getCameraForwardX() * expectedDx +
+        layer.getCameraForwardY() * expectedDy +
+        layer.getCameraForwardZ() * expectedDz) /
+      expectedLen;
+    expect(dot).to.be.above(0.9999);
   });
 });

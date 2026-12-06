@@ -109,15 +109,18 @@ describe('gdjs.circularSafeStringify', function () {
 });
 
 describe('gdjs.AbstractDebuggerClient.sendRuntimeGameDump', function () {
-  it('does not serialize typed arrays and Three.js objects', function () {
+  it('does not serialize typed arrays and @pixi/3d objects', function () {
     const runtimeGame = gdjs.getPixiRuntimeGame();
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(new Float32Array(300), 3)
+    const geometry = new PIXI3D.Geometry3D({
+      positions: new Float32Array(300),
+    });
+    const group = new PIXI3D.Container3D();
+    group.addChild(
+      new PIXI3D.Mesh3D({
+        geometry,
+        material: new PIXI3D.FlatMaterial(),
+      })
     );
-    const group = new THREE.Group();
-    group.add(new THREE.Mesh(geometry));
     // @ts-ignore - simulate data attached by an extension.
     runtimeGame.__terrain = {
       heights: new Float32Array(1000),
@@ -137,8 +140,8 @@ describe('gdjs.AbstractDebuggerClient.sendRuntimeGameDump', function () {
     expect(JSON.parse(message).payload.__terrain).to.eql({
       heights: '[Float32Array removed from the debugger]',
       size: 10,
-      group: '[Three.js object removed from the debugger]',
-      geometry: '[Three.js object removed from the debugger]',
+      group: '[Pixi3D object removed from the debugger]',
+      geometry: '[Pixi3D object removed from the debugger]',
     });
   });
 });

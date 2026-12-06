@@ -313,7 +313,7 @@ describe('gdjs.InGameEditor.raycast', function () {
     ).to.be(null);
   });
 
-  it('gives back their layers to the objects filtered out', async () => {
+  it('keeps excluded objects visible and raycastable afterwards', async () => {
     const inGameEditor = await createInGameEditorShowingIsland({
       eventsBasedObjectType: null,
     });
@@ -322,11 +322,9 @@ describe('gdjs.InGameEditor.raycast', function () {
     const [house] = container.getObjects('House') || [];
     const houseRendererObject = house.get3DRendererObject();
     if (!houseRendererObject) throw new Error('The house is not in 3D.');
-    /** @type {Array<number>} */
-    const layersMasks = [];
-    houseRendererObject.traverse((threeObject) =>
-      layersMasks.push(threeObject.layers.mask)
-    );
+    /** @type {Array<boolean>} */
+    const visibilityBefore = [];
+    houseRendererObject.traverse((node) => visibilityBefore.push(node.visible));
 
     const [hit] = inGameEditor.raycast(
       createRaycastRequest({
@@ -336,12 +334,17 @@ describe('gdjs.InGameEditor.raycast', function () {
     ).hits;
 
     expect(hit && hit.objectName).to.be('Ground');
-    /** @type {Array<number>} */
-    const layersMasksAfter = [];
-    houseRendererObject.traverse((threeObject) =>
-      layersMasksAfter.push(threeObject.layers.mask)
-    );
-    expect(layersMasksAfter).to.eql(layersMasks);
+    /** @type {Array<boolean>} */
+    const visibilityAfter = [];
+    houseRendererObject.traverse((node) => visibilityAfter.push(node.visible));
+    expect(visibilityAfter).to.eql(visibilityBefore);
+
+    const [houseHit] = inGameEditor.raycast(
+      createRaycastRequest({
+        rays: [createDownwardRay(150, 150)],
+      })
+    ).hits;
+    expect(houseHit && houseHit.objectName).to.be('House');
   });
 
   it('hits instances moved since the last frame', async () => {

@@ -3364,10 +3364,9 @@ module.exports = {
         if (this._wasDestroyed) return;
 
         for (let materialIndex = 0; materialIndex < 6; materialIndex++) {
-          const faceIndex = materialIndexToFaceIndex[materialIndex];
           const faceMesh = this._faceMeshes[materialIndex];
           faceMesh.material = materials[materialIndex];
-          faceMesh.visible = !!this._faceVisibilities[faceIndex];
+          faceMesh.visible = true;
         }
 
         this._updateTextureUvMapping();
@@ -3381,7 +3380,7 @@ module.exports = {
           .map((component) => PIXI3D.srgbToLinear(component / 255));
 
         for (const faceMesh of this._faceMeshes) {
-          const colorAttr = faceMesh.geometry.attributes.aColor0;
+          const colorAttr = faceMesh.geometry.attributes.aColor;
           if (!colorAttr) continue;
           const data = /** @type {Float32Array} */ (colorAttr.buffer.data);
           for (let i = 0; i < 4; i++) {

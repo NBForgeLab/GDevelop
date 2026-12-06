@@ -137,7 +137,10 @@ namespace gdjs {
     }
 
     private _render(timeInMs: float) {
-      if (!this._pixiRenderer) {
+      if (
+        !this._pixiRenderer ||
+        (this._pixiRenderer as { destroyed?: boolean }).destroyed
+      ) {
         return;
       }
 
@@ -157,7 +160,10 @@ namespace gdjs {
         return false;
       }
 
-      if (!this._pixiRenderer) {
+      if (
+        !this._pixiRenderer ||
+        (this._pixiRenderer as { destroyed?: boolean }).destroyed
+      ) {
         return false;
       }
 
@@ -193,7 +199,6 @@ namespace gdjs {
           deltaTimeInMs
         );
       }
-      this._pixiRenderer.clear();
       fadeIn(this._backgroundSprite, backgroundFadeInDuration, deltaTimeInMs);
 
       if (hasFadedIn(this._backgroundSprite)) {
@@ -270,7 +275,10 @@ namespace gdjs {
         this._progressBarGraphics.fill({ color, alpha: 1 });
       }
 
-      this._pixiRenderer.render(this._loadingScreenContainer);
+      this._pixiRenderer.render({
+        container: this._loadingScreenContainer,
+        clear: true,
+      });
       return true;
     }
 

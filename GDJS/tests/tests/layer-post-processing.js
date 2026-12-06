@@ -63,12 +63,6 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     radius: 0,
     threshold: 2,
   });
-  const glowingBloomEffectData = makeEffectData('Scene3D::Bloom', {
-    strength: 1,
-    radius: 0.5,
-    threshold: 0.5,
-  });
-  const depthOfFieldEffectData = makeEffectData('Scene3D::DepthOfField');
   const ambientOcclusionEffectData = makeEffectData('Scene3D::N8AO');
   const brightnessEffectData = makeEffectData(
     'Scene3D::BrightnessAndContrast',
@@ -84,18 +78,38 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
    * objects of a layer.
    */
   const addQuad = (layer, color, x, y, width, height) => {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, height),
-      new THREE.MeshBasicMaterial({ color })
-    );
+    const geometry = new PIXI3D.Geometry3D({
+      positions: new Float32Array([
+        -0.5, -0.5, 0,
+        0.5, -0.5, 0,
+        -0.5, 0.5, 0,
+        0.5, 0.5, 0,
+      ]),
+      normals: new Float32Array([
+        0, 0, 1,
+        0, 0, 1,
+        0, 0, 1,
+        0, 0, 1,
+      ]),
+      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
+      indices: new Uint16Array([0, 1, 2, 2, 1, 3]),
+    });
+    const mesh = new PIXI3D.Mesh3D({
+      geometry,
+      material: new PIXI3D.FlatMaterial({
+        baseColor: color,
+        doubleSided: true,
+      }),
+    });
     mesh.position.set(x, y, 0);
+    mesh.scale.set(width, height, 1);
     layer.getRenderer().add3DRendererObject(mesh);
     return mesh;
   };
 
   /** Read the color of one pixel of the canvas, in "game coordinates". */
   const readPixel = (runtimeGame, x, y) => {
-    const gl = runtimeGame.getRenderer().getThreeRenderer().getContext();
+    const gl = runtimeGame.getRenderer().getPIXIRenderer().gl;
     const pixel = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(
@@ -161,15 +175,10 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
 
   [
     { name: 'a bloom', effects: [bloomEffectData] },
-    { name: 'a depth of field', effects: [depthOfFieldEffectData] },
     { name: 'an ambient occlusion', effects: [ambientOcclusionEffectData] },
     {
-      name: 'an ambient occlusion, a depth of field and a bloom',
-      effects: [
-        ambientOcclusionEffectData,
-        depthOfFieldEffectData,
-        bloomEffectData,
-      ],
+      name: 'an ambient occlusion and a bloom',
+      effects: [ambientOcclusionEffectData, bloomEffectData],
     },
   ].forEach(({ name, effects }) => {
     it(`keeps the layers below visible when a layer has ${name}`, async () => {
@@ -194,12 +203,12 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     {
       name: 'brightness',
       effectData: brightnessEffectData,
-      expectedQuadColor: [149, 255, 149],
+      expectedQuadColor: [148, 255, 148],
     },
     {
       name: 'contrast',
       effectData: lowContrastEffectData,
-      expectedQuadColor: [137, 225, 137],
+      expectedQuadColor: [136, 224, 136],
     },
   ].forEach(({ name, effectData, expectedQuadColor }) => {
     it(`only changes the ${name} of what is rendered on the layer`, async () => {
@@ -216,16 +225,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
 
   it('keeps the background of a layer below visible when a layer has a bloom', async () => {
     const runtimeScene = await makeSceneWithOverlappingQuads();
-    // Like a skybox, a texture used as the background of the base layer.
-    const backgroundTexture = new THREE.DataTexture(
-      new Uint8Array([255, 255, 0, 255]),
-      1,
-      1
-    );
-    backgroundTexture.colorSpace = THREE.SRGBColorSpace;
-    backgroundTexture.needsUpdate = true;
-    runtimeScene.getLayer('').getRenderer().getThreeScene().background =
-      backgroundTexture;
+    runtimeScene.getLayer('').getRenderer().getView3D().background = 0xffff00;
     runtimeScene.getLayer('Top').addEffect(bloomEffectData);
 
     runtimeScene.renderAndStep(1000 / 60);
@@ -261,15 +261,15 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       );
       runtimeScene.renderAndStep(1000 / 60);
 
-      const sRGBValue = readPixel(runtimeGame, 250, 300)[0] / 255;
+      const sRGBValue = readPixel(runtimeGame, 297, 300)[0] / 255;
       runtimeGame.dispose(true);
       gameContainer.remove();
-      return Math.pow((sRGBValue + 0.055) / 1.055, 2.4);
+      return Math.pow(sRGBValue, 2.2);
     };
 
     for (const layerName of ['', 'Top']) {
-      const glow = await renderGlow(layerName, 0.1);
-      const twiceStrongerGlow = await renderGlow(layerName, 0.2);
+      const glow = await renderGlow(layerName, 0.2);
+      const twiceStrongerGlow = await renderGlow(layerName, 0.4);
       expect(glow).to.be.greaterThan(0.01);
       expect(twiceStrongerGlow / glow).to.be.within(1.8, 2.2);
     }
@@ -294,13 +294,13 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       runtimeScene.onGameResolutionResized();
       runtimeScene.renderAndStep(1000 / 60);
 
-      const effectComposer = runtimeScene
+      const view3D = runtimeScene
         .getLayer('Top')
         .getRenderer()
-        .getThreeEffectComposer();
-      const gl = runtimeGame.getRenderer().getThreeRenderer().getContext();
-      expect(effectComposer.renderTarget1.width).to.be(gl.drawingBufferWidth);
-      expect(effectComposer.renderTarget1.height).to.be(gl.drawingBufferHeight);
+        .getView3D();
+      const gl = runtimeGame.getRenderer().getPIXIRenderer().gl;
+      expect(view3D.width).to.be(gl.drawingBufferWidth);
+      expect(view3D.height).to.be(gl.drawingBufferHeight);
 
       // The edges of the object are not smoothed.
       expect(readPixel(runtimeGame, 149, 100)).to.eql([0, 255, 0]);

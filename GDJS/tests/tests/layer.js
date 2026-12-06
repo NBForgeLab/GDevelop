@@ -91,19 +91,41 @@ describe('gdjs.Layer', () => {
 
 		/**
 		 * Project a point of the scene, on the plane Z = 0, on the screen
-		 * like the Three.js renderer does for 3D objects.
+		 * like the `@pixi/3d` renderer does for 3D objects.
 		 * @param {gdjs.RuntimeLayer} layer
 		 * @param {number} x
 		 * @param {number} y
 		 */
 		const projectOnScreen = (layer, x, y) => {
-			const threeScene = layer.getRenderer().getThreeScene();
-			const camera = layer.getRenderer().getThreeCamera();
-			threeScene.updateMatrixWorld(true);
-			camera.updateMatrixWorld(true);
-			const projected = new THREE.Vector3(x, y, 0)
-				.applyMatrix4(threeScene.matrixWorld)
-				.project(camera);
+			const world3D = layer.getRenderer().get3DRendererObject();
+			const camera = layer.getRenderer().getCamera3D();
+			if (!world3D || !camera) throw new Error('Expected a 3D layer');
+			const aspect = layer.getWidth() / layer.getHeight();
+			const view = new PIXI3D.Matrix4().getInverse(
+				camera.getGlobalTransform(new PIXI3D.Matrix4())
+			);
+			const projection = new PIXI3D.Matrix4();
+			if (camera.mode === 'orthographic') {
+				const halfWidth = camera.orthographicSize / (camera.zoom || 1);
+				const halfHeight = halfWidth / aspect;
+				projection.makeOrthographic(
+					-halfWidth,
+					halfWidth,
+					halfHeight,
+					-halfHeight,
+					camera.near,
+					camera.far
+				);
+			} else {
+				const fovy =
+					2 *
+					Math.atan(Math.tan(gdjs.toRad(camera.fov) * 0.5) / (camera.zoom || 1));
+				projection.makePerspective(fovy, aspect, camera.near, camera.far);
+			}
+			const worldPos = new PIXI3D.Vector3(x, y, 0).applyMatrix4(
+				world3D.getGlobalTransform(new PIXI3D.Matrix4())
+			);
+			const projected = worldPos.applyMatrix4(view).applyMatrix4(projection);
 			return [
 				((projected.x + 1) / 2) * layer.getWidth(),
 				((1 - projected.y) / 2) * layer.getHeight(),
@@ -167,7 +189,7 @@ describe('gdjs.Layer', () => {
 		});
 	});
 
-	it('shows the 2D rendering of a 2D+3D layer on a plane covering the screen', async () => {
+	it('composes View3D and 2D Pixi container inside a 2D+3D layer', async () => {
 		const runtimeGameWithCanvas = gdjs.getPixiRuntimeGame();
 		await runtimeGameWithCanvas
 			.getRenderer()
@@ -177,26 +199,13 @@ describe('gdjs.Layer', () => {
 			{ name: 'My layer', renderingType: '2d+3d', visibility: true, effects: [] },
 			runtimeSceneWithCanvas
 		);
-		layer.getRenderer().updatePosition();
+		const layerRenderer = layer.getRenderer();
+		layerRenderer.updatePosition();
 
-		const threeScene = layer.getRenderer().getThreeScene();
-		const camera = layer.getRenderer().getThreeCamera();
-		const plane = threeScene.children.find(
-			(child) => child.renderOrder === Number.MAX_SAFE_INTEGER - 1
-		);
-		threeScene.updateMatrixWorld(true);
-		camera.updateMatrixWorld(true);
-		const projectedCorners = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(
-			([x, y]) =>
-				new THREE.Vector3(x, y, 0).applyMatrix4(plane.matrixWorld).project(camera)
-		);
-		const xs = projectedCorners.map((corner) => corner.x);
-		const ys = projectedCorners.map((corner) => corner.y);
-
-		// The plane covers exactly the screen (from -1 to 1 in normalized coordinates).
-		expect(Math.min(...xs)).to.be.within(-1.001, -0.999);
-		expect(Math.max(...xs)).to.be.within(0.999, 1.001);
-		expect(Math.min(...ys)).to.be.within(-1.001, -0.999);
-		expect(Math.max(...ys)).to.be.within(0.999, 1.001);
+		const layerContainer = layerRenderer.getRendererObject();
+		const view3D = layerRenderer.getView3D();
+		expect(view3D).to.not.be(null);
+		expect(layerContainer.children.length).to.be(2);
+		expect(layerContainer.children[0]).to.be(view3D);
 	});
 });

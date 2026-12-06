@@ -68,7 +68,7 @@ namespace gdjs {
     };
 
     constructor() {
-      super({ stage: 'afterToneMapping' });
+      super({ stage: 'beforeToneMapping' });
     }
 
     get hue(): number {

@@ -172,15 +172,13 @@ describe('gdjs.EffectsManager', () => {
     expect(runtimeLayer.isEffectEnabled('InitialKawaseBlurEffect')).to.be(true);
   });
   describe('post-processing passes of a 3D layer', () => {
-    /** @type {Map<THREE_ADDONS.Pass, string>} */
+    /** @type {Map<PIXI3D.Pass3D, string>} */
     const effectNamesByPass = new Map();
 
     /** @type {gdjs.PixiFiltersTools.FilterCreator} */
     const postProcessingFilterCreator = {
       makeFilter: (target, effectData) => {
-        const pass = new THREE_ADDONS.ShaderPass(
-          THREE_ADDONS.BrightnessContrastShader
-        );
+        const pass = new PIXI3D.BloomEffect();
         effectNamesByPass.set(pass, effectData.name);
         let isEnabled = false;
         /** @type {gdjs.PixiFiltersTools.Filter} */
@@ -297,17 +295,12 @@ describe('gdjs.EffectsManager', () => {
 
     /**
      * @param {gdjs.Layer} layer
-     * @returns {string[]} The names of the passes after the scene rendering.
+     * @returns {string[]} The names of the passes on the layer's View3D.
      */
     const getPostProcessingPassNames = (layer) => {
-      const composer = layer.getRenderer().getThreeEffectComposer();
-      if (!composer) throw new Error('The layer has no effect composer.');
-      expect(
-        composer.passes[composer.passes.length - 1] instanceof
-          THREE_ADDONS.OutputPass
-      ).to.be(true);
-      return composer.passes
-        .slice(1)
+      const view3D = layer.getRenderer().getView3D();
+      if (!view3D) throw new Error('The layer has no View3D.');
+      return view3D.passes
         .filter((pass) => effectNamesByPass.has(pass))
         .map((pass) => effectNamesByPass.get(pass) || '');
     };
