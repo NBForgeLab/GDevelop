@@ -8,6 +8,7 @@
     "test": "karma start --browsers ChromeHeadless --single-run",
     "test:watch": "karma start --browsers ChromeHeadless",
     "test:chromeHeadlessNoSandbox": "karma start --browsers ChromeHeadlessNoSandbox --single-run",
+    "test:pixi-migration": "karma start --browsers ChromeHeadlessNoSandbox --single-run --pixiMigration --grep \"Pixi migration|gdjs.InGameEditor.transformGizmo3D\"",
     "test:rendering-snapshots": "karma start --browsers ChromeHeadlessNoSandbox --single-run --grep \"Rendering snapshots\"",
     "test:rendering-snapshots:update": "karma start --browsers ChromeHeadlessNoSandbox --single-run --grep \"Rendering snapshots\" --updateRenderingSnapshots",
     "test-benchmark": "karma start --browsers ChromeHeadless --single-run --enableBenchmarks",

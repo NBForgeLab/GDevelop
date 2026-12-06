@@ -162,6 +162,7 @@
     "check-format": "prettier --cache --config .prettierrc --ignore-path .prettierignore --list-different \"src/!(locales)/**/*.{js,jsx,ts,tsx}\" \"src/*.{js,jsx,ts,tsx}\"",
     "lint": "eslint src/ --max-warnings=0 --concurrency auto --cache --cache-location node_modules/.cache/eslint/.eslintcache",
     "test": "jest",
+    "test:pixi-migration": "jest --runInBand --testMatch \"**/*.pixi-audit.ts\"",
     "test:watch": "jest --watch",
     "check-types": "tsc --noEmit --project tsconfig.json",
     "check-script-types": "cd scripts && tsc",

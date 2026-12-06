@@ -368,6 +368,13 @@ module.exports = function (config) {
       `${gdjsRuntimePath}/Extensions/Spine/spineruntimeobject.js`,
       `${gdjsRuntimePath}/Extensions/Spine/spineruntimeobject-pixi-renderer.js`,
       `${gdjsRuntimePath}/Extensions/Spine/managers/*.js`,
+      ...(config.pixiMigration
+        ? [
+            `${gdjsRuntimePath}/Extensions/3D/Skybox.js`,
+            `${gdjsRuntimePath}/Extensions/ParticleSystem/particleemitterobject.js`,
+            `${gdjsRuntimePath}/Extensions/ParticleSystem/particleemitterobject-pixi-renderer.js`,
+          ]
+        : []),
       `${gdjsRuntimePath}/Extensions/SaveState/SaveStateTools.js`,
       `${gdjsRuntimePath}/Extensions/SaveState/SaveConfigurationRuntimeBehavior.js`,
 
@@ -437,6 +444,7 @@ module.exports = function (config) {
       },
 
       ...(config.benchmarksOnly ? [] : testFiles),
+      ...(config.pixiMigration ? ['./GDJS/tests/pixi-migration/*.js'] : []),
       ...(config.enableBenchmarks || config.benchmarksOnly
         ? benchmarkFiles
         : []),

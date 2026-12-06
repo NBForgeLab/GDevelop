@@ -1,0 +1,388 @@
+// @ts-check
+
+describe('Pixi migration - 2D and 3D rendering', function () {
+  this.timeout(20000);
+
+  /** @type {gdjs.RuntimeGame | null} */
+  let runtimeGame = null;
+  /** @type {HTMLDivElement | null} */
+  let gameContainer = null;
+
+  afterEach(() => {
+    if (runtimeGame) runtimeGame.dispose(true);
+    if (gameContainer) gameContainer.remove();
+    runtimeGame = null;
+    gameContainer = null;
+  });
+
+  /**
+   * @param {Array<ResourceData>} resources
+   * @param {Array<LayerData>} layers
+   * @param {Array<ObjectData>} objects
+   * @param {Array<InstanceData>} instances
+   */
+  const createRenderedScene = async (resources, layers, objects, instances) => {
+    /** @type {LayoutData} */
+    const sceneData = {
+      name: 'Main',
+      mangledName: 'Main',
+      title: '',
+      r: 25,
+      v: 45,
+      b: 85,
+      stopSoundsOnStartup: true,
+      renderer3DWorldScale: 100,
+      variables: [],
+      behaviorsSharedData: [],
+      usedResources: resources.map((r) => ({ name: r.name })),
+      objectsGroups: [],
+      layers,
+      objects,
+      instances,
+      uiSettings: /** @type {any} */ ({
+        grid: false,
+        gridType: 'rectangular',
+        gridWidth: 32,
+        gridHeight: 32,
+        gridDepth: 32,
+        gridOffsetX: 0,
+        gridOffsetY: 0,
+        gridOffsetZ: 0,
+        gridColor: 0,
+        gridAlpha: 0.8,
+        snap: false,
+        zoomFactor: 1,
+        windowMask: false,
+        selectedLayer: '',
+      }),
+    };
+
+    const projectData = gdjs.createProjectData({
+      propertiesOverrides: { windowWidth: 480, windowHeight: 270 },
+      resources: { resources },
+      layouts: [sceneData],
+    });
+
+    const game = new gdjs.RuntimeGame(projectData);
+    runtimeGame = game;
+    gameContainer = document.createElement('div');
+    document.body.appendChild(gameContainer);
+    await game.getRenderer().createStandardCanvas(gameContainer);
+
+    if (resources.length > 0) {
+      await /** @type {any} */ (game)._resourcesLoader.loadResources(
+        resources.map((r) => r.name),
+        () => {}
+      );
+    }
+
+    const scene = new gdjs.RuntimeScene(game);
+    scene.loadFromScene(game.getSceneAndExtensionsData('Main'));
+    return { game, scene };
+  };
+
+  it('renders 2d+3d layers combining Cube3D (with tint and hidden face) and 2D Sprite without blank frames', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-white',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d+3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'Cube',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 100,
+          height: 100,
+          depth: 100,
+          enableTextureTransparency: false,
+          facesOrientation: 'Y',
+          frontFaceResourceName: 'tex-white',
+          backFaceResourceName: 'tex-white',
+          leftFaceResourceName: 'tex-white',
+          rightFaceResourceName: 'tex-white',
+          topFaceResourceName: 'tex-white',
+          bottomFaceResourceName: 'tex-white',
+          frontFaceVisible: true,
+          backFaceVisible: false,
+          leftFaceVisible: true,
+          rightFaceVisible: true,
+          topFaceVisible: true,
+          bottomFaceVisible: true,
+          tint: '255;100;50',
+          isCastingShadow: false,
+          isReceivingShadow: false,
+          materialType: 'Basic',
+        },
+      }),
+      /** @type {any} */ ({
+        name: 'OverlaySprite',
+        type: 'Sprite',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        animations: [
+          {
+            name: '',
+            useMultipleDirections: false,
+            directions: [
+              {
+                looping: false,
+                timeBetweenFrames: 0.08,
+                sprites: [
+                  {
+                    image: 'tex-white',
+                    hasCustomCollisionMask: false,
+                    points: [],
+                    originPoint: { name: 'origine', x: 0, y: 0 },
+                    centerPoint: {
+                      name: 'centre',
+                      x: 8,
+                      y: 8,
+                      automatic: true,
+                    },
+                    customCollisionMask: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'Cube',
+        persistentUuid: 'cube-1',
+        x: 190,
+        y: 85,
+        z: 0,
+        angle: 15,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 100,
+        height: 100,
+        depth: 100,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      {
+        name: 'OverlaySprite',
+        persistentUuid: 'sprite-1',
+        x: 20,
+        y: 20,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 2,
+        customSize: true,
+        width: 48,
+        height: 48,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { game, scene } = await createRenderedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+
+    scene.renderAndStep(1000 / 60);
+
+    const layer = scene.getLayer('');
+    const renderer = layer.getRenderer();
+    const view3D = renderer.getView3D();
+    expect(view3D).to.be.ok();
+    expect(renderer.getCamera3D()).to.be.ok();
+    expect(PIXI.VERSION.indexOf('8.')).to.be(0);
+
+    // Hidden faces on Cube3D must remain visible for raycastability using transparent material.
+    const cube = scene.getInstancesOf('Cube')[0];
+    const cubeRoot = cube.get3DRendererObject();
+    expect(cubeRoot).to.be.ok();
+    if (cubeRoot) {
+      let meshCount = 0;
+      for (const child of cubeRoot.children) {
+        if (child instanceof PIXI3D.Mesh3D) {
+          meshCount++;
+          expect(child.visible).to.be(true);
+        }
+      }
+      expect(meshCount).to.be(6);
+    }
+
+    // Read center pixel and sprite pixel directly from WebGL drawing buffer.
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    const gl = /** @type {any} */ (pixiRenderer).gl;
+    expect(gl).to.be.ok();
+    const pixel = new Uint8Array(4);
+    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[3]).to.be.greaterThan(0);
+    // Warm tint should render stronger red channel than blue.
+    expect(pixel[0]).to.be.greaterThan(pixel[2]);
+  });
+
+  it('composes AmbientLight, DirectionalLight, LinearFog, Bloom, and ToneMapping on View3D cleanly', async () => {
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [
+          {
+            name: 'Ambient',
+            effectType: 'Scene3D::AmbientLight',
+            doubleParameters: { intensity: 0.4 },
+            stringParameters: { color: '255;255;255' },
+            booleanParameters: {},
+          },
+          {
+            name: 'Sun',
+            effectType: 'Scene3D::DirectionalLight',
+            doubleParameters: {
+              intensity: 1.1,
+              elevation: 45,
+              rotation: 30,
+              distanceFromCamera: 1500,
+              frustumSize: 1000,
+              bias: 0.001,
+              normalBias: 0,
+            },
+            stringParameters: {
+              color: '255;240;220',
+              top: 'Y-',
+              shadowQuality: 'medium',
+            },
+            booleanParameters: { isCastingShadow: true },
+          },
+          {
+            name: 'Fog',
+            effectType: 'Scene3D::LinearFog',
+            doubleParameters: { distanceMin: 200, distanceMax: 2000 },
+            stringParameters: { color: '25;45;85' },
+            booleanParameters: {},
+          },
+          {
+            name: 'Bloom',
+            effectType: 'Scene3D::Bloom',
+            doubleParameters: { strength: 0.5, radius: 0.4, threshold: 0.8 },
+            stringParameters: {},
+            booleanParameters: {},
+          },
+          {
+            name: 'Tone',
+            effectType: 'Scene3D::ToneMapping',
+            doubleParameters: { exposure: 1.0 },
+            stringParameters: { mode: 'ACES' },
+            booleanParameters: {},
+          },
+        ],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'Box',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 120,
+          height: 120,
+          depth: 120,
+          materialType: 'StandardWithoutMetalness',
+          isCastingShadow: true,
+          isReceivingShadow: true,
+        },
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'Box',
+        persistentUuid: 'lit-box',
+        x: 180,
+        y: 75,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 120,
+        height: 120,
+        depth: 120,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { scene } = await createRenderedScene([], layers, objects, instances);
+    scene.renderAndStep(1000 / 60);
+    scene.renderAndStep(1000 / 60);
+
+    const view3D = scene.getLayer('').getRenderer().getView3D();
+    expect(view3D).to.be.ok();
+    if (!view3D) throw new Error('Expected View3D');
+    expect(view3D.toneMapping).to.be('aces');
+    expect(view3D.passes.length).to.be(1);
+    expect(view3D.fog).to.be.ok();
+  });
+});

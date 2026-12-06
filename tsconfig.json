@@ -39,6 +39,7 @@
     "Extensions/**/*.js",
     "Extensions/**/*.ts",
     "GDJS/tests/tests/**/*.js",
+    "GDJS/tests/pixi-migration/**/*.js",
     "GDJS/tests/tests-utils/**/*.js",
     "GDJS/tests/benchmarks/**/*.js"
   ],
