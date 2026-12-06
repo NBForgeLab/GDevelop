@@ -809,7 +809,7 @@ describe('Pixi migration - models and extensions', function () {
       },
     ];
 
-    const { scene } = await createLoadedScene(
+    const { game, scene } = await createLoadedScene(
       resources,
       layers,
       objects,
@@ -868,6 +868,23 @@ describe('Pixi migration - models and extensions', function () {
       expect(meshesA[i].material.state.clockwiseFrontFace).to.be(false);
     }
 
+    const renderer = game.getRenderer().getPIXIRenderer();
+    if (!renderer || !('gl' in renderer)) throw new Error('Expected WebGL.');
+    const { gl } = renderer;
+    const pixels = new Uint8Array(120 * 120 * 4);
+    const countRedPixels = () => {
+      // Sample only the region containing model A, allowing the triangle to move when flipped.
+      gl.readPixels(60, 75, 120, 120, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > pixels[i + 1] + 20 && pixels[i] > pixels[i + 2] + 20) {
+          count++;
+        }
+      }
+      return count;
+    };
+    expect(countRedPixels()).to.be.greaterThan(0);
+
     // Odd flip (flipX) clones single-sided material for modelA and sets clockwiseFrontFace = true.
     modelA.flipX(true);
     scene.renderAndStep(1000 / 60);
@@ -889,6 +906,16 @@ describe('Pixi migration - models and extensions', function () {
       true
     );
     expect(meshesA[1].renderPassMask & shadowPass).to.be(0);
+    expect(countRedPixels()).to.be.greaterThan(0);
+
+    // Draw the flipped geometry with the original winding as a negative control.
+    for (let i = 0; i < meshesA.length; i++) {
+      meshesA[i].material = meshesB[i].material;
+    }
+    scene.getRenderer().render();
+    expect(countRedPixels()).to.be(0);
+    scene.renderAndStep(1000 / 60);
+    expect(countRedPixels()).to.be.greaterThan(0);
 
     // Both draw commands must be rebuilt even though the meshes share a material.
     modelA.flipY(true);
@@ -926,6 +953,114 @@ describe('Pixi migration - models and extensions', function () {
     } finally {
       mesh.destroy({ geometry: true });
       winding.destroy();
+    }
+  });
+
+  it('draws the shadow of a single-sided glTF model on the opposite side after a flip', async () => {
+    const size = 128;
+    const app = new PIXI.Application();
+    await app.init({ width: size, height: size, preference: 'webgl', autoStart: false });
+
+    const winding = new PIXI3D.Model3DWinding(PIXI3D, { shadowFrontFaceClockwise: true });
+    /** @type {PIXI3D.Scene3DSource | undefined} */
+    let source;
+    const planeGeometry = new PIXI3D.PlaneGeometry({ width: 6, height: 6 });
+    const planeMaterial = new PIXI3D.Material3D({ baseColor: 0xffffff, metallic: 0 });
+    try {
+      const url = new URL(
+        'base/GDJS/tests/tests-utils/assets/textured-triangle-red-1.glb',
+        document.baseURI
+      );
+      const { json, buffers } = PIXI3D.glbToGltf(await (await fetch(url)).arrayBuffer());
+      source = await PIXI3D.parseModel3DWithOwnedTextures(PIXI, PIXI3D, json, buffers, url);
+
+      const view = new PIXI3D.View3D({ autoResize: true, shadowQuality: 'medium' });
+      view.camera.mode = 'orthographic';
+      view.camera.orthographicSize = 3;
+      view.camera.position.set(0, 0, 10);
+      app.stage.addChild(view);
+
+      const sun = new PIXI3D.DirectionalLight({
+        intensity: 3,
+        castShadow: true,
+        shadow: { bounds: PIXI3D.Box.fromCenterSize({ x: 0, y: 1, z: 0 }, 8) },
+      });
+      sun.position.set(0, 2, 2);
+      sun.lookAt({ x: 0, y: 0, z: 0 });
+      view.root.addChild(sun);
+      const receiver = new PIXI3D.Mesh3D({
+        geometry: planeGeometry,
+        material: planeMaterial,
+        castShadow: false,
+        receiveShadow: true,
+      });
+      view.root.addChild(receiver);
+
+      const model = new PIXI3D.Model3D(source);
+      // Place the front-facing triangle above the orthographic camera view so it
+      // stays out of frame while casting its shadow onto the receiver below.
+      model.position.set(0, 2, 2);
+      model.scale.set(1.2, 1.2, 1.2);
+      view.root.addChild(model);
+      /** @type {PIXI3D.Mesh3D[]} */
+      const meshes = [];
+      model.traverse((node) => {
+        if (node instanceof PIXI3D.Mesh3D) {
+          node.castShadow = false;
+          meshes.push(node);
+        }
+      });
+      expect(meshes.length).to.be(1);
+
+      if (!('gl' in app.renderer)) throw new Error('Expected WebGL.');
+      const { gl } = app.renderer;
+      const renderPixels = () => {
+        app.render();
+        const pixels = new Uint8Array(size * size * 4);
+        gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        return pixels;
+      };
+      const unshadowed = renderPixels();
+      const countShadowPixels = () => {
+        const pixels = renderPixels();
+        const counts = { left: 0, right: 0 };
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const offset = (y * size + x) * 4;
+            if (unshadowed[offset] - pixels[offset] > 20) {
+              if (x < size / 2) counts.left++;
+              else counts.right++;
+            }
+          }
+        }
+        return counts;
+      };
+
+      const [mesh] = meshes;
+      const originalMaterial = mesh.material;
+      mesh.castShadow = true;
+      const beforeFlip = countShadowPixels();
+      expect(beforeFlip.right).to.be.greaterThan(30);
+      expect(beforeFlip.left).to.be.lessThan(beforeFlip.right / 4);
+
+      model.scale.x *= -1;
+      const uncorrected = countShadowPixels();
+      expect(uncorrected.left + uncorrected.right).to.be(0);
+
+      winding.update(model);
+      const afterFlip = countShadowPixels();
+      expect(afterFlip.left).to.be.greaterThan(30);
+      expect(afterFlip.right).to.be.lessThan(afterFlip.left / 4);
+
+      mesh.material = originalMaterial;
+      const withoutShadowOverride = countShadowPixels();
+      expect(withoutShadowOverride.left + withoutShadowOverride.right).to.be(0);
+    } finally {
+      app.destroy(false, { children: true });
+      winding.destroy();
+      source?.destroy();
+      planeGeometry.destroy();
+      planeMaterial.destroy();
     }
   });
 
@@ -967,6 +1102,40 @@ describe('Pixi migration - models and extensions', function () {
     } finally {
       model.destroy();
     }
+  });
+
+  it('preserves distinct samplers for textures using the same glTF image', async () => {
+    const url = new URL(
+      'base/GDJS/tests/tests-utils/assets/model.gltf',
+      document.baseURI
+    );
+    const source = await PIXI3D.parseModel3DWithOwnedTextures(
+      PIXI,
+      PIXI3D,
+      {
+        asset: { version: '2.0' },
+        images: [{ uri: 'white-16x16.jpg' }],
+        samplers: [{ wrapS: 33071 }, { wrapS: 10497 }],
+        textures: [
+          { source: 0, sampler: 0 },
+          { source: 0, sampler: 1 },
+          { source: 0, sampler: 0 },
+        ],
+      },
+      [],
+      url
+    );
+    const [clamped, repeated, shared] = source.textures;
+    try {
+      expect(clamped.source.style.addressModeU).to.be('clamp-to-edge');
+      expect(repeated.source.style.addressModeU).to.be('repeat');
+      expect(clamped.source).not.to.be(repeated.source);
+      expect(shared.source).to.be(clamped.source);
+    } finally {
+      source.destroy();
+    }
+    expect(clamped.destroyed).to.be(true);
+    expect(repeated.destroyed).to.be(true);
   });
 
   it('keeps textures alive while unloading another model that references the same image', async () => {
