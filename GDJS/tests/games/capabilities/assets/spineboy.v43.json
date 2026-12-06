@@ -1,0 +1,22 @@
+{
+  "skeleton": {
+    "spine": "4.3.00",
+    "x": -22,
+    "y": -22,
+    "width": 45,
+    "height": 45
+  },
+  "bones": [{ "name": "root" }],
+  "slots": [{ "name": "crosshair", "bone": "root", "attachment": "crosshair" }],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "crosshair": {
+          "crosshair": { "width": 45, "height": 45 }
+        }
+      }
+    }
+  ],
+  "animations": { "animation": {} }
+}

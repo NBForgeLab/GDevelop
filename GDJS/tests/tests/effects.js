@@ -236,11 +236,11 @@ describe('gdjs.EffectsManager', () => {
 
     /**
      * @param {EffectData[]} effects
-     * @returns {gdjs.Layer}
+     * @returns {Promise<gdjs.Layer>}
      */
-    const make3DLayerWithEffects = (effects) => {
+    const make3DLayerWithEffects = async (effects) => {
       const runtimeGame = gdjs.getPixiRuntimeGame();
-      runtimeGame
+      await runtimeGame
         .getRenderer()
         .createStandardCanvas(document.createElement('div'));
       const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
@@ -312,8 +312,8 @@ describe('gdjs.EffectsManager', () => {
         .map((pass) => effectNamesByPass.get(pass) || '');
     };
 
-    it('applies the passes in the order of the effects', () => {
-      const layer = make3DLayerWithEffects([
+    it('applies the passes in the order of the effects', async () => {
+      const layer = await make3DLayerWithEffects([
         makeEffectData('First', true),
         makeEffectData('Second'),
         makeEffectData('Third'),

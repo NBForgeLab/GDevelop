@@ -24,11 +24,11 @@ describe('gdjs.SpineAtlasManager', () => {
           },
           {
             kind: 'spine',
-            name: 'spineboy.json',
+            name: 'spineboy.v43.json',
             metadata: JSON.stringify({
               embeddedResourcesMapping: { 'spineboy.atlas': 'spineboy.atlas' },
             }),
-            file: assetsPath + 'spineboy.json',
+            file: assetsPath + 'spineboy.v43.json',
             userAdded: true,
           },
         ],
@@ -40,9 +40,9 @@ describe('gdjs.SpineAtlasManager', () => {
 
     const spineManager = runtimeGame.getSpineManager();
     if (!spineManager) throw new Error('No Spine manager.');
-    await spineManager.loadResource('spineboy.json');
+    await spineManager.loadResource('spineboy.v43.json');
 
-    const aliases = spineManager.getSpineAliases('spineboy.json');
+    const aliases = spineManager.getSpineAliases('spineboy.v43.json');
     if (!aliases) throw new Error('The Spine resource was not loaded.');
     const spineObject = spine.Spine.from({
       skeleton: aliases.skeletonAlias,

@@ -131,15 +131,15 @@ describe('gdjs.gameplayTests rendering', () => {
 
   /**
    * A game drawing in a canvas, with the island scene.
-   * @returns {gdjs.RuntimeGame}
+   * @returns {Promise<gdjs.RuntimeGame>}
    */
-  const makeRuntimeGameWithIsland = () => {
+  const makeRuntimeGameWithIsland = async () => {
     const runtimeGame = gdjs.getPixiRuntimeGame({
       layouts: [createIslandSceneData()],
     });
     const gameContainer = document.createElement('div');
     document.body.appendChild(gameContainer);
-    runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
     runtimeGames.push(runtimeGame);
     gameContainers.push(gameContainer);
     return runtimeGame;
@@ -180,7 +180,7 @@ describe('gdjs.gameplayTests rendering', () => {
   describe('rendering modes', () => {
     it('draws nothing in stepped frames by default, but updates the objects for rendering', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         harness.assert(harness.getRenderingMode() === 'onScreenshot', 'Draws only for screenshots by default.');
@@ -202,7 +202,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('draws every stepped frame in the everyFrame mode', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         harness.setRenderingMode('everyFrame');
@@ -219,7 +219,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('draws every frame by default when the run is paced for a human', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         harness.assert(harness.getRenderingMode() === 'everyFrame', 'Draws every frame.');
@@ -233,7 +233,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('refuses an unknown rendering mode', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         harness.setRenderingMode('never');
@@ -272,7 +272,7 @@ describe('gdjs.gameplayTests rendering', () => {
       const results = [];
       for (const renderingMode of ['everyFrame', 'onScreenshot']) {
         results.push(
-          await runTestScript(makeRuntimeGameWithIsland(), raycastSource, {
+          await runTestScript(await makeRuntimeGameWithIsland(), raycastSource, {
             renderingMode,
           })
         );
@@ -297,7 +297,7 @@ describe('gdjs.gameplayTests rendering', () => {
       /** @param {boolean} shouldDraw */
       const getFirstRandomNumberAfterSeeding = async (shouldDraw) => {
         const result = await runTestScript(
-          makeRuntimeGameWithIsland(),
+          await makeRuntimeGameWithIsland(),
           `
           await harness.goToScene('Island');
           // Something drawing random numbers while the game is drawn, like
@@ -327,7 +327,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('draws the benchmarked frames whatever the rendering mode', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         const benchmarkResult = await harness.benchmark('Island', { warmupFrames: 1, frames: 3 });
@@ -389,7 +389,7 @@ describe('gdjs.gameplayTests rendering', () => {
   describe('screenshots', () => {
     it('draws the game at the size asked, with every layer where it is at the game resolution', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         ${drawBadgeSource}
         await harness.takeScreenshot('Default');
@@ -419,7 +419,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('refuses a size with another aspect ratio than the game resolution', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         await harness.takeScreenshot('Wrong', { width: 1920, height: 1080 });
@@ -434,7 +434,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('hides layers and objects for the screenshot only', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         ${drawBadgeSource}
         const house = harness.getObjects('House')[0];
@@ -455,7 +455,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('cuts out objects on a transparent background', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         // The cubes have no texture: paint them, the ground in green and
@@ -492,7 +492,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('restores the camera after the screenshot, unless asked to keep it', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         const initialCamera = harness.getCameraState('');
@@ -514,7 +514,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('points the camera at a position or an instance', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         const house = harness.getObjects('House')[0];
@@ -536,7 +536,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
     it('lists the screenshots not kept, and lets a test keep more of them', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithIsland(),
+        await makeRuntimeGameWithIsland(),
         `
         await harness.goToScene('Island');
         for (let i = 1; i <= 6; i++) await harness.takeScreenshot('Shot ' + i);
@@ -566,7 +566,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
   it('gives the box of what is drawn for a 3D instance', async () => {
     const result = await runTestScript(
-      makeRuntimeGameWithIsland(),
+      await makeRuntimeGameWithIsland(),
       `
       await harness.goToScene('Island');
       const house = harness.getObjects('House')[0];

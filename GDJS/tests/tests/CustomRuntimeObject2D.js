@@ -493,7 +493,7 @@ describe('gdjs.CustomRuntimeObject', function () {
 
         customObject.getRenderer().ensureUpToDate();
         const container = customObject.getRendererObject();
-        container.transform.updateLocalTransform();
+        container.updateLocalTransform();
         const drawn = container.localTransform.apply({ x: 10, y: 20 });
 
         const converted = convert(customObject, 10, 20);
@@ -638,7 +638,7 @@ describe('gdjs.CustomRuntimeObject', function () {
       const drawn = (customObject, x, y) => {
         customObject.getRenderer().ensureUpToDate();
         const container = customObject.getRendererObject();
-        container.transform.updateLocalTransform();
+        container.updateLocalTransform();
         return container.localTransform.apply({ x, y });
       };
 

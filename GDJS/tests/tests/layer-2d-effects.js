@@ -67,7 +67,7 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
 
   /** Read the color of one pixel of the canvas, in "game coordinates". */
   const readPixel = (runtimeGame, x, y) => {
-    const gl = runtimeGame.getRenderer().getThreeRenderer().getContext();
+    const gl = runtimeGame.getRenderer().getPIXIRenderer().gl;
     const pixel = new Uint8Array(4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(
@@ -89,13 +89,13 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
    * Render a 800x600 scene with a blue background and a layer containing
    * a green rectangle.
    */
-  const renderLayerWithRectangle = (renderingType, rectangle, effectData) => {
+  const renderLayerWithRectangle = async (renderingType, rectangle, effectData) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
     });
     gameContainer = document.createElement('div');
     document.body.appendChild(gameContainer);
-    runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
 
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.loadFromScene({
@@ -104,14 +104,13 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
     });
     const layer = runtimeScene.getLayer('');
     const graphics = new PIXI.Graphics();
-    graphics.beginFill(0x00ff00);
-    graphics.drawRect(
+    graphics.rect(
       rectangle.x,
       rectangle.y,
       rectangle.width,
       rectangle.height
     );
-    graphics.endFill();
+    graphics.fill(0x00ff00);
     layer.getRenderer().getRendererObject().addChild(graphics);
     layer.addEffect(effectData);
 
@@ -138,8 +137,8 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
       { layerType: '2D+3D', renderingType: '' },
     ].forEach(({ layerType, renderingType }) => {
       describe(`${effectName} on a ${layerType} layer`, () => {
-        it('has no seam on the edges of the screen when the layer does not cover the whole screen', () => {
-          renderLayerWithRectangle(
+        it('has no seam on the edges of the screen when the layer does not cover the whole screen', async () => {
+          await renderLayerWithRectangle(
             renderingType,
             { x: 100, y: 100, width: 1000, height: 800 },
             effectData
@@ -163,8 +162,8 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
             rectangle: { x: -100, y: -100, width: 1200, height: 1000 },
           },
         ].forEach(({ name, rectangle }) => {
-          it(`has no seam on the edges of the screen when the layer ${name}`, () => {
-            renderLayerWithRectangle(renderingType, rectangle, effectData);
+          it(`has no seam on the edges of the screen when the layer ${name}`, async () => {
+            await renderLayerWithRectangle(renderingType, rectangle, effectData);
 
             expect(readPixel(runtimeGame, 400, 300)).to.eql(green);
             expect(readPixel(runtimeGame, 0, 300)).to.eql(green);
@@ -176,8 +175,8 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
           });
         });
 
-        it('blurs the borders of what is inside the screen', () => {
-          renderLayerWithRectangle(
+        it('blurs the borders of what is inside the screen', async () => {
+          await renderLayerWithRectangle(
             renderingType,
             { x: 0, y: 0, width: 400, height: 600 },
             effectData

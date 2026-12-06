@@ -244,9 +244,9 @@ describe('Standalone 3D Extensions (Static3DBatching.json & OctahedralImpostor.j
     );
   });
 
-  const makeWebGLScene = (withSunLight = false) => {
+  const makeWebGLScene = async (withSunLight = false) => {
     const runtimeGame = gdjs.getPixiRuntimeGame();
-    runtimeGame
+    await runtimeGame
       .getRenderer()
       .createStandardCanvas(document.createElement('div'));
     const scene = new gdjs.RuntimeScene(runtimeGame);
@@ -393,7 +393,7 @@ describe('Standalone 3D Extensions (Static3DBatching.json & OctahedralImpostor.j
 
   describe('Static3DBatching.json standalone', function () {
     it('supports Auto, Instanced, SetBatchingMode, SyncTransform, Y-flip, CustomRuntimeObject3D, 2D layers, and unloading', async function () {
-      const scene = makeWebGLScene();
+      const scene = await makeWebGLScene();
       const mat = new THREE.MeshStandardMaterial({ color: 0x4488cc });
 
       const b1 = makeBoxObj(scene, 'Box', { w: 40, h: 40, d: 40 }, {
@@ -538,7 +538,9 @@ describe('Standalone 3D Extensions (Static3DBatching.json & OctahedralImpostor.j
 
       // CustomRuntimeObject3D deferred updatePreRender support.
       const assetsGame = await gdjs.getPixiRuntimeGameWithAssets();
-      assetsGame.getRenderer().createStandardCanvas(document.createElement('div'));
+      await assetsGame
+        .getRenderer()
+        .createStandardCanvas(document.createElement('div'));
       const customScene = new gdjs.RuntimeScene(assetsGame);
       customScene.addLayer({
         name: '',
@@ -591,8 +593,8 @@ describe('Standalone 3D Extensions (Static3DBatching.json & OctahedralImpostor.j
       scene.unloadScene();
     });
 
-    it('deduplicates MeshStandardMaterial across different geometries, keeps distinct materials separate, and batches complete multi-material cubes', function () {
-      const scene = makeWebGLScene();
+    it('deduplicates MeshStandardMaterial across different geometries, keeps distinct materials separate, and batches complete multi-material cubes', async function () {
+      const scene = await makeWebGLScene();
 
       // Two DIFFERENT geometries & two SEPARATE MeshStandardMaterial instances with identical PBR properties.
       const matA = new THREE.MeshStandardMaterial({
@@ -741,8 +743,8 @@ describe('Standalone 3D Extensions (Static3DBatching.json & OctahedralImpostor.j
   });
 
   describe('OctahedralImpostor.json standalone', function () {
-    it('supports hysteresis crossing, SetSwapDistance, Bug#1 last-object cleanup, Bug#2 SyncTransform, Bug#3 hide/show, Bug#4 dimensions, FullSphere, and unloading', function () {
-      const scene = makeWebGLScene(true);
+    it('supports hysteresis crossing, SetSwapDistance, Bug#1 last-object cleanup, Bug#2 SyncTransform, Bug#3 hide/show, Bug#4 dimensions, FullSphere, and unloading', async function () {
+      const scene = await makeWebGLScene(true);
       const layer = scene.getLayer('');
       layer.setCameraX(0);
       layer.setCameraY(0);
@@ -928,8 +930,8 @@ describe('Standalone 3D Extensions (Static3DBatching.json & OctahedralImpostor.j
       scene.unloadScene();
     });
 
-    it('coexists cleanly with Static3DBatching.json in the same scene and guards isInGameEdition', function () {
-      const scene = makeWebGLScene(false);
+    it('coexists cleanly with Static3DBatching.json in the same scene and guards isInGameEdition', async function () {
+      const scene = await makeWebGLScene(false);
       const layer = scene.getLayer('');
       layer.setCameraX(0);
       layer.setCameraY(0);

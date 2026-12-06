@@ -53,7 +53,7 @@ describe('gdjs.TextRuntimeObject', function () {
     const runtimeScene = new gdjs.TestRuntimeScene(runtimeGame);
     runtimeScene.getLayer('').show(true);
 
-    const updateTextSpy = sinon.spy(PIXI.Text.prototype, 'updateText');
+    const measureTextSpy = sinon.spy(PIXI.CanvasTextMetrics, 'measureText');
     try {
       const hiddenText = createTextObject(runtimeScene, { text: 'Initial' });
       hiddenText.extraInitializationFromInitialInstance({
@@ -76,17 +76,17 @@ describe('gdjs.TextRuntimeObject', function () {
       hiddenText.setCharacterSize(24);
       hiddenText.setPosition(100, 80);
 
-      // Construction, style/size setup, and text updates while hidden should not rasterize.
-      expect(updateTextSpy.callCount).to.be(0);
+      // Construction, style/size setup, and text updates while hidden should not measure.
+      expect(measureTextSpy.callCount).to.be(0);
 
-      // Stepping pre-render while hidden should still not rasterize.
+      // Stepping pre-render while hidden should still not measure.
       runtimeScene.renderAndStep(1000 / 60);
-      expect(updateTextSpy.callCount).to.be(0);
+      expect(measureTextSpy.callCount).to.be(0);
 
-      // Showing the text rasterizes it once on pre-render and positions it accurately.
+      // Showing the text measures it once on pre-render and positions it accurately.
       hiddenText.hide(false);
       runtimeScene.renderAndStep(1000 / 60);
-      expect(updateTextSpy.callCount).to.be(1);
+      expect(measureTextSpy.callCount).to.be(1);
 
       const pixiText = hiddenText.getRendererObject();
       expect(hiddenText.getWidth()).to.be(200);
@@ -94,11 +94,11 @@ describe('gdjs.TextRuntimeObject', function () {
       expect(pixiText.position.x).to.be(100 + 200 / 2);
       expect(pixiText.position.y).to.be(80 + hiddenText.getHeight() / 2);
 
-      // Subsequent frames without changes should not call updateText again.
+      // Subsequent frames without changes should not call measureText again.
       runtimeScene.renderAndStep(1000 / 60);
-      expect(updateTextSpy.callCount).to.be(1);
+      expect(measureTextSpy.callCount).to.be(1);
     } finally {
-      updateTextSpy.restore();
+      measureTextSpy.restore();
     }
   });
 
@@ -116,17 +116,17 @@ describe('gdjs.TextRuntimeObject', function () {
     expect(longWidth).to.be.above(shortWidth);
 
     // Setting the same color is a no-op and does not dirty the PIXI.Text.
-    const updateTextSpy = sinon.spy(PIXI.Text.prototype, 'updateText');
+    const measureTextSpy = sinon.spy(PIXI.CanvasTextMetrics, 'measureText');
     try {
       text.setColor('255;255;255');
       expect(text.getWidth()).to.be(longWidth);
-      expect(updateTextSpy.callCount).to.be(0);
+      expect(measureTextSpy.callCount).to.be(0);
 
       text.setColor('255;0;0');
       expect(text.getColor()).to.be('255;0;0');
-      expect(text.getRendererObject().style.fill).to.be('#ff0000');
+      expect(text.getRendererObject().style.fill).to.be(0xff0000);
     } finally {
-      updateTextSpy.restore();
+      measureTextSpy.restore();
     }
   });
 

@@ -26,14 +26,14 @@ describe('Objects of unknown types in the in-game editor', function () {
 
   /**
    * @param {{isInGameEdition: boolean}} options
-   * @returns {gdjs.RuntimeScene}
+   * @returns {Promise<gdjs.RuntimeScene>}
    */
-  const createScene = ({ isInGameEdition }) => {
+  const createScene = async ({ isInGameEdition }) => {
     runtimeGame = gdjs.getPixiRuntimeGame();
     runtimeGame.isInGameEdition = () => isInGameEdition;
     gameContainer = document.createElement('div');
     document.body.appendChild(gameContainer);
-    runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.addLayer({
       name: '',
@@ -50,8 +50,8 @@ describe('Objects of unknown types in the in-game editor', function () {
     return runtimeScene;
   };
 
-  it('shows a placeholder for missing objects and object types', () => {
-    const runtimeScene = createScene({ isInGameEdition: true });
+  it('shows a placeholder for missing objects and object types', async () => {
+    const runtimeScene = await createScene({ isInGameEdition: true });
 
     expect(runtimeScene.createObject('MyUnknownTypeObject')).to.be.a(
       gdjs.RuntimeObject3D
@@ -61,8 +61,8 @@ describe('Objects of unknown types in the in-game editor', function () {
     );
   });
 
-  it("doesn't show a placeholder in a game", () => {
-    const runtimeScene = createScene({ isInGameEdition: false });
+  it("doesn't show a placeholder in a game", async () => {
+    const runtimeScene = await createScene({ isInGameEdition: false });
 
     const instance = runtimeScene.createObject('MyUnknownTypeObject');
     if (!instance) throw new Error("Couldn't create an instance for testing.");

@@ -17,6 +17,16 @@ namespace gdjs {
           quality: 3,
           clamp: true,
         });
+        if (target instanceof gdjs.Layer) {
+          // Prevent Pixi v8 FilterSystem from expanding screen-sized layer bounds
+          // past the viewport when strength/quality change (which introduces a seam).
+          (
+            kawaseBlurFilter as unknown as { _updatePadding: () => void }
+          )._updatePadding = () => {
+            kawaseBlurFilter.padding = 0;
+          };
+          kawaseBlurFilter.padding = 0;
+        }
         return kawaseBlurFilter;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}

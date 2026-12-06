@@ -113,13 +113,13 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
   let runtimeGame = null;
   let gameContainer = null;
 
-  const makeSceneWithTwoLayers = (backgroundColor = [0, 0, 255]) => {
+  const makeSceneWithTwoLayers = async (backgroundColor = [0, 0, 255]) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
     });
     gameContainer = document.createElement('div');
     document.body.appendChild(gameContainer);
-    runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
 
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.loadFromScene({
@@ -136,8 +136,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
    * The base layer has a big red quad on the left of the screen, and the
    * layer on top of it only has a small green quad in its top left corner.
    */
-  const makeSceneWithOverlappingQuads = () => {
-    const runtimeScene = makeSceneWithTwoLayers();
+  const makeSceneWithOverlappingQuads = async () => {
+    const runtimeScene = await makeSceneWithTwoLayers();
     addQuad(runtimeScene.getLayer(''), 0xff0000, 200, 300, 400, 4000);
     addQuad(runtimeScene.getLayer('Top'), 0x00ff00, 100, 100, 100, 100);
     return runtimeScene;
@@ -150,8 +150,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     gameContainer = null;
   });
 
-  it('renders the layers on top of each other', () => {
-    const runtimeScene = makeSceneWithOverlappingQuads();
+  it('renders the layers on top of each other', async () => {
+    const runtimeScene = await makeSceneWithOverlappingQuads();
     runtimeScene.renderAndStep(1000 / 60);
 
     expect(readPixel(runtimeGame, 200, 300)).to.eql([255, 0, 0]);
@@ -172,8 +172,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       ],
     },
   ].forEach(({ name, effects }) => {
-    it(`keeps the layers below visible when a layer has ${name}`, () => {
-      const runtimeScene = makeSceneWithOverlappingQuads();
+    it(`keeps the layers below visible when a layer has ${name}`, async () => {
+      const runtimeScene = await makeSceneWithOverlappingQuads();
       const topLayer = runtimeScene.getLayer('Top');
       effects.forEach((effectData) => topLayer.addEffect(effectData));
       expect(topLayer.getRenderer().hasPostProcessingPass()).to.be(true);
@@ -202,8 +202,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       expectedQuadColor: [137, 225, 137],
     },
   ].forEach(({ name, effectData, expectedQuadColor }) => {
-    it(`only changes the ${name} of what is rendered on the layer`, () => {
-      const runtimeScene = makeSceneWithOverlappingQuads();
+    it(`only changes the ${name} of what is rendered on the layer`, async () => {
+      const runtimeScene = await makeSceneWithOverlappingQuads();
       runtimeScene.getLayer('Top').addEffect(effectData);
 
       runtimeScene.renderAndStep(1000 / 60);
@@ -214,8 +214,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     });
   });
 
-  it('keeps the background of a layer below visible when a layer has a bloom', () => {
-    const runtimeScene = makeSceneWithOverlappingQuads();
+  it('keeps the background of a layer below visible when a layer has a bloom', async () => {
+    const runtimeScene = await makeSceneWithOverlappingQuads();
     // Like a skybox, a texture used as the background of the base layer.
     const backgroundTexture = new THREE.DataTexture(
       new Uint8Array([255, 255, 0, 255]),
@@ -235,8 +235,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     expect(readPixel(runtimeGame, 100, 100)).to.eql([0, 255, 0]);
   });
 
-  it('renders the background color of the scene on a layer with a post-processing effect', () => {
-    const runtimeScene = makeSceneWithOverlappingQuads();
+  it('renders the background color of the scene on a layer with a post-processing effect', async () => {
+    const runtimeScene = await makeSceneWithOverlappingQuads();
     runtimeScene.getLayer('').addEffect(bloomEffectData);
 
     runtimeScene.renderAndStep(1000 / 60);
@@ -246,10 +246,10 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     expect(readPixel(runtimeGame, 100, 100)).to.eql([0, 255, 0]);
   });
 
-  it('renders a glow proportional to the strength of the bloom, on any layer', () => {
+  it('renders a glow proportional to the strength of the bloom, on any layer', async () => {
     /** @returns The intensity of the light added around a white quad. */
-    const renderGlow = (layerName, strength) => {
-      const runtimeScene = makeSceneWithTwoLayers([0, 0, 0]);
+    const renderGlow = async (layerName, strength) => {
+      const runtimeScene = await makeSceneWithTwoLayers([0, 0, 0]);
       const layer = runtimeScene.getLayer(layerName);
       addQuad(layer, 0xffffff, 400, 300, 200, 200);
       layer.addEffect(
@@ -268,15 +268,15 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     };
 
     for (const layerName of ['', 'Top']) {
-      const glow = renderGlow(layerName, 0.1);
-      const twiceStrongerGlow = renderGlow(layerName, 0.2);
+      const glow = await renderGlow(layerName, 0.1);
+      const twiceStrongerGlow = await renderGlow(layerName, 0.2);
       expect(glow).to.be.greaterThan(0.01);
       expect(twiceStrongerGlow / glow).to.be.within(1.8, 2.2);
     }
-    expect(renderGlow('Top', 0.2)).to.be(renderGlow('', 0.2));
+    expect(await renderGlow('Top', 0.2)).to.be(await renderGlow('', 0.2));
   });
 
-  it('renders a layer with a post-processing effect at the resolution of the canvas', () => {
+  it('renders a layer with a post-processing effect at the resolution of the canvas', async () => {
     // The canvas is not rendered at the pixel ratio of the device: neither
     // should the effects, or the layer would be scaled (so, smoothed) when
     // it's drawn on the canvas.
@@ -286,7 +286,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       configurable: true,
     });
     try {
-      const runtimeScene = makeSceneWithOverlappingQuads();
+      const runtimeScene = await makeSceneWithOverlappingQuads();
       runtimeScene.getLayer('Top').addEffect(bloomEffectData);
 
       // This is done by the game as soon as the game resolution is updated

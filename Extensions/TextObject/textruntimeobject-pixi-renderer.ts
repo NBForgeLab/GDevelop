@@ -7,6 +7,9 @@ namespace gdjs {
     _positionScaleX: float = 1;
     _positionScaleY: float = 1;
     _hasBeenPreRendered: boolean = false;
+    _areDimensionsDirty: boolean = true;
+    _cachedTextWidth: float = 0;
+    _cachedTextHeight: float = 0;
 
     constructor(
       runtimeObject: gdjs.TextRuntimeObject,
@@ -128,18 +131,35 @@ namespace gdjs {
       style.padding = Math.ceil(this._object._padding + extraPaddingForShadow);
       style.lineHeight = this._object._lineHeight;
 
+      this._areDimensionsDirty = true;
       this._requestPositionUpdate();
     }
 
     updatePosition(): void {
       this._requestPositionUpdate();
+      if (!this._isVisibleInHierarchy() || this._text.didViewUpdate) {
+        return;
+      }
       this._applyPosition();
     }
 
+    private _measureTextDimensions(): { width: float; height: float } {
+      if (this._areDimensionsDirty) {
+        const localBounds = this._text.getLocalBounds();
+        this._cachedTextWidth = localBounds.width;
+        this._cachedTextHeight = localBounds.height;
+        this._areDimensionsDirty = false;
+      }
+      return {
+        width: this._cachedTextWidth,
+        height: this._cachedTextHeight,
+      };
+    }
+
     private _applyPosition(): void {
-      const localBounds = this._text.getLocalBounds();
-      const textWidth = Math.abs(this._positionScaleX) * localBounds.width;
-      const textHeight = Math.abs(this._positionScaleY) * localBounds.height;
+      const dimensions = this._measureTextDimensions();
+      const textWidth = Math.abs(this._positionScaleX) * dimensions.width;
+      const textHeight = Math.abs(this._positionScaleY) * dimensions.height;
       if (this._object.isWrapping() && textWidth !== 0) {
         const alignmentX =
           this._object._textAlign === 'right'
@@ -182,15 +202,20 @@ namespace gdjs {
     updateString(): void {
       this._text.text =
         this._object._str.length === 0 ? ' ' : this._object._str;
+      this._areDimensionsDirty = true;
       this._requestPositionUpdate();
     }
 
     getWidth(): float {
-      return Math.abs(this._text.scale.x) * this._text.getLocalBounds().width;
+      return (
+        Math.abs(this._text.scale.x) * this._measureTextDimensions().width
+      );
     }
 
     getHeight(): float {
-      return Math.abs(this._text.scale.y) * this._text.getLocalBounds().height;
+      return (
+        Math.abs(this._text.scale.y) * this._measureTextDimensions().height
+      );
     }
 
     _getColorHex() {

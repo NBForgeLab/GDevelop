@@ -57,7 +57,9 @@ namespace gdjs {
     /**
      * Map associating a resource name to the loaded Three.js texture.
      */
-    private _loadedThreeTextures: Hashtable<THREE.Texture<HTMLImageElement>>;
+    private _loadedThreeTextures: Hashtable<
+      THREE.Texture<HTMLImageElement | HTMLCanvasElement>
+    >;
     private _loadedThreeMaterials = new ThreeMaterialCache();
     private _loadedThreeCubeTextures = new Map<string, THREE.CubeTexture>();
     private _loadedThreeCubeTextureKeysByResourceName = new ArrayMap<
@@ -247,7 +249,9 @@ namespace gdjs {
      * @param resourceName The name of the resource
      * @returns The requested texture, or a placeholder if not found.
      */
-    getThreeTexture(resourceName: string): THREE.Texture<HTMLImageElement> {
+    getThreeTexture(
+      resourceName: string
+    ): THREE.Texture<HTMLImageElement | HTMLCanvasElement> {
       const loadedThreeTexture = this._loadedThreeTextures.get(resourceName);
       if (loadedThreeTexture) {
         return loadedThreeTexture;
@@ -270,7 +274,9 @@ namespace gdjs {
       return threeTexture;
     }
 
-    private _getImageSource(resourceName: string): HTMLImageElement {
+    private _getImageSource(
+      resourceName: string
+    ): HTMLImageElement | HTMLCanvasElement {
       // Texture is not loaded, load it now from the PixiJS texture.
       // TODO (3D) - optimization: don't load the PixiJS Texture if not used by PixiJS.
       // TODO (3D) - optimization: Ideally we could even share the same WebGL texture.
@@ -281,7 +287,10 @@ namespace gdjs {
       if (!pixiRenderer) throw new Error('No PIXI renderer was found.');
 
       const image = pixiTexture.source.resource;
-      if (!(image instanceof HTMLImageElement)) {
+      if (
+        !(image instanceof HTMLImageElement) &&
+        !(image instanceof HTMLCanvasElement)
+      ) {
         throw new Error(
           `Can't load texture for resource "${resourceName}" as it's not an image.`
         );

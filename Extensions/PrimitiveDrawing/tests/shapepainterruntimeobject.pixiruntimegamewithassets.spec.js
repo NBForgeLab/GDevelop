@@ -84,10 +84,10 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     object.drawLineV2(10, 10, 20, 30, 3);
 
     // Check the automatically computed bounds:
-    const drawableX = 8.658359213500127;
-    const drawableY = 9.329179606750063;
-    const width = 12.683281572999746;
-    const height = 21.341640786499873;
+    const drawableX = 8.5;
+    const drawableY = 8.5;
+    const width = 13;
+    const height = 23;
     expect(object.getDrawableX()).to.be(drawableX);
     expect(object.getDrawableY()).to.be(drawableY);
     expect(object.getWidth()).to.be(width);
@@ -124,8 +124,8 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     expect(object.getHeight()).to.be(2 * height);
     expect(object.getAABB()).to.eql({
       // The hit boxes/AABB are rotated:
-      min: [5.940746670252036, 15.940746670252032],
-      max: [54.05925332974796, 64.05925332974797],
+      min: [4.54415587728429, 14.54415587728429],
+      max: [55.45584412271571, 65.45584412271572],
     });
   });
 
@@ -143,10 +143,10 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     object.setRotationCenter(10, 9);
 
     // Check the automatically computed bounds (not impacted by the center):
-    const drawableX = 8.658359213500127;
-    const drawableY = 9.329179606750063;
-    const width = 12.683281572999746;
-    const height = 21.341640786499873;
+    const drawableX = 8.5;
+    const drawableY = 8.5;
+    const width = 13;
+    const height = 23;
     expect(object.getDrawableX()).to.be(drawableX);
     expect(object.getDrawableY()).to.be(drawableY);
     expect(object.getWidth()).to.be(width);
@@ -179,8 +179,8 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     object.setAngle(45);
     expect(object.getAABB()).to.eql({
       // The hit boxes/AABB are rotated:
-      min: [-12.544534703986535, 16.568163668221555],
-      max: [35.57397195550939, 64.6866703277175],
+      min: [-13.941125496954278, 15.17157287525381],
+      max: [36.970562748477136, 66.08326112068524],
     });
 
     // Draw outside of the current bounds.
@@ -212,8 +212,8 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     const object = makeShapePainterRuntimeObject(runtimeScene);
 
     object.drawLineV2(0, 0, 10, 10, 2);
-    expect(object.getWidth()).to.be(11.414213562373096);
-    expect(object.getHeight()).to.be(11.414213562373096);
+    expect(object.getWidth()).to.be(12);
+    expect(object.getHeight()).to.be(12);
 
     // Check changes in position/scale are taken into account:
     object.setPosition(50, 100);
@@ -246,24 +246,23 @@ describe('gdjs.ShapePainterRuntimeObject (using a PixiJS RuntimeGame with assets
     const object = makeShapePainterRuntimeObject(runtimeScene);
 
     object.setAntialiasing('high');
-    expect(object._renderer._antialiasingFilter?.multisample).to.be(
-      PIXI.MSAA_QUALITY.HIGH
-    );
+    expect(object._renderer._antialiasingFilter?.antialias).to.be('on');
+    expect(object._renderer._antialiasingFilter?.enabled).to.be(true);
+    expect(object._renderer._graphics.filters).to.eql([
+      object._renderer._antialiasingFilter,
+    ]);
 
     Reflect.apply(object.setAntialiasing, object, ['HIGH']);
-    expect(object._renderer._antialiasingFilter?.multisample).to.be(
-      PIXI.MSAA_QUALITY.HIGH
-    );
+    expect(object._renderer._antialiasingFilter?.antialias).to.be('on');
+    expect(object._renderer._antialiasingFilter?.enabled).to.be(true);
 
     Reflect.apply(object.setAntialiasing, object, ['Medium']);
-    expect(object._renderer._antialiasingFilter?.multisample).to.be(
-      PIXI.MSAA_QUALITY.MEDIUM
-    );
+    expect(object._renderer._antialiasingFilter?.antialias).to.be('on');
+    expect(object._renderer._antialiasingFilter?.enabled).to.be(true);
 
     object.setAntialiasing('low');
-    expect(object._renderer._antialiasingFilter?.multisample).to.be(
-      PIXI.MSAA_QUALITY.LOW
-    );
+    expect(object._renderer._antialiasingFilter?.antialias).to.be('on');
+    expect(object._renderer._antialiasingFilter?.enabled).to.be(true);
 
     object.setAntialiasing('none');
     expect(object._renderer._graphics.filters).to.eql([]);

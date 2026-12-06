@@ -27,11 +27,11 @@ describe('Scene3D::DirectionalLight', () => {
 
   /**
    * @param {EffectData} effectData
-   * @returns {gdjs.RuntimeLayer}
+   * @returns {Promise<gdjs.RuntimeLayer>}
    */
-  const make3DLayerWithEffect = (effectData) => {
+  const make3DLayerWithEffect = async (effectData) => {
     const runtimeGame = gdjs.getPixiRuntimeGame();
-    runtimeGame
+    await runtimeGame
       .getRenderer()
       .createStandardCanvas(document.createElement('div'));
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
@@ -105,8 +105,8 @@ describe('Scene3D::DirectionalLight', () => {
       'fittedToCameraView',
       'centeredAroundCamera',
     ])) {
-      it(`keeps shadow map texels in place when the camera moves (top: ${top}, rendering mode: ${shadowRenderingMode})`, () => {
-        const layer = make3DLayerWithEffect(
+      it(`keeps shadow map texels in place when the camera moves (top: ${top}, rendering mode: ${shadowRenderingMode})`, async () => {
+        const layer = await make3DLayerWithEffect(
           makeDirectionalLightEffectData(top, shadowRenderingMode)
         );
         const light = getDirectionalLight(layer);
@@ -134,8 +134,8 @@ describe('Scene3D::DirectionalLight', () => {
     }
   }
 
-  it('covers what the camera sees up to the shadow distance, with a smaller shadow map area', () => {
-    const layer = make3DLayerWithEffect(
+  it('covers what the camera sees up to the shadow distance, with a smaller shadow map area', async () => {
+    const layer = await make3DLayerWithEffect(
       makeDirectionalLightEffectData('Z+', 'fittedToCameraView')
     );
     const light = getDirectionalLight(layer);
@@ -185,8 +185,8 @@ describe('Scene3D::DirectionalLight', () => {
     }
   });
 
-  it('applies the shadow intensity and softness', () => {
-    const layer = make3DLayerWithEffect(
+  it('applies the shadow intensity and softness', async () => {
+    const layer = await make3DLayerWithEffect(
       makeDirectionalLightEffectData('Z+', 'centeredAroundCamera')
     );
     const light = getDirectionalLight(layer);
@@ -199,8 +199,8 @@ describe('Scene3D::DirectionalLight', () => {
     expect(light.shadow.radius).to.be(4);
   });
 
-  it('applies a shadow frustum size changed after the first rendering', () => {
-    const layer = make3DLayerWithEffect(
+  it('applies a shadow frustum size changed after the first rendering', async () => {
+    const layer = await make3DLayerWithEffect(
       makeDirectionalLightEffectData('Z+', 'centeredAroundCamera')
     );
     const light = getDirectionalLight(layer);

@@ -30,6 +30,7 @@ namespace gdjs {
     });
     oldX.destroy();
     oldY.destroy();
+    (blurFilter as unknown as { updatePadding: () => void }).updatePadding();
   };
 
   gdjs.PixiFiltersTools.registerFilterCreator(
@@ -43,6 +44,12 @@ namespace gdjs {
         );
         const blur = new PIXI.BlurFilter({ kernelSize }) as BlurFilterExtra;
         blur._kernelSize = kernelSize;
+        if (target instanceof gdjs.Layer) {
+          // On a scene layer, FilterSystem pads viewport-clipped textures after
+          // clipping, which pulls transparent texels along the screen edges unless
+          // edge pixels repeat (keeping padding at 0).
+          blur.repeatEdgePixels = true;
+        }
         return blur;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}

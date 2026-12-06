@@ -22,6 +22,7 @@ namespace gdjs {
         const filter = new PIXI.filters.OldFilmFilter();
         const oldFilmFilter = filter as unknown as PIXI.filters.OldFilmFilter &
           OldFilmFilterExtra;
+        gdjs.PixiFiltersTools.applyFilterOnlyOnContentBounds(filter, target);
         oldFilmFilter._animationTimer = 0;
         return oldFilmFilter;
       }

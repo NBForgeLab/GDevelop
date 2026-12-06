@@ -167,9 +167,9 @@ describe('gdjs.Layer', () => {
 		});
 	});
 
-	it('shows the 2D rendering of a 2D+3D layer on a plane covering the screen', () => {
+	it('shows the 2D rendering of a 2D+3D layer on a plane covering the screen', async () => {
 		const runtimeGameWithCanvas = gdjs.getPixiRuntimeGame();
-		runtimeGameWithCanvas
+		await runtimeGameWithCanvas
 			.getRenderer()
 			.createStandardCanvas(document.createElement('div'));
 		const runtimeSceneWithCanvas = new gdjs.RuntimeScene(runtimeGameWithCanvas);

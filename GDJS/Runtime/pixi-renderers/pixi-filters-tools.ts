@@ -348,6 +348,104 @@ namespace gdjs {
     }
 
     /**
+     * Restrict a PixiJS filter so it only modifies pixels inside the bounds of
+     * `target`'s content, and exposes those bounds as `uDimensions` in the shader.
+     */
+    export const applyFilterOnlyOnContentBounds = (
+      filter: PIXI.Filter,
+      target: EffectsTarget
+    ): void => {
+      if (!filter.glProgram || !filter.glProgram.vertex || !filter.glProgram.fragment) {
+        return;
+      }
+
+      const fragment = filter.glProgram.fragment
+        .replace(
+          /(vTextureCoord|coord)(\.xy)? \* uInputSize\.xy/g,
+          '($1 * uInputSize.xy - uContentFrame.xy)'
+        )
+        .replace(
+          'uniform vec2 uDimensions;',
+          'uniform vec2 uDimensions;\nuniform vec4 uContentFrame;\n#define uDimensions uContentFrame.zw'
+        )
+        .replace(
+          'finalColor = texture(uTexture, vTextureCoord);',
+          `finalColor = texture(uTexture, vTextureCoord);
+    vec2 gdevContentCoord = vTextureCoord * uInputSize.xy - uContentFrame.xy;
+    if (
+      gdevContentCoord.x < 0.0 || gdevContentCoord.y < 0.0 ||
+      gdevContentCoord.x >= uContentFrame.z || gdevContentCoord.y >= uContentFrame.w
+    ) {
+      return;
+    }`
+        );
+
+      filter.glProgram = PIXI.GlProgram.from({
+        vertex: filter.glProgram.vertex,
+        fragment,
+      });
+
+      const contentFrame = new Float32Array(4);
+      const contentBoundsUniforms = new PIXI.UniformGroup({
+        uContentFrame: { value: contentFrame, type: 'vec4<f32>' },
+      });
+      filter.addResource('gdevContentBoundsUniforms', 2, 0);
+      filter.groups[2].setResource(contentBoundsUniforms, 0);
+
+      const contentBounds = new PIXI.Bounds();
+      const originalApply = filter.apply.bind(filter);
+      filter.apply = (filterManager, input, output, clearMode) => {
+        const activeFilterData = (
+          filterManager as unknown as {
+            _activeFilterData?: {
+              bounds?: PIXI.Bounds;
+              filters?: Array<PIXI.Filter>;
+            };
+          }
+        )._activeFilterData;
+        const sourceBounds = activeFilterData?.bounds;
+        const sourceMinX = sourceBounds ? sourceBounds.minX : 0;
+        const sourceMinY = sourceBounds ? sourceBounds.minY : 0;
+        const sourceMaxX = sourceBounds ? sourceBounds.maxX : input.frame.width;
+        const sourceMaxY = sourceBounds ? sourceBounds.maxY : input.frame.height;
+
+        const rendererObject = target.getRendererObject();
+        contentBounds.clear();
+        if (rendererObject instanceof PIXI.Container) {
+          rendererObject.getBounds(true, contentBounds);
+        }
+
+        if (contentBounds.width > 0 && contentBounds.height > 0) {
+          let totalPadding = 0;
+          if (activeFilterData?.filters) {
+            for (const f of activeFilterData.filters) {
+              if (f.enabled) {
+                totalPadding += f.padding | 0;
+              }
+            }
+          }
+          if (totalPadding > 0) {
+            contentBounds.pad(totalPadding);
+          }
+          contentBounds.fitBounds(sourceMinX, sourceMaxX, sourceMinY, sourceMaxY);
+          const width = Math.max(0, contentBounds.width);
+          const height = Math.max(0, contentBounds.height);
+          contentFrame[0] = width > 0 ? contentBounds.minX - sourceMinX : 0;
+          contentFrame[1] = height > 0 ? contentBounds.minY - sourceMinY : 0;
+          contentFrame[2] = width;
+          contentFrame[3] = height;
+        } else {
+          contentFrame[0] = 0;
+          contentFrame[1] = 0;
+          contentFrame[2] = 0;
+          contentFrame[3] = 0;
+        }
+        contentBoundsUniforms.update();
+        originalApply(filterManager, input, output, clearMode);
+      };
+    };
+
+    /**
      * @category Core Engine > Effects
      */
     export class EmptyFilter implements Filter {

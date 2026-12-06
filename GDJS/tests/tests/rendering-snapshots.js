@@ -602,7 +602,7 @@ if (!isComparingRenderingSnapshots) {
       });
       const gameContainer = document.createElement('div');
       document.body.appendChild(gameContainer);
-      runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+      await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
       runtimeGames.push(runtimeGame);
       gameContainers.push(gameContainer);
 

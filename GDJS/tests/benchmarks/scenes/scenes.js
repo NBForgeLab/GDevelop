@@ -337,7 +337,7 @@ describe('Scene benchmarks', function () {
     }
     const runtimeGame = new gdjs.RuntimeGame(projectData);
     // The assets of the scene are loaded by `harness.goToScene`.
-    runtimeGame.getRenderer().createStandardCanvas(document.body);
+    await runtimeGame.getRenderer().createStandardCanvas(document.body);
 
     const result = await gdjs.gameplayTests.runGameplayTest(runtimeGame, {
       testName: name,

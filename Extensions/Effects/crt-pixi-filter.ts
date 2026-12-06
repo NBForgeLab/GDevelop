@@ -25,6 +25,7 @@ namespace gdjs {
         const filter = new PIXI.filters.CRTFilter();
         const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
           CRTFilterExtra;
+        gdjs.PixiFiltersTools.applyFilterOnlyOnContentBounds(filter, target);
         crtFilter._animationTimer = 0;
         return crtFilter;
       }

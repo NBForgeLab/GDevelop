@@ -164,7 +164,7 @@ describe('gdjs.InGameEditor.raycast', function () {
     runtimeGame.loadFirstAssetsAndStartBackgroundLoading = async () => {};
     gameContainer = document.createElement('div');
     document.body.appendChild(gameContainer);
-    runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
     const inGameEditor = runtimeGame.getInGameEditor();
     if (!inGameEditor) throw new Error('The game has no in-game editor.');
     await inGameEditor.switchToSceneOrVariant(

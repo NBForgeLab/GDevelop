@@ -257,9 +257,9 @@ describe('gdjs.gameplayTests', () => {
   });
 
   describe('screenshots', () => {
-    const makeRuntimeGameWithCanvas = () => {
+    const makeRuntimeGameWithCanvas = async () => {
       const runtimeGame = makeRuntimeGame();
-      runtimeGame
+      await runtimeGame
         .getRenderer()
         .createStandardCanvas(document.createElement('div'));
       return runtimeGame;
@@ -267,7 +267,7 @@ describe('gdjs.gameplayTests', () => {
 
     it('keeps the first and the last 3 screenshots', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithCanvas(),
+        await makeRuntimeGameWithCanvas(),
         `
         await harness.goToScene('Scene 1');
         for (let i = 1; i <= 6; i++) await harness.takeScreenshot('Shot ' + i);
@@ -286,7 +286,7 @@ describe('gdjs.gameplayTests', () => {
 
     it('takes a screenshot at the end when the script takes none, even on failure', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithCanvas(),
+        await makeRuntimeGameWithCanvas(),
         `
         await harness.goToScene('Scene 1');
         harness.assert(false, 'This must fail');
@@ -302,7 +302,7 @@ describe('gdjs.gameplayTests', () => {
 
     it('takes no screenshot when they are disabled', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithCanvas(),
+        await makeRuntimeGameWithCanvas(),
         `
         await harness.goToScene('Scene 1');
         await harness.takeScreenshot('Ignored');
@@ -316,7 +316,7 @@ describe('gdjs.gameplayTests', () => {
 
     it('takes screenshots at the full resolution of the game when asked', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithCanvas(),
+        await makeRuntimeGameWithCanvas(),
         `
         await harness.goToScene('Scene 1');
         harness.setGameResolutionSize(1600, 900);
@@ -344,7 +344,7 @@ describe('gdjs.gameplayTests', () => {
 
     it('renders the game right before taking a screenshot', async () => {
       const result = await runTestScript(
-        makeRuntimeGameWithCanvas(),
+        await makeRuntimeGameWithCanvas(),
         `
         await harness.goToScene('Scene 1');
         const scene = harness.getCurrentRuntimeScene();

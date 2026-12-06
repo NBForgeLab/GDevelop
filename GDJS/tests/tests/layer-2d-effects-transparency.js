@@ -108,13 +108,13 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
    * a layer with the effect, containing the given green rectangles.
    * @returns the pixels sampled on a grid covering the screen.
    */
-  const renderAndSamplePixels = (effectData, rectangles) => {
+  const renderAndSamplePixels = async (effectData, rectangles) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
     });
     gameContainer = document.createElement('div');
     document.body.appendChild(gameContainer);
-    runtimeGame.getRenderer().createStandardCanvas(gameContainer);
+    await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
 
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.loadFromScene({
@@ -123,18 +123,17 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
     });
     const layer = runtimeScene.getLayer('Effects');
     const graphics = new PIXI.Graphics();
-    graphics.beginFill(0x00ff00);
     for (const { x, y, width, height } of rectangles) {
-      graphics.drawRect(x, y, width, height);
+      graphics.rect(x, y, width, height);
     }
-    graphics.endFill();
+    graphics.fill(0x00ff00);
     layer.getRenderer().getRendererObject().addChild(graphics);
     layer.addEffect(effectData);
 
     runtimeScene.onGameResolutionResized();
     runtimeScene.renderAndStep(1000 / 60);
 
-    const gl = runtimeGame.getRenderer().getThreeRenderer().getContext();
+    const gl = runtimeGame.getRenderer().getPIXIRenderer().gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
@@ -172,8 +171,8 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
     { effectName: 'Old film', effectData: oldFilmEffectData },
   ].forEach(({ effectName, effectData }) => {
     describe(effectName, () => {
-      it('does not change the layers below when the layer is empty', () => {
-        const sampledPixels = renderAndSamplePixels(effectData, []);
+      it('does not change the layers below when the layer is empty', async () => {
+        const sampledPixels = await renderAndSamplePixels(effectData, []);
 
         const changedPixels = sampledPixels.filter(
           ({ color }) => !isColor(color, blue)
@@ -181,8 +180,8 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
         expect(changedPixels.length).to.be(0);
       });
 
-      it('adds noise on what the layer contains', () => {
-        const sampledPixels = renderAndSamplePixels(effectData, [
+      it('adds noise on what the layer contains', async () => {
+        const sampledPixels = await renderAndSamplePixels(effectData, [
           { x: 0, y: 0, width: 800, height: 600 },
         ]);
 
@@ -192,8 +191,8 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
         expect(changedPixels.length).to.be.above(sampledPixels.length / 10);
       });
 
-      it('adds noise on the transparent pixels inside the bounds of the layer content', () => {
-        const sampledPixels = renderAndSamplePixels(effectData, [
+      it('adds noise on the transparent pixels inside the bounds of the layer content', async () => {
+        const sampledPixels = await renderAndSamplePixels(effectData, [
           leftHalf,
           bottomRightDot,
         ]);
@@ -205,8 +204,8 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
         expect(changedPixels.length).to.be.above(rightHalfPixels.length / 10);
       });
 
-      it('does not change the pixels outside the bounds of the layer content', () => {
-        const sampledPixels = renderAndSamplePixels(effectData, [leftHalf]);
+      it('does not change the pixels outside the bounds of the layer content', async () => {
+        const sampledPixels = await renderAndSamplePixels(effectData, [leftHalf]);
 
         const leftHalfPixels = sampledPixels.filter(isOnLeftHalf);
         const changedLeftPixels = leftHalfPixels.filter(
