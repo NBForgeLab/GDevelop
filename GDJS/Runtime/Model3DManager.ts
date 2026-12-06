@@ -7,11 +7,14 @@ namespace gdjs {
   const logger = new gdjs.Logger('Model3DManager');
 
   const resourceKinds: Array<ResourceKind> = ['model3D'];
-  const GLB_MAGIC = 0x46546c67;
 
-  const isGlbBuffer = (data: ArrayBuffer): boolean => {
-    if (data.byteLength < 12) return false;
-    return new DataView(data).getUint32(0, true) === GLB_MAGIC;
+  type Model3DAsset = {
+    file: string;
+    url: string;
+    resourceNames: Set<string>;
+    download?: Promise<ArrayBuffer>;
+    processing?: Promise<void>;
+    source?: PIXI3D.Scene3DSource;
   };
 
   /**
@@ -21,9 +24,8 @@ namespace gdjs {
    * @category Resources > 3D Models
    */
   export class Model3DManager implements gdjs.ResourceManager {
-    private _loadedModels = new gdjs.ResourceCache<PIXI3D.Scene3DSource>();
-    private _loadedSources = new Set<PIXI3D.Scene3DSource>();
-    private _downloadedArrayBuffers = new gdjs.ResourceCache<ArrayBuffer>();
+    private _assetsByFile = new Map<string, Model3DAsset>();
+    private _assetsByName = new Map<string, Model3DAsset>();
 
     _resourceLoader: gdjs.ResourceLoader;
     _invalidModel: PIXI3D.Scene3DSource | undefined;
@@ -79,74 +81,61 @@ namespace gdjs {
     }
 
     async processResource(resourceName: string): Promise<void> {
-      const resource = this._resourceLoader.getResource(resourceName);
-      if (!resource) {
-        logger.warn(
-          'Unable to find 3D model for resource "' + resourceName + '".'
-        );
-        return;
-      }
-      if (typeof PIXI3D === 'undefined') {
-        return;
-      }
-      const data = this._downloadedArrayBuffers.get(resource);
-      if (!data) {
-        return;
-      }
-      this._downloadedArrayBuffers.delete(resource);
-      try {
-        const url = this._resourceLoader.getFullUrl(resource.file);
-        const basePath = url.substring(0, url.lastIndexOf('/') + 1);
-        let json: any;
-        let buffers: ArrayBuffer[] = [];
+      const asset = this._assetsByName.get(resourceName);
+      if (!asset || !asset.download) return;
 
-        if (isGlbBuffer(data)) {
-          const parsedGlb = PIXI3D.glbToGltf(data);
-          json = parsedGlb.json;
-          buffers = parsedGlb.buffers;
-        } else {
-          json = JSON.parse(new TextDecoder().decode(data));
-          if (Array.isArray(json.buffers)) {
-            buffers = await Promise.all(
-              json.buffers.map(async (buf: { uri?: string }) => {
-                if (!buf.uri) return new ArrayBuffer(0);
-                const resolved = buf.uri.startsWith('data:')
-                  ? buf.uri
-                  : basePath + buf.uri;
-                const resp = await fetch(resolved, {
-                  credentials: this._resourceLoader.checkIfCredentialsRequired(
-                    resolved
-                  )
-                    ? 'include'
-                    : 'omit',
-                });
-                return resp.ok ? resp.arrayBuffer() : new ArrayBuffer(0);
-              })
-            );
+      const pending = asset.download;
+      asset.processing ??= this._parseModel(asset.url, pending)
+        .then(
+          (source) => {
+            if (asset.resourceNames.size === 0) source.destroy();
+            else asset.source = source;
+          },
+          (error) => {
+            // Leave the fallback available and let the scene load its other resources.
+            logger.error(`Unable to process 3D model "${asset.file}".`, error);
           }
-        }
+        )
+        .finally(() => {
+          if (asset.download === pending) asset.download = undefined;
+          asset.processing = undefined;
+        });
+      await asset.processing;
+    }
 
-        const declaredCount = json.buffers ? json.buffers.length : 0;
-        for (let i = buffers.length; i < declaredCount; i++) {
-          buffers.push(new ArrayBuffer(0));
-        }
+    private async _parseModel(
+      url: string,
+      download: Promise<ArrayBuffer>
+    ): Promise<PIXI3D.Scene3DSource> {
+      const data = await download;
+      const modelUrl = new URL(url, document.baseURI);
+      const { json, buffers } = await PIXI3D.decodeModel3DData(
+        PIXI3D,
+        data,
+        modelUrl,
+        (bufferUrl, index) =>
+          this._download(bufferUrl, `3D model buffer ${index}`)
+      );
+      return PIXI3D.parseModel3DWithOwnedTextures(
+        PIXI,
+        PIXI3D,
+        json,
+        buffers,
+        modelUrl
+      );
+    }
 
-        await PIXI3D.normalizeMeshopt(json, buffers);
-        const images = await PIXI3D.loadImages(
-          json,
-          basePath,
-          buffers,
-          PIXI.Assets.loader
-        );
-        const source = await PIXI3D.parseGltf(json, buffers, images.textures);
-        source._imageUrls.push(...images.urls);
-        this._loadedModels.set(resource, source);
-        this._loadedSources.add(source);
-      } catch (error) {
-        logger.error(
-          "Can't parse the 3D model file " + resource.file + ', error: ' + error
-        );
-      }
+    private _download(
+      url: string,
+      description = '3D model data'
+    ): Promise<ArrayBuffer> {
+      return PIXI3D.fetchModel3DData(
+        url,
+        this._resourceLoader.checkIfCredentialsRequired(url)
+          ? 'include'
+          : 'omit',
+        description
+      );
     }
 
     async loadResource(resourceName: string): Promise<void> {
@@ -160,25 +149,27 @@ namespace gdjs {
       if (typeof PIXI3D === 'undefined') {
         return;
       }
-      if (this._loadedModels.get(resource)) {
-        return;
+      // Keep a resource name bound to its live source until it is unloaded.
+      let asset =
+        this._assetsByName.get(resourceName) ??
+        this._assetsByFile.get(resource.file);
+      if (!asset) {
+        asset = {
+          file: resource.file,
+          url: this._resourceLoader.getFullUrl(resource.file),
+          resourceNames: new Set(),
+        };
+        this._assetsByFile.set(resource.file, asset);
       }
-      const url = this._resourceLoader.getFullUrl(resource.file);
+      this._assetsByName.set(resourceName, asset);
+      asset.resourceNames.add(resourceName);
+      if (asset.source) return;
+
+      const pending = (asset.download ??= this._download(asset.url));
       try {
-        const response = await fetch(url, {
-          credentials: this._resourceLoader.checkIfCredentialsRequired(url)
-            ? 'include'
-            : 'omit',
-        });
-        if (!response.ok) {
-          throw new Error('Network response was not ok');
-        }
-        const data = await response.arrayBuffer();
-        this._downloadedArrayBuffers.set(resource, data);
+        await pending;
       } catch (error) {
-        logger.error(
-          "Can't fetch the 3D model file " + resource.file + ', error: ' + error
-        );
+        if (asset.download === pending) asset.download = undefined;
         throw error;
       }
     }
@@ -187,9 +178,7 @@ namespace gdjs {
      * Return the loaded `Scene3DSource` or the placeholder model for a missing resource.
      */
     getModel(resourceName: string): PIXI3D.Scene3DSource | undefined {
-      return (
-        this._loadedModels.getFromName(resourceName) ?? this._invalidModel
-      );
+      return this._assetsByName.get(resourceName)?.source ?? this._invalidModel;
     }
 
     /**
@@ -212,12 +201,12 @@ namespace gdjs {
      * Clear the models and downloaded buffers in this manager.
      */
     dispose(): void {
-      for (const source of this._loadedSources) {
-        this._destroySource(source);
+      for (const asset of this._assetsByFile.values()) {
+        asset.resourceNames.clear();
+        asset.source?.destroy();
       }
-      this._loadedSources.clear();
-      this._loadedModels.clear();
-      this._downloadedArrayBuffers.clear();
+      this._assetsByFile.clear();
+      this._assetsByName.clear();
 
       if (this._invalidModel) {
         this._invalidModel.destroy();
@@ -225,43 +214,17 @@ namespace gdjs {
       }
     }
 
-    private _destroySource(source: PIXI3D.Scene3DSource): void {
-      if (source.destroyed) return;
-      for (const material of source.materials) {
-        material?.destroy();
-      }
-      if (source._imageUrls.length > 0) {
-        const retainedUrls = new Set<string>();
-        for (const otherSource of this._loadedSources) {
-          if (otherSource === source || otherSource.destroyed) continue;
-          for (const url of otherSource._imageUrls) {
-            retainedUrls.add(url);
-          }
-        }
-        const urlsToUnload = source._imageUrls.filter(
-          (url) => !retainedUrls.has(url)
-        );
-        if (urlsToUnload.length > 0) {
-          PIXI.Assets.unload(urlsToUnload).catch(() => {});
-        }
-      }
-      source.destroy();
+    unloadResource(resourceData: ResourceData): void {
+      const asset = this._assetsByName.get(resourceData.name);
+      if (asset) this._releaseAsset(resourceData.name, asset);
     }
 
-    unloadResource(resourceData: ResourceData): void {
-      const loadedModel = this._loadedModels.getFromName(resourceData.name);
-      if (loadedModel) {
-        this._loadedSources.delete(loadedModel);
-        this._destroySource(loadedModel);
-        this._loadedModels.delete(resourceData);
-      }
-
-      const downloadedArrayBuffer = this._downloadedArrayBuffers.getFromName(
-        resourceData.name
-      );
-      if (downloadedArrayBuffer) {
-        this._downloadedArrayBuffers.delete(resourceData);
-      }
+    private _releaseAsset(resourceName: string, asset: Model3DAsset): void {
+      this._assetsByName.delete(resourceName);
+      asset.resourceNames.delete(resourceName);
+      if (asset.resourceNames.size > 0) return;
+      this._assetsByFile.delete(asset.file);
+      asset.source?.destroy();
     }
   }
 }

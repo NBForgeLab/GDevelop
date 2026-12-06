@@ -2,6 +2,11 @@ import slugs from 'slugs';
 import axios from 'axios';
 import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
+import {
+  decodeModel3DData,
+  fetchModel3DData,
+} from '../../../../GDJS/Runtime/Pixi3D/Model3DData';
+import { parseModel3DWithOwnedTextures } from '../../../../GDJS/Runtime/Pixi3D/Model3DTextures';
 import { Spine, TextureAtlas } from '@esotericsoftware/spine-pixi-v8';
 import ResourcesLoader from '../ResourcesLoader';
 import { loadFontFace } from '../Utils/FontFaceLoader';
@@ -49,13 +54,6 @@ type ResourcePromise<T> = {
 
 export type Loaded3DModel = PIXI3D.Scene3DSource;
 
-const GLB_MAGIC = 0x46546c67;
-
-const isGlbBuffer = (data: ArrayBuffer): boolean => {
-  if (data.byteLength < 12) return false;
-  return new DataView(data).getUint32(0, true) === GLB_MAGIC;
-};
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -65,20 +63,6 @@ const removeMetalnessFromSource = (source: PIXI3D.Scene3DSource) => {
       material.metallic = 0;
     }
   }
-};
-
-/**
- * Release the GPU memory of a 3D model and its textures.
- */
-const dispose3DModel = (model: Loaded3DModel) => {
-  if (model.destroyed) return;
-  for (const material of model.materials) {
-    material?.destroy();
-  }
-  if (model._imageUrls.length > 0) {
-    PIXI.Assets.unload(model._imageUrls).catch(() => {});
-  }
-  model.destroy();
 };
 
 let loadedBitmapFonts: Record<string, { data: unknown }> = {};
@@ -341,59 +325,28 @@ const load3DModel = async (
 
   ensureDracoDecoderConfigured();
 
-  const response = await fetch(url, {
-    credentials: checkIfCredentialsRequired(url) ? 'include' : 'same-origin',
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Failed to load 3D model "${resourceName}" (${response.status}).`
+  const download = (url: string, description: string) =>
+    fetchModel3DData(
+      url,
+      checkIfCredentialsRequired(url) ? 'include' : 'same-origin',
+      description
     );
-  }
-  const data = await response.arrayBuffer();
-  const basePath = url.substring(0, url.lastIndexOf('/') + 1);
-
-  let json: Parameters<typeof PIXI3D.parseGltf>[0];
-  let buffers: ArrayBuffer[] = [];
-  if (isGlbBuffer(data)) {
-    const parsedGlb = PIXI3D.glbToGltf(data);
-    json = parsedGlb.json;
-    buffers = parsedGlb.buffers;
-  } else {
-    json = JSON.parse(new TextDecoder().decode(data)) as Parameters<
-      typeof PIXI3D.parseGltf
-    >[0];
-    if (Array.isArray(json.buffers)) {
-      buffers = await Promise.all(
-        json.buffers.map(async (buf) => {
-          if (!buf.uri) return new ArrayBuffer(0);
-          const resolved = buf.uri.startsWith('data:')
-            ? buf.uri
-            : basePath + buf.uri;
-          const resp = await fetch(resolved, {
-            credentials: checkIfCredentialsRequired(resolved)
-              ? 'include'
-              : 'same-origin',
-          });
-          return resp.ok ? resp.arrayBuffer() : new ArrayBuffer(0);
-        })
-      );
-    }
-  }
-
-  const declaredCount = json.buffers ? json.buffers.length : 0;
-  for (let i = buffers.length; i < declaredCount; i++) {
-    buffers.push(new ArrayBuffer(0));
-  }
-
-  await PIXI3D.normalizeMeshopt(json, buffers);
-  const images = await PIXI3D.loadImages(
-    json,
-    basePath,
-    buffers,
-    PIXI.Assets.loader
+  const data = await download(url, `3D model "${resourceName}"`);
+  const modelUrl = new URL(url, document.baseURI);
+  const { json, buffers } = await decodeModel3DData(
+    PIXI3D,
+    data,
+    modelUrl,
+    (bufferUrl, index) =>
+      download(bufferUrl, `buffer ${index} for 3D model "${resourceName}"`)
   );
-  const source = await PIXI3D.parseGltf(json, buffers, images.textures);
-  source._imageUrls.push(...images.urls);
+  const source = await parseModel3DWithOwnedTextures(
+    PIXI,
+    PIXI3D,
+    json,
+    buffers,
+    modelUrl
+  );
   removeMetalnessFromSource(source);
   return source;
 };
@@ -571,7 +524,7 @@ export default class PixiResourcesLoader {
     );
     model3DPromises.forEach((promise) =>
       promise.then((model) => {
-        if (model !== invalidModel) dispose3DModel(model);
+        if (model !== invalidModel) model.destroy();
       }, logUnloadError)
     );
 
@@ -1174,7 +1127,12 @@ export default class PixiResourcesLoader {
     const promise = loadedOrLoading3DModelPromises[resourceName];
     if (promise) return promise;
 
-    const loadingPromise = load3DModel(project, resourceName);
+    const loadingPromise = load3DModel(project, resourceName).catch((error) => {
+      if (loadedOrLoading3DModelPromises[resourceName] === loadingPromise) {
+        delete loadedOrLoading3DModelPromises[resourceName];
+      }
+      throw error;
+    });
     loadedOrLoading3DModelPromises[resourceName] = loadingPromise;
     return loadingPromise;
   }

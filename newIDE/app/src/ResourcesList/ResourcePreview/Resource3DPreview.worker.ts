@@ -1,19 +1,16 @@
 // IMPORTANT: this file is compiled as a worker entry point (by Vite / worker-loader).
 import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
+import {
+  decodeModel3DData,
+  fetchModel3DData,
+} from '../../../../../GDJS/Runtime/Pixi3D/Model3DData';
 
 PIXI.DOMAdapter.set(PIXI.WebWorkerAdapter);
 
 type DracoDecoderFiles = {
   dracoWasmWrapperJs: ArrayBuffer;
   dracoDecoderWasm: ArrayBuffer;
-};
-
-const GLB_MAGIC = 0x46546c67;
-
-const isGlbBuffer = (data: ArrayBuffer): boolean => {
-  if (data.byteLength < 12) return false;
-  return new DataView(data).getUint32(0, true) === GLB_MAGIC;
 };
 
 const removeMetalnessFromSource = (source: PIXI3D.Scene3DSource) => {
@@ -82,7 +79,7 @@ type WorkerInMessage =
       type: typeof MESSAGE_TYPES.RENDER_MODEL;
       resourceUrl: string;
       resourceData: ArrayBuffer;
-      basePath: string;
+      modelUrl: string;
     };
 
 let renderer: PIXI.WebGLRenderer | null = null;
@@ -115,7 +112,7 @@ type WorkerGltfJson = Parameters<typeof PIXI3D.parseGltf>[0];
 const loadWorkerGltfImages = async (
   json: WorkerGltfJson,
   buffers: ArrayBuffer[],
-  basePath: string
+  modelUrl: URL
 ): Promise<PIXI.Texture[]> => {
   if (!Array.isArray(json.images)) return [];
   return Promise.all(
@@ -129,9 +126,7 @@ const loadWorkerGltfImages = async (
           const bytes = new Uint8Array(buf, bv.byteOffset ?? 0, bv.byteLength);
           blob = new Blob([bytes], { type: image.mimeType || 'image/png' });
         } else if (image.uri) {
-          const url = image.uri.startsWith('data:')
-            ? image.uri
-            : basePath + image.uri;
+          const url = new URL(image.uri, modelUrl).href;
           const resp = await fetch(url);
           if (!resp.ok) return PIXI.Texture.WHITE;
           blob = await resp.blob();
@@ -201,47 +196,21 @@ const initRenderer = async (
 
 // Render a 3D model to the offscreen canvas and return the blob object URL.
 const renderModel = async (
-  _resourceUrl: string,
   resourceData: ArrayBuffer,
-  basePath: string
+  modelUrl: URL
 ): Promise<string> => {
   if (!renderer || !view3D || !offscreenCanvas) {
     throw new Error('Renderer not initialized');
   }
 
-  let json: WorkerGltfJson;
-  let buffers: ArrayBuffer[] = [];
-  if (isGlbBuffer(resourceData)) {
-    const parsedGlb = PIXI3D.glbToGltf(resourceData);
-    json = parsedGlb.json;
-    buffers = parsedGlb.buffers;
-  } else {
-    json = JSON.parse(new TextDecoder().decode(resourceData)) as WorkerGltfJson;
-    if (Array.isArray(json.buffers)) {
-      buffers = await Promise.all(
-        json.buffers.map(async (buf) => {
-          if (!buf.uri) return new ArrayBuffer(0);
-          const url = buf.uri.startsWith('data:')
-            ? buf.uri
-            : basePath + buf.uri;
-          try {
-            const resp = await fetch(url);
-            return resp.ok ? resp.arrayBuffer() : new ArrayBuffer(0);
-          } catch {
-            return new ArrayBuffer(0);
-          }
-        })
-      );
-    }
-  }
-
-  const declaredCount = json.buffers ? json.buffers.length : 0;
-  for (let i = buffers.length; i < declaredCount; i++) {
-    buffers.push(new ArrayBuffer(0));
-  }
-
-  await PIXI3D.normalizeMeshopt(json, buffers);
-  const textures = await loadWorkerGltfImages(json, buffers, basePath);
+  const { json, buffers } = await decodeModel3DData(
+    PIXI3D,
+    resourceData,
+    modelUrl,
+    (url, index) =>
+      fetchModel3DData(url, 'same-origin', `3D model preview buffer ${index}`)
+  );
+  const textures = await loadWorkerGltfImages(json, buffers, modelUrl);
   const source = await PIXI3D.parseGltf(json, buffers, textures);
   removeMetalnessFromSource(source);
 
@@ -333,11 +302,9 @@ self.onmessage = async (event: MessageEvent<WorkerInMessage>) => {
           throw new Error('Renderer not initialized');
         }
 
-        const { resourceData, basePath } = data;
         const screenshot = await renderModel(
-          data.resourceUrl,
-          resourceData,
-          basePath
+          data.resourceData,
+          new URL(data.modelUrl)
         );
         self.postMessage({
           type: MESSAGE_TYPES.RENDER_COMPLETE,

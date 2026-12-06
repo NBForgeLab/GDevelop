@@ -4316,6 +4316,15 @@ module.exports = {
       /** @type {string | undefined} */
       _modelResourceName = undefined;
 
+      _winding = new objectsRenderingService.Model3DWinding(PIXI3D, {
+        // The scene editor uses Pixi's WebGL shadow pass.
+        shadowFrontFaceClockwise: true,
+      });
+      _lastPixiMinX = NaN;
+      _lastPixiMinY = NaN;
+      _lastPixiMaxX = NaN;
+      _lastPixiMaxY = NaN;
+
       /**
        * @param {gd.Project} project
        * @param {gd.InitialInstance} instance
@@ -4352,15 +4361,15 @@ module.exports = {
 
       onRemovedFromScene() {
         super.onRemovedFromScene();
+        this._disposeModel();
+      }
+
+      _disposeModel() {
         if (this._model3D) {
-          this._model3D.removeFromParent();
-          this._model3D.destroy({
-            children: true,
-            material: false,
-            geometry: false,
-          });
+          this._model3D.destroy({ children: true });
           this._model3D = null;
         }
+        this._winding.destroy();
       }
 
       getOriginX() {
@@ -4639,23 +4648,25 @@ module.exports = {
 
           this._pixiResourcesLoader
             .get3DModel(this._project, modelResourceName)
+            .catch((error) => {
+              console.error(`Unable to display 3D model "${modelResourceName}".`, error);
+              return this._pixiResourcesLoader.get3DModel(this._project, '');
+            })
             .then((modelSource) => {
-              if (this._wasDestroyed) return;
-              if (this._model3D) {
-                this._model3D.removeFromParent();
-                this._model3D.destroy({
-                  children: true,
-                  material: false,
-                  geometry: false,
-                });
+              if (this._wasDestroyed || this._modelResourceName !== modelResourceName) {
+                return;
               }
-              this._model3D = new PIXI3D.Model3D(modelSource);
+              this._disposeModel();
+              const model = new PIXI3D.Model3D(modelSource);
+              this._model3D = model;
 
               this._updateDefaultTransformation();
+              this._winding.update(model);
             });
         }
 
         this._update3DObjectPosition();
+        if (this._model3D) this._winding.update(this._model3D);
       }
 
       _update3DObjectPosition() {
@@ -4702,10 +4713,21 @@ module.exports = {
         const minY = 0 - centerY;
         const maxX = width - centerX;
         const maxY = height - centerY;
-        this._pixiObject.clear();
-        this._pixiObject
-          .poly([minX, minY, maxX, minY, maxX, maxY, minX, maxY])
-          .fill({ color: 0x999999, alpha: 0.2 });
+        if (
+          minX !== this._lastPixiMinX ||
+          minY !== this._lastPixiMinY ||
+          maxX !== this._lastPixiMaxX ||
+          maxY !== this._lastPixiMaxY
+        ) {
+          this._lastPixiMinX = minX;
+          this._lastPixiMinY = minY;
+          this._lastPixiMaxX = maxX;
+          this._lastPixiMaxY = maxY;
+          this._pixiObject.clear();
+          this._pixiObject
+            .poly([minX, minY, maxX, minY, maxX, maxY, minX, maxY])
+            .fill({ color: 0x999999, alpha: 0.2 });
+        }
 
         const originPoint = this.getOriginPoint();
         this._pixiObject.position.x =

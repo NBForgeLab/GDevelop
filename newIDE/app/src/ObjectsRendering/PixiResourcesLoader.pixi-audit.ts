@@ -106,6 +106,52 @@ describe('PixiResourcesLoader Pixi v8 + @pixi/3d audit', () => {
     await expect(PixiResourcesLoader.burstCache()).resolves.toBeUndefined();
   });
 
+  it('reports HTTP errors for external glTF buffers and allows a later retry', async () => {
+    const project = makeMockProject({ Model: { kind: 'model3D' } });
+    const data = new TextEncoder().encode(
+      JSON.stringify({
+        asset: { version: '2.0' },
+        buffers: [{ uri: 'mesh.bin', byteLength: 4 }],
+      })
+    ).buffer;
+    const modelResponse = { ok: true, arrayBuffer: async () => data };
+    const fetch = jest
+      .fn()
+      .mockResolvedValueOnce(modelResponse)
+      .mockResolvedValueOnce({ ok: false, status: 404 })
+      .mockResolvedValueOnce(modelResponse)
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(1),
+      })
+      .mockResolvedValueOnce(modelResponse)
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new ArrayBuffer(4),
+      });
+    const originalFetch = global.fetch;
+    global.fetch = fetch;
+    try {
+      await expect(
+        PixiResourcesLoader.get3DModel(project, 'Model')
+      ).rejects.toThrow(/buffer.*404/i);
+      expect(fetch).toHaveBeenNthCalledWith(
+        2,
+        'file:///mesh.bin',
+        expect.anything()
+      );
+      await expect(
+        PixiResourcesLoader.get3DModel(project, 'Model')
+      ).rejects.toThrow(/expected at least 4 bytes/i);
+      await expect(
+        PixiResourcesLoader.get3DModel(project, 'Model')
+      ).resolves.toBeInstanceOf(PIXI3D.Scene3DSource);
+      expect(fetch).toHaveBeenCalledTimes(6);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it('treats pending 1x1 Image textures as invalid until onload completes and evicts failed 3D texture promises', async () => {
     const OriginalImage = global.Image;
     /** @type {Array<{ src: string; onload: (() => void) | null; onerror: ((e: unknown) => void) | null }>} */

@@ -67,6 +67,9 @@ async function buildPixi3DBundle() {
       contents: `
         export * from '@pixi/3d';
         export * from '@pixi/3d/extras';
+        export { Model3DWinding } from './Runtime/Pixi3D/Model3DWinding';
+        export { decodeModel3DData, fetchModel3DData } from './Runtime/Pixi3D/Model3DData';
+        export { parseModel3DWithOwnedTextures } from './Runtime/Pixi3D/Model3DTextures';
         import '@pixi/3d/webgl';
       `,
       resolveDir: gdjsRoot,

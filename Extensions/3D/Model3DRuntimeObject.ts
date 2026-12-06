@@ -351,6 +351,10 @@ namespace gdjs {
       this._renderer.updateAnimation(elapsedTime);
     }
 
+    override updatePreRender(): void {
+      this._renderer.updateFaceWinding();
+    }
+
     /**
      * Get the index of the animation being played.
      * @return The index of the new animation being played
@@ -504,6 +508,11 @@ namespace gdjs {
     getDrawableZ(): float {
       const originPoint = this._renderer.getOriginPoint();
       return this.getZ() - this.getDepth() * originPoint[2];
+    }
+
+    override onDestroyed(): void {
+      super.onDestroyed();
+      this._renderer.onDestroy();
     }
   }
 

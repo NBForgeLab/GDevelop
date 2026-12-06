@@ -454,52 +454,7 @@ describe('Pixi migration - models and extensions', function () {
     expect(Math.round(scaledTex.height)).to.be(24);
   });
 
-  it('preserves shared image URLs when unloading a 3D model and supports triangle-strip raycasting', () => {
-    const modelManager = new gdjs.Model3DManager(
-      /** @type {any} */ ({
-        getResource: () => null,
-        getRuntimeGame: () => gdjs.getPixiRuntimeGame(),
-      })
-    );
-    /** @type {Array<string>} */
-    const unloadedUrls = [];
-    const origUnload = PIXI.Assets.unload;
-    /** @type {any} */ (PIXI.Assets).unload = (/** @type {any} */ urls) => {
-      if (Array.isArray(urls)) {
-        unloadedUrls.push(...urls);
-      } else if (typeof urls === 'string') {
-        unloadedUrls.push(urls);
-      }
-      return Promise.resolve();
-    };
-
-    try {
-      const sourceA = new PIXI3D.Scene3DSource({});
-      sourceA._imageUrls.push('shared-tex.png', 'only-a.png');
-      const sourceB = new PIXI3D.Scene3DSource({});
-      sourceB._imageUrls.push('shared-tex.png', 'only-b.png');
-
-      /** @type {any} */ (modelManager)._loadedSources.add(sourceA);
-      /** @type {any} */ (modelManager)._loadedSources.add(sourceB);
-      /** @type {any} */ (modelManager)._loadedModels.set(
-        { name: 'ModelA' },
-        sourceA
-      );
-      /** @type {any} */ (modelManager)._loadedModels.set(
-        { name: 'ModelB' },
-        sourceB
-      );
-
-      modelManager.unloadResource(/** @type {any} */ ({ name: 'ModelA' }));
-      expect(unloadedUrls).to.eql(['only-a.png']);
-
-      unloadedUrls.length = 0;
-      modelManager.unloadResource(/** @type {any} */ ({ name: 'ModelB' }));
-      expect(unloadedUrls).to.eql(['shared-tex.png', 'only-b.png']);
-    } finally {
-      PIXI.Assets.unload = origUnload;
-    }
-
+  it('raycasts against a triangle-strip quad', () => {
     // Raycast against a triangle-strip quad at z = 0.
     const stripGeo = new PIXI3D.Geometry3D({
       positions: new Float32Array([
@@ -751,5 +706,370 @@ describe('Pixi migration - models and extensions', function () {
     expect(secondVertexBuffer && secondVertexBuffer.destroyed).to.be(true);
     expect(secondIndexBuffer && secondIndexBuffer.destroyed).to.be(true);
     expect(renderer._light).to.be(null);
+  });
+
+  it('inverts single-sided Model3D front-face winding on odd flips without mutating shared materials', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'model3D',
+        name: 'textured-triangle-red-1.glb',
+        file: 'base/GDJS/tests/tests-utils/assets/textured-triangle-red-1.glb',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'SingleSidedShared',
+        type: 'Scene3D::Model3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 60,
+          height: 60,
+          depth: 60,
+          modelResourceName: 'textured-triangle-red-1.glb',
+          rotationX: 0,
+          rotationY: 0,
+          rotationZ: 0,
+          keepAspectRatio: true,
+          materialType: 'KeepOriginal',
+          originLocation: 'ObjectCenter',
+          centerLocation: 'ObjectCenter',
+          animations: [],
+          crossfadeDuration: 0,
+          isCastingShadow: false,
+          isReceivingShadow: false,
+        },
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'SingleSidedShared',
+        persistentUuid: 'tri-a',
+        x: 120,
+        y: 135,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 60,
+        height: 60,
+        depth: 60,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      {
+        name: 'SingleSidedShared',
+        persistentUuid: 'tri-b',
+        x: 260,
+        y: 135,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 2,
+        customSize: true,
+        width: 60,
+        height: 60,
+        depth: 60,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { scene } = await createLoadedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+    scene.renderAndStep(1000 / 60);
+
+    const models = /** @type {Array<gdjs.Model3DRuntimeObject>} */ (
+      scene.getInstancesOf('SingleSidedShared')
+    );
+    expect(models.length).to.be(2);
+    const [modelA, modelB] = models;
+    const view = scene.getLayer('').getRenderer().getView3D();
+    if (!view) throw new Error('Expected a 3D view for the ramp models.');
+    view.root.addChild(new PIXI3D.DirectionalLight({ castShadow: true }));
+
+    /**
+     * @param {gdjs.Model3DRuntimeObject} obj
+     * @returns {PIXI3D.Mesh3D[]}
+     */
+    const getSingleSidedMeshes = (obj) => {
+      /** @type {PIXI3D.Mesh3D[]} */
+      const meshes = [];
+      obj.get3DRendererObject().traverse((child) => {
+        if (
+          child instanceof PIXI3D.Mesh3D &&
+          child.material &&
+          !child.material.doubleSided
+        ) {
+          meshes.push(child);
+        }
+      });
+      return meshes;
+    };
+
+    // Two meshes of each instance draw the same geometry and material.
+    for (const model of models) {
+      const mesh = getSingleSidedMeshes(model)[0];
+      if (!mesh?.parent) throw new Error('Expected an attached ramp mesh.');
+      mesh.castShadow = true;
+      mesh.parent.addChild(
+        new PIXI3D.Mesh3D({
+          geometry: mesh.geometry,
+          material: mesh.material,
+          castShadow: false,
+        })
+      );
+    }
+    scene.renderAndStep(1000 / 60);
+    const meshesA = getSingleSidedMeshes(modelA);
+    const meshesB = getSingleSidedMeshes(modelB);
+    expect(meshesA.length).to.be.greaterThan(0);
+    expect(meshesB.length).to.be(meshesA.length);
+    for (let i = 0; i < meshesA.length; i++) {
+      expect(meshesA[i].material).to.be(meshesB[i].material);
+      expect(meshesA[i].material.state.clockwiseFrontFace).to.be(false);
+    }
+
+    // Odd flip (flipX) clones single-sided material for modelA and sets clockwiseFrontFace = true.
+    modelA.flipX(true);
+    scene.renderAndStep(1000 / 60);
+    const clonedMaterialsA = meshesA.map((m, i) => {
+      expect(m.material).to.not.be(meshesB[i].material);
+      expect(m.material.state.clockwiseFrontFace).to.be(true);
+      expect(meshesB[i].material.state.clockwiseFrontFace).to.be(false);
+      return m.material;
+    });
+
+    const getBatchKey = (/** @type {PIXI3D.Mesh3D} */ mesh) =>
+      mesh._passCache[PIXI3D.RenderPassBit.OPAQUE].batchKey;
+    const mirroredKeys = meshesA.map(getBatchKey);
+    const shadowPass = PIXI3D.RenderPassBit.SHADOW;
+    expect(meshesA[0]._passCache[shadowPass].state.clockwiseFrontFace).to.be(
+      false
+    );
+    expect(meshesB[0]._passCache[shadowPass].state.clockwiseFrontFace).to.be(
+      true
+    );
+    expect(meshesA[1].renderPassMask & shadowPass).to.be(0);
+
+    // Both draw commands must be rebuilt even though the meshes share a material.
+    modelA.flipY(true);
+    scene.renderAndStep(1000 / 60);
+    for (let i = 0; i < meshesA.length; i++) {
+      expect(meshesA[i].material.state.clockwiseFrontFace).to.be(false);
+      expect(getBatchKey(meshesA[i])).not.to.be(mirroredKeys[i]);
+    }
+
+    // A negative transform inside the glTF scene reverses only that mesh.
+    meshesA[0].scale.x *= -1;
+    scene.renderAndStep(1000 / 60);
+    expect(meshesA[0].material.state.clockwiseFrontFace).to.be(true);
+    expect(meshesA[1].material.state.clockwiseFrontFace).to.be(false);
+
+    // Deleting modelA destroys its cloned materials without touching modelB's shared material.
+    modelA.deleteFromScene();
+    scene.renderAndStep(1000 / 60);
+    for (const clonedMat of clonedMaterialsA) {
+      expect(clonedMat.destroyed).to.be(true);
+    }
+    for (const meshB of meshesB) {
+      expect(meshB.material.destroyed).to.be(false);
+    }
+  });
+
+  it('keeps a mirrored mesh with a placeholder material out of render passes', () => {
+    const winding = new PIXI3D.Model3DWinding(PIXI3D, { shadowFrontFaceClockwise: true });
+    const mesh = new PIXI3D.Mesh3D({ geometry: new PIXI3D.CubeGeometry() });
+    mesh.scale.x = -1;
+    try {
+      winding.update(mesh);
+      expect(mesh.material).to.be(PIXI3D.BaseMaterial3D.EMPTY);
+      expect(mesh.renderPassMask).to.be(0);
+    } finally {
+      mesh.destroy({ geometry: true });
+      winding.destroy();
+    }
+  });
+
+  it('reverses the shadow pass winding supplied by the renderer', () => {
+    for (const shadowFrontFaceClockwise of [true, false]) {
+      const winding = new PIXI3D.Model3DWinding(PIXI3D, { shadowFrontFaceClockwise });
+      const original = new PIXI3D.Material3D({ doubleSided: true });
+      const mesh = new PIXI3D.Mesh3D({ geometry: new PIXI3D.CubeGeometry(), material: original });
+      mesh.scale.x = -1;
+      try {
+        winding.update(mesh);
+        expect(mesh.material.state.culling).to.be(false);
+        expect(mesh.material.state.clockwiseFrontFace).to.be(true);
+        expect(mesh.material._passes[PIXI3D.RenderPassBit.SHADOW].state?.clockwiseFrontFace).to.be(!shadowFrontFaceClockwise);
+      } finally {
+        mesh.destroy({ geometry: true });
+        winding.destroy();
+        original.destroy();
+      }
+    }
+  });
+
+  it('loads glTF textures without changing the input image URLs or texture selection', async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2;
+    canvas.height = 2;
+    const images = [
+      Object.freeze({ uri: 'white-16x16.jpg' }),
+      Object.freeze({ uri: canvas.toDataURL('image/webp') }),
+    ];
+    const textures = [Object.freeze({ source: 0, extensions: { EXT_texture_webp: { source: 1 } } })];
+    const data = { asset: { version: '2.0' }, images, textures };
+    const url = new URL('base/GDJS/tests/tests-utils/assets/reusable.gltf', document.baseURI);
+    const model = await PIXI3D.parseModel3DWithOwnedTextures(PIXI, PIXI3D, data, [], url);
+    try {
+      expect(images[0].uri).to.be('white-16x16.jpg');
+      expect(textures[0].source).to.be(0);
+      expect(model.textures[0].width).to.be(2);
+    } finally {
+      model.destroy();
+    }
+  });
+
+  it('keeps textures alive while unloading another model that references the same image', async () => {
+    /** @type {ResourceData[]} */
+    const resources = ['clamp', 'repeat', 'clamp-alias'].map((name) => ({
+      kind: 'model3D',
+      name,
+      file:
+        'base/GDJS/tests/tests-utils/assets/texture-sampler-' +
+        name.replace('-alias', '') +
+        '.gltf',
+      metadata: '',
+      userAdded: false,
+    }));
+    const manager = new gdjs.Model3DManager(
+      /** @type {any} */ ({
+        getResource: (/** @type {string} */ name) =>
+          resources.find((resource) => resource.name === name),
+        getRuntimeGame: () => gdjs.getPixiRuntimeGame(),
+        getFullUrl: (/** @type {string} */ url) => url,
+        checkIfCredentialsRequired: () => false,
+      })
+    );
+    const textureUrl = new URL(
+      'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+      document.baseURI
+    ).href;
+    const externalTexture = await PIXI.Assets.load(textureUrl);
+    try {
+      await Promise.all(
+        resources.map(({ name }) => manager.loadResource(name))
+      );
+      await Promise.all(
+        resources.map(({ name }) => manager.processResource(name))
+      );
+      expect(manager.getModel('clamp-alias')).to.be(manager.getModel('clamp'));
+      const [first, second] = resources.map(
+        ({ name }) => manager.getRequiredModel(name).textures[0]
+      );
+      expect(first.source.style.addressModeU).to.be('clamp-to-edge');
+      expect(second.source.style.addressModeU).to.be('repeat');
+
+      manager.unloadResource(resources[0]);
+      expect(first.destroyed).to.be(false);
+      manager.unloadResource(resources[2]);
+      expect(first.destroyed).to.be(true);
+      expect(second.destroyed).to.be(false);
+      expect(second.source.destroyed).to.be(false);
+      expect(PIXI.Assets.cache.has(textureUrl)).to.be(true);
+      expect(PIXI.Assets.cache.get(textureUrl)).to.be(externalTexture);
+
+      manager.unloadResource(resources[1]);
+      expect(second.destroyed).to.be(true);
+
+      await manager.loadResource('repeat');
+      const pending = manager.processResource('repeat');
+      manager.unloadResource(resources[1]);
+      await pending;
+      expect(manager.getModel('repeat')).to.be(manager.getModel('missing'));
+
+      await manager.loadResource('repeat');
+      await manager.processResource('repeat');
+      expect(manager.getRequiredModel('repeat').textures[0].destroyed).to.be(
+        false
+      );
+    } finally {
+      manager.dispose();
+      await PIXI.Assets.unload(textureUrl);
+    }
+  });
+
+  it('reports a malformed model and keeps the fallback available', async () => {
+    /** @type {ResourceData} */
+    const resource = {
+      name: 'malformed',
+      file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+      kind: 'model3D',
+      metadata: '',
+      userAdded: false,
+    };
+    const manager = new gdjs.Model3DManager(
+      /** @type {any} */ ({
+        getResource: () => resource,
+        getRuntimeGame: () => gdjs.getPixiRuntimeGame(),
+        getFullUrl: (/** @type {string} */ url) => url,
+        checkIfCredentialsRequired: () => false,
+      })
+    );
+    const output = gdjs.Logger.getLoggerOutput();
+    const log = sinon.spy();
+    gdjs.Logger.setLoggerOutput({ log });
+    try {
+      await manager.loadResource(resource.name);
+      await manager.processResource(resource.name);
+      expect(
+        log.calledWith('Model3DManager', sinon.match(resource.file), 'error')
+      ).to.be(true);
+      expect(manager.getModel(resource.name)).to.be(
+        manager.getModel('missing')
+      );
+    } finally {
+      gdjs.Logger.setLoggerOutput(output);
+      manager.dispose();
+    }
   });
 });

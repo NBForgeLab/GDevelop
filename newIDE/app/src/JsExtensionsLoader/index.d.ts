@@ -95,6 +95,7 @@ export interface JsExtensionObjectsRenderingService {
   gd: libGDevelop;
   PIXI: typeof PIXI;
   PIXI3D: typeof PIXI3D;
+  Model3DWinding: typeof import('../../../../GDJS/Runtime/Pixi3D/Model3DWinding').Model3DWinding;
   Pixi3DMath: typeof Pixi3DMath;
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;

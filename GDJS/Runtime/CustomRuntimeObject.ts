@@ -440,8 +440,9 @@ namespace gdjs {
     onDestroy(parent: gdjs.RuntimeInstanceContainer) {}
 
     override updatePreRender(parent: gdjs.RuntimeInstanceContainer): void {
-      this._instanceContainer._updateObjectsPreRender();
+      // Children read their parent's transform when preparing to render.
       this.getRenderer().ensureUpToDate();
+      this._instanceContainer._updateObjectsPreRender();
     }
 
     getRenderer():

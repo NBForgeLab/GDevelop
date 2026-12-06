@@ -24,7 +24,7 @@ type WorkerRenderModelMessage = {
   type: 'RENDER_MODEL';
   resourceUrl: string;
   resourceData: ArrayBuffer;
-  basePath: string;
+  modelUrl: string;
 };
 
 type WorkerOutInitMessage = {
@@ -180,8 +180,7 @@ class Resource3DPreviewWorkerManager {
 
   async renderModel(
     resourceUrl: string,
-    resourceData: ArrayBuffer,
-    basePath: string
+    resourceData: ArrayBuffer
   ): Promise<string> {
     const isInitialized = await this.initializationPromise;
     if (!isInitialized) {
@@ -194,7 +193,7 @@ class Resource3DPreviewWorkerManager {
         type: MESSAGE_TYPES.RENDER_MODEL,
         resourceUrl,
         resourceData,
-        basePath,
+        modelUrl: new URL(resourceUrl, document.baseURI).href,
       };
       // Transfer the ArrayBuffer to avoid copying it across threads.
       this.worker.postMessage(message, [resourceData]);
@@ -298,14 +297,8 @@ export const Resource3DPreviewProvider = ({
       return 'JsPlatform/Extensions/3d_model.svg';
     }
 
-    const basePath = url.substring(0, url.lastIndexOf('/') + 1);
-
     try {
-      const dataUrl = await workerManager.renderModel(
-        url,
-        resourceData,
-        basePath
-      );
+      const dataUrl = await workerManager.renderModel(url, resourceData);
       return dataUrl;
     } catch (error) {
       console.error('Error rendering 3D model:', error);

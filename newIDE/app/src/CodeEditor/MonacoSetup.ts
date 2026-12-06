@@ -77,9 +77,11 @@ export const initializeCompletions = (monaco: MonacoApi) => {
   });
 
   setupAutocompletions(monaco).catch((error) => {
-    // No GDJS sources at hand (the web app, or a desktop build without them):
-    // the code editor works without autocompletions.
-    console.info('No GDJS autocompletions for the code editor:', error.message);
+    initializedMonacoInstances.delete(monaco);
+    console.error(
+      'Unable to load GDJS autocompletions for the code editor:',
+      error
+    );
   });
 };
 

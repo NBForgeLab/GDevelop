@@ -415,6 +415,10 @@ module.exports = function (config) {
         nocache: false,
       },
       {
+        pattern: './GDJS/tests/tests-utils/assets/*.gltf',
+        included: false,
+      },
+      {
         pattern: './GDJS/tests/rendering-snapshots/*.png',
         watched: false,
         included: false,

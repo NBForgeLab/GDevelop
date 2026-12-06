@@ -69,6 +69,43 @@ describe('gdjs.CustomRuntimeObject3D', function () {
     return customObject;
   };
 
+  it('updates a child model winding in the same frame as a parent flip', async () => {
+    const { runtimeScene, customObject } = await makeCustomObject3D();
+    const children = customObject.getChildrenContainer();
+    const model = new gdjs.Model3DRuntimeObject(children, {
+      name: 'ChildModel', type: 'Scene3D::Model3DObject', variables: [], behaviors: [], effects: [],
+      content: {
+        width: 32, height: 32, depth: 32, modelResourceName: '',
+        rotationX: 0, rotationY: 0, rotationZ: 0, keepAspectRatio: true,
+        materialType: 'KeepOriginal', originLocation: 'ObjectCenter', centerLocation: 'ObjectCenter',
+        animations: [], crossfadeDuration: 0, isCastingShadow: false, isReceivingShadow: false,
+      },
+    });
+    children.addObject(model);
+    try {
+      customObject.updatePreRender(runtimeScene);
+      /** @type {PIXI3D.Mesh3D[]} */
+      const meshes = [];
+      model.get3DRendererObject().traverse((node) => {
+        if (node instanceof PIXI3D.Mesh3D) meshes.push(node);
+      });
+      expect(meshes.length).to.be(1);
+      const [mesh] = meshes;
+      const initialWinding = mesh.material.state.clockwiseFrontFace;
+
+      customObject.flipX(true);
+      customObject.updatePreRender(runtimeScene);
+      expect(mesh.material.state.clockwiseFrontFace).to.be(!initialWinding);
+
+      customObject.flipX(false);
+      customObject.updatePreRender(runtimeScene);
+      expect(mesh.material.state.clockwiseFrontFace).to.be(initialWinding);
+    } finally {
+      model.deleteFromScene();
+      children._cacheOrClearRemovedInstances();
+    }
+  });
+
   it('can translate, scale and rotate', async () => {
     const { customObject } = await makeCustomObject3D();
 

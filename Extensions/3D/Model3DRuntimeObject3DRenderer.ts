@@ -19,6 +19,10 @@ namespace gdjs {
     private _model3D: PIXI3D.Model3D | null = null;
     private _originalModel: PIXI3D.Scene3DSource;
     private _ownedMaterials: PIXI3D.BaseMaterial3D[] = [];
+    private _winding = new PIXI3D.Model3DWinding(PIXI3D, {
+      // The runtime uses Pixi's WebGL shadow pass.
+      shadowFrontFaceClockwise: true,
+    });
     private _currentState: PIXI3D.AnimationState | null = null;
     private _crossfade: CrossfadeState | null = null;
     private _isAnimationPaused: boolean = false;
@@ -63,6 +67,7 @@ namespace gdjs {
         this._model3D.destroy({ children: true, material: false, geometry: false });
         this._model3D = null;
       }
+      this._winding.destroy();
       for (const material of this._ownedMaterials) {
         material.destroy();
       }
@@ -365,6 +370,10 @@ namespace gdjs {
         };
       }
       return undefined;
+    }
+
+    updateFaceWinding(): void {
+      if (this._model3D) this._winding.update(this._model3D);
     }
 
     _updateModel(

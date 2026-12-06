@@ -1,4 +1,7 @@
 export * from '@pixi/3d';
+export { Model3DWinding } from '../Pixi3D/Model3DWinding';
+export { decodeModel3DData, fetchModel3DData } from '../Pixi3D/Model3DData';
+export { parseModel3DWithOwnedTextures } from '../Pixi3D/Model3DTextures';
 export {
   BloomEffect,
   BloomEffectOptions,

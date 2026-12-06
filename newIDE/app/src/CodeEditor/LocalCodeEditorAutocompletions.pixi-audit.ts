@@ -1,15 +1,14 @@
 import path from 'path';
 import * as realFs from 'fs';
+import { tmpdir } from 'os';
+import { findGDJS } from '../GameEngineFinder/LocalGDJSFinder';
 import { setupAutocompletions } from './LocalCodeEditorAutocompletions';
 import { type MonacoApi } from './MonacoSetup';
 
 const gdjsRoot = path.resolve(__dirname, '../../resources/GDJS');
 
 jest.mock('../GameEngineFinder/LocalGDJSFinder', () => ({
-  findGDJS: () =>
-    Promise.resolve({
-      gdjsRoot: require('path').resolve(__dirname, '../../resources/GDJS'),
-    }),
+  findGDJS: jest.fn(),
 }));
 
 jest.mock('../Utils/OptionalRequire', () => ({
@@ -22,6 +21,131 @@ jest.mock('../Utils/OptionalRequire', () => ({
 }));
 
 describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
+  const findGDJSMock = jest.mocked(findGDJS);
+
+  beforeEach(() => findGDJSMock.mockResolvedValue({ gdjsRoot }));
+
+  it('skips the filesystem lookup when running in a browser', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const optionalRequire = await import('../Utils/OptionalRequire');
+      const emptyEnvironment = jest
+        .spyOn(optionalRequire, 'default')
+        .mockReturnValue(null);
+      try {
+        const finder = jest.mocked(
+          (await import('../GameEngineFinder/LocalGDJSFinder')).findGDJS
+        );
+        finder.mockRejectedValue(new Error('Unsupported'));
+        const { setupAutocompletions } =
+          await import('./LocalCodeEditorAutocompletions');
+        await expect(
+          setupAutocompletions({} as MonacoApi)
+        ).resolves.toBeUndefined();
+        expect(finder).not.toHaveBeenCalled();
+      } finally {
+        emptyEnvironment.mockRestore();
+      }
+    });
+  });
+
+  it('handles linked directories and stops at recursive directory cycles', async () => {
+    const root = await realFs.promises.mkdtemp(path.join(tmpdir(), 'gdjs-'));
+    const runtime = path.join(root, 'Runtime-sources');
+    const types = path.join(runtime, 'types');
+    const shared = path.join(root, 'shared');
+    const source = path.join(shared, 'linked.d.ts');
+    const libs = path.join(runtime, 'libs');
+    const pixi = path.join(types, 'pixi');
+    const directoryWithFileSuffix = path.join(runtime, 'directory.ts');
+    const cycle = path.join(shared, 'cycle');
+    const content = 'declare const linked: number;';
+    const addExtraLib = jest.fn();
+
+    await realFs.promises.mkdir(types, { recursive: true });
+    await realFs.promises.mkdir(shared);
+    await realFs.promises.writeFile(source, content);
+    for (const [target, link] of [
+      [shared, libs],
+      [shared, pixi],
+      [shared, directoryWithFileSuffix],
+      [shared, cycle],
+    ]) {
+      await realFs.promises.symlink(target, link, 'junction');
+    }
+    try {
+      findGDJSMock.mockResolvedValueOnce({ gdjsRoot: root });
+      await setupAutocompletions({
+        languages: { typescript: { javascriptDefaults: { addExtraLib } } },
+      } as unknown as MonacoApi);
+      expect(addExtraLib).toHaveBeenCalledWith(
+        content,
+        path.join(libs, 'linked.d.ts')
+      );
+      expect(addExtraLib).toHaveBeenCalledWith(
+        content,
+        path.join(pixi, 'linked.d.ts')
+      );
+      expect(
+        addExtraLib.mock.calls.filter(([value]) => value === content)
+      ).toHaveLength(2);
+    } finally {
+      for (const entry of [
+        libs,
+        pixi,
+        directoryWithFileSuffix,
+        cycle,
+        source,
+      ]) {
+        await realFs.promises.unlink(entry);
+      }
+      for (const dir of [types, runtime, shared, root])
+        await realFs.promises.rmdir(dir);
+    }
+  });
+
+  it('reports a missing runtime source directory to the caller', async () => {
+    const emptyRoot = await realFs.promises.mkdtemp(
+      path.join(tmpdir(), 'gdjs-')
+    );
+    const addExtraLib = jest.fn();
+    const mockMonaco = {
+      languages: { typescript: { javascriptDefaults: { addExtraLib } } },
+    } as unknown as MonacoApi;
+
+    try {
+      findGDJSMock.mockResolvedValueOnce({ gdjsRoot: emptyRoot });
+      await expect(setupAutocompletions(mockMonaco)).rejects.toThrow(
+        'Runtime-sources'
+      );
+      expect(addExtraLib).not.toHaveBeenCalled();
+    } finally {
+      await realFs.promises.rmdir(emptyRoot);
+    }
+  });
+
+  it('registers available sources from runtime packages without newer directories', async () => {
+    const root = await realFs.promises.mkdtemp(path.join(tmpdir(), 'gdjs-'));
+    const runtime = path.join(root, 'Runtime-sources');
+    const filename = path.join(runtime, 'legacy.js');
+    const content = 'var legacy = true;';
+    const addExtraLib = jest.fn();
+    const mockMonaco = {
+      languages: { typescript: { javascriptDefaults: { addExtraLib } } },
+    } as unknown as MonacoApi;
+
+    await realFs.promises.mkdir(runtime);
+    await realFs.promises.writeFile(filename, content);
+    try {
+      findGDJSMock.mockResolvedValueOnce({ gdjsRoot: root });
+      await setupAutocompletions(mockMonaco);
+      expect(addExtraLib).toHaveBeenCalledWith(content, filename);
+    } finally {
+      await realFs.promises.unlink(filename);
+      await realFs.promises.rmdir(runtime);
+      await realFs.promises.rmdir(root);
+    }
+  });
+
   it('registers Pixi v8 and @pixi/3d type declarations without excluded bundles or Three.js references', async () => {
     const addExtraLib = jest.fn();
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -42,9 +166,6 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
       );
 
       await setupAutocompletions(mockMonaco);
-
-      // Give asynchronous fs.readdir / fs.readFile callbacks time to complete.
-      await new Promise((resolve) => setTimeout(resolve, 1500));
 
       expect(errorSpy).not.toHaveBeenCalled();
 

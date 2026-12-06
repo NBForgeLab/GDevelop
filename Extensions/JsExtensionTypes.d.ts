@@ -309,6 +309,10 @@ declare type ObjectsRenderingService = {
   gd: GDNamespace;
   PIXI: typeof PIXI;
   PIXI3D: typeof PIXI3D;
+  Model3DWinding: new (pixi3D: typeof PIXI3D, options: { shadowFrontFaceClockwise: boolean }) => {
+    update(model: PIXI3D.Container3D): void;
+    destroy(): void;
+  };
   Pixi3DMath: {
     setNodeRotationZYX: (
       node: PIXI3D.Container3D,

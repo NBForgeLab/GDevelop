@@ -1,8 +1,8 @@
 import { findGDJS } from '../GameEngineFinder/LocalGDJSFinder';
 import optionalRequire from '../Utils/OptionalRequire';
 import { type MonacoApi } from './MonacoSetup';
-const fs = optionalRequire('fs');
-const path = optionalRequire('path');
+const fs: typeof import('fs') | null = optionalRequire('fs');
+const path: typeof import('path') | null = optionalRequire('path');
 
 // Avoid conflicts in declaration of PIXI namespace and exclude prebuilt JS bundles.
 const excludedFiles = [
@@ -13,163 +13,119 @@ const excludedFiles = [
   'pixi-3d.js',
 ];
 
-export const setupAutocompletions = (monaco: MonacoApi): Promise<void> => {
-  const importAllJsFilesFromFolder = (folderPath: string) =>
-    fs.readdir(
-      folderPath,
-      (error: Error | null | undefined, filenames: Array<string>) => {
-        if (error) {
-          console.error(
-            'Unable to read GDJS files for setting up autocompletions:',
-            error
+type SourceFile = { filename: string; content: string };
+type SourceEntry = { name: string; isDirectory: boolean; isFile: boolean };
+
+export const setupAutocompletions = async (
+  monaco: MonacoApi
+): Promise<void> => {
+  if (!fs || !path) return;
+  const { gdjsRoot } = await findGDJS();
+
+  const readDirectory = async (folder: string): Promise<SourceEntry[]> => {
+    const entries = await fs.promises.readdir(folder, { withFileTypes: true });
+    return Promise.all(
+      entries.map(async (entry) => {
+        const type = entry.isSymbolicLink()
+          ? await fs.promises.stat(path.join(folder, entry.name))
+          : entry;
+        return {
+          name: entry.name,
+          isDirectory: type.isDirectory(),
+          isFile: type.isFile(),
+        };
+      })
+    );
+  };
+
+  const readSources = async (
+    folder: string,
+    recursive = false,
+    directoryEntries?: SourceEntry[],
+    ancestors: ReadonlySet<string> = new Set()
+  ): Promise<SourceFile[]> => {
+    let childAncestors = ancestors;
+    if (recursive) {
+      const realFolder = await fs.promises.realpath(folder);
+      if (ancestors.has(realFolder)) return [];
+      childAncestors = new Set(ancestors).add(realFolder);
+    }
+    const entries = directoryEntries ?? (await readDirectory(folder));
+    const groups = await Promise.all(
+      entries.map(async (entry) => {
+        const filename = path.join(folder, entry.name);
+        if (entry.isDirectory)
+          return recursive
+            ? readSources(filename, true, undefined, childAncestors)
+            : [];
+        if (
+          !entry.isFile ||
+          excludedFiles.includes(entry.name) ||
+          !(recursive ? /\.(ts|js)$/ : /\.(tsx?|js)$/).test(entry.name)
+        )
+          return [];
+        return [
+          { filename, content: await fs.promises.readFile(filename, 'utf8') },
+        ];
+      })
+    );
+    return groups.flat();
+  };
+
+  // Register the sources to preserve the types and comments stripped from the runtime build.
+  const runtime = path.join(gdjsRoot, 'Runtime-sources');
+  const runtimeEntries = await readDirectory(runtime);
+  const runtimeFolders = new Set([
+    'libs',
+    'pixi-renderers',
+    'Pixi3D',
+    'howler-sound-manager',
+    'fontfaceobserver-font-manager',
+    'events-tools',
+    'InGameEditor',
+    'gameplay-tests',
+  ]);
+  const sources = await Promise.all([
+    readSources(runtime, false, runtimeEntries),
+    ...runtimeEntries
+      .filter((entry) => entry.isDirectory)
+      .map(async ({ name }) => {
+        const folder = path.join(runtime, name);
+        if (name === 'types') {
+          const entries = await readDirectory(folder);
+          const pixiDirectories = entries.filter(
+            (entry) =>
+              entry.isDirectory && ['pixi', 'pixi-3d'].includes(entry.name)
           );
-          return;
+          return (
+            await Promise.all([
+              readSources(folder, false, entries),
+              ...pixiDirectories.map(({ name }) =>
+                readSources(path.join(folder, name), true)
+              ),
+            ])
+          ).flat();
         }
-
-        filenames.forEach((filename) => {
-          const isDirectory = fs
-            .lstatSync(path.join(folderPath, filename))
-            .isDirectory();
-          if (
-            (filename.endsWith('.ts') ||
-              filename.endsWith('.js') ||
-              filename.endsWith('.tsx')) &&
-            !excludedFiles.includes(filename) &&
-            // Dialogue tree uses a folder called `bondage.js` that should not be read as a file.
-            !isDirectory
-          ) {
-            const fullPath = path.join(folderPath, filename);
-            fs.readFile(
-              fullPath,
-              'utf8',
-              (fileError: Error | null, content: string) => {
-                if (fileError) {
-                  console.error(
-                    `Unable to read ${fullPath} for setting up autocompletions:`,
-                    fileError
-                  );
-                  return;
-                }
-
-                monaco.languages.typescript.javascriptDefaults.addExtraLib(
-                  content,
-                  fullPath
-                );
-              }
-            );
-          }
-        });
-      }
-    );
-
-  const importAllJsFilesFromFolderRecursively = (folderPath: string) =>
-    fs.readdir(
-      folderPath,
-      (error: Error | null | undefined, filenames: Array<string>) => {
-        if (error) {
-          console.error(
-            'Unable to read GDJS files for setting up autocompletions:',
-            error
-          );
-          return;
+        if (name === 'Extensions') {
+          const entries = await readDirectory(folder);
+          return (
+            await Promise.all(
+              entries
+                .filter((entry) => entry.isDirectory)
+                .map(({ name }) => readSources(path.join(folder, name)))
+            )
+          ).flat();
         }
+        return runtimeFolders.has(name) ? readSources(folder) : [];
+      }),
+  ]);
 
-        filenames.forEach((filename) => {
-          const fullPath = path.join(folderPath, filename);
-          const isDirectory = fs.lstatSync(fullPath).isDirectory();
-          if (isDirectory) {
-            importAllJsFilesFromFolderRecursively(fullPath);
-          } else if (filename.endsWith('.ts') || filename.endsWith('.js')) {
-            fs.readFile(
-              fullPath,
-              'utf8',
-              (fileError: Error | null, content: string) => {
-                if (fileError) {
-                  console.error(
-                    `Unable to read ${fullPath} for setting up autocompletions:`,
-                    fileError
-                  );
-                  return;
-                }
+  const defaults = monaco.languages.typescript.javascriptDefaults;
+  for (const { filename, content } of sources.flat())
+    defaults.addExtraLib(content, filename);
 
-                monaco.languages.typescript.javascriptDefaults.addExtraLib(
-                  content,
-                  fullPath
-                );
-              }
-            );
-          }
-        });
-      }
-    );
-
-  return findGDJS().then(({ gdjsRoot }) => {
-    // Autocompletions are generated by reading the sources of the game engine
-    // (much like how autocompletions work in Visual Studio Code) - *not* the built files.
-    // The built files are stripped of their types and documentation, so it would
-    // not work.
-    //
-    // We could also use the TypeScript compiler to emit .d.ts files when building GDJS,
-    // but this would make TypeScript slower (at least 2x slower) and we would still need
-    // to copy and read an equivalent number of files.
-    const runtimePath = path.join(gdjsRoot, 'Runtime-sources');
-    const runtimeTypesPath = path.join(runtimePath, 'types');
-    const runtimeLibsPath = path.join(runtimePath, 'libs');
-    const runtimePixiRenderersPath = path.join(runtimePath, 'pixi-renderers');
-    const runtimeHowlerSoundManagerPath = path.join(
-      runtimePath,
-      'howler-sound-manager'
-    );
-    const runtimeFontfaceobserverFontManagerPath = path.join(
-      runtimePath,
-      'fontfaceobserver-font-manager'
-    );
-    const extensionsPath = path.join(runtimePath, 'Extensions');
-    const eventToolsPath = path.join(runtimePath, 'events-tools');
-    const inGameEditorPath = path.join(runtimePath, 'InGameEditor');
-    const gameplayTestsPath = path.join(runtimePath, 'gameplay-tests');
-    const pixi3DTypesPath = path.join(runtimeTypesPath, 'pixi-3d');
-    const pixiTypesPath = path.join(runtimeTypesPath, 'pixi');
-
-    importAllJsFilesFromFolder(runtimePath);
-    importAllJsFilesFromFolder(runtimeTypesPath);
-    importAllJsFilesFromFolder(runtimeLibsPath);
-    importAllJsFilesFromFolder(runtimePixiRenderersPath);
-    importAllJsFilesFromFolder(runtimeHowlerSoundManagerPath);
-    importAllJsFilesFromFolder(runtimeFontfaceobserverFontManagerPath);
-    importAllJsFilesFromFolder(eventToolsPath);
-    importAllJsFilesFromFolder(inGameEditorPath);
-    importAllJsFilesFromFolder(gameplayTestsPath);
-    importAllJsFilesFromFolderRecursively(pixi3DTypesPath);
-    importAllJsFilesFromFolderRecursively(pixiTypesPath);
-
-    fs.readdir(
-      extensionsPath,
-      (error: Error | null | undefined, folderNames: Array<string>) => {
-        if (error) {
-          console.error(
-            'Unable to read Extensions folders for setting up autocompletions:',
-            error
-          );
-          return;
-        }
-
-        folderNames
-          .filter(
-            (folderName) =>
-              !folderName.endsWith('.txt') &&
-              !folderName.endsWith('.md') &&
-              !folderName.endsWith('.d.ts') &&
-              !folderName.endsWith('.gitignore')
-          )
-          .forEach((folderName) =>
-            importAllJsFilesFromFolder(path.join(extensionsPath, folderName))
-          );
-      }
-    );
-
-    monaco.languages.typescript.javascriptDefaults.addExtraLib(
-      `
+  defaults.addExtraLib(
+    `
 /** Represents the scene being played. */
 var runtimeScene = new gdjs.RuntimeScene();
 
@@ -184,11 +140,11 @@ var objects = [];
  */
 var eventsFunctionContext = {};
 `,
-      'this-mock-the-context-of-events.js'
-    );
+    'this-mock-the-context-of-events.js'
+  );
 
-    monaco.languages.typescript.javascriptDefaults.addExtraLib(
-      `
+  defaults.addExtraLib(
+    `
 /**
  * The harness driving the game in a gameplay test: step frames, simulate
  * the player inputs and inspect the objects of the scene.
@@ -197,7 +153,6 @@ var eventsFunctionContext = {};
  */
 var harness;
 `,
-      'this-mock-the-context-of-gameplay-tests.js'
-    );
-  });
+    'this-mock-the-context-of-gameplay-tests.js'
+  );
 };
