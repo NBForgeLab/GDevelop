@@ -10,7 +10,7 @@ import {
   type LayoutedParent,
 } from './CustomObjectLayoutingModel';
 import { mapVector } from '../../Utils/MapFor';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 
 const gd: libGDevelop = global.gd;
@@ -95,7 +95,7 @@ const getPropertyMappingRules = (
   ).filter((rule): rule is PropertyMappingRule => Boolean(rule));
 };
 
-type ZOrderedDisplayObject = PIXI.DisplayObject & { zOrder?: number };
+type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
 
 /**
  * Renderer for gd.CustomObject (the class is not exposed to newIDE)

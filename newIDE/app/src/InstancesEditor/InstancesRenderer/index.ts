@@ -2,7 +2,7 @@ import RenderedInstance from '../../ObjectsRendering/Renderers/RenderedInstance'
 import Rendered3DInstance from '../../ObjectsRendering/Renderers/Rendered3DInstance';
 import LayerRenderer from './LayerRenderer';
 import ViewPosition from '../ViewPosition';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 import { rgbToHexNumber } from '../../Utils/ColorTransformer';
 import Rectangle from '../../Utils/Rectangle';
@@ -16,7 +16,7 @@ import {
   increasePixiUiRenderingTime,
 } from './BasicProfilingCounters';
 
-type ZOrderedDisplayObject = PIXI.DisplayObject & { zOrder?: number };
+type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
 
 export type InstanceMeasurer = {
   getInstanceAABB: (
@@ -230,7 +230,7 @@ export default class InstancesRenderer {
   }
 
   render(
-    pixiRenderer: PIXI.IRenderer<PIXI.ICanvas>,
+    pixiRenderer: PIXI.Renderer,
     threeRenderer: THREE.WebGLRenderer | null,
     viewPosition: ViewPosition,
     uiPixiContainer: PIXI.Container,
@@ -238,13 +238,8 @@ export default class InstancesRenderer {
   ) {
     resetBasicProfilingCounters(this._basicProfilingCounters);
 
-    // Even if no rendering at all has been made already, setting up the Three.js/PixiJS renderers
-    // might have changed some WebGL states already. Reset the state for the very first frame.
-    // And, out of caution, keep doing it for every frame.
     if (threeRenderer) {
-      // Ensure the state is clean for PixiJS to render.
       threeRenderer.resetState();
-      pixiRenderer.reset();
     }
 
     const { layout } = this;
@@ -260,8 +255,11 @@ export default class InstancesRenderer {
     // Render the background color.
     pixiRenderer.background.color = backgroundColor;
     pixiRenderer.background.alpha = 1;
-    pixiRenderer.clear();
-    pixiRenderer.render(backgroundPixiContainer);
+    pixiRenderer.render({
+      container: backgroundPixiContainer,
+      clear: true,
+      clearColor: backgroundColor,
+    });
 
     for (let i = 0; i < this.layersContainer.getLayersCount(); i++) {
       const layer = this.layersContainer.getLayerAt(i);
@@ -317,7 +315,7 @@ export default class InstancesRenderer {
       if (!threeRenderer) {
         // Render a layer with 2D rendering (PixiJS) only.
         const time = performance.now();
-        pixiRenderer.render(layerContainer, { clear: false });
+        pixiRenderer.render({ container: layerContainer, clear: false });
         increasePixiRenderingTime(
           this._basicProfilingCounters,
           performance.now() - time
@@ -329,18 +327,11 @@ export default class InstancesRenderer {
 
         // Render the 3D objects of this layer.
         if (threeScene && threeCamera) {
-          // It's important to reset the internal WebGL state of Three.js then PixiJS
-          // to ensure the Three rendering does not impact the Pixi rendering.
           threeRenderer.resetState();
-          pixiRenderer.reset();
 
-          // Do the rendering of the PixiJS objects of the layer on the render texture.
-          // Then, update the texture of the plane showing the PixiJS rendering,
-          // so that the 2D rendering made by PixiJS can be shown in the 3D world.
           const pixiStartTime = performance.now();
           layerRenderer.renderOnPixiRenderTexture(pixiRenderer);
           layerRenderer.updateThreePlaneTextureFromPixiRenderTexture(
-            // The renderers are needed to find the internal WebGL texture.
             threeRenderer,
             pixiRenderer
           );
@@ -349,9 +340,6 @@ export default class InstancesRenderer {
             performance.now() - pixiStartTime
           );
 
-          // It's important to reset the internal WebGL state of PixiJS, then Three.js
-          // to ensure the 3D rendering is made properly by Three.js
-          pixiRenderer.reset();
           threeRenderer.resetState();
 
           // Clear the depth as each layer is independent and display on top of the previous one,
@@ -371,22 +359,17 @@ export default class InstancesRenderer {
     this._cleanUnusedLayerRenderers();
 
     if (threeRenderer) {
-      // Ensure the state is clean for PixiJS to render.
       threeRenderer.resetState();
-      pixiRenderer.reset();
     }
 
     const time = performance.now();
-    pixiRenderer.render(uiPixiContainer);
+    pixiRenderer.render({ container: uiPixiContainer, clear: false });
     increasePixiUiRenderingTime(
       this._basicProfilingCounters,
       performance.now() - time
     );
 
     if (threeRenderer) {
-      // It's important to reset the internal WebGL state of PixiJS, then Three.js
-      // to ensure the 3D rendering is made properly by Three.js
-      pixiRenderer.reset();
       threeRenderer.resetState();
     }
   }

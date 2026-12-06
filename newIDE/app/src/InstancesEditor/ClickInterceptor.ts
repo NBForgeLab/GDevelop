@@ -1,4 +1,4 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import ViewPosition from './ViewPosition';
 import { type TileMapTileSelection } from './TileSetVisualizer';
 import panable, { type PanMoveEvent } from '../Utils/PixiSimpleGesture/pan';

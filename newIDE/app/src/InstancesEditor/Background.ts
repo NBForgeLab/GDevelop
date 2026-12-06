@@ -1,4 +1,5 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
+import { createPixiTextureFromUrl } from '../ObjectsRendering/PixiResourcesLoader';
 
 type Props = {
   width: number;
@@ -10,13 +11,11 @@ export default class Background {
   _checkeredBackground: PIXI.TilingSprite;
 
   constructor({ width, height, layout }: Props) {
-    this._checkeredBackground = new PIXI.TilingSprite(
-      new PIXI.Texture(
-        PIXI.Texture.from('res/transparentback.png').baseTexture
-      ),
+    this._checkeredBackground = new PIXI.TilingSprite({
+      texture: createPixiTextureFromUrl('res/transparentback.png'),
       width,
-      height
-    );
+      height,
+    });
     this._checkeredBackground.tint = 0x444444;
     this._checkeredBackground.visible = !layout;
   }

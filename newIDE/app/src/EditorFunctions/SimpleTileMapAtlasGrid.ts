@@ -1,16 +1,13 @@
 import type PixiResourcesLoaderType from '../ObjectsRendering/PixiResourcesLoader';
+import { isTextureValid, type PixiResourcesLoaderTexture } from './Utils';
 
 export type PixiResourcesLoaderTextures = {
   loadTextures: typeof PixiResourcesLoaderType.loadTextures;
   getPIXITexture: (
     project: gdProject,
     resourceName: string
-  ) => { valid: boolean; width: number; height: number } | null | undefined;
-  getInvalidPIXITexture: () => {
-    valid: boolean;
-    width: number;
-    height: number;
-  };
+  ) => PixiResourcesLoaderTexture | null | undefined;
+  getInvalidPIXITexture: () => PixiResourcesLoaderTexture;
 };
 
 export type AtlasGrid = {
@@ -55,7 +52,7 @@ export const loadSimpleTileMapAtlasGrid = async ({
   // An image that fails to load is replaced by the "invalid texture" image.
   if (
     !texture ||
-    !texture.valid ||
+    !isTextureValid(texture) ||
     texture === PixiResourcesLoader.getInvalidPIXITexture()
   ) {
     return {

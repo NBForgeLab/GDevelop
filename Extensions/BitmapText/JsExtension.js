@@ -503,7 +503,11 @@ module.exports = {
      */
     const getInstalledBitmapFont = (bitmapFontInstallKey) => {
       const cacheKey = getBitmapFontCacheKey(bitmapFontInstallKey);
-      return PIXI.Cache.has(cacheKey) ? PIXI.Cache.get(cacheKey) : null;
+      if (PIXI.Cache.has(cacheKey)) return PIXI.Cache.get(cacheKey);
+      if (PIXI.Cache.has(bitmapFontInstallKey)) {
+        return PIXI.Cache.get(bitmapFontInstallKey);
+      }
+      return null;
     };
 
     /**
@@ -514,7 +518,11 @@ module.exports = {
       const bitmapFont = getInstalledBitmapFont(bitmapFontInstallKey);
       if (!bitmapFont) return;
 
-      PIXI.Cache.remove(cacheKey);
+      if (PIXI.Cache.has(bitmapFontInstallKey)) {
+        PIXI.Cache.remove(bitmapFontInstallKey);
+      } else if (PIXI.Cache.has(cacheKey)) {
+        PIXI.Cache.remove(cacheKey);
+      }
       if (bitmapFontInstallKey === defaultBitmapFontInstallKey) {
         bitmapFont.destroy();
       } else {
@@ -527,6 +535,14 @@ module.exports = {
 
     /** @param {unknown} source */
     const parseBitmapFont = (source) => {
+      if (
+        source &&
+        typeof source === 'object' &&
+        'chars' in source &&
+        'pages' in source
+      ) {
+        return { .../** @type {PIXI.BitmapFontData} */ (source) };
+      }
       if (typeof source === 'string') {
         if (PIXI.bitmapFontTextParser.test(source)) {
           return PIXI.bitmapFontTextParser.parse(source);
@@ -551,7 +567,13 @@ module.exports = {
      * Return a default bitmap font to be used in case another font can't be loaded.
      */
     const getDefaultBitmapFont = () => {
-      if (defaultBitmapFont) return defaultBitmapFont;
+      const existingDefault = getInstalledBitmapFont(
+        defaultBitmapFontInstallKey
+      );
+      if (existingDefault) {
+        defaultBitmapFont = existingDefault;
+        return defaultBitmapFont;
+      }
 
       const defaultBitmapFontFamily = 'Arial';
       PIXI.BitmapFont.install({
@@ -662,10 +684,7 @@ module.exports = {
               data: fontData,
               textures: [texture],
             });
-            PIXI.Cache.set(
-              getBitmapFontCacheKey(bitmapFontInstallKey),
-              bitmapFont
-            );
+            PIXI.Cache.set(bitmapFontInstallKey, bitmapFont);
             bitmapFontUsageCount[bitmapFontInstallKey] =
               (bitmapFontUsageCount[bitmapFontInstallKey] || 0) + 1;
 

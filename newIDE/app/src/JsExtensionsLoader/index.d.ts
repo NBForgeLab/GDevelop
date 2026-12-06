@@ -1,5 +1,5 @@
 import * as React from 'react';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils';
 import type { EditorProps } from '../ObjectEditor/Editors/EditorProps';

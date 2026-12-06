@@ -9,7 +9,15 @@ type SwapperPixiResourcesLoader = {
   getPIXITexture: (
     project: gdProject,
     resourceName: string
-  ) => { valid: boolean; width: number; height: number } | null | undefined;
+  ) =>
+    | {
+        valid?: boolean;
+        source?: { destroyed: boolean; width: number; height: number };
+        width: number;
+        height: number;
+      }
+    | null
+    | undefined;
 };
 
 /** Represents a point in a coordinate system. */
@@ -230,7 +238,15 @@ const getFirstFrameDimension = (
     project,
     direction.sprites[0].image
   );
-  if (!image || !image.valid) {
+  const isImageValid = !!(
+    image &&
+    (image.source
+      ? !image.source.destroyed &&
+        image.source.width > 0 &&
+        image.source.height > 0
+      : image.valid)
+  );
+  if (!isImageValid || !image) {
     return null;
   }
   return { width: image.width, height: image.height };

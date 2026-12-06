@@ -276,7 +276,7 @@ declare interface ResourcesLoader {
 }
 
 declare type InstanceRendererConstructor<
-  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  TPixiObject extends PIXI.Container = PIXI.Container,
 > = (new (
   project: gd.Project,
   instance: gd.InitialInstance,
@@ -293,7 +293,7 @@ declare type InstanceRendererConstructor<
 };
 
 declare type Instance3DRendererConstructor<
-  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  TPixiObject extends PIXI.Container = PIXI.Container,
   TThreeObject extends THREE.Object3D = THREE.Object3D,
 > = new (
   project: gd.Project,
@@ -313,13 +313,13 @@ declare type ObjectsRenderingService = {
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;
   registerInstanceRenderer: <
-    TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+    TPixiObject extends PIXI.Container = PIXI.Container,
   >(
     objectType: string,
     renderer: InstanceRendererConstructor<TPixiObject>
   ) => void;
   registerInstance3DRenderer: <
-    TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+    TPixiObject extends PIXI.Container = PIXI.Container,
     TThreeObject extends THREE.Object3D = THREE.Object3D,
   >(
     objectType: string,

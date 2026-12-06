@@ -15,12 +15,12 @@ import {
   getProportionalPositionY,
   getProportionalPositionZ,
 } from './LegacyCustomObjectLayoutingModel';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 
 const gd: libGDevelop = global.gd;
 
-type ZOrderedDisplayObject = PIXI.DisplayObject & { zOrder?: number };
+type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
 
 /**
  * Renderer for gd.CustomObject (the class is not exposed to newIDE)

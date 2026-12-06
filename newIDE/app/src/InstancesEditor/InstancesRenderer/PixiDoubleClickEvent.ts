@@ -1,20 +1,20 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 
 const moveTolerance = 10; // px
 const doubleClickDelay = 500; //ms
 
 /**
- * Add a 'doubleclick' event to the given PIXI DisplayObject,
+ * Add a 'doubleclick' event to the given PIXI Container,
  * which is emitted when the object is double tapped in less than
  * 500ms (using touch or mouse) on the same position (with a small tolerance).
  */
-export const makeDoubleClickable = (pixiDisplayObject: PIXI.DisplayObject) => {
+export const makeDoubleClickable = (pixiDisplayObject: PIXI.Container) => {
   let lastClickTime = 0;
   let lastClickGlobalX = 0;
   let lastClickGlobalY = 0;
 
   const handleTap = (event: PIXI.FederatedPointerEvent) => {
-    const { x, y } = event.data.global;
+    const { x, y } = event.global;
     const currentTime = Date.now();
 
     if (

@@ -19,7 +19,7 @@ import InstancesMover from './InstancesMover';
 import Grid from './Grid';
 import WindowBorder from './WindowBorder';
 import WindowMask from './WindowMask';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 import FpsLimiter from './FpsLimiter';
 import { startPIXITicker, stopPIXITicker } from '../Utils/PIXITicker';
@@ -62,7 +62,6 @@ import getObjectByName from '../Utils/GetObjectByName';
 import { AffineTransformation } from '../Utils/AffineTransformation';
 import { ErrorFallbackComponent } from '../UI/ErrorBoundary';
 import { startNativeAppActivity } from '../Utils/NativeAppLifecycle';
-import { isWebGL2Supported } from '../Utils/WebGL';
 import { Trans } from '@lingui/macro';
 import { generateUUID } from 'three/src/math/MathUtils';
 import {
@@ -167,8 +166,9 @@ export default class InstancesEditor extends Component<Props, State> {
   lastCursorY: number | null = null;
   fpsLimiter: FpsLimiter = new FpsLimiter({ maxFps: 60, idleFps: 10 });
   canvasArea: HTMLDivElement | null | undefined;
-  pixiRenderer!: PIXI.IRenderer<PIXI.ICanvas>;
+  pixiRenderer: PIXI.Renderer | null = null;
   threeRenderer: THREE.WebGLRenderer | null = null;
+  _isInitializingRenderer: boolean = false;
   keyboardShortcuts!: KeyboardShortcuts;
   pinchHandler!: PinchHandler;
   canvasCursor!: CanvasCursor;
@@ -211,8 +211,12 @@ export default class InstancesEditor extends Component<Props, State> {
 
   componentDidMount() {
     // Initialize the PIXI renderer, if possible
-    if (this.canvasArea && !this.pixiRenderer) {
-      this._initializeCanvasAndRenderer();
+    if (
+      this.canvasArea &&
+      !this.pixiRenderer &&
+      !this._isInitializingRenderer
+    ) {
+      void this._initializeCanvasAndRenderer();
     }
   }
 
@@ -220,8 +224,12 @@ export default class InstancesEditor extends Component<Props, State> {
     // Initialize the PIXI renderer, if not already done.
     // This can happen if canvasArea was not rendered
     // just after the mount (depends on react-dnd versions?).
-    if (this.canvasArea && !this.pixiRenderer) {
-      this._initializeCanvasAndRenderer();
+    if (
+      this.canvasArea &&
+      !this.pixiRenderer &&
+      !this._isInitializingRenderer
+    ) {
+      void this._initializeCanvasAndRenderer();
     }
 
     // Track previous tool before picker is activated
@@ -242,78 +250,31 @@ export default class InstancesEditor extends Component<Props, State> {
     }
   }
 
-  _initializeCanvasAndRenderer() {
+  async _initializeCanvasAndRenderer() {
     const { canvasArea } = this;
-    if (!canvasArea) return;
+    if (!canvasArea || this._isInitializingRenderer || this.pixiRenderer) {
+      return;
+    }
+    this._isInitializingRenderer = true;
 
     // project can be used here for initializing stuff, but don't keep references to it.
     // Instead, create editors in _mountEditorComponents (as they will be destroyed/recreated
     // if the project changes).
     const { onMouseMove, onMouseLeave } = this.props;
 
-    this.keyboardShortcuts = new KeyboardShortcuts({
-      isActive: this._shouldHandleKeyboardShortcuts,
-      shortcutCallbacks: {
-        onMove: this.moveSelection,
-        ...this.props.instancesEditorShortcutsCallbacks,
-      },
-    });
-
-    let gameCanvas: HTMLCanvasElement;
     // Ensure we don't initialize with 0 dimensions, which is invalid for PixiJS/WebGL
     // and can cause shader creation to fail on some platforms (e.g. Windows with ANGLE).
     const initialWidth = this.props.width || 1;
     const initialHeight = this.props.height || 1;
-    // Three.js requires WebGL2. The preference can still be enabled on devices
-    // without it (it was persisted before this requirement), so fall back to 2D.
-    let threeCanvas: HTMLCanvasElement | null = null;
-    let threeRenderer: THREE.WebGLRenderer | null = null;
-    // TODO (3D): Should it handle preference changes without needing to reopen tabs?
-    if (this.props.showObjectInstancesIn3D && isWebGL2Supported()) {
-      try {
-        threeCanvas = document.createElement('canvas');
-        threeRenderer = new THREE.WebGLRenderer({
-          canvas: threeCanvas,
-          // Ask for the discrete graphics card, if any.
-          powerPreference: 'high-performance',
-        });
-      } catch (error) {
-        console.error(
-          'Unable to create the Three.js renderer, falling back to 2D rendering:',
-          error
-        );
-        threeCanvas = null;
-        threeRenderer = null;
-      }
-    }
-    this._showObjectInstancesIn3D = !!threeRenderer;
-    if (threeCanvas && threeRenderer) {
-      gameCanvas = threeCanvas;
-      threeRenderer.autoClear = false;
-      threeRenderer.setSize(initialWidth, initialHeight);
 
-      // Create a PixiJS renderer that use the same GL context as Three.js
-      // so that both can render to the canvas and even have PixiJS rendering
-      // reused in Three.js (by using a RenderTexture and the same internal WebGL texture).
-      this.pixiRenderer = new PIXI.Renderer({
-        width: initialWidth,
-        height: initialHeight,
-        view: gameCanvas,
-        context: threeRenderer.getContext() as WebGL2RenderingContext,
-        clearBeforeRender: false,
-        preserveDrawingBuffer: true,
-        antialias: false,
-        backgroundAlpha: 0,
-        // It's the default value, but it's better to make it explicit.
-        // It allows instances composed of several pixi objects to detect hovering.
-        eventMode: 'auto',
-        // TODO (3D): add a setting for pixel ratio (`resolution: window.devicePixelRatio`)
-      });
+    // Three.js WebGL context sharing is deferred until @pixi/3d integration in Sub-Project 2.
+    this._showObjectInstancesIn3D = false;
+    this.threeRenderer = null;
 
-      this.threeRenderer = threeRenderer;
-    } else {
-      // Create the renderer and setup the rendering area for scene editor.
-      this.pixiRenderer = PIXI.autoDetectRenderer({
+    let pixiRenderer: PIXI.Renderer;
+    try {
+      pixiRenderer = await PIXI.autoDetectRenderer({
+        preference: 'webgl',
         width: initialWidth,
         height: initialHeight,
         // "preserveDrawingBuffer: true" is needed to avoid flickering and background issues on some mobile phones (see #585 #572 #566 #463)
@@ -323,18 +284,32 @@ export default class InstancesEditor extends Component<Props, State> {
         clearBeforeRender: false,
         backgroundAlpha: 0,
       });
-
-      gameCanvas = this.pixiRenderer.view as HTMLCanvasElement;
+    } catch (error) {
+      this._isInitializingRenderer = false;
+      console.error('Unable to initialize the PixiJS renderer:', error);
+      return;
     }
+
+    this._isInitializingRenderer = false;
+    if (this._unmounted) {
+      pixiRenderer.destroy();
+      return;
+    }
+
+    this.pixiRenderer = pixiRenderer;
+    const gameCanvas = pixiRenderer.canvas as HTMLCanvasElement;
+
+    this.keyboardShortcuts = new KeyboardShortcuts({
+      isActive: this._shouldHandleKeyboardShortcuts,
+      shortcutCallbacks: {
+        onMove: this.moveSelection,
+        ...this.props.instancesEditorShortcutsCallbacks,
+      },
+    });
 
     // Each instances editor keeps a WebGL context and its textures alive.
     if (this._stopNativeAppActivity) this._stopNativeAppActivity();
     this._stopNativeAppActivity = startNativeAppActivity('instances-editor');
-
-    // Deactivating accessibility support in PixiJS renderer, as we want to be in control of this.
-    // See https://github.com/pixijs/pixijs/issues/5111#issuecomment-420047824
-    this.pixiRenderer.plugins.accessibility.destroy();
-    delete this.pixiRenderer.plugins.accessibility;
 
     // Add the renderer view element to the DOM
     canvasArea.appendChild(gameCanvas);
@@ -408,16 +383,16 @@ export default class InstancesEditor extends Component<Props, State> {
     );
     panable(this.backgroundArea);
     this.backgroundArea.addEventListener('mousedown', (event) =>
-      this._onDownBackground(event.data.global.x, event.data.global.y, event)
+      this._onDownBackground(event.global.x, event.global.y, event)
     );
     this.backgroundArea.addEventListener('mouseup', (event) =>
-      this._onUpBackground(event.data.global.x, event.data.global.y, event)
+      this._onUpBackground(event.global.x, event.global.y, event)
     );
     this.backgroundArea.addEventListener(
       'rightclick',
       (interactionEvent: PIXI.FederatedPointerEvent) => {
-        const event = interactionEvent.data
-          .originalEvent as PIXI.FederatedPointerEvent;
+        const event =
+          interactionEvent.originalEvent as unknown as PIXI.FederatedPointerEvent;
         this._onRightClicked({
           offsetX: event.offsetX,
           offsetY: event.offsetY,
@@ -431,25 +406,21 @@ export default class InstancesEditor extends Component<Props, State> {
     );
     this.backgroundArea.addEventListener('touchstart', (event) => {
       if (
-        shouldBeHandledByPinch(
-          event.data && (event.data.originalEvent as unknown as TouchEvent)
-        )
+        shouldBeHandledByPinch(event.originalEvent as unknown as TouchEvent)
       ) {
         return;
       }
 
-      this._onDownBackground(event.data.global.x, event.data.global.y);
+      this._onDownBackground(event.global.x, event.global.y);
     });
     this.backgroundArea.addEventListener('touchend', (event) => {
       if (
-        shouldBeHandledByPinch(
-          event.data && (event.data.originalEvent as unknown as TouchEvent)
-        )
+        shouldBeHandledByPinch(event.originalEvent as unknown as TouchEvent)
       ) {
         return;
       }
 
-      this._onUpBackground(event.data.global.x, event.data.global.y);
+      this._onUpBackground(event.global.x, event.global.y);
     });
     this.backgroundArea.on('panmove', (event: PanMoveEvent) =>
       this._onPanMove(
@@ -697,7 +668,7 @@ export default class InstancesEditor extends Component<Props, State> {
       document.activeElement.closest('[role="dialog"]')
     ) &&
     (this._isPointerOverCanvas ||
-      (document.activeElement as unknown) === this.pixiRenderer.view);
+      (document.activeElement as unknown) === this.pixiRenderer.canvas);
 
   componentWillUnmount() {
     // This is an antipattern and is theoretically not needed, but help
@@ -767,39 +738,30 @@ export default class InstancesEditor extends Component<Props, State> {
       const width = nextProps.width || 1;
       const height = nextProps.height || 1;
 
-      // Mirror what the render loop does before each frame (see InstancesRenderer.render),
-      // to ensure the WebGL state is clean and avoid crashes when resizing renderers
-      // (PixiJS's resize triggers internal shader uniform syncing,
-      // which will crash if Three.js's stale program is still active).
-      // Wrap in try/catch: resize can run while resources are being reloaded
-      // (textures disposed), and interacting with PixiJS/Three.js state in that
-      // window could crash. A failed resize is recoverable on the next frame.
-      try {
-        if (this.threeRenderer) {
-          this.threeRenderer.resetState();
+      if (this.pixiRenderer) {
+        try {
+          if (this.threeRenderer) {
+            this.threeRenderer.resetState();
+          }
 
-          // Actually do not reset PixiJS renderer as we get crashes when doing it
-          // ("Cannot read properties of null (reading '_batchEnabled')").
-          // this.pixiRenderer.reset();
+          this.pixiRenderer.resize(width, height);
+          if (this.threeRenderer) {
+            this.threeRenderer.setSize(width, height);
+          }
+        } catch (error) {
+          console.error(
+            'Error while resizing the renderers, will be retried on next frame:',
+            error
+          );
         }
+        this.viewPosition.resize(width, height);
+        this.backgroundArea.hitArea = new PIXI.Rectangle(0, 0, width, height);
+        this.background.resize(width, height);
 
-        this.pixiRenderer.resize(width, height);
-        if (this.threeRenderer) {
-          this.threeRenderer.setSize(width, height);
-        }
-      } catch (error) {
-        console.error(
-          'Error while resizing the renderers, will be retried on next frame:',
-          error
-        );
+        // Avoid flickering that could happen while waiting for next animation frame.
+        this.fpsLimiter.forceNextUpdate();
+        this._renderScene();
       }
-      this.viewPosition.resize(width, height);
-      this.backgroundArea.hitArea = new PIXI.Rectangle(0, 0, width, height);
-      this.background.resize(width, height);
-
-      // Avoid flickering that could happen while waiting for next animation frame.
-      this.fpsLimiter.forceNextUpdate();
-      this._renderScene();
     }
 
     if (
@@ -1308,7 +1270,7 @@ export default class InstancesEditor extends Component<Props, State> {
   ) => {
     this.lastCursorX = x;
     this.lastCursorY = y;
-    (this.pixiRenderer.view as HTMLCanvasElement).focus();
+    (this.pixiRenderer?.canvas as HTMLCanvasElement | undefined)?.focus();
 
     // KeyboardShortcuts.shouldMoveView cannot be used here because
     // the click event fires first on the background, then on the pixi
@@ -1387,7 +1349,7 @@ export default class InstancesEditor extends Component<Props, State> {
 
   _onInstanceClicked = (instance: gdInitialInstance) => {
     this.fpsLimiter.notifyInteractionHappened();
-    (this.pixiRenderer.view as HTMLCanvasElement).focus();
+    (this.pixiRenderer?.canvas as HTMLCanvasElement | undefined)?.focus();
   };
 
   _onInstanceRightClicked = (coordinates: {
@@ -1886,7 +1848,7 @@ export default class InstancesEditor extends Component<Props, State> {
 
   _renderScene = () => {
     // Protect against rendering scheduled after the component is unmounted.
-    if (this._unmounted) return;
+    if (this._unmounted || !this.pixiRenderer) return;
     if (this._renderingPausedReasons.size > 0) return;
 
     // Avoid killing the CPU by limiting the rendering calls.
@@ -1948,7 +1910,9 @@ export default class InstancesEditor extends Component<Props, State> {
     // might try to check if pointer is over a PIXI object using the texture
     // of the object. If there is no texture, it will crash.
     // The PIXI.EventSystem is not based on the PIXI.Ticker.
-    this.instancesRenderer.getPixiContainer().eventMode = 'none';
+    if (this.instancesRenderer) {
+      this.instancesRenderer.getPixiContainer().eventMode = 'none';
+    }
 
     stopPIXITicker();
   };
@@ -1966,7 +1930,9 @@ export default class InstancesEditor extends Component<Props, State> {
 
     console.info(`Resuming scene rendering (last reason: ${reason}).`);
     this._renderScene();
-    this.instancesRenderer.getPixiContainer().eventMode = 'auto';
+    if (this.instancesRenderer) {
+      this.instancesRenderer.getPixiContainer().eventMode = 'auto';
+    }
 
     startPIXITicker();
   };

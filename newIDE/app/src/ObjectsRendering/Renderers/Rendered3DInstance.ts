@@ -1,4 +1,4 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 import PixiResourcesLoader from '../PixiResourcesLoader';
 
@@ -8,7 +8,7 @@ import PixiResourcesLoader from '../PixiResourcesLoader';
  * It can also display 2D artifacts on Pixi 2D plane (3D object shadow projected on the plane for instance).
  */
 export default class Rendered3DInstance<
-  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  TPixiObject extends PIXI.Container = PIXI.Container,
   TThreeObject extends THREE.Object3D = THREE.Object3D,
 > {
   _project: gdProject;
@@ -78,7 +78,7 @@ export default class Rendered3DInstance<
     //Nothing to do.
   }
 
-  getPixiObject(): PIXI.DisplayObject | null {
+  getPixiObject(): PIXI.Container | null {
     return this._pixiObject;
   }
 

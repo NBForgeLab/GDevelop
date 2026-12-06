@@ -1,4 +1,4 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
 
 /**
@@ -6,7 +6,7 @@ import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
  * which display on the scene editor, using Pixi.js, the instance of an object (see InstancesEditor).
  */
 export default class RenderedInstance<
-  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  TPixiObject extends PIXI.Container = PIXI.Container,
   TObjectConfiguration extends gdObjectConfiguration | null =
     gdObjectConfiguration | null,
 > {
@@ -57,7 +57,7 @@ export default class RenderedInstance<
     //Nothing to do.
   }
 
-  getPixiObject(): PIXI.DisplayObject | null {
+  getPixiObject(): PIXI.Container | null {
     return this._pixiObject;
   }
 

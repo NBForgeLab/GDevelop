@@ -1,4 +1,4 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 
 export type PanMoveEvent = {
   deltaX: number;
@@ -19,7 +19,7 @@ type PanState = {
   intervalId?: ReturnType<typeof setInterval>;
 };
 
-type PanableDisplayObject = PIXI.DisplayObject & {
+type PanableDisplayObject = PIXI.Container & {
   _pan?: PanState | null;
 };
 
@@ -33,7 +33,7 @@ export default function panable(
   inertia: boolean = false
 ) {
   function pointerDown(e: PIXI.FederatedPointerEvent) {
-    start(e.data.originalEvent.nativeEvent);
+    start(e.originalEvent as unknown as PanTouchPoint);
   }
 
   function start(t: PanTouchPoint) {
@@ -55,8 +55,8 @@ export default function panable(
   }
 
   function pointerMove(e: PIXI.FederatedPointerEvent) {
-    let touch = e.data.originalEvent.nativeEvent;
-    if (!e.data.isPrimary) {
+    let touch = e.originalEvent as unknown as PanTouchPoint;
+    if (!e.isPrimary) {
       end(e, touch);
       return;
     }
@@ -87,7 +87,7 @@ export default function panable(
         deltaX: dx,
         deltaY: dy,
         velocity: distance / interval,
-        data: e.data,
+        data: e,
       };
       sprite.emit('panmove', event);
     }
@@ -104,7 +104,7 @@ export default function panable(
   }
 
   function pointerUp(e: PIXI.FederatedPointerEvent) {
-    end(e, e.data.originalEvent.nativeEvent);
+    end(e, e.originalEvent as unknown as PanTouchPoint);
   }
 
   function end(e: PIXI.FederatedPointerEvent, t: PanTouchPoint) {

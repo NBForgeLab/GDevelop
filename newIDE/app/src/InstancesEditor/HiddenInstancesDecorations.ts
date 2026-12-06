@@ -1,4 +1,4 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import transformRect from '../Utils/TransformRect';
 import { type InstanceMeasurer } from './InstancesRenderer';
 import Rectangle from '../Utils/Rectangle';
@@ -20,6 +20,7 @@ export default class HiddenInstancesDecorations {
   instancesFunctor: gdInitialInstanceJSFunctor;
   _temporaryRectangle: Rectangle = new Rectangle();
   _shownIconsCount = 0;
+  _destroyed = false;
 
   constructor({
     instances,
@@ -41,9 +42,19 @@ export default class HiddenInstancesDecorations {
     // The same icon as the one shown by the in-game editor on hidden
     // instances (see `HiddenInstanceIcon.svg`), rasterized at 8x its
     // intrinsic size so it stays crisp at the biggest icon sizes.
-    this.iconTexture = PIXI.Texture.from('res/hidden-instance-icon.svg', {
-      resourceOptions: { scale: 8 },
-    });
+    this.iconTexture = PIXI.Texture.EMPTY;
+    PIXI.Assets.load<PIXI.Texture>({
+      src: 'res/hidden-instance-icon.svg',
+      data: { resolution: 8 },
+    })
+      .then((loadedTexture) => {
+        if (this._destroyed || !loadedTexture) return;
+        this.iconTexture = loadedTexture;
+        for (const sprite of this.decorations.children) {
+          sprite.texture = loadedTexture;
+        }
+      })
+      .catch(() => {});
 
     // JSFunctor is a class-like.
     this.instancesFunctor = new gd.InitialInstanceJSFunctor();
@@ -133,6 +144,7 @@ export default class HiddenInstancesDecorations {
   }
 
   delete() {
+    this._destroyed = true;
     this.instancesFunctor.delete();
   }
 }

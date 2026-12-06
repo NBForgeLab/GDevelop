@@ -2,7 +2,7 @@ import RenderedInstance from './RenderedInstance';
 import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
 import ResourcesLoader from '../../ResourcesLoader';
 import { rgbStringToHexNumber } from '../../Utils/ColorTransformer';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 const gd: libGDevelop = global.gd;
 
 /**
@@ -61,7 +61,7 @@ export default class RenderedTextInstance extends RenderedInstance<
     });
 
     //Setup the PIXI object:
-    this._pixiObject = new PIXI.Text('', style);
+    this._pixiObject = new PIXI.Text({ text: '', style });
     this._pixiObject.anchor.x = 0.5;
     this._pixiObject.anchor.y = 0.5;
     this._pixiContainer.addChild(this._pixiObject);
@@ -185,24 +185,29 @@ export default class RenderedTextInstance extends RenderedInstance<
       style.breakWords = true;
       style.align = this._textAlignment as PIXI.TextStyleAlign;
 
-      style.stroke = rgbStringToHexNumber(this._outlineColor);
-      style.strokeThickness = this._isOutlineEnabled
-        ? this._outlineThickness
-        : 0;
-      style.dropShadow = this._isShadowEnabled;
-      style.dropShadowColor = rgbStringToHexNumber(this._shadowColor);
-      style.dropShadowAlpha = this._shadowOpacity / 255;
-      style.dropShadowBlur = this._shadowBlurRadius;
-      style.dropShadowAngle = RenderedInstance.toRad(this._shadowAngle);
-      style.dropShadowDistance = this._shadowDistance;
-      const extraPaddingForShadow = style.dropShadow
-        ? style.dropShadowDistance + style.dropShadowBlur
+      style.stroke = this._isOutlineEnabled
+        ? {
+            color: rgbStringToHexNumber(this._outlineColor),
+            width: this._outlineThickness,
+          }
+        : {
+            color: rgbStringToHexNumber(this._outlineColor),
+            width: 0,
+          };
+      style.dropShadow = this._isShadowEnabled
+        ? {
+            color: rgbStringToHexNumber(this._shadowColor),
+            alpha: this._shadowOpacity / 255,
+            blur: this._shadowBlurRadius,
+            angle: RenderedInstance.toRad(this._shadowAngle),
+            distance: this._shadowDistance,
+          }
+        : false;
+      const extraPaddingForShadow = this._isShadowEnabled
+        ? this._shadowDistance + this._shadowBlurRadius
         : 0;
       style.padding = Math.ceil(extraPaddingForShadow);
 
-      // Manually ask the PIXI object to re-render as we changed a style property
-      // see http://www.html5gamedevs.com/topic/16924-change-text-style-post-render/
-      this._pixiObject.dirty = true;
       this._styleFontDirty = false;
     }
 

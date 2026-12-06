@@ -38,7 +38,11 @@ namespace gdjs {
       return;
     }
 
-    PIXI.Cache.remove(cacheKey);
+    if (PIXI.Cache.has(bitmapFontInstallKey)) {
+      PIXI.Cache.remove(bitmapFontInstallKey);
+    } else if (PIXI.Cache.has(cacheKey)) {
+      PIXI.Cache.remove(cacheKey);
+    }
     if (bitmapFontInstallKey === defaultBitmapFontKey) {
       bitmapFont.destroy();
     } else {
@@ -282,7 +286,7 @@ namespace gdjs {
           data: parsedFontData,
           textures: [texture],
         });
-        PIXI.Cache.set(getBitmapFontCacheKey(bitmapFontInstallKey), bitmapFont);
+        PIXI.Cache.set(bitmapFontInstallKey, bitmapFont);
         this._markBitmapFontAsUsed(bitmapFontInstallKey);
         return bitmapFont;
       } catch (error) {

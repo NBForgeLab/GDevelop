@@ -1,5 +1,5 @@
 import transformRect from '../Utils/TransformRect';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import { type InstanceMeasurer } from './InstancesRenderer';
 import Rectangle from '../Utils/Rectangle';
 
@@ -9,6 +9,7 @@ export default class HighlightedInstance {
   isInstanceOf3DObject: (initialInstance: gdInitialInstance) => boolean;
   highlightedInstance: gdInitialInstance | null;
   isHighlightedInstanceOf3DObject: boolean;
+  pixiContainer: PIXI.Container;
   highlightRectangle: PIXI.Graphics;
   tooltipBackground: PIXI.Graphics;
   tooltipText: PIXI.Text;
@@ -28,17 +29,23 @@ export default class HighlightedInstance {
 
     this.highlightedInstance = null;
     this.isHighlightedInstanceOf3DObject = false;
+    this.pixiContainer = new PIXI.Container();
+    this.pixiContainer.hitArea = new PIXI.Rectangle(0, 0, 0, 0);
     this.highlightRectangle = new PIXI.Graphics();
     this.highlightRectangle.hitArea = new PIXI.Rectangle(0, 0, 0, 0);
 
     this.tooltipBackground = new PIXI.Graphics();
-    this.tooltipText = new PIXI.Text('', {
-      fontSize: 15,
-      fill: 0xffffff,
-      align: 'center',
+    this.tooltipText = new PIXI.Text({
+      text: '',
+      style: {
+        fontSize: 15,
+        fill: 0xffffff,
+        align: 'center',
+      },
     });
-    this.highlightRectangle.addChild(this.tooltipBackground);
-    this.highlightRectangle.addChild(this.tooltipText);
+    this.pixiContainer.addChild(this.highlightRectangle);
+    this.pixiContainer.addChild(this.tooltipBackground);
+    this.pixiContainer.addChild(this.tooltipText);
   }
 
   setInstance(instance: gdInitialInstance | null) {
@@ -52,14 +59,14 @@ export default class HighlightedInstance {
     return this.highlightedInstance;
   }
 
-  getPixiObject(): PIXI.Graphics {
-    return this.highlightRectangle;
+  getPixiObject(): PIXI.Container {
+    return this.pixiContainer;
   }
 
   render() {
     const { highlightedInstance } = this;
     if (highlightedInstance === null) {
-      this.highlightRectangle.visible = false;
+      this.pixiContainer.visible = false;
       return;
     }
 
@@ -71,19 +78,18 @@ export default class HighlightedInstance {
       )
     );
 
-    this.highlightRectangle.visible = true;
+    this.pixiContainer.visible = true;
     this.highlightRectangle.clear();
-    this.highlightRectangle.beginFill(0xeeeeff);
-    this.highlightRectangle.fill.alpha = 0.1;
     this.highlightRectangle.alpha = 0.8;
-    this.highlightRectangle.lineStyle(1, 0x000000, 1);
-    this.highlightRectangle.drawRect(
-      highlightRectangle.left,
-      highlightRectangle.top,
-      highlightRectangle.width(),
-      highlightRectangle.height()
-    );
-    this.highlightRectangle.endFill();
+    this.highlightRectangle
+      .rect(
+        highlightRectangle.left,
+        highlightRectangle.top,
+        highlightRectangle.width(),
+        highlightRectangle.height()
+      )
+      .fill({ color: 0xeeeeff, alpha: 0.1 })
+      .stroke({ width: 1, color: 0x000000, alpha: 1 });
 
     const tooltipInfo =
       highlightedInstance.getObjectName() +
@@ -118,14 +124,14 @@ export default class HighlightedInstance {
 
     const padding = 5;
     this.tooltipBackground.clear();
-    this.tooltipBackground.beginFill(0x000000, 0.8);
-    this.tooltipBackground.drawRoundedRect(
-      this.tooltipText.x - padding,
-      this.tooltipText.y - padding,
-      this.tooltipText.width + padding * 2,
-      this.tooltipText.height - padding,
-      4
-    );
-    this.tooltipBackground.endFill();
+    this.tooltipBackground
+      .roundRect(
+        this.tooltipText.x - padding,
+        this.tooltipText.y - padding,
+        this.tooltipText.width + padding * 2,
+        this.tooltipText.height - padding,
+        4
+      )
+      .fill({ color: 0x000000, alpha: 0.8 });
   }
 }

@@ -1,4 +1,4 @@
-import type * as PIXI from 'pixi.js-legacy';
+import type * as PIXI from 'pixi.js';
 
 // - The term "object" is used in comments about the layout declaration because
 //   the layout is done with one instance per object-child and the object name
@@ -590,7 +590,7 @@ export type InitialInstanceDimension = {
  */
 export interface ChildRenderedInstance {
   readonly _instance: InitialInstanceDimension;
-  _pixiObject: PIXI.DisplayObject | { height: number } | null;
+  _pixiObject: PIXI.Container | { height: number } | null;
   getDefaultWidth(): number;
   getDefaultHeight(): number;
   getOriginX(): number;

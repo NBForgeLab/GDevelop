@@ -1,7 +1,9 @@
 import RenderedInstance from './RenderedInstance';
-import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
+import PixiResourcesLoader, {
+  isPixiTextureValid,
+} from '../../ObjectsRendering/PixiResourcesLoader';
 import ResourcesLoader from '../../ResourcesLoader';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 const gd: libGDevelop = global.gd;
 
 type StretchedSprite = PIXI.Sprite | PIXI.TilingSprite;
@@ -101,82 +103,59 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
     const alphaForDisplay = Math.max(this._instance.getOpacity() / 255, 0.5);
     this._pixiObject.alpha = alphaForDisplay;
 
-    // Cache the rendered sprites as a bitmap to speed up rendering when lots of
-    // panel sprites are in the scene: a tiled panel sprite is made of sprites
-    // that PixiJS can't batch, so each one of them breaks the rendering in
-    // pieces. The cache is only used when the instance is fully opaque, because
-    // PixiJS bakes the inherited `worldAlpha` into the cached texture
-    // (see https://github.com/pixijs/pixijs/issues/10757), and when the instance
-    // didn't change since the last frame, as rebuilding the cache costs more
-    // than rendering the sprites directly.
-    this._pixiObject.cacheAsBitmap =
-      this._pixiObject.worldAlpha >= 1 && !this._wasUpdatedSinceLastFrame;
-    this._wasUpdatedSinceLastFrame = false;
-  }
-
-  /**
-   * PixiJS always builds the `cacheAsBitmap` texture with the default scale mode
-   * (LINEAR) and gives no option to change it, which would blur panel sprites
-   * using a non smoothed image. The cached sprite is only created lazily, during
-   * a render, so the scale mode is applied by hooking into its creation: this
-   * keeps the cache pixel perfect even on the very first frame it's displayed.
-   */
-  _keepCachedBitmapScaleMode() {
-    const pixiObject = this._pixiObject;
-    if (!pixiObject) return;
-    const applyCachedSpriteScaleMode = () => {
-      const cachedSprite = pixiObject._cacheData
-        ? pixiObject._cacheData.sprite
-        : null;
-      if (cachedSprite) {
-        cachedSprite.texture.baseTexture.scaleMode =
-          this._centerSprite.texture.baseTexture.scaleMode;
+    // Cache the rendered sprites as a texture to speed up rendering when lots
+    // of panel sprites are in the scene: a tiled panel sprite is made of
+    // sprites that PixiJS can't batch, so each one of them breaks the rendering
+    // in pieces. The cache is only used when the instance and all ancestors are
+    // fully opaque, and when the instance didn't change since the last frame.
+    let areAncestorsOpaque = this._pixiObject.alpha >= 1;
+    if (areAncestorsOpaque) {
+      let ancestor = this._pixiObject.parent;
+      while (ancestor) {
+        if (ancestor.alpha < 1) {
+          areAncestorsOpaque = false;
+          break;
+        }
+        ancestor = ancestor.parent;
       }
-    };
-
-    const initCachedDisplayObject = pixiObject._initCachedDisplayObject;
-    pixiObject._initCachedDisplayObject = (renderer: PIXI.Renderer) => {
-      initCachedDisplayObject.call(pixiObject, renderer);
-      applyCachedSpriteScaleMode();
-    };
-
-    // The canvas method is used when the renderer falls back to canvas.
-    const initCachedDisplayObjectCanvas =
-      pixiObject._initCachedDisplayObjectCanvas;
-    pixiObject._initCachedDisplayObjectCanvas = (renderer: PIXI.IRenderer) => {
-      initCachedDisplayObjectCanvas.call(pixiObject, renderer);
-      applyCachedSpriteScaleMode();
-    };
+    }
+    this._pixiObject.cacheAsTexture(
+      areAncestorsOpaque && !this._wasUpdatedSinceLastFrame
+        ? { scaleMode: this._centerSprite.texture.source.scaleMode }
+        : false
+    );
+    this._wasUpdatedSinceLastFrame = false;
   }
 
   makeObjectsAndUpdateTextures() {
     const panelSprite = gd.asPanelSpriteConfiguration(
       this._associatedObjectConfiguration
     );
-    const texture = PixiResourcesLoader.getLoadingPIXITexture().baseTexture;
+    const textureSource = PixiResourcesLoader.getLoadingPIXITexture().source;
 
     this._tiled = panelSprite.isTiled();
     var StretchedSprite = !this._tiled ? PIXI.Sprite : PIXI.TilingSprite;
 
     if (!this._pixiObject) {
       this._pixiObject = new PIXI.Container();
-      this._keepCachedBitmapScaleMode();
       this._pixiContainer.addChild(this._pixiObject);
     }
 
     // All these textures are going to be replaced in the call to updateTextures.
     // But to be safe and preserve the invariant that "these objects own their own
     // textures", we create a new texture for each sprite.
-    this._centerSprite = new StretchedSprite(new PIXI.Texture(texture));
+    this._centerSprite = new StretchedSprite(
+      new PIXI.Texture({ source: textureSource })
+    );
     this._borderSprites = [
-      new StretchedSprite(new PIXI.Texture(texture)), //Right
-      new PIXI.Sprite(new PIXI.Texture(texture)), //Top-Right
-      new StretchedSprite(new PIXI.Texture(texture)), //Top
-      new PIXI.Sprite(new PIXI.Texture(texture)), //Top-Left
-      new StretchedSprite(new PIXI.Texture(texture)), //Left
-      new PIXI.Sprite(new PIXI.Texture(texture)), //Bottom-Left
-      new StretchedSprite(new PIXI.Texture(texture)), //Bottom
-      new PIXI.Sprite(new PIXI.Texture(texture)), //Bottom-Right
+      new StretchedSprite(new PIXI.Texture({ source: textureSource })), //Right
+      new PIXI.Sprite(new PIXI.Texture({ source: textureSource })), //Top-Right
+      new StretchedSprite(new PIXI.Texture({ source: textureSource })), //Top
+      new PIXI.Sprite(new PIXI.Texture({ source: textureSource })), //Top-Left
+      new StretchedSprite(new PIXI.Texture({ source: textureSource })), //Left
+      new PIXI.Sprite(new PIXI.Texture({ source: textureSource })), //Bottom-Left
+      new StretchedSprite(new PIXI.Texture({ source: textureSource })), //Bottom
+      new PIXI.Sprite(new PIXI.Texture({ source: textureSource })), //Bottom-Right
     ];
 
     this._pixiObject.removeChildren();
@@ -285,7 +264,7 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
     this._borderSprites[7].height = bottomMargin;
 
     this._wasUpdatedSinceLastFrame = true;
-    if (this._pixiObject) this._pixiObject.cacheAsBitmap = false;
+    if (this._pixiObject) this._pixiObject.cacheAsTexture(false);
 
     const leftBorder = leftMargin;
     const topBorder = topMargin;
@@ -345,7 +324,7 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
       this._project,
       this._textureName
     );
-    if (!loadedTexture.baseTexture.valid) {
+    if (!isPixiTextureValid(loadedTexture)) {
       // Post pone texture update if texture is not loaded.
       loadedTexture.once('update', () => {
         if (this._wasDestroyed) return;
@@ -353,7 +332,7 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
       });
       return;
     }
-    const texture = loadedTexture.baseTexture;
+    const texture = loadedTexture.source;
 
     function makeInsideTexture(rect: PIXI.Rectangle): PIXI.Rectangle {
       if (rect.width < 0) rect.width = 0;
@@ -370,11 +349,11 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
       return rect;
     }
 
-    if (this._centerSprite.texture.valid)
+    if (isPixiTextureValid(this._centerSprite.texture))
       this._centerSprite.texture.destroy(false);
-    this._centerSprite.texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._centerSprite.texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           panelSprite.getLeftMargin(),
           panelSprite.getTopMargin(),
@@ -385,15 +364,15 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
             panelSprite.getTopMargin() -
             panelSprite.getBottomMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Right
-    if (this._borderSprites[0].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[0].texture))
       this._borderSprites[0].texture.destroy(false);
-    this._borderSprites[0].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[0].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           texture.width - panelSprite.getRightMargin(),
           panelSprite.getTopMargin(),
@@ -402,30 +381,30 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
             panelSprite.getTopMargin() -
             panelSprite.getBottomMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Top-right
-    if (this._borderSprites[1].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[1].texture))
       this._borderSprites[1].texture.destroy(false);
-    this._borderSprites[1].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[1].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           texture.width - panelSprite.getRightMargin(),
           0,
           panelSprite.getRightMargin(),
           panelSprite.getTopMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Top
-    if (this._borderSprites[2].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[2].texture))
       this._borderSprites[2].texture.destroy(false);
-    this._borderSprites[2].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[2].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           panelSprite.getLeftMargin(),
           0,
@@ -434,30 +413,30 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
             panelSprite.getRightMargin(),
           panelSprite.getTopMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Top-Left
-    if (this._borderSprites[3].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[3].texture))
       this._borderSprites[3].texture.destroy(false);
-    this._borderSprites[3].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[3].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           0,
           0,
           panelSprite.getLeftMargin(),
           panelSprite.getTopMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Left
-    if (this._borderSprites[4].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[4].texture))
       this._borderSprites[4].texture.destroy(false);
-    this._borderSprites[4].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[4].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           0,
           panelSprite.getTopMargin(),
@@ -466,30 +445,30 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
             panelSprite.getTopMargin() -
             panelSprite.getBottomMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Bottom-Left
-    if (this._borderSprites[5].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[5].texture))
       this._borderSprites[5].texture.destroy(false);
-    this._borderSprites[5].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[5].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           0,
           texture.height - panelSprite.getBottomMargin(),
           panelSprite.getLeftMargin(),
           panelSprite.getBottomMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Bottom
-    if (this._borderSprites[6].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[6].texture))
       this._borderSprites[6].texture.destroy(false);
-    this._borderSprites[6].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[6].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           panelSprite.getLeftMargin(),
           texture.height - panelSprite.getBottomMargin(),
@@ -498,23 +477,23 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
             panelSprite.getRightMargin(),
           panelSprite.getBottomMargin()
         )
-      )
-    );
+      ),
+    });
 
     //Bottom-Right
-    if (this._borderSprites[7].texture.valid)
+    if (isPixiTextureValid(this._borderSprites[7].texture))
       this._borderSprites[7].texture.destroy(false);
-    this._borderSprites[7].texture = new PIXI.Texture(
-      texture,
-      makeInsideTexture(
+    this._borderSprites[7].texture = new PIXI.Texture({
+      source: texture,
+      frame: makeInsideTexture(
         new PIXI.Rectangle(
           texture.width - panelSprite.getRightMargin(),
           texture.height - panelSprite.getBottomMargin(),
           panelSprite.getRightMargin(),
           panelSprite.getBottomMargin()
         )
-      )
-    );
+      ),
+    });
 
     this._updateLocalPositions();
     this.updatePosition();

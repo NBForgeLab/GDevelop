@@ -6,7 +6,7 @@ declare global {
         locateFile?: (path: string, prefix: string) => string;
       }) => Promise<libGDevelop>)
     | undefined;
-  var PIXI: typeof import('pixi.js-legacy') | undefined;
+  var PIXI: typeof import('pixi.js') | undefined;
 }
 
 export {};

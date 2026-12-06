@@ -12,10 +12,23 @@ import {
 } from './Model3DSizeInfo';
 
 export type PixiResourcesLoaderTexture = {
-  valid: boolean;
+  valid?: boolean;
+  source?: { destroyed: boolean; width: number; height: number };
   width: number;
   height: number;
 };
+
+export const isTextureValid = (
+  texture: PixiResourcesLoaderTexture | null | undefined
+): boolean =>
+  !!(
+    texture &&
+    (texture.source
+      ? !texture.source.destroyed &&
+        texture.source.width > 0 &&
+        texture.source.height > 0
+      : texture.valid)
+  );
 
 export type PixiResourcesLoaderModel3D = {
   scene?: THREE.Object3D | null;
@@ -108,7 +121,7 @@ const ensureSpriteTextureLoaded = async (
   if (!firstSprite) return;
   const imageName = firstSprite.getImageName();
   const texture = pixiResourcesLoader.getPIXITexture(project, imageName);
-  if (texture && texture.valid && texture.width > 0) return;
+  if (isTextureValid(texture) && texture && texture.width > 0) return;
   await pixiResourcesLoader.loadTextures(project, [imageName]);
 };
 
@@ -172,7 +185,7 @@ export const getObjectSizeInfo = (
           project,
           firstSprite.getImageName()
         );
-        if (texture && texture.valid && texture.width > 0) {
+        if (isTextureValid(texture) && texture && texture.width > 0) {
           textureWidth = texture.width;
           textureHeight = texture.height;
         }

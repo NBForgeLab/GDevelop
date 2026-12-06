@@ -1,7 +1,9 @@
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import getObjectByName from '../Utils/GetObjectByName';
 import InstancesSelection from './InstancesSelection';
-import PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
+import PixiResourcesLoader, {
+  createPixiTextureFromUrl,
+} from '../ObjectsRendering/PixiResourcesLoader';
 import ViewPosition from './ViewPosition';
 import RenderedInstance from '../ObjectsRendering/Renderers/RenderedInstance';
 import Rendered3DInstance from '../ObjectsRendering/Renderers/Rendered3DInstance';
@@ -153,6 +155,7 @@ class TileMapPaintingPreview {
   cache: Map<string, PIXI.Texture>;
   sceneToTileMapTransformation: AffineTransformation;
   tileMapToSceneTransformation: AffineTransformation;
+  _eraseTexture: PIXI.Texture | null = null;
 
   preview: PIXI.Container;
 
@@ -212,7 +215,10 @@ class TileMapPaintingPreview {
     );
 
     try {
-      const texture = new PIXI.Texture(atlasTexture.baseTexture, rect);
+      const texture = new PIXI.Texture({
+        source: atlasTexture.source,
+        frame: rect,
+      });
       this.cache.set(cacheKey, texture);
       return texture;
     } catch (error) {
@@ -248,7 +254,7 @@ class TileMapPaintingPreview {
     angle: number;
     texture: PIXI.Texture;
   }): PIXI.TilingSprite {
-    const sprite = new PIXI.TilingSprite(texture);
+    const sprite = new PIXI.TilingSprite({ texture });
     const workingPoint: [number, number] = [0, 0];
 
     sprite.tileScale.x =
@@ -331,10 +337,13 @@ class TileMapPaintingPreview {
             ...tileCoordinates,
           });
         } else if (tileMapTileSelection.kind === 'erase') {
-          texture = PIXI.Texture.from(
-            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAARSURBVHgBY7h58+Z/BhgAcQA/VAcVLiw46wAAAABJRU5ErkJggg=='
-          );
-          texture.baseTexture.scaleMode = PIXI.SCALE_MODES.NEAREST;
+          if (!this._eraseTexture) {
+            this._eraseTexture = createPixiTextureFromUrl(
+              'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAARSURBVHgBY7h58+Z/BhgAcQA/VAcVLiw46wAAAABJRU5ErkJggg==',
+              { scaleMode: 'nearest' }
+            );
+          }
+          texture = this._eraseTexture;
         }
       }
       if (!texture) return;

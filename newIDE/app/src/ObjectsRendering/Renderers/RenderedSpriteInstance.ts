@@ -1,7 +1,7 @@
 import RenderedInstance from './RenderedInstance';
 import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
 import ResourcesLoader from '../../ResourcesLoader';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 const gd: libGDevelop = global.gd;
 
 /**
@@ -183,7 +183,8 @@ export default class RenderedSpriteInstance extends RenderedInstance<
       if (
         !this._pixiObject.texture ||
         !this._pixiObject.texture.orig ||
-        !this._pixiObject.texture.baseTexture
+        !this._pixiObject.texture.source ||
+        this._pixiObject.texture.source.destroyed
       ) {
         this._pixiObject.texture =
           this._pixiResourcesLoader.getInvalidPIXITexture();
@@ -197,7 +198,12 @@ export default class RenderedSpriteInstance extends RenderedInstance<
     );
     this._pixiObject.texture = texture;
 
-    if (!texture.baseTexture || !texture.baseTexture.valid) {
+    if (
+      !texture.source ||
+      texture.source.destroyed ||
+      texture.source.width === 0 ||
+      texture.source.height === 0
+    ) {
       // Post pone texture update if texture is not loaded.
       texture.once('update', () => {
         if (this._wasDestroyed) return;
@@ -229,7 +235,10 @@ export default class RenderedSpriteInstance extends RenderedInstance<
     // Extra safety check.
     const currentTexture = this._pixiObject.texture;
     const isCurrentTextureDestroyed =
-      !currentTexture || !currentTexture.orig || !currentTexture.baseTexture;
+      !currentTexture ||
+      !currentTexture.orig ||
+      !currentTexture.source ||
+      currentTexture.source.destroyed;
     if (isCurrentTextureDestroyed) {
       console.warn(
         'Current texture for a RenderedSpriteInstance is destroyed. This should never happen - verify how resources are (re)loaded.'

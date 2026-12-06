@@ -1,7 +1,9 @@
 import RenderedInstance from './RenderedInstance';
-import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
+import PixiResourcesLoader, {
+  createPixiTextureFromUrl,
+} from '../../ObjectsRendering/PixiResourcesLoader';
 import ResourcesLoader from '../../ResourcesLoader';
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 
 /**
  * Create a renderer for an type of object displayed as an icon
@@ -23,13 +25,14 @@ export default function makeRenderer(iconPath: string) {
         pixiResourcesLoader
       );
 
-      this._pixiObject = new PIXI.Sprite(PIXI.Texture.from(iconPath));
+      this._pixiObject = new PIXI.Sprite(createPixiTextureFromUrl(iconPath));
       this._pixiContainer.addChild(this._pixiObject);
     }
 
     onRemovedFromScene(): void {
       super.onRemovedFromScene();
-      if (this._pixiObject) this._pixiObject.destroy(false);
+      if (this._pixiObject)
+        this._pixiObject.destroy({ texture: true, textureSource: true });
     }
 
     update() {

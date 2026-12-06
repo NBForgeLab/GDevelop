@@ -4,7 +4,7 @@ import RenderedInstance from '../../ObjectsRendering/Renderers/RenderedInstance'
 import getObjectByName from '../../Utils/GetObjectByName';
 import ViewPosition from '../ViewPosition';
 
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import * as THREE from 'three';
 import { shouldBeHandledByPinch } from '../PinchHandler';
 import { makeDoubleClickable } from './PixiDoubleClickEvent';
@@ -23,7 +23,7 @@ import {
 } from './BasicProfilingCounters';
 const gd: libGDevelop = global.gd;
 
-type ZOrderedDisplayObject = PIXI.DisplayObject & { zOrder?: number };
+type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
 type ZOrderedContainer = PIXI.Container & { zOrder?: number };
 
 export default class LayerRenderer {
@@ -164,7 +164,7 @@ export default class LayerRenderer {
       arg1: number,
       arg2: number
     ) => void;
-    pixiRenderer: PIXI.IRenderer<PIXI.ICanvas>;
+    pixiRenderer: PIXI.Renderer;
     showObjectInstancesIn3D: boolean;
   }) {
     this.project = project;
@@ -474,8 +474,8 @@ export default class LayerRenderer {
         panable(pixiObject);
         makeDoubleClickable(pixiObject);
         pixiObject.addEventListener('click', (event) => {
-          const originalEvent = event.data
-            .originalEvent as PIXI.FederatedPointerEvent;
+          const originalEvent =
+            event.originalEvent as unknown as PIXI.FederatedPointerEvent;
           if (originalEvent.button === 0) this.onInstanceClicked(instance);
         });
         pixiObject.addEventListener('doubleclick', () => {
@@ -487,10 +487,10 @@ export default class LayerRenderer {
         pixiObject.addEventListener(
           'mousedown',
           (event: PIXI.FederatedPointerEvent) => {
-            const originalEvent = event.data
-              .originalEvent as PIXI.FederatedPointerEvent;
+            const originalEvent =
+              event.originalEvent as unknown as PIXI.FederatedPointerEvent;
             if (originalEvent.button === 0) {
-              const viewPoint = event.data.global;
+              const viewPoint = event.global;
               const scenePoint = this.viewPosition.toSceneCoordinates(
                 viewPoint.x,
                 viewPoint.y
@@ -502,10 +502,10 @@ export default class LayerRenderer {
         pixiObject.addEventListener(
           'mouseup',
           (event: PIXI.FederatedPointerEvent) => {
-            const originalEvent = event.data
-              .originalEvent as PIXI.FederatedPointerEvent;
+            const originalEvent =
+              event.originalEvent as unknown as PIXI.FederatedPointerEvent;
             if (originalEvent.button === 0) {
-              const viewPoint = event.data.global;
+              const viewPoint = event.global;
               const scenePoint = this.viewPosition.toSceneCoordinates(
                 viewPoint.x,
                 viewPoint.y
@@ -515,9 +515,9 @@ export default class LayerRenderer {
           }
         );
         pixiObject.addEventListener('rightclick', (interactionEvent) => {
-          const viewPoint = interactionEvent.data.global;
-          const event = interactionEvent.data
-            .originalEvent as PIXI.FederatedPointerEvent;
+          const viewPoint = interactionEvent.global;
+          const event =
+            interactionEvent.originalEvent as unknown as PIXI.FederatedPointerEvent;
 
           // First select the instance
           const scenePoint = this.viewPosition.toSceneCoordinates(
@@ -540,14 +540,12 @@ export default class LayerRenderer {
         });
         pixiObject.addEventListener('touchstart', (event) => {
           if (
-            shouldBeHandledByPinch(
-              event.data && (event.data.originalEvent as unknown as TouchEvent)
-            )
+            shouldBeHandledByPinch(event.originalEvent as unknown as TouchEvent)
           ) {
             return;
           }
 
-          const viewPoint = event.data.global;
+          const viewPoint = event.global;
           const scenePoint = this.viewPosition.toSceneCoordinates(
             viewPoint.x,
             viewPoint.y
@@ -556,14 +554,12 @@ export default class LayerRenderer {
         });
         pixiObject.addEventListener('touchend', (event) => {
           if (
-            shouldBeHandledByPinch(
-              event.data && (event.data.originalEvent as unknown as TouchEvent)
-            )
+            shouldBeHandledByPinch(event.originalEvent as unknown as TouchEvent)
           ) {
             return;
           }
 
-          const viewPoint = event.data.global;
+          const viewPoint = event.global;
           const scenePoint = this.viewPosition.toSceneCoordinates(
             viewPoint.x,
             viewPoint.y
@@ -651,7 +647,7 @@ export default class LayerRenderer {
   /**
    * Create Three.js objects for 3D rendering of this layer.
    */
-  _setup3dRendering(pixiRenderer: PIXI.IRenderer<PIXI.ICanvas>): void {
+  _setup3dRendering(pixiRenderer: PIXI.Renderer): void {
     if (this._threeScene || this._threeGroup || this._threeCamera) {
       throw new Error(
         'Tried to setup 3D rendering for a layer that is already set up.'
@@ -766,10 +762,8 @@ export default class LayerRenderer {
    * Can be used either for lighting or for rendering the layer in a texture
    * so it can then be consumed by Three.js to render it in 3D.
    */
-  _createPixiRenderTexture(
-    pixiRenderer: PIXI.IRenderer<PIXI.ICanvas> | null
-  ): void {
-    if (!pixiRenderer || pixiRenderer.type !== PIXI.RENDERER_TYPE.WEBGL) {
+  _createPixiRenderTexture(pixiRenderer: PIXI.Renderer | null): void {
+    if (!pixiRenderer || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
       return;
     }
     if (this._renderTexture) {
@@ -789,83 +783,47 @@ export default class LayerRenderer {
       width: width || 100,
       height: height || 100,
       resolution,
+      scaleMode: 'linear',
     });
-    this._renderTexture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
     console.info(`RenderTexture created for layer ${this.layer.getName()}.`);
   }
 
   /**
-   * Render the layer of the PixiJS RenderTexture, so that it can be then be
-   * consumed by Three.js (for 2D+3D layers).
+   * Render the layer on the PixiJS RenderTexture.
    */
-  renderOnPixiRenderTexture(pixiRenderer: PIXI.IRenderer<PIXI.ICanvas>) {
-    if (
-      !this._renderTexture ||
-      pixiRenderer.type !== PIXI.RENDERER_TYPE.WEBGL
-    ) {
+  renderOnPixiRenderTexture(pixiRenderer: PIXI.Renderer) {
+    if (!this._renderTexture || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
       return;
     }
-    const webglPixiRenderer = pixiRenderer as PIXI.Renderer;
     if (
-      this._oldWidth !== webglPixiRenderer.screen.width ||
-      this._oldHeight !== webglPixiRenderer.screen.height
+      this._oldWidth !== pixiRenderer.screen.width ||
+      this._oldHeight !== pixiRenderer.screen.height
     ) {
       // A size of 0 is forbidden by Pixi.
       this._renderTexture.resize(
-        webglPixiRenderer.screen.width || 100,
-        webglPixiRenderer.screen.height || 100
+        pixiRenderer.screen.width || 100,
+        pixiRenderer.screen.height || 100
       );
-      this._oldWidth = webglPixiRenderer.screen.width;
-      this._oldHeight = webglPixiRenderer.screen.height;
+      this._oldWidth = pixiRenderer.screen.width;
+      this._oldHeight = pixiRenderer.screen.height;
     }
-    const oldRenderTexture = webglPixiRenderer.renderTexture.current;
-    const oldSourceFrame = webglPixiRenderer.renderTexture.sourceFrame;
-    webglPixiRenderer.renderTexture.bind(this._renderTexture);
 
-    webglPixiRenderer.renderTexture.clear([0, 0, 0, 0]);
-
-    webglPixiRenderer.render(this.pixiContainer, {
-      renderTexture: this._renderTexture,
-      clear: false,
+    pixiRenderer.render({
+      container: this.pixiContainer,
+      target: this._renderTexture,
+      clear: true,
+      clearColor: [0, 0, 0, 0],
     });
-    webglPixiRenderer.renderTexture.bind(
-      oldRenderTexture || undefined,
-      oldSourceFrame,
-      undefined
-    );
   }
 
   /**
-   * Set the texture of the 2D plane in the 3D world to be the same WebGL texture
-   * as the PixiJS RenderTexture - so that the 2D rendering can be shown in the 3D world.
+   * Three.js WebGL context/texture sharing was removed for Pixi v8 compatibility;
+   * full 3D migration to @pixi/3d will replace this path in Sub-Project 2.
    */
   updateThreePlaneTextureFromPixiRenderTexture(
-    threeRenderer: THREE.WebGLRenderer,
-    pixiRenderer: PIXI.IRenderer<PIXI.ICanvas>
-  ): void {
-    if (
-      !this._threePlaneTexture ||
-      !this._renderTexture ||
-      pixiRenderer.type !== PIXI.RENDERER_TYPE.WEBGL
-    ) {
-      return;
-    }
-    const webglPixiRenderer = pixiRenderer as PIXI.Renderer;
-
-    const glTexture =
-      this._renderTexture.baseTexture._glTextures[
-        webglPixiRenderer.CONTEXT_UID
-      ];
-    if (glTexture) {
-      // "Hack" into the Three.js renderer by getting the internal WebGL texture for the PixiJS plane,
-      // and set it so that it's the same as the WebGL texture for the PixiJS RenderTexture.
-      // This works because PixiJS and Three.js are using the same WebGL context.
-      const texture = threeRenderer.properties.get(this._threePlaneTexture) as {
-        __webglTexture?: WebGLTexture;
-      };
-      texture.__webglTexture = glTexture.texture;
-    }
-  }
+    _threeRenderer: THREE.WebGLRenderer,
+    _pixiRenderer: PIXI.Renderer
+  ): void {}
 
   _updatePixiObjectsZOrder() {
     this.pixiContainer.children.sort(

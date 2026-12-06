@@ -1559,7 +1559,14 @@ export const getFrameImageSizes = async (
   } = {};
   imageNames.forEach((imageName) => {
     const texture = PixiResourcesLoader.getPIXITexture(project, imageName);
-    if (texture && texture.valid) {
+    if (
+      texture &&
+      (texture.source
+        ? !texture.source.destroyed &&
+          texture.source.width > 0 &&
+          texture.source.height > 0
+        : texture.valid)
+    ) {
       frameImageSizes[imageName] = {
         width: texture.width,
         height: texture.height,

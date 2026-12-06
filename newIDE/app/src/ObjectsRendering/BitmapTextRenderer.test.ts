@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 
-import * as PIXI from 'pixi.js-legacy';
+import * as PIXI from 'pixi.js';
 import ObjectsRenderingService from './ObjectsRenderingService';
 import PixiResourcesLoader from './PixiResourcesLoader';
 import type {
@@ -8,7 +8,6 @@ import type {
   JsExtensionModule,
 } from '../JsExtensionsLoader';
 
-jest.mock('pixi.js-legacy', () => jest.requireActual('pixi.js'));
 jest.mock('./PixiResourcesLoader', () => ({
   __esModule: true,
   default: {
@@ -38,19 +37,34 @@ const fontKey = 'test-font@atlas';
 const fallbackKey = 'GD-DEFAULT-BITMAP-FONT';
 const fontFormats = ['parsed', 'fnt', 'xml', 'xml document'] as const;
 
-const makeFontData = (face: string) => {
-  const data = new PIXI.BitmapFontData();
-  data.info.push({ face, size: 12 });
-  data.common.push({ lineHeight: 12 });
-  data.page.push({ id: 0, file: 'atlas.png' });
-  return data;
-};
+const makeFontData = (face: string): PIXI.BitmapFontData => ({
+  baseLineOffset: 0,
+  chars: {},
+  pages: [{ id: 0, file: 'atlas.png' }],
+  lineHeight: 12,
+  fontSize: 12,
+  fontFamily: face,
+  distanceField: { type: 'none', range: 0 },
+});
+
+const getCacheKey = (key: string) => `${key}-bitmap`;
+
+const createDummyTexture = () =>
+  new PIXI.Texture({
+    source: new PIXI.BufferImageSource({
+      resource: new Uint8Array(16),
+      width: 2,
+      height: 2,
+    }),
+  });
 
 const flushFontLoad = () =>
   new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('Bitmap Text editor rendering', () => {
-  const texture = PIXI.Texture.fromBuffer(new Uint8Array(16), 2, 2);
+  let texture: PIXI.Texture;
+  let originalFontTexture: PIXI.Texture;
+  let fallbackFontTexture: PIXI.Texture;
   let project: gdProject;
   let instance: gdInitialInstance;
   let object: gdObjectJsImplementation;
@@ -61,6 +75,9 @@ describe('Bitmap Text editor rendering', () => {
   >;
 
   beforeEach(() => {
+    texture = createDummyTexture();
+    originalFontTexture = createDummyTexture();
+    fallbackFontTexture = createDummyTexture();
     project = new gd.Project();
     instance = new gd.InitialInstance();
     object = new gd.ObjectJsImplementation();
@@ -77,10 +94,19 @@ describe('Bitmap Text editor rendering', () => {
     jest.spyOn(PixiResourcesLoader, 'getPIXITexture').mockReturnValue(texture);
     getBitmapFontDataSpy = jest.spyOn(PixiResourcesLoader, 'getBitmapFontData');
 
-    // Replace canvas glyph generation in Node with a real Pixi font.
-    jest.spyOn(PIXI.BitmapFont, 'from').mockImplementation((key) => {
-      const font = new PIXI.BitmapFont(makeFontData('Arial'), [texture]);
-      PIXI.BitmapFont.available[key] = font;
+    // Replace canvas glyph generation in Node with a cached Pixi v8 BitmapFont.
+    jest.spyOn(PIXI.BitmapFont, 'install').mockImplementation((options) => {
+      const name = (typeof options === 'string' ? options : options.name) || '';
+      const font = new PIXI.BitmapFont({
+        data: makeFontData(name),
+        textures: [fallbackFontTexture],
+      });
+      PIXI.Cache.set(name, font);
+      font.once('destroy', () => {
+        if (PIXI.Cache.has(name)) {
+          PIXI.Cache.remove(name);
+        }
+      });
       return font;
     });
     jest
@@ -95,23 +121,37 @@ describe('Bitmap Text editor rendering', () => {
 
   afterEach(() => {
     for (const key of [fontName, fontKey, fallbackKey, 'Arial']) {
-      if (PIXI.BitmapFont.available[key]) PIXI.BitmapFont.uninstall(key);
+      const cacheKey = getCacheKey(key);
+      const cachedFont = PIXI.Cache.has(cacheKey)
+        ? PIXI.Cache.get<PIXI.BitmapFont>(cacheKey)
+        : null;
+      if (PIXI.Cache.has(key)) {
+        PIXI.Cache.remove(key);
+      } else if (PIXI.Cache.has(cacheKey)) {
+        PIXI.Cache.remove(cacheKey);
+      }
+      if (cachedFont && cachedFont.pages) {
+        cachedFont.destroy();
+      }
     }
+    if (!texture.destroyed) texture.destroy(true);
+    if (!originalFontTexture.destroyed) originalFontTexture.destroy(true);
+    if (!fallbackFontTexture.destroyed) fallbackFontTexture.destroy(true);
     jest.restoreAllMocks();
     object.delete();
     instance.delete();
     project.delete();
   });
 
-  afterAll(() => texture.destroy(true));
-
   it.each(fontFormats)(
     'preserves the original registration when loading a %s font resource',
     async (format) => {
-      const originalFont = PIXI.BitmapFont.install(
-        makeFontData(fontName),
-        texture
-      );
+      const originalFont = new PIXI.BitmapFont({
+        data: makeFontData(fontName),
+        textures: [originalFontTexture],
+      });
+      PIXI.Cache.set(fontName, originalFont);
+
       const resourceFont = makeFontData(fontName);
       const fnt = `info face="${fontName}" size=12
 common lineHeight=12
@@ -140,12 +180,13 @@ chars count=0`;
       );
       await flushFontLoad();
 
-      expect(renderer.getPixiObject()).toHaveProperty('fontName', fontKey);
-      expect(PIXI.BitmapFont.available[fontName]).toBe(originalFont);
-      expect(resourceFont.info[0].face).toBe(fontName);
+      const bitmapText = renderer.getPixiObject() as PIXI.BitmapText;
+      expect(bitmapText.style.fontFamily).toBe(fontKey);
+      expect(PIXI.Cache.get(getCacheKey(fontName))).toBe(originalFont);
+      expect(resourceFont.fontFamily).toBe(fontName);
       renderer.onRemovedFromScene();
-      expect(PIXI.BitmapFont.available[fontKey]).toBeUndefined();
-      expect(PIXI.BitmapFont.available[fontName]).toBe(originalFont);
+      expect(PIXI.Cache.has(getCacheKey(fontKey))).toBe(false);
+      expect(PIXI.Cache.get(getCacheKey(fontName))).toBe(originalFont);
     }
   );
 
@@ -153,7 +194,8 @@ chars count=0`;
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     jest.spyOn(console, 'info').mockImplementation(() => {});
     getBitmapFontDataSpy.mockResolvedValue({ invalid: true });
-    const install = jest.spyOn(PIXI.BitmapFont, 'install');
+    const install = PIXI.BitmapFont.install as jest.Mock;
+    install.mockClear();
 
     const renderer = new BitmapTextRenderer(
       project,
@@ -164,8 +206,9 @@ chars count=0`;
     );
     await flushFontLoad();
 
-    expect(renderer.getPixiObject()).toHaveProperty('fontName', fallbackKey);
-    expect(install).not.toHaveBeenCalled();
+    const bitmapText = renderer.getPixiObject() as PIXI.BitmapText;
+    expect(bitmapText.style.fontFamily).toBe(fallbackKey);
+    expect(install).toHaveBeenCalledTimes(1);
     renderer.onRemovedFromScene();
   });
 });

@@ -1,7 +1,7 @@
 import slugs from 'slugs';
 import axios from 'axios';
-import * as PIXI from 'pixi.js-legacy';
-import { Spine, TextureAtlas } from '@esotericsoftware/spine-pixi-v7';
+import * as PIXI from 'pixi.js';
+import { Spine, TextureAtlas } from '@esotericsoftware/spine-pixi-v8';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
@@ -161,8 +161,92 @@ const loadedOrLoadingPixiTextures = (() => {
   };
 })();
 
-const invalidTexture = PIXI.Texture.from('res/invalid_texture.png');
-const loadingTexture = PIXI.Texture.from(
+const clearSpineSkeletonDataCache = (prefix?: string): void => {
+  const pixiCacheInternal = PIXI.Cache as unknown as {
+    _cache?: Map<string, unknown>;
+  };
+  if (!(pixiCacheInternal._cache instanceof Map)) return;
+  for (const [cacheKey, value] of Array.from(
+    pixiCacheInternal._cache.entries()
+  )) {
+    const isSpineSkeleton =
+      value &&
+      typeof value === 'object' &&
+      'bones' in value &&
+      'slots' in value;
+    if (prefix ? cacheKey.startsWith(prefix) : isSpineSkeleton) {
+      PIXI.Cache.remove(cacheKey);
+    }
+  }
+};
+
+export const isPixiTextureValid = (
+  texture: PIXI.Texture | null | undefined
+): boolean =>
+  !!(
+    texture &&
+    texture.source &&
+    !texture.source.destroyed &&
+    texture.source.width > 0 &&
+    texture.source.height > 0
+  );
+
+export const createPixiTextureFromUrl = (
+  url: string,
+  options?: {
+    scaleMode?: 'linear' | 'nearest';
+    crossOrigin?: string | null;
+    onError?: (error: unknown) => void;
+  }
+): PIXI.Texture => {
+  const texture = new PIXI.Texture();
+  if (typeof Image === 'undefined') {
+    return texture;
+  }
+  const image = new Image();
+  if (options?.crossOrigin) {
+    image.crossOrigin = options.crossOrigin;
+  }
+  image.onload = () => {
+    if (texture.destroyed) return;
+    const source = new PIXI.ImageSource({
+      resource: image,
+      alphaMode: 'premultiply-alpha-on-upload',
+      scaleMode: options?.scaleMode || 'linear',
+    });
+    texture.source = source;
+    texture.update();
+  };
+  image.onerror = (event) => {
+    options?.onError?.(event);
+  };
+  image.src = url;
+  return texture;
+};
+
+const createVideoTextureFromUrl = (
+  url: string,
+  crossOrigin: string,
+  onError: (error: unknown) => void
+): PIXI.Texture => {
+  const videoElement = document.createElement('video');
+  videoElement.crossOrigin = crossOrigin;
+  videoElement.preload = 'auto';
+  videoElement.playsInline = true;
+  videoElement.src = url;
+  const videoSource = new PIXI.VideoSource({
+    resource: videoElement,
+    autoPlay: false,
+    autoLoad: true,
+    scaleMode: 'linear',
+  });
+  const videoTexture = new PIXI.Texture({ source: videoSource });
+  videoSource.load().catch(onError);
+  return videoTexture;
+};
+
+const invalidTexture = createPixiTextureFromUrl('res/invalid_texture.png');
+const loadingTexture = createPixiTextureFromUrl(
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAAA1BMVEXX19f5cgrAAAAAAXRSTlMz/za5cAAAAApJREFUCNdjQAMAABAAAbSqgB8AAAAASUVORK5CYII='
 );
 let loadedOrLoadingThreeTextures: ResourcePromise<THREE.Texture> = {};
@@ -273,8 +357,9 @@ const determineCrossOrigin = (url: string) => {
   return 'anonymous';
 };
 
-const getPixiScaleMode = (imageResource: gdImageResource): number =>
-  imageResource.isSmooth() ? PIXI.SCALE_MODES.LINEAR : PIXI.SCALE_MODES.NEAREST;
+const getPixiScaleMode = (
+  imageResource: gdImageResource
+): 'linear' | 'nearest' => (imageResource.isSmooth() ? 'linear' : 'nearest');
 
 const applyPixiTextureSettings = (
   resource: gdResource,
@@ -282,9 +367,7 @@ const applyPixiTextureSettings = (
 ) => {
   if (resource.getKind() !== 'image') return;
 
-  texture.baseTexture.scaleMode = getPixiScaleMode(
-    gd.asImageResource(resource)
-  );
+  texture.source.scaleMode = getPixiScaleMode(gd.asImageResource(resource));
 };
 
 const applyThreeTextureSettings = (
@@ -484,9 +567,7 @@ export default class PixiResourcesLoader {
     ]);
 
     if (spineAliases.length > 0) {
-      for (const cacheKey of Object.keys(Spine.skeletonCache)) {
-        delete Spine.skeletonCache[cacheKey];
-      }
+      clearSpineSkeletonDataCache();
       // See _doReloadResource: PIXI.Assets.resolver keeps data passed to `PIXI.Assets.add`.
       PIXI.Assets.resolver.prefer();
     }
@@ -555,8 +636,8 @@ export default class PixiResourcesLoader {
       loadedEntry.loadedFromUrl !== undefined &&
       loadedEntry.pixiTexture !== invalidTexture &&
       loadedEntry.pixiTexture !== loadingTexture &&
-      loadedEntry.pixiTexture.baseTexture &&
-      !loadedEntry.pixiTexture.baseTexture.destroyed &&
+      loadedEntry.pixiTexture.source &&
+      !loadedEntry.pixiTexture.source.destroyed &&
       resourcesManager.hasResource(resourceName) &&
       resourcesManager.getResource(resourceName).getKind() === 'image'
     ) {
@@ -570,7 +651,7 @@ export default class PixiResourcesLoader {
       );
       if (
         currentUrl === loadedEntry.loadedFromUrl &&
-        loadedEntry.pixiTexture.baseTexture.scaleMode ===
+        loadedEntry.pixiTexture.source.scaleMode ===
           getPixiScaleMode(imageResource)
       ) {
         console.info(
@@ -607,20 +688,24 @@ export default class PixiResourcesLoader {
       } else {
         // Texture should be unloaded.
         if (
-          loadedTexture.textureCacheIds &&
           loadedTexture !== invalidTexture &&
           loadedTexture !== loadingTexture
         ) {
           console.info(
             `Unloading texture cache for resource "${resourceName}".`
           );
-          // The property textureCacheIds indicates that the PIXI.Texture object has some
-          // items cached in PIXI caches (PIXI.utils.BaseTextureCache and PIXI.utils.TextureCache).
-          // PIXI.Assets.unload will handle the clearing of those caches.
-          await PIXI.Assets.unload(loadedTexture.textureCacheIds);
+          if (
+            loadedEntry?.loadedFromUrl &&
+            PIXI.Assets.cache.has(loadedEntry.loadedFromUrl) &&
+            PIXI.Assets.cache.get(loadedEntry.loadedFromUrl) === loadedTexture
+          ) {
+            await PIXI.Assets.unload(loadedEntry.loadedFromUrl);
+          } else if (!loadedTexture.destroyed) {
+            loadedTexture.destroy(true);
+          }
         } else {
           console.info(
-            `Texture for resource "${resourceName}" was invalid or has no textureCacheIds (so nothing to unload).`
+            `Texture for resource "${resourceName}" was invalid (nothing to unload).`
           );
         }
       }
@@ -669,11 +754,7 @@ export default class PixiResourcesLoader {
       // Drop SkeletonData entries cached by Spine.from for this skeleton alias,
       // so that next instantiation re-parses with the (possibly updated) atlas.
       const cachePrefix = `${resourceName}-`;
-      for (const cacheKey of Object.keys(Spine.skeletonCache)) {
-        if (cacheKey.startsWith(cachePrefix)) {
-          delete Spine.skeletonCache[cacheKey];
-        }
-      }
+      clearSpineSkeletonDataCache(cachePrefix);
 
       await PIXI.Assets.unload(resourceName);
       delete spineDataPromises[resourceName];
@@ -850,31 +931,10 @@ export default class PixiResourcesLoader {
             }
           );
 
-          const videoTexture = PIXI.Texture.from(url, {
-            scaleMode: PIXI.SCALE_MODES.LINEAR,
-            resourceOptions: {
-              autoPlay: false,
-              // If autoLoad is set to false (instinctive choice given that the code
-              // calls the load method on the base texture), the video is displayed
-              // as a black rectangle.
-              autoLoad: true,
-              // crossorigin does not have a typo (with regards to PIXI.Assets.setPreferences that
-              // uses a crossOrigin parameter). See https://pixijs.download/dev/docs/PIXI.html#autoDetectResource.
-              crossorigin: determineCrossOrigin(url),
-            },
-          });
-          if (!videoTexture) {
-            console.error(`Texture loading for ${url} returned nothing`);
-            loadedOrLoadingPixiTextures.set({
-              resourceName,
-              pixiTexture: invalidTexture,
-            });
-          } else {
-            loadedOrLoadingPixiTextures.set({
-              resourceName,
-              pixiTexture: videoTexture,
-            });
-            videoTexture.baseTexture.resource.load().catch((error) => {
+          const videoTexture = createVideoTextureFromUrl(
+            url,
+            determineCrossOrigin(url),
+            (error) => {
               console.error(
                 `Unable to load video texture from url ${url}:`,
                 error
@@ -883,8 +943,12 @@ export default class PixiResourcesLoader {
                 resourceName,
                 pixiTexture: invalidTexture,
               });
-            });
-          }
+            }
+          );
+          loadedOrLoadingPixiTextures.set({
+            resourceName,
+            pixiTexture: videoTexture,
+          });
         } catch (error) {
           console.error(
             `Unable to load file ${resource.getFile()} for video resource ${resourceName}:`,
@@ -909,12 +973,9 @@ export default class PixiResourcesLoader {
     const existingPixiTexture =
       loadedOrLoadingPixiTextures.getPixiTexture(resourceName);
     if (existingPixiTexture) {
-      // Extra safety: If the texture's baseTexture was destroyed somehow,
+      // Extra safety: If the texture's source was destroyed somehow,
       // evict it from the cache and recreate it below.
-      if (
-        !existingPixiTexture.baseTexture ||
-        existingPixiTexture.baseTexture.destroyed
-      ) {
+      if (!existingPixiTexture.source || existingPixiTexture.source.destroyed) {
         console.warn(
           `Texture for resource "${resourceName}" was requested but destroyed. Evicting it from the cache and recreating it.`
         );
@@ -938,38 +999,28 @@ export default class PixiResourcesLoader {
     const url = ResourcesLoader.getResourceFullUrl(project, resourceName, {
       isResourceForPixi: true,
     });
-    const pixiTexture = PIXI.Texture.from(url, {
-      resourceOptions: {
-        crossorigin: determineCrossOrigin(url),
-        autoLoad: false,
+    const pixiTexture = createPixiTextureFromUrl(url, {
+      crossOrigin: determineCrossOrigin(url),
+      scaleMode: getPixiScaleMode(gd.asImageResource(resource)),
+      onError: (error) => {
+        console.error(`Unable to load texture from url ${url}:`, error);
+        loadedOrLoadingPixiTextures.set({
+          resourceName,
+          pixiTexture: invalidTexture,
+        });
       },
     });
-    if (!pixiTexture) {
-      console.error(`Texture loading for ${url} returned nothing`);
-      loadedOrLoadingPixiTextures.set({
-        resourceName,
-        pixiTexture: invalidTexture,
-      });
-      return invalidTexture;
-    }
     loadedOrLoadingPixiTextures.set({
       resourceName,
       pixiTexture,
       loadedFromUrl: url,
     });
-    pixiTexture.baseTexture.resource.load().catch((error) => {
-      console.error(`Unable to load texture from url ${url}:`, error);
-      loadedOrLoadingPixiTextures.set({
-        resourceName,
-        pixiTexture: invalidTexture,
-      });
-    });
 
     applyPixiTextureSettings(resource, pixiTexture);
 
-    if (!pixiTexture.baseTexture || pixiTexture.baseTexture.destroyed) {
+    if (!pixiTexture.source || pixiTexture.source.destroyed) {
       console.error(
-        `Texture for resource "${resourceName}" was requested, loaded, but still has no baseTexture.`
+        `Texture for resource "${resourceName}" was requested, loaded, but still has no source.`
       );
       return invalidTexture;
     }
@@ -999,7 +1050,7 @@ export default class PixiResourcesLoader {
       resourceName
     );
 
-    if (!pixiTexture.baseTexture.valid) {
+    if (!isPixiTextureValid(pixiTexture)) {
       // Post pone texture update if texture is not loaded.
       return new Promise((resolve) => {
         pixiTexture.once('update', () =>
@@ -1008,9 +1059,11 @@ export default class PixiResourcesLoader {
       });
     }
 
-    const image = (pixiTexture.baseTexture.resource as PIXI.BaseImageResource)
-      .source;
-    if (!(image instanceof HTMLImageElement)) {
+    const image = pixiTexture.source.resource;
+    if (
+      !(image instanceof HTMLImageElement) &&
+      !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
+    ) {
       throw new Error(
         `Can't load texture for resource "${resourceName}" as it's not an image.`
       );
@@ -1155,16 +1208,16 @@ export default class PixiResourcesLoader {
       };
     }
 
-    // The v7 atlas loader expects BaseTexture instances when sharing pages
+    // The v8 atlas loader expects TextureSource instances when sharing pages
     // with already-loaded textures.
     const images = textureAtlasMappingEntries.reduce<
-      Record<string, PIXI.BaseTexture>
+      Record<string, PIXI.TextureSource>
     >((imagesMapping, [relatedPath, resourceName]) => {
       if (typeof resourceName === 'string') {
         imagesMapping[relatedPath] = this.getPIXITexture(
           project,
           resourceName
-        ).baseTexture;
+        ).source;
       }
       return imagesMapping;
     }, {});
@@ -1298,7 +1351,7 @@ export default class PixiResourcesLoader {
             },
             (err) => {
               console.error(
-                `Error while loading Spine data "${spineName}": ${err}.\nCheck if you selected correct files. Note that spine-pixi-v7 only supports skeletons exported from Spine 4.2.`
+                `Error while loading Spine data "${spineName}": ${err}.\nCheck if you selected correct files. Note that spine-pixi-v8 supports skeletons exported from Spine 4.2/4.3.`
               );
               resolve({
                 aliases: null,
@@ -1361,12 +1414,9 @@ export default class PixiResourcesLoader {
     const existingPixiTexture =
       loadedOrLoadingPixiTextures.getPixiTexture(resourceName);
     if (existingPixiTexture) {
-      // Extra safety: If the texture's baseTexture was destroyed somehow,
+      // Extra safety: If the texture's source was destroyed somehow,
       // evict it from the cache and recreate it below.
-      if (
-        !existingPixiTexture.baseTexture ||
-        existingPixiTexture.baseTexture.destroyed
-      ) {
+      if (!existingPixiTexture.source || existingPixiTexture.source.destroyed) {
         console.warn(
           `Texture for resource "${resourceName}" was requested but destroyed. Evicting it from the cache and recreating it.`
         );
@@ -1391,36 +1441,21 @@ export default class PixiResourcesLoader {
       isResourceForPixi: true,
     });
 
-    const videoTexture = PIXI.Texture.from(url, {
-      scaleMode: PIXI.SCALE_MODES.LINEAR,
-      resourceOptions: {
-        autoPlay: false,
-        // If autoLoad is set to false (instinctive choice given that the code
-        // calls the load method on the base texture), the video is displayed
-        // as a black rectangle.
-        autoLoad: true,
-        crossorigin: determineCrossOrigin(url),
-      },
-    });
-    if (!videoTexture) {
-      console.error(`Texture loading for ${url} returned nothing`);
-      loadedOrLoadingPixiTextures.set({
-        resourceName,
-        pixiTexture: invalidTexture,
-      });
-      return invalidTexture;
-    }
+    const videoTexture = createVideoTextureFromUrl(
+      url,
+      determineCrossOrigin(url),
+      (error) => {
+        console.error(`Unable to load video texture from url ${url}:`, error);
+        loadedOrLoadingPixiTextures.set({
+          resourceName,
+          pixiTexture: invalidTexture,
+        });
+      }
+    );
 
     loadedOrLoadingPixiTextures.set({
       resourceName,
       pixiTexture: videoTexture,
-    });
-    videoTexture.baseTexture.resource.load().catch((error) => {
-      console.error(`Unable to load video texture from url ${url}:`, error);
-      loadedOrLoadingPixiTextures.set({
-        resourceName,
-        pixiTexture: invalidTexture,
-      });
     });
 
     return videoTexture;

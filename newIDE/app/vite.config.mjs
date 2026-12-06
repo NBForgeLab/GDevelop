@@ -73,7 +73,7 @@ const LOCALE_CHUNK_FACADE_RE = /[\\/]src[\\/]locales[\\/]([^\\/]+)[\\/]/;
 const MONACO_CHUNK_RE = /[\\/]node_modules[\\/](?:react-)?monaco-editor[\\/]/;
 const VENDOR_THREE_RE = /[\\/]node_modules[\\/]three[\\/]/;
 const VENDOR_PIXI_RE =
-  /[\\/]node_modules[\\/](?:pixi\.js|pixi-filters|@pixi|@esotericsoftware[\\/]spine-pixi-v8)[\\/]/;
+  /[\\/]node_modules[\\/](?:pixi\.js|pixi-filters|@pixi|@esotericsoftware[\\/](?:spine-pixi-v8|spine-canvas|spine-core))[\\/]/;
 const VENDOR_FIREBASE_RE = /[\\/]node_modules[\\/](?:firebase|@firebase)[\\/]/;
 const SOURCE_CODE_RE = /[\\/]newIDE[\\/]app[\\/]src[\\/].*\.(js|jsx|ts|tsx)$/;
 const REACT_VIRTUALIZED_ON_SCROLL_RE =
