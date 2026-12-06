@@ -2929,6 +2929,7 @@ module.exports = {
     ];
 
     const CW_QUAD_INDICES = new Uint16Array([0, 1, 2, 2, 1, 3]);
+    const CCW_QUAD_INDICES = new Uint16Array([0, 2, 1, 2, 3, 1]);
 
     /** @type {Record<number, [number, number]>} */
     const noRepeatTextureVertexIndexToUvMapping = {
@@ -3267,6 +3268,7 @@ module.exports = {
       _tint = '';
       /** @type {PIXI3D.Mesh3D[]} */
       _faceMeshes = [];
+      _isInvertedWinding = false;
 
       /**
        * @param {gd.Project} project
@@ -3302,7 +3304,7 @@ module.exports = {
             normals: new Float32Array(spec.normals),
             uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
             colors: new Float32Array(16).fill(1),
-            indices: CW_QUAD_INDICES,
+            indices: new Uint16Array(CW_QUAD_INDICES),
             dynamic: true,
           });
           const mesh = new PIXI3D.Mesh3D({
@@ -3549,6 +3551,18 @@ module.exports = {
           uvMappingDirty = true;
         }
 
+        const shouldInvertWinding = scaleX * scaleY * scaleZ < 0;
+        if (shouldInvertWinding !== this._isInvertedWinding) {
+          this._isInvertedWinding = shouldInvertWinding;
+          const targetIndices = shouldInvertWinding
+            ? CCW_QUAD_INDICES
+            : CW_QUAD_INDICES;
+          for (const faceMesh of this._faceMeshes) {
+            faceMesh.geometry.indexBuffer.data.set(targetIndices);
+            faceMesh.geometry.indexBuffer.update();
+          }
+        }
+
         if (materialsDirty) this._update3DObjectMaterials();
         if (uvMappingDirty) this._updateTextureUvMapping();
         if (tintDirty) this._updateTint();
@@ -3631,8 +3645,8 @@ module.exports = {
                       noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
                         indexOnFace
                       ];
-                    x = -x;
-                    y = -y;
+                    x = 1 - x;
+                    y = 1 - y;
                   }
                 }
                 break;
@@ -3658,8 +3672,8 @@ module.exports = {
                 } else {
                   [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
                   if (!shouldOrientateFacesTowardsY) {
-                    x = -x;
-                    y = -y;
+                    x = 1 - x;
+                    y = 1 - y;
                   }
                 }
                 break;
@@ -3691,8 +3705,8 @@ module.exports = {
                 } else {
                   [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
                   if (shouldBackFaceBeUpThroughXAxisRotation) {
-                    x = -x;
-                    y = -y;
+                    x = 1 - x;
+                    y = 1 - y;
                   }
                 }
                 break;

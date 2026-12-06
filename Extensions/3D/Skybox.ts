@@ -90,6 +90,8 @@ namespace gdjs {
             return true;
           }
           updatePreRender(effectTarget: gdjs.EffectsTarget): void {}
+          // Note: `@pixi/3d@0.1.0` `View3D` does not yet expose `environmentIntensity`,
+          // `backgroundIntensity`, or skybox `top` axis rotation; keep stored for serialization.
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'environmentIntensity') {
               this._environmentIntensity = value;

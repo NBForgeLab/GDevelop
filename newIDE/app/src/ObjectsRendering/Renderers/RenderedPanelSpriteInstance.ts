@@ -119,11 +119,14 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
         ancestor = ancestor.parent;
       }
     }
-    this._pixiObject.cacheAsTexture(
-      areAncestorsOpaque && !this._wasUpdatedSinceLastFrame
-        ? { scaleMode: this._centerSprite.texture.source.scaleMode }
-        : false
-    );
+    const shouldCache = areAncestorsOpaque && !this._wasUpdatedSinceLastFrame;
+    if (shouldCache && !this._pixiObject.isCachedAsTexture) {
+      this._pixiObject.cacheAsTexture({
+        scaleMode: this._centerSprite.texture.source.scaleMode,
+      });
+    } else if (!shouldCache && this._pixiObject.isCachedAsTexture) {
+      this._pixiObject.cacheAsTexture(false);
+    }
     this._wasUpdatedSinceLastFrame = false;
   }
 

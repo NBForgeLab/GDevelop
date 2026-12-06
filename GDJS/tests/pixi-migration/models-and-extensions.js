@@ -289,6 +289,241 @@ describe('Pixi migration - models and extensions', function () {
     expect(pointEmitter.getParticleCount()).to.be(0);
   });
 
+  it('emits finite-tank bursts shorter than delta, caps runaway loops, populates boundsArea, and rescales particle textures', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'particle-tex',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d',
+      },
+    ];
+    const objects = [
+      /** @type {any} */ ({
+        name: 'ShortTankEmitter',
+        type: 'ParticleSystem::ParticleEmitter',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        rendererType: 'Point',
+        rendererParam1: 8,
+        rendererParam2: 8,
+        textureParticleName: '',
+        additive: false,
+        tank: 10,
+        flow: 1000,
+        emitterForceMin: 10,
+        emitterForceMax: 20,
+        emitterAngleA: 0,
+        emitterAngleB: 360,
+        zoneRadius: 4,
+        particleLifeTimeMin: 1,
+        particleLifeTimeMax: 1,
+        particleGravityX: 0,
+        particleGravityY: 0,
+        particleColor1: '255;255;255',
+        particleColor2: '255;255;255',
+        particleSize1: 100,
+        particleSize2: 100,
+        particleSizeRandomness1: 0,
+        particleSizeRandomness2: 0,
+        particleAlpha1: 255,
+        particleAlpha2: 255,
+        particleAngle1: 0,
+        particleAngle2: 0,
+        maxParticleNb: 100,
+        destroyWhenNoParticles: false,
+        jumpForwardInTimeOnCreation: 0,
+      }),
+      /** @type {any} */ ({
+        name: 'InfiniteFlowEmitter',
+        type: 'ParticleSystem::ParticleEmitter',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        rendererType: 'Point',
+        rendererParam1: 8,
+        rendererParam2: 8,
+        textureParticleName: '',
+        additive: false,
+        tank: -1,
+        flow: -1,
+        emitterForceMin: 0,
+        emitterForceMax: 0,
+        emitterAngleA: 0,
+        emitterAngleB: 360,
+        zoneRadius: 10,
+        particleLifeTimeMin: 1,
+        particleLifeTimeMax: 1,
+        particleGravityX: 0,
+        particleGravityY: 0,
+        particleColor1: '255;255;255',
+        particleColor2: '255;255;255',
+        particleSize1: 100,
+        particleSize2: 100,
+        particleSizeRandomness1: 0,
+        particleSizeRandomness2: 0,
+        particleAlpha1: 255,
+        particleAlpha2: 255,
+        particleAngle1: 0,
+        particleAngle2: 0,
+        maxParticleNb: 25,
+        destroyWhenNoParticles: false,
+        jumpForwardInTimeOnCreation: 0,
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = ['ShortTankEmitter', 'InfiniteFlowEmitter'].map(
+      (name, idx) => ({
+        name,
+        persistentUuid: 'reg-emitter-' + idx,
+        x: 150,
+        y: 150,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: false,
+        width: 0,
+        height: 0,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      })
+    );
+
+    const { game, scene } = await createLoadedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+
+    // First frame (`delta = 1/60s > emitterLifetime = 0.0101s`) must emit particles, not 0.
+    scene.renderAndStep(1000 / 60);
+
+    const shortTank = /** @type {gdjs.ParticleEmitterObject} */ (
+      scene.getInstancesOf('ShortTankEmitter')[0]
+    );
+    expect(shortTank.getParticleCount()).to.be.greaterThan(0);
+
+    const infiniteFlow = /** @type {gdjs.ParticleEmitterObject} */ (
+      scene.getInstancesOf('InfiniteFlowEmitter')[0]
+    );
+    expect(infiniteFlow.getParticleCount()).to.be(25);
+    const particleContainer = infiniteFlow.getRendererObject().children[0];
+    expect(particleContainer.boundsArea).to.be.ok();
+    expect(particleContainer.boundsArea.width).to.be.greaterThan(0);
+    expect(particleContainer.boundsArea.height).to.be.greaterThan(0);
+
+    // Verify getOrCreateScaledTexture honors exact requested dimensions in Pixi v8.
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    expect(pixiRenderer).to.be.ok();
+    if (!pixiRenderer) throw new Error('Expected PIXI Renderer');
+    const imageManager = /** @type {gdjs.PixiImageManager} */ (
+      game.getImageManager()
+    );
+    const scaledTex = imageManager.getOrCreateScaledTexture(
+      'particle-tex',
+      32,
+      24,
+      pixiRenderer
+    );
+    expect(Math.round(scaledTex.width)).to.be(32);
+    expect(Math.round(scaledTex.height)).to.be(24);
+  });
+
+  it('preserves shared image URLs when unloading a 3D model and supports triangle-strip raycasting', () => {
+    const modelManager = new gdjs.Model3DManager(
+      /** @type {any} */ ({
+        getResource: () => null,
+        getRuntimeGame: () => gdjs.getPixiRuntimeGame(),
+      })
+    );
+    /** @type {Array<string>} */
+    const unloadedUrls = [];
+    const origUnload = PIXI.Assets.unload;
+    /** @type {any} */ (PIXI.Assets).unload = (/** @type {any} */ urls) => {
+      if (Array.isArray(urls)) {
+        unloadedUrls.push(...urls);
+      } else if (typeof urls === 'string') {
+        unloadedUrls.push(urls);
+      }
+      return Promise.resolve();
+    };
+
+    try {
+      const sourceA = new PIXI3D.Scene3DSource({});
+      sourceA._imageUrls.push('shared-tex.png', 'only-a.png');
+      const sourceB = new PIXI3D.Scene3DSource({});
+      sourceB._imageUrls.push('shared-tex.png', 'only-b.png');
+
+      /** @type {any} */ (modelManager)._loadedSources.add(sourceA);
+      /** @type {any} */ (modelManager)._loadedSources.add(sourceB);
+      /** @type {any} */ (modelManager)._loadedModels.set(
+        { name: 'ModelA' },
+        sourceA
+      );
+      /** @type {any} */ (modelManager)._loadedModels.set(
+        { name: 'ModelB' },
+        sourceB
+      );
+
+      modelManager.unloadResource(/** @type {any} */ ({ name: 'ModelA' }));
+      expect(unloadedUrls).to.eql(['only-a.png']);
+
+      unloadedUrls.length = 0;
+      modelManager.unloadResource(/** @type {any} */ ({ name: 'ModelB' }));
+      expect(unloadedUrls).to.eql(['shared-tex.png', 'only-b.png']);
+    } finally {
+      PIXI.Assets.unload = origUnload;
+    }
+
+    // Raycast against a triangle-strip quad at z = 0.
+    const stripGeo = new PIXI3D.Geometry3D({
+      positions: new Float32Array([
+        -1, -1, 0,
+        1, -1, 0,
+        -1, 1, 0,
+        1, 1, 0,
+      ]),
+      indices: new Uint16Array([0, 1, 2, 3]),
+      topology: 'triangle-strip',
+    });
+    const stripMesh = new PIXI3D.Mesh3D({
+      geometry: stripGeo,
+      material: new PIXI3D.FlatMaterial({ baseColor: 0xffffff }),
+    });
+    const ray = new PIXI3D.Ray(
+      new PIXI3D.Vector3(0.5, 0.5, 5),
+      new PIXI3D.Vector3(0, 0, -1)
+    );
+    const hits = gdjs.Pixi3DTools.raycastMeshes(ray, [stripMesh], false);
+    expect(hits.length).to.be(1);
+    expect(hits[0].object).to.be(stripMesh);
+  });
+
   it('loads and renders Model3DRuntimeObject across Basic, StandardWithoutMetalness, and KeepOriginal materials with @pixi/3d', async () => {
     /**
      * @param {string} name

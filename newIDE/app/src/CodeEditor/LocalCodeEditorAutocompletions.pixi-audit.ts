@@ -65,10 +65,14 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
         )
       ).toBe(true);
 
+      // Global PIXI3D declaration must be included so JS events get `PIXI3D.*` typings.
+      expect(
+        normalizedPaths.some((p) => p.endsWith('global-pixi-3d.d.ts'))
+      ).toBe(true);
+
       // Excluded global/bundle files must never be added alongside recursive typings.
       for (const excluded of [
         'global-pixi.d.ts',
-        'global-pixi-3d.d.ts',
         'global-pixi-filters.d.ts',
         'pixi-tilemap.d.ts',
         '/pixi.js',

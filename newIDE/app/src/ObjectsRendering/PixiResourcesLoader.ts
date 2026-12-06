@@ -165,12 +165,17 @@ const clearSpineSkeletonDataCache = (prefix?: string): void => {
   }
 };
 
+const pendingLoadingTextures = new WeakMap<PIXI.Texture, Promise<void>>();
+
 export const isPixiTextureValid = (
   texture: PIXI.Texture | null | undefined
 ): boolean =>
   !!(
     texture &&
+    !pendingLoadingTextures.has(texture) &&
     texture.source &&
+    texture.source !== PIXI.Texture.EMPTY.source &&
+    (texture.source.resource || texture.source.uploadMethodId !== 'unknown') &&
     !texture.source.destroyed &&
     texture.source.width > 0 &&
     texture.source.height > 0
@@ -192,19 +197,29 @@ export const createPixiTextureFromUrl = (
   if (options?.crossOrigin) {
     image.crossOrigin = options.crossOrigin;
   }
-  image.onload = () => {
-    if (texture.destroyed) return;
-    const source = new PIXI.ImageSource({
-      resource: image,
-      alphaMode: 'premultiply-alpha-on-upload',
-      scaleMode: options?.scaleMode || 'linear',
-    });
-    texture.source = source;
-    texture.update();
-  };
-  image.onerror = (event) => {
-    options?.onError?.(event);
-  };
+  const loadingPromise = new Promise<void>((resolve) => {
+    image.onload = () => {
+      pendingLoadingTextures.delete(texture);
+      if (texture.destroyed) {
+        resolve();
+        return;
+      }
+      const source = new PIXI.ImageSource({
+        resource: image,
+        alphaMode: 'premultiply-alpha-on-upload',
+        scaleMode: options?.scaleMode || 'linear',
+      });
+      texture.source = source;
+      texture.update();
+      resolve();
+    };
+    image.onerror = (event) => {
+      pendingLoadingTextures.delete(texture);
+      options?.onError?.(event);
+      resolve();
+    };
+  });
+  pendingLoadingTextures.set(texture, loadingPromise);
   image.src = url;
   return texture;
 };
@@ -1045,46 +1060,58 @@ export default class PixiResourcesLoader {
     const loadedOrLoadingPromise = loadedOrLoading3DTextures[resourceName];
     if (loadedOrLoadingPromise) return loadedOrLoadingPromise;
 
-    const pixiTexture = PixiResourcesLoader.getPIXITexture(
-      project,
-      resourceName
-    );
-
-    if (!isPixiTextureValid(pixiTexture)) {
-      return new Promise((resolve) => {
-        pixiTexture.once('update', () =>
-          resolve(this.get3DTexture(project, resourceName))
-        );
-      });
-    }
-
-    const image = pixiTexture.source.resource;
-    if (
-      !(image instanceof HTMLImageElement) &&
-      !(image instanceof HTMLCanvasElement) &&
-      !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
-    ) {
-      throw new Error(
-        `Can't load texture for resource "${resourceName}" as it's not an image.`
+    const loadingPromise = (async (): Promise<PIXI.Texture> => {
+      let pixiTexture = PixiResourcesLoader.getPIXITexture(
+        project,
+        resourceName
       );
-    }
 
-    const resource = project.getResourcesManager().getResource(resourceName);
-    const scaleMode = get3DTextureSettingsScaleMode(resource);
-    const repeatingSource = new PIXI.ImageSource({
-      resource: image,
-      addressMode: 'repeat',
-      autoGenerateMipmaps: true,
-      scaleMode,
-      label: `${resourceName}:3d`,
-    });
-    const texture3D = new PIXI.Texture({
-      source: repeatingSource,
-      label: `${resourceName}:3d`,
+      if (!isPixiTextureValid(pixiTexture)) {
+        const pending = pendingLoadingTextures.get(pixiTexture);
+        if (pending) {
+          await pending;
+        } else {
+          await new Promise<void>((resolve) => {
+            pixiTexture.once('update', () => resolve());
+          });
+        }
+        pixiTexture = PixiResourcesLoader.getPIXITexture(project, resourceName);
+      }
+
+      const image = pixiTexture.source.resource;
+      if (
+        !(image instanceof HTMLImageElement) &&
+        !(image instanceof HTMLCanvasElement) &&
+        !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
+      ) {
+        throw new Error(
+          `Can't load texture for resource "${resourceName}" as it's not an image.`
+        );
+      }
+
+      const resource = project.getResourcesManager().getResource(resourceName);
+      const scaleMode = get3DTextureSettingsScaleMode(resource);
+      const repeatingSource = new PIXI.ImageSource({
+        resource: image,
+        addressMode: 'repeat',
+        autoGenerateMipmaps: true,
+        scaleMode,
+        label: `${resourceName}:3d`,
+      });
+      const texture3D = new PIXI.Texture({
+        source: repeatingSource,
+        label: `${resourceName}:3d`,
+      });
+
+      return texture3D;
+    })().catch((error) => {
+      if (loadedOrLoading3DTextures[resourceName] === loadingPromise) {
+        delete loadedOrLoading3DTextures[resourceName];
+      }
+      throw error;
     });
 
-    return (loadedOrLoading3DTextures[resourceName] =
-      Promise.resolve(texture3D));
+    return (loadedOrLoading3DTextures[resourceName] = loadingPromise);
   }
 
   /**
@@ -1105,27 +1132,33 @@ export default class PixiResourcesLoader {
     const loadedOrLoadingPromise = loadedOrLoading3DMaterials[cacheKey];
     if (loadedOrLoadingPromise) return loadedOrLoadingPromise;
 
-    return (loadedOrLoading3DMaterials[cacheKey] = this.get3DTexture(
-      project,
-      resourceName
-    ).then((baseColorTexture) => {
-      const alphaMode = useTransparentTexture ? 'blend' : 'opaque';
-      const doubleSided = useTransparentTexture;
-      return forceBasicMaterial
-        ? new PIXI3D.FlatMaterial({
-            baseColorTexture,
-            alphaMode,
-            doubleSided,
-            vertexColors: true,
-          })
-        : new PIXI3D.Material3D({
-            baseColorTexture,
-            alphaMode,
-            doubleSided,
-            metallic: 0,
-            vertexColors: true,
-          });
-    }));
+    const materialPromise = this.get3DTexture(project, resourceName)
+      .then((baseColorTexture) => {
+        const alphaMode = useTransparentTexture ? 'blend' : 'opaque';
+        const doubleSided = useTransparentTexture;
+        return forceBasicMaterial
+          ? new PIXI3D.FlatMaterial({
+              baseColorTexture,
+              alphaMode,
+              doubleSided,
+              vertexColors: true,
+            })
+          : new PIXI3D.Material3D({
+              baseColorTexture,
+              alphaMode,
+              doubleSided,
+              metallic: 0,
+              vertexColors: true,
+            });
+      })
+      .catch((error) => {
+        if (loadedOrLoading3DMaterials[cacheKey] === materialPromise) {
+          delete loadedOrLoading3DMaterials[cacheKey];
+        }
+        throw error;
+      });
+
+    return (loadedOrLoading3DMaterials[cacheKey] = materialPromise);
   }
 
   /**
@@ -1209,18 +1242,31 @@ export default class PixiResourcesLoader {
     }
 
     // The v8 atlas loader expects TextureSource instances when sharing pages
-    // with already-loaded textures.
-    const images = textureAtlasMappingEntries.reduce<
-      Record<string, PIXI.TextureSource>
-    >((imagesMapping, [relatedPath, resourceName]) => {
-      if (typeof resourceName === 'string') {
-        imagesMapping[relatedPath] = this.getPIXITexture(
-          project,
-          resourceName
-        ).source;
-      }
-      return imagesMapping;
-    }, {});
+    // with already-loaded textures; wait for pending page images first so we
+    // never bind Pixi's 1x1 Texture.EMPTY source.
+    const imageTextures = textureAtlasMappingEntries
+      .filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string'
+      )
+      .map(([relatedPath, resourceName]) => ({
+        relatedPath,
+        pixiTexture: this.getPIXITexture(project, resourceName),
+      }));
+    await Promise.all(
+      imageTextures.map(async ({ pixiTexture }) => {
+        const pending = pendingLoadingTextures.get(pixiTexture);
+        if (pending) {
+          await pending;
+        }
+      })
+    );
+    const images = imageTextures.reduce<Record<string, PIXI.TextureSource>>(
+      (imagesMapping, { relatedPath, pixiTexture }) => {
+        imagesMapping[relatedPath] = pixiTexture.source;
+        return imagesMapping;
+      },
+      {}
+    );
 
     return (spineAtlasPromises[spineTextureAtlasName] = new Promise(
       (resolve) => {

@@ -385,4 +385,306 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(view3D.passes.length).to.be(1);
     expect(view3D.fog).to.be.ok();
   });
+
+  it('keeps pure 2D layer filterArea aligned on screen after panning the 2D camera', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-green',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [
+          {
+            name: 'Blur',
+            effectType: 'KawaseBlur',
+            doubleParameters: { blur: 2, quality: 2, pixelSizeX: 1, pixelSizeY: 1 },
+            stringParameters: {},
+            booleanParameters: {},
+          },
+        ],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'CamSprite',
+        type: 'Sprite',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        animations: [
+          {
+            name: '',
+            useMultipleDirections: false,
+            directions: [
+              {
+                looping: false,
+                timeBetweenFrames: 0.08,
+                sprites: [
+                  {
+                    image: 'tex-green',
+                    hasCustomCollisionMask: false,
+                    points: [],
+                    originPoint: { name: 'origine', x: 0, y: 0 },
+                    centerPoint: {
+                      name: 'centre',
+                      x: 8,
+                      y: 8,
+                      automatic: true,
+                    },
+                    customCollisionMask: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'CamSprite',
+        persistentUuid: 'cam-sprite',
+        x: 1140,
+        y: 1140,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 120,
+        height: 120,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { game, scene } = await createRenderedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+
+    const layer = scene.getLayer('');
+    layer.setCameraX(1200, 0);
+    layer.setCameraY(1200, 0);
+
+    scene.renderAndStep(1000 / 60);
+
+    // Filter wrapper (`getRendererObject`) must remain untransformed while panning camera.
+    const layerContainer = layer.getRenderer().getRendererObject();
+    expect(layerContainer.position.x).to.be(0);
+    expect(layerContainer.position.y).to.be(0);
+
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    const gl = /** @type {any} */ (pixiRenderer).gl;
+    const pixel = new Uint8Array(4);
+    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    // White sprite rendered onto dark blue background must remain bright green/white (> 200).
+    expect(pixel[1]).to.be.greaterThan(200);
+  });
+
+  it('renders ShapePainter drawTorus with filled ring and open hole, and keeps Cube3D UVs non-negative and flipped winding valid', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-white',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d+3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'Painter',
+        type: 'PrimitiveDrawing::Drawer',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        fillColor: '0;255;0',
+        outlineColor: '0;255;0',
+        fillOpacity: 255,
+        outlineOpacity: 0,
+        outlineSize: 0,
+        absoluteCoordinates: true,
+        clearBetweenFrames: false,
+        antialias: false,
+      }),
+      /** @type {any} */ ({
+        name: 'Box',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 100,
+          height: 100,
+          depth: 100,
+          enableTextureTransparency: false,
+          facesOrientation: 'Z',
+          backFaceUpThroughWhichAxisRotation: 'X',
+          frontFaceResourceName: 'tex-white',
+          backFaceResourceName: 'tex-white',
+          leftFaceResourceName: 'tex-white',
+          rightFaceResourceName: 'tex-white',
+          topFaceResourceName: 'tex-white',
+          bottomFaceResourceName: 'tex-white',
+          frontFaceVisible: true,
+          backFaceVisible: true,
+          leftFaceVisible: true,
+          rightFaceVisible: true,
+          topFaceVisible: true,
+          bottomFaceVisible: true,
+          frontFaceResourceRepeat: false,
+          backFaceResourceRepeat: false,
+          leftFaceResourceRepeat: false,
+          rightFaceResourceRepeat: false,
+          topFaceResourceRepeat: false,
+          bottomFaceResourceRepeat: false,
+          tint: '255;255;255',
+          isCastingShadow: false,
+          isReceivingShadow: false,
+          materialType: 'Basic',
+        },
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'Painter',
+        persistentUuid: 'painter-1',
+        x: 0,
+        y: 0,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 10,
+        customSize: false,
+        width: 0,
+        height: 0,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      {
+        name: 'Box',
+        persistentUuid: 'flipped-box',
+        x: 190,
+        y: 85,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 100,
+        height: 100,
+        depth: 100,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { game, scene } = await createRenderedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+
+    const painter = /** @type {any} */ (scene.getInstancesOf('Painter')[0]);
+    const box = /** @type {gdjs.Cube3DRuntimeObject} */ (
+      scene.getInstancesOf('Box')[0]
+    );
+    box.flipX(true);
+
+    painter.drawTorus(60, 60, 15, 40, 0, 360);
+    scene.renderAndStep(1000 / 60);
+
+    // Check Cube3D non-repeating rotated UVs are in [0, 1] and flipped winding is CCW `[0, 2, 1, 2, 3, 1]`.
+    const boxRoot = box.get3DRendererObject();
+    expect(boxRoot).to.be.ok();
+    if (boxRoot) {
+      for (const child of boxRoot.children) {
+        if (child instanceof PIXI3D.Mesh3D) {
+          const uvs = child.geometry.uvs;
+          if (uvs) {
+            for (let i = 0; i < uvs.length; i++) {
+              expect(uvs[i]).to.be.within(0, 1);
+            }
+          }
+          expect(Array.from(child.geometry.indices)).to.eql([
+            0, 2, 1, 2, 3, 1,
+          ]);
+        }
+      }
+    }
+
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    const gl = /** @type {any} */ (pixiRenderer).gl;
+    const pixel = new Uint8Array(4);
+    // Flipped opaque Cube3D center must still be visible (not culled away!).
+    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.greaterThan(150);
+
+    // Torus ring at (60 + 28, 60) -> canvas bottom-up y = 270 - 60 = 210 must be green!
+    gl.readPixels(88, 210, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[1]).to.be.greaterThan(200);
+    expect(pixel[0]).to.be.lessThan(30);
+
+    // Torus hole at (60, 60) -> must NOT be painted green!
+    gl.readPixels(60, 210, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[1]).to.be.lessThan(80);
+  });
 });

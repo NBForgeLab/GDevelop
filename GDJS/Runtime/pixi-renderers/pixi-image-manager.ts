@@ -585,11 +585,15 @@ namespace gdjs {
       const key = `${imageResourceName}_${width}_${height}`;
       let particleTexture = this._scaledTextures.get(key);
       if (!particleTexture) {
+        // Wrap the sprite in a container so PixiJS v8 `generateTexture` honors
+        // the child sprite's scaled transform rather than its unscaled local bounds.
+        const container = new PIXI.Container();
         const sprite = new PIXI.Sprite(this.getPIXITexture(imageResourceName));
         sprite.width = width;
         sprite.height = height;
-        particleTexture = pixiRenderer.generateTexture(sprite);
-        sprite.destroy();
+        container.addChild(sprite);
+        particleTexture = pixiRenderer.generateTexture(container);
+        container.destroy({ children: true });
 
         this._scaledTextures.set(key, particleTexture);
       }

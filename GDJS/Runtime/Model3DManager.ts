@@ -231,7 +231,19 @@ namespace gdjs {
         material?.destroy();
       }
       if (source._imageUrls.length > 0) {
-        PIXI.Assets.unload(source._imageUrls).catch(() => {});
+        const retainedUrls = new Set<string>();
+        for (const otherSource of this._loadedSources) {
+          if (otherSource === source || otherSource.destroyed) continue;
+          for (const url of otherSource._imageUrls) {
+            retainedUrls.add(url);
+          }
+        }
+        const urlsToUnload = source._imageUrls.filter(
+          (url) => !retainedUrls.has(url)
+        );
+        if (urlsToUnload.length > 0) {
+          PIXI.Assets.unload(urlsToUnload).catch(() => {});
+        }
       }
       source.destroy();
     }

@@ -60,6 +60,7 @@ namespace gdjs {
     private _emitterLife: number = -1;
     private _spawnTimer: number = 0;
     private _emit: boolean = false;
+    private _boundsRect: PIXI.Rectangle = new PIXI.Rectangle(0, 0, 0, 0);
 
     private static readonly frequencyMinimumValue = 0.0001;
 
@@ -150,6 +151,7 @@ namespace gdjs {
       this._particleContainer.blendMode = objectData.additive
         ? 'add'
         : 'normal';
+      this._particleContainer.boundsArea = this._boundsRect;
       this.renderer.addChild(this._particleContainer);
 
       this.start();
@@ -301,10 +303,45 @@ namespace gdjs {
           childrenChanged = true;
         }
 
-        // Emit new particles.
+        // Emit new particles before decrementing `_emitterLife` so finite-tank
+        // bursts whose lifetime is shorter than `delta` still emit.
         if (this._emit) {
           if (!this.started) {
             this.started = true;
+          }
+
+          const emitDelta =
+            this._emitterLifetime >= 0
+              ? Math.min(delta, Math.max(0, this._emitterLife))
+              : delta;
+
+          if (
+            emitDelta > 0 &&
+            this._particlesPerWave > 0 &&
+            Number.isFinite(this._frequency) &&
+            this._frequency > 0
+          ) {
+            this._spawnTimer -= emitDelta;
+            const prevCount = this._activeParticles.length;
+            while (this._emit && this._spawnTimer <= 0) {
+              if (this._activeParticles.length >= this._maxParticles) {
+                this._spawnTimer = 0;
+                break;
+              }
+              const initialAge = Math.max(0, -this._spawnTimer);
+              for (
+                let i = 0;
+                i < this._particlesPerWave &&
+                this._activeParticles.length < this._maxParticles;
+                i++
+              ) {
+                this._spawnParticle(initialAge);
+              }
+              this._spawnTimer += this._frequency;
+            }
+            if (this._activeParticles.length !== prevCount) {
+              childrenChanged = true;
+            }
           }
 
           if (this._emitterLifetime >= 0) {
@@ -314,22 +351,9 @@ namespace gdjs {
               this._emitterLife = this._emitterLifetime;
             }
           }
-
-          if (this._emit && Number.isFinite(this._frequency) && this._frequency > 0) {
-            this._spawnTimer -= delta;
-            const prevCount = this._activeParticles.length;
-            while (this._emit && this._spawnTimer <= 0) {
-              const initialAge = Math.max(0, -this._spawnTimer);
-              for (let i = 0; i < this._particlesPerWave; i++) {
-                this._spawnParticle(initialAge);
-              }
-              this._spawnTimer += this._frequency;
-            }
-            if (this._activeParticles.length !== prevCount) {
-              childrenChanged = true;
-            }
-          }
         }
+
+        this._updateBoundsArea();
 
         if (childrenChanged) {
           this._particleContainer.update();
@@ -529,12 +553,48 @@ namespace gdjs {
       this._spawnTimer = 0;
     }
 
+    private _updateBoundsArea(): void {
+      const count = this._activeParticles.length;
+      if (count === 0) {
+        this._boundsRect.x = 0;
+        this._boundsRect.y = 0;
+        this._boundsRect.width = 0;
+        this._boundsRect.height = 0;
+        return;
+      }
+
+      const texHalfWidth = (this._particleTexture.width || 0) * 0.5;
+      const texHalfHeight = (this._particleTexture.height || 0) * 0.5;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (let i = 0; i < count; i++) {
+        const p = this._activeParticles[i].particle;
+        const halfW = texHalfWidth * Math.abs(p.scaleX);
+        const halfH = texHalfHeight * Math.abs(p.scaleY);
+        const left = p.x - halfW;
+        const right = p.x + halfW;
+        const top = p.y - halfH;
+        const bottom = p.y + halfH;
+        if (left < minX) minX = left;
+        if (right > maxX) maxX = right;
+        if (top < minY) minY = top;
+        if (bottom > maxY) maxY = bottom;
+      }
+      this._boundsRect.x = minX;
+      this._boundsRect.y = minY;
+      this._boundsRect.width = maxX - minX;
+      this._boundsRect.height = maxY - minY;
+    }
+
     recreate(): void {
       for (let i = 0; i < this._activeParticles.length; i++) {
         this._particlePool.push(this._activeParticles[i].particle);
       }
       this._activeParticles.length = 0;
       this._particleContainer.particleChildren.length = 0;
+      this._updateBoundsArea();
       this._particleContainer.update();
       this._spawnTimer = 0;
     }

@@ -4,9 +4,8 @@ import { type MonacoApi } from './MonacoSetup';
 const fs = optionalRequire('fs');
 const path = optionalRequire('path');
 
-// Avoid conflicts in declaration of PIXI and PIXI3D namespaces.
+// Avoid conflicts in declaration of PIXI namespace and exclude prebuilt JS bundles.
 const excludedFiles = [
-  'global-pixi-3d.d.ts',
   'global-pixi.d.ts',
   'global-pixi-filters.d.ts',
   'pixi-tilemap.d.ts',

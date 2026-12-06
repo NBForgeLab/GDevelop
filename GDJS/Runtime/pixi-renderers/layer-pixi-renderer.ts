@@ -17,9 +17,10 @@ namespace gdjs {
    */
   export class LayerPixiRenderer {
     /**
-     * For 3D-capable scene layers, wraps `[_view3D, _pixiContainer]` so 2D layer
-     * filters composite over both 3D and 2D content. For 2D-only / lighting /
-     * custom-object layers, aliases `_pixiContainer`.
+     * For non-lighting scene layers, wraps `[_view3D?, _pixiContainer]` in an
+     * untransformed container so `filterArea` stays in screen coordinates when
+     * the 2D camera moves, zooms, or rotates. For lighting / custom-object
+     * layers, aliases `_pixiContainer`.
      */
     private _layerContainer: PIXI.Container;
     private _pixiContainer: PIXI.Container;
@@ -87,8 +88,9 @@ namespace gdjs {
           layer.getRenderingType() ===
             gdjs.RuntimeLayerRenderingType.TWO_D_PLUS_THREE_D);
 
-      if (has3D) {
+      if (this._isSceneLayer && !this._isLightingLayer) {
         this._layerContainer = new PIXI.Container();
+        this._layerContainer.addChild(this._pixiContainer);
       } else {
         this._layerContainer = this._pixiContainer;
       }
@@ -329,8 +331,7 @@ namespace gdjs {
       this._view3D.root.addChild(this._world3DContainer);
 
       // Layer order: 3D view behind 2D Pixi content on this layer.
-      this._layerContainer.addChild(this._view3D);
-      this._layerContainer.addChild(this._pixiContainer);
+      this._layerContainer.addChildAt(this._view3D, 0);
 
       if (
         this._layer.getRenderingType() ===

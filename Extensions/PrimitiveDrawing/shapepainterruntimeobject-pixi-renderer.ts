@@ -168,17 +168,33 @@ namespace gdjs {
       const startRad = startArc ? gdjs.toRad(startArc) : 0;
       const endRad = endArc ? gdjs.toRad(endArc) : 0;
       if (Math.abs(endRad - startRad) >= Math.PI * 2 || endRad === startRad) {
+        // In PixiJS v8 `cut()` punches a hole into the preceding `fill()`.
         this._graphics.circle(x1, y1, outerRadius);
+        this._graphics.fill({
+          color: this._object._fillColor,
+          alpha: this._object._fillOpacity / 255,
+        });
         if (innerRadius > 0) {
           this._graphics.circle(x1, y1, innerRadius).cut();
+        }
+        if (this._object._outlineSize > 0 && this._object._outlineOpacity > 0) {
+          const strokeStyle = {
+            width: this._object._outlineSize,
+            color: this._object._outlineColor,
+            alpha: this._object._outlineOpacity / 255,
+          };
+          this._graphics.circle(x1, y1, outerRadius).stroke(strokeStyle);
+          if (innerRadius > 0) {
+            this._graphics.circle(x1, y1, innerRadius).stroke(strokeStyle);
+          }
         }
       } else {
         this._graphics
           .arc(x1, y1, outerRadius, startRad, endRad, false)
           .arc(x1, y1, innerRadius, endRad, startRad, true)
           .closePath();
+        this._fillAndStroke();
       }
-      this._fillAndStroke();
       this.invalidateBounds();
     }
 

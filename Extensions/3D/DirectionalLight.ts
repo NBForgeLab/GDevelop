@@ -204,6 +204,7 @@ namespace gdjs {
             } else if (parameterName === 'shadowNormalBias') {
               this._shadowNormalBias = Math.max(0, value);
             } else if (parameterName === 'shadowIntensity') {
+              // Note: `@pixi/3d@0.1.0` `LightShadow` does not yet expose `shadowIntensity`.
               this._shadowIntensity = gdjs.evtTools.common.clamp(value, 0, 1);
             } else if (parameterName === 'shadowSoftness') {
               this._shadowSoftness = Math.max(0, value);

@@ -3,6 +3,10 @@
 import type * as PixiType from 'pixi.js';
 import type * as Pixi3DType from '@pixi/3d';
 import type PixiResourcesLoaderType from './PixiResourcesLoader';
+import type {
+  createPixiTextureFromUrl as createPixiTextureFromUrlType,
+  isPixiTextureValid as isPixiTextureValidType,
+} from './PixiResourcesLoader';
 
 if (typeof global.TextDecoder === 'undefined') {
   const nodeUtil = require('util');
@@ -12,21 +16,33 @@ if (typeof global.TextDecoder === 'undefined') {
     nodeUtil.TextEncoder;
 }
 
+if (!(global as unknown as Record<string, unknown>).gd) {
+  (global as unknown as Record<string, unknown>).gd = {
+    asImageResource: (resource: unknown) => ({
+      isSmooth: () => true,
+      ...(resource as Record<string, unknown>),
+    }),
+  };
+}
+
 jest.mock('../ResourcesLoader', () => ({
   __esModule: true,
   default: {
-    getResourceFullUrl: jest.fn(() => 'file:///fake-resource.png'),
-    getResourceUrls: jest.fn(() => []),
+    getResourceFullUrl: () => 'file:///fake-resource.png',
+    getResourceUrls: () => [],
   },
 }));
 
 const PIXI = require('pixi.js') as typeof PixiType;
 const PIXI3D = require('@pixi/3d') as typeof Pixi3DType;
-const PixiResourcesLoader = (
-  require('./PixiResourcesLoader') as {
-    default: typeof PixiResourcesLoaderType;
-  }
-).default;
+const pixiResourcesLoaderModule = require('./PixiResourcesLoader') as {
+  default: typeof PixiResourcesLoaderType;
+  createPixiTextureFromUrl: typeof createPixiTextureFromUrlType;
+  isPixiTextureValid: typeof isPixiTextureValidType;
+};
+const PixiResourcesLoader = pixiResourcesLoaderModule.default;
+const { createPixiTextureFromUrl, isPixiTextureValid } =
+  pixiResourcesLoaderModule;
 
 const makeMockProject = (
   resourcesMap: Record<string, { kind: string; file?: string }> = {}
@@ -88,5 +104,84 @@ describe('PixiResourcesLoader Pixi v8 + @pixi/3d audit', () => {
     const fallbackModel = await PixiResourcesLoader.get3DModel(project, '');
     expect(fallbackModel).toBeInstanceOf(PIXI3D.Scene3DSource);
     await expect(PixiResourcesLoader.burstCache()).resolves.toBeUndefined();
+  });
+
+  it('treats pending 1x1 Image textures as invalid until onload completes and evicts failed 3D texture promises', async () => {
+    const OriginalImage = global.Image;
+    /** @type {Array<{ src: string; onload: (() => void) | null; onerror: ((e: unknown) => void) | null }>} */
+    const createdImages: Array<{
+      src: string;
+      onload: (() => void) | null;
+      onerror: ((e: unknown) => void) | null;
+    }> = [];
+
+    class FakeImage {
+      crossOrigin: string | null = null;
+      src = '';
+      onload: (() => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      width = 16;
+      height = 16;
+      constructor() {
+        createdImages.push(this);
+      }
+    }
+
+    (global as unknown as Record<string, unknown>).Image = FakeImage;
+    try {
+      const pendingTexture = createPixiTextureFromUrl(
+        'https://example.test/a.png'
+      );
+      // Even though PixiJS v8 initializes new PIXI.Texture() with a 1x1 source,
+      // pending/empty textures must NOT report valid before image.onload fires.
+      expect(pendingTexture.source.width).toBe(1);
+      expect(pendingTexture.source.height).toBe(1);
+      expect(isPixiTextureValid(pendingTexture)).toBe(false);
+      expect(isPixiTextureValid(new PIXI.Texture())).toBe(false);
+      expect(isPixiTextureValid(PIXI.Texture.EMPTY)).toBe(false);
+
+      expect(createdImages.length).toBe(1);
+      createdImages[0].onload?.();
+      expect(isPixiTextureValid(pendingTexture)).toBe(true);
+
+      // Verify rejected get3DTexture promise is evicted so a subsequent retry is not stuck returning the rejected promise.
+      const gdRuntime = (global as unknown as { gd: libGDevelop }).gd;
+      const realProject = gdRuntime.ProjectHelper.createNewGDJSProject();
+      const badImgRes = new gdRuntime.ImageResource();
+      badImgRes.setName('BadTex');
+      badImgRes.setFile('bad.png');
+      realProject.getResourcesManager().addResource(badImgRes);
+      badImgRes.delete();
+
+      const errorSpy = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      try {
+        const firstAttempt = PixiResourcesLoader.get3DTexture(
+          realProject,
+          'BadTex'
+        );
+        // `getPIXITexture` created the 2nd FakeImage; trigger error so get3DTexture rejects
+        // with "Can't load texture ... as it's not an image."
+        createdImages[createdImages.length - 1].onerror?.(
+          new Error('load fail')
+        );
+        await expect(firstAttempt).rejects.toThrow(/not an image/i);
+        // Wait one tick for `.catch(...)` cache eviction, then verify retry creates a fresh promise.
+        await Promise.resolve();
+        const retryAttempt = PixiResourcesLoader.get3DTexture(
+          realProject,
+          'BadTex'
+        );
+        expect(retryAttempt).not.toBe(firstAttempt);
+        // Catch any background rejection from retryAttempt on teardown.
+        retryAttempt.catch(() => {});
+      } finally {
+        errorSpy.mockRestore();
+        realProject.delete();
+      }
+    } finally {
+      (global as unknown as Record<string, unknown>).Image = OriginalImage;
+    }
   });
 });

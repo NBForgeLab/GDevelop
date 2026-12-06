@@ -323,66 +323,126 @@ namespace gdjs {
         if (node instanceof PIXI3D.Mesh3D && node.geometry) {
           const geometry = node.geometry;
           const topology = geometry.topology || 'triangle-list';
-          if (topology === 'triangle-list') {
+          if (
+            topology === 'triangle-list' ||
+            topology === 'triangle-strip'
+          ) {
             const worldMatrix = node.getGlobalTransform(_tempMatrix);
             if (Math.abs(worldMatrix.determinant()) > 1e-12) {
               _tempInvMatrix.getInverse(worldMatrix);
               _tempLocalRay.copyFrom(worldRay).applyMatrix4(_tempInvMatrix);
 
               const bounds = geometry.bounds3D;
-              if (!bounds || bounds.isEmpty() || _tempLocalRay.intersectsBox(bounds)) {
+              if (
+                !bounds ||
+                bounds.isEmpty() ||
+                _tempLocalRay.intersectsBox(bounds)
+              ) {
                 const positions = PIXI3D.getAttributeData(
                   geometry,
                   'aPosition',
                   3
                 );
                 const indices = getGeometryIndices(geometry);
-                if (indices) {
-                  for (let i = 0; i + 2 < indices.length; i += 3) {
-                    const i0 = indices[i] * 3;
-                    const i1 = indices[i + 1] * 3;
-                    const i2 = indices[i + 2] * 3;
-                    if (
-                      i0 + 2 >= positions.length ||
-                      i1 + 2 >= positions.length ||
-                      i2 + 2 >= positions.length
-                    ) {
-                      continue;
+                const pushHit = (localT: float, triangleIndex: integer) => {
+                  const worldPoint = _tempLocalRay
+                    .at(localT, new PIXI3D.Vector3())
+                    .applyMatrix4(worldMatrix);
+                  const distance = worldPoint.distanceTo(worldRay.origin);
+                  hits.push({
+                    object: node,
+                    point: worldPoint,
+                    distance,
+                    triangleIndex,
+                  });
+                };
+
+                if (topology === 'triangle-list') {
+                  if (indices) {
+                    for (let i = 0; i + 2 < indices.length; i += 3) {
+                      const i0 = indices[i] * 3;
+                      const i1 = indices[i + 1] * 3;
+                      const i2 = indices[i + 2] * 3;
+                      if (
+                        i0 + 2 >= positions.length ||
+                        i1 + 2 >= positions.length ||
+                        i2 + 2 >= positions.length
+                      ) {
+                        continue;
+                      }
+                      _vA.set(positions[i0], positions[i0 + 1], positions[i0 + 2]);
+                      _vB.set(positions[i1], positions[i1 + 1], positions[i1 + 2]);
+                      _vC.set(positions[i2], positions[i2 + 1], positions[i2 + 2]);
+                      const localT = intersectRayTriangle(
+                        _tempLocalRay,
+                        _vA,
+                        _vB,
+                        _vC
+                      );
+                      if (localT >= 0) {
+                        pushHit(localT, i / 3);
+                      }
                     }
-                    _vA.set(positions[i0], positions[i0 + 1], positions[i0 + 2]);
-                    _vB.set(positions[i1], positions[i1 + 1], positions[i1 + 2]);
-                    _vC.set(positions[i2], positions[i2 + 1], positions[i2 + 2]);
-                    const localT = intersectRayTriangle(
-                      _tempLocalRay,
-                      _vA,
-                      _vB,
-                      _vC
-                    );
-                    if (localT >= 0) {
-                      const worldPoint = _tempLocalRay
-                        .at(localT, new PIXI3D.Vector3())
-                        .applyMatrix4(worldMatrix);
-                      const distance = worldPoint.distanceTo(worldRay.origin);
-                      hits.push({
-                        object: node,
-                        point: worldPoint,
-                        distance,
-                        triangleIndex: i / 3,
-                      });
+                  } else {
+                    for (let i = 0; i + 8 < positions.length; i += 9) {
+                      _vA.set(positions[i], positions[i + 1], positions[i + 2]);
+                      _vB.set(
+                        positions[i + 3],
+                        positions[i + 4],
+                        positions[i + 5]
+                      );
+                      _vC.set(
+                        positions[i + 6],
+                        positions[i + 7],
+                        positions[i + 8]
+                      );
+                      const localT = intersectRayTriangle(
+                        _tempLocalRay,
+                        _vA,
+                        _vB,
+                        _vC
+                      );
+                      if (localT >= 0) {
+                        pushHit(localT, i / 9);
+                      }
                     }
                   }
                 } else {
-                  for (let i = 0; i + 8 < positions.length; i += 9) {
-                    _vA.set(positions[i], positions[i + 1], positions[i + 2]);
+                  const vertexCount = indices
+                    ? indices.length
+                    : Math.floor(positions.length / 3);
+                  for (let i = 0; i + 2 < vertexCount; i++) {
+                    const raw0 = indices ? indices[i] : i;
+                    const raw1 = indices ? indices[i + 1] : i + 1;
+                    const raw2 = indices ? indices[i + 2] : i + 2;
+                    // Degenerate stitch triangles in strips share vertices; skip them.
+                    if (raw0 === raw1 || raw1 === raw2 || raw0 === raw2) {
+                      continue;
+                    }
+                    const aIdx = raw0 * 3;
+                    const bIdx = (i % 2 === 1 ? raw2 : raw1) * 3;
+                    const cIdx = (i % 2 === 1 ? raw1 : raw2) * 3;
+                    if (
+                      aIdx + 2 >= positions.length ||
+                      bIdx + 2 >= positions.length ||
+                      cIdx + 2 >= positions.length
+                    ) {
+                      continue;
+                    }
+                    _vA.set(
+                      positions[aIdx],
+                      positions[aIdx + 1],
+                      positions[aIdx + 2]
+                    );
                     _vB.set(
-                      positions[i + 3],
-                      positions[i + 4],
-                      positions[i + 5]
+                      positions[bIdx],
+                      positions[bIdx + 1],
+                      positions[bIdx + 2]
                     );
                     _vC.set(
-                      positions[i + 6],
-                      positions[i + 7],
-                      positions[i + 8]
+                      positions[cIdx],
+                      positions[cIdx + 1],
+                      positions[cIdx + 2]
                     );
                     const localT = intersectRayTriangle(
                       _tempLocalRay,
@@ -391,16 +451,7 @@ namespace gdjs {
                       _vC
                     );
                     if (localT >= 0) {
-                      const worldPoint = _tempLocalRay
-                        .at(localT, new PIXI3D.Vector3())
-                        .applyMatrix4(worldMatrix);
-                      const distance = worldPoint.distanceTo(worldRay.origin);
-                      hits.push({
-                        object: node,
-                        point: worldPoint,
-                        distance,
-                        triangleIndex: i / 9,
-                      });
+                      pushHit(localT, i);
                     }
                   }
                 }
