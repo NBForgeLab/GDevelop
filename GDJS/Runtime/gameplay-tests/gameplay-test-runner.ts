@@ -768,7 +768,7 @@ namespace gdjs {
 
     type CustomObjectRendererLike = {
       get3DRendererObject?: () => THREE.Object3D | null;
-      getRendererObject?: () => PIXI.DisplayObject | null;
+      getRendererObject?: () => PIXI.Container | null;
     };
 
     /**
@@ -4764,7 +4764,10 @@ namespace gdjs {
         uninstall: () => void;
       } | null {
         const pixiRenderer = this._runtimeGame.getRenderer().getPIXIRenderer();
-        const gl = pixiRenderer ? pixiRenderer.gl : null;
+        const gl =
+          pixiRenderer && 'gl' in pixiRenderer
+            ? (pixiRenderer as PIXI.WebGLRenderer).gl
+            : null;
         if (!gl) return null;
         let count = 0;
         const restorers: Array<() => void> = [];

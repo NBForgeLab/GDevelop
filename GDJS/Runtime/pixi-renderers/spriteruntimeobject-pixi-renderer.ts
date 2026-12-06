@@ -2,6 +2,13 @@ namespace gdjs {
   export interface PixiImageManager {
     _pixiAnimationFrameTextureManager: PixiAnimationFrameTextureManager;
   }
+  const blendModes: Array<PIXI.BLEND_MODES> = [
+    'normal',
+    'add',
+    'multiply',
+    'screen',
+  ];
+
   /**
    * The renderer for a gdjs.SpriteRuntimeObject using PixiJS.
    * @category Renderers > Sprite
@@ -95,7 +102,7 @@ namespace gdjs {
         this._object.y + (centerY - originY) * Math.abs(scaleY);
       this._sprite.rotation = gdjs.toRad(this._object.angle);
       this._sprite.visible = !this._object.hidden;
-      this._sprite.blendMode = this._object._blendMode;
+      this._sprite.blendMode = blendModes[this._object._blendMode] || 'normal';
       this._sprite.alpha = this._object.opacity / 255;
       this._sprite.scale.x = scaleX;
       this._sprite.scale.y = scaleY;

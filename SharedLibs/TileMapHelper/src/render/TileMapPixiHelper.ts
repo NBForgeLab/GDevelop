@@ -24,12 +24,12 @@ export namespace PixiTileMapHelper {
     tileMap: TileMapFileContent,
     levelIndex: number,
     atlasTexture:
-      | PIXI.BaseTexture<PIXI.Resource>
-      | PIXI.Texture<PIXI.Resource>
+      | PIXI.TextureSource
+      | PIXI.Texture
       | null,
     getTexture: (
       textureName: string
-    ) => PIXI.BaseTexture<PIXI.Resource> | PIXI.Texture<PIXI.Resource>
+    ) => PIXI.TextureSource | PIXI.Texture
   ): TileTextureCache | null {
     if (tileMap.kind === "ldtk") {
       return LDtkPixiHelper.parseAtlas(
@@ -65,14 +65,14 @@ export namespace PixiTileMapHelper {
    * @returns A textures cache.
    */
   export function parseSimpleTileMapAtlas(
-    atlasTexture: PIXI.BaseTexture<PIXI.Resource> | PIXI.Texture<PIXI.Resource>,
+    atlasTexture: PIXI.TextureSource | PIXI.Texture,
     columnCount: number,
     rowCount: number,
     tileSize: number
   ): TileTextureCache {
     const baseTexture =
       atlasTexture instanceof PIXI.Texture
-        ? atlasTexture.baseTexture
+        ? atlasTexture.source
         : atlasTexture;
     const textureCache = new TileTextureCache();
     for (let x = 0; x < columnCount; x++) {
@@ -84,7 +84,7 @@ export namespace PixiTileMapHelper {
           tileSize
         );
 
-        const texture = new PIXI.Texture(baseTexture, rect);
+        const texture = new PIXI.Texture({ source: baseTexture, frame: rect });
 
         textureCache.setTexture(
           // Id of the tile
@@ -252,8 +252,12 @@ export namespace PixiTileMapHelper {
     if (!pixiGraphics) return;
     pixiGraphics.clear();
 
-    pixiGraphics.lineStyle(outlineSize, outlineColor, outlineOpacity);
-    pixiGraphics.drawRect(0, 0, tileMap.getWidth(), tileMap.getHeight());
+    pixiGraphics.rect(0, 0, tileMap.getWidth(), tileMap.getHeight());
+    pixiGraphics.stroke({
+      width: outlineSize,
+      color: outlineColor,
+      alpha: outlineOpacity,
+    });
 
     if (layerIndex) {
       const tileMapLayer = tileMap.getTileLayer(layerIndex);
@@ -310,7 +314,6 @@ export namespace PixiTileMapHelper {
         for (const vertices of hitboxes) {
           if (vertices.length === 0) continue;
 
-          pixiGraphics.beginFill(fillColor, fillOpacity);
           for (let index = 0; index < vertices.length; index++) {
             let vertexX = vertices[index][0];
             let vertexY = vertices[index][1];
@@ -334,7 +337,7 @@ export namespace PixiTileMapHelper {
             }
           }
           pixiGraphics.closePath();
-          pixiGraphics.endFill();
+          pixiGraphics.fill({ color: fillColor, alpha: fillOpacity });
         }
       }
     }

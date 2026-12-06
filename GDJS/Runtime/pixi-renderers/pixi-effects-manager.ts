@@ -127,7 +127,7 @@ namespace gdjs {
      * Remove all effects from a PixiJS DisplayObject.
      * @param rendererObject The renderer object.
      */
-    clearEffects(rendererObject: PIXI.DisplayObject): boolean {
+    clearEffects(rendererObject: PIXI.Container): boolean {
       if (rendererObject) {
         rendererObject.filters = [];
       }

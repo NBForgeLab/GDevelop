@@ -15,13 +15,8 @@ export namespace TiledPixiHelper {
   export function parseAtlas(
     tileMap: TiledTileMap,
     levelIndex: number,
-    atlasTexture:
-      | PIXI.BaseTexture<PIXI.Resource>
-      | PIXI.Texture<PIXI.Resource>
-      | null,
-    getTexture: (
-      textureName: string
-    ) => PIXI.BaseTexture<PIXI.Resource> | PIXI.Texture<PIXI.Resource>
+    atlasTexture: PIXI.TextureSource | PIXI.Texture | null,
+    getTexture: (textureName: string) => PIXI.TextureSource | PIXI.Texture
   ): TileTextureCache | null {
     if (!tileMap.tiledversion) {
       console.warn(
@@ -96,7 +91,7 @@ export namespace TiledPixiHelper {
     // versions of the tile textures.
     const atlasBaseTexture =
       atlasTexture instanceof PIXI.Texture
-        ? atlasTexture.baseTexture
+        ? atlasTexture.source
         : atlasTexture!;
     const textureCache = new TileTextureCache();
     for (let tileSetIndex = 0; tileSetIndex < tilecount; tileSetIndex++) {
@@ -108,7 +103,10 @@ export namespace TiledPixiHelper {
 
       try {
         const rect = new PIXI.Rectangle(x, y, tilewidth, tileheight);
-        const texture = new PIXI.Texture(atlasBaseTexture, rect);
+        const texture = new PIXI.Texture({
+          source: atlasBaseTexture,
+          frame: rect,
+        });
 
         textureCache.setTexture(tileId, texture);
       } catch (error) {

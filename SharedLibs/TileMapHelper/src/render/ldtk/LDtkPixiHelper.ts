@@ -2,11 +2,11 @@ import { TileTextureCache } from "../TileTextureCache";
 import { LDtkTileMap, LDtkTilesetDef } from "../../load/ldtk/LDtkFormat";
 import { getLDtkTileId } from "../../load/ldtk/LDtkTileMapLoaderHelper";
 
-type Texture = PIXI.BaseTexture<PIXI.Resource> | PIXI.Texture<PIXI.Resource>;
+type Texture = PIXI.TextureSource | PIXI.Texture;
 type TextureLoader = (textureName: string) => Texture;
 
-const toBaseTexture = (texture: Texture): PIXI.BaseTexture<PIXI.Resource> =>
-  texture instanceof PIXI.Texture ? texture.baseTexture : texture;
+const toBaseTexture = (texture: Texture): PIXI.TextureSource =>
+  texture instanceof PIXI.Texture ? texture.source : texture;
 
 function getAtlasTexture(
   atlasTextures: Record<number, Texture | null>,
@@ -24,7 +24,7 @@ function getAtlasTexture(
   if (tileset?.relPath) {
     texture = getTexture(tileset.relPath);
 
-    if (toBaseTexture(texture)?.cacheId === "res/invalid_texture.png") {
+    if (toBaseTexture(texture)?.label === "res/invalid_texture.png") {
       console.error(`The atlas texture "${tileset.relPath}" can't be loaded`);
 
       texture = null;
@@ -115,7 +115,10 @@ export namespace LDtkPixiHelper {
           const [x, y] = tile.src;
           const rect = new PIXI.Rectangle(x, y, gridSize, gridSize);
 
-          const texture = new PIXI.Texture(toBaseTexture(atlasTexture), rect);
+          const texture = new PIXI.Texture({
+            source: toBaseTexture(atlasTexture),
+            frame: rect,
+          });
 
           textureCache.setTexture(tileId, texture);
         } catch (error) {
@@ -133,7 +136,10 @@ export namespace LDtkPixiHelper {
     if (level.bgRelPath) {
       const atlasTexture = getTexture(level.bgRelPath);
       const rect = new PIXI.Rectangle(0, 0, level.pxWid, level.pxHei);
-      const texture = new PIXI.Texture(toBaseTexture(atlasTexture!), rect);
+      const texture = new PIXI.Texture({
+        source: toBaseTexture(atlasTexture!),
+        frame: rect,
+      });
 
       textureCache.setLevelBackgroundTexture(level.bgRelPath, texture);
     }

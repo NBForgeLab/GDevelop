@@ -81,7 +81,6 @@ namespace gdjs {
     private _pointerLockReasons: Set<string> = new Set();
 
     _pixiRenderer: PIXI.Renderer | null = null;
-    private _threeRenderer: THREE.WebGLRenderer | null = null;
     private _gameCanvas: HTMLCanvasElement | null = null;
     private _domElementsContainer: HTMLDivElement | null = null;
 
@@ -129,99 +128,53 @@ namespace gdjs {
      *
      * @param parentElement The parent element to which the canvas will be added.
      */
-    createStandardCanvas(parentElement: HTMLElement) {
+    async createStandardCanvas(parentElement: HTMLElement): Promise<void> {
       this._throwIfDisposed();
 
       const gameCanvas = document.createElement('canvas');
       parentElement.appendChild(gameCanvas);
 
-      this.initializeRenderers(gameCanvas);
+      await this.initializeRenderers(gameCanvas);
       this.initializeCanvas(gameCanvas);
     }
 
     /**
-     * Set up the rendering of the game for the given canvas.
+     * Initialize the internal Pixi renderer with the given canvas.
      *
      * In most cases, you can use `createStandardCanvas` instead to initialize the game.
      */
-    initializeRenderers(gameCanvas: HTMLCanvasElement): void {
+    async initializeRenderers(gameCanvas: HTMLCanvasElement): Promise<void> {
       this._throwIfDisposed();
 
-      // Check WebGL2 support on a separate canvas: getting a context on the game
-      // canvas would make the browser ignore the context attributes asked
-      // later by Three.js (antialias, preserveDrawingBuffer...).
-      if (
-        typeof THREE !== 'undefined' &&
-        document.createElement('canvas').getContext('webgl2')
-      ) {
-        try {
-          this._threeRenderer = new THREE.WebGLRenderer({
-            canvas: gameCanvas,
-            stencil: true,
-            antialias:
-              this._game.getAntialiasingMode() !== 'none' &&
-              (this._game.isAntialisingEnabledOnMobile() ||
-                !gdjs.evtTools.common.isMobile()),
-            preserveDrawingBuffer: true, // Keep to true to allow screenshots.
-            // Ask for the discrete graphics card, if any.
-            powerPreference: 'high-performance',
-          });
-        } catch (error) {
-          // The context creation can still fail, for example with software
-          // rendering running out of resources: fall back to 2D rendering.
-          logger.error(
-            'Unable to create the Three.js renderer, falling back to 2D rendering:',
-            error
-          );
-          this._threeRenderer = null;
-        }
-      }
-
-      if (this._threeRenderer) {
-        this._threeRenderer.shadowMap.enabled = true;
-        // PCFSoftShadowMap is deprecated since Three.js r180 and replaced by
-        // PCFShadowMap (with a warning) when rendering.
-        this._threeRenderer.shadowMap.type = THREE.PCFShadowMap;
-        this._threeRenderer.autoClear = false;
-        this._threeRenderer.setSize(
-          this._game.getGameResolutionWidth(),
-          this._game.getGameResolutionHeight()
-        );
-
-        // Create a PixiJS renderer that use the same GL context as Three.js
-        // so that both can render to the canvas and even have PixiJS rendering
-        // reused in Three.js (by using a RenderTexture and the same internal WebGL texture).
-        this._pixiRenderer = new PIXI.Renderer({
-          width: this._game.getGameResolutionWidth(),
-          height: this._game.getGameResolutionHeight(),
-          view: gameCanvas,
-          // Reuse the WebGL2 context created by Three.js.
-          context: this._threeRenderer.getContext() as PIXI.IRenderingContext,
-          clearBeforeRender: false,
-          preserveDrawingBuffer: true, // Keep to true to allow screenshots.
-          antialias: false,
-          backgroundAlpha: 0,
-          // TODO (3D): add a setting for pixel ratio (`resolution: window.devicePixelRatio`)
-        });
-      } else {
-        // Create the renderer and setup the rendering area.
-        // "preserveDrawingBuffer: true" is needed to avoid flickering
-        // and background issues on some mobile phones (see #585 #572 #566 #463).
-        this._pixiRenderer = PIXI.autoDetectRenderer({
-          width: this._game.getGameResolutionWidth(),
-          height: this._game.getGameResolutionHeight(),
-          view: gameCanvas,
-          preserveDrawingBuffer: true,
-          antialias: false,
-          // Ask for the discrete graphics card, if any.
-          powerPreference: 'high-performance',
-        }) as PIXI.Renderer;
-      }
+      // Create the renderer and setup the rendering area.
+      // "preserveDrawingBuffer: true" is needed to avoid flickering
+      // and background issues on some mobile phones (see #585 #572 #566 #463).
+      const renderer = await PIXI.autoDetectRenderer({
+        preference: ['webgl'],
+        width: this._game.getGameResolutionWidth(),
+        height: this._game.getGameResolutionHeight(),
+        canvas: gameCanvas,
+        clearBeforeRender: true,
+        preserveDrawingBuffer: true, // Keep to true to allow screenshots.
+        antialias:
+          this._game.getAntialiasingMode() !== 'none' &&
+          (this._game.isAntialisingEnabledOnMobile() ||
+            !gdjs.evtTools.common.isMobile()),
+        powerPreference: 'high-performance',
+        roundPixels: this._game.getPixelsRounding(),
+        accessibilityOptions: {
+          activateOnTab: false,
+          enabledByDefault: false,
+        },
+      });
+      this._pixiRenderer = renderer;
 
       // Deactivating accessibility support in PixiJS renderer, as we want to be in control of this.
       // See https://github.com/pixijs/pixijs/issues/5111#issuecomment-420047824
-      this._pixiRenderer.plugins.accessibility.destroy();
-      delete this._pixiRenderer.plugins.accessibility;
+      const rendererWithAccessibility = renderer as PIXI.Renderer & {
+        accessibility?: { destroy?: () => void };
+      };
+      rendererWithAccessibility.accessibility?.destroy?.();
     }
 
     /**
@@ -283,7 +236,7 @@ namespace gdjs {
 
       // Handle pixels rounding.
       if (this._game.getPixelsRounding()) {
-        PIXI.settings.ROUND_PIXELS = true;
+        PIXI.AbstractRenderer.defaultOptions.roundPixels = true;
       }
 
       // Handle resize: immediately adjust the game canvas (and dom element container)
@@ -366,13 +319,6 @@ namespace gdjs {
           this._game.getGameResolutionWidth(),
           this._game.getGameResolutionHeight()
         );
-
-        if (this._threeRenderer) {
-          this._threeRenderer.setSize(
-            this._game.getGameResolutionWidth(),
-            this._game.getGameResolutionHeight()
-          );
-        }
       }
 
       // Set the canvas size.
@@ -1078,7 +1024,7 @@ namespace gdjs {
      * Get the Three.js renderer for the game - if any.
      */
     getThreeRenderer(): THREE.WebGLRenderer | null {
-      return this._threeRenderer;
+      return null;
     }
 
     /**
@@ -1154,9 +1100,7 @@ namespace gdjs {
      */
     dispose(removeCanvas?: boolean) {
       this._pixiRenderer?.destroy();
-      this._threeRenderer?.dispose();
       this._pixiRenderer = null;
-      this._threeRenderer = null;
 
       if (removeCanvas && this._gameCanvas) {
         this._gameCanvas.parentNode?.removeChild(this._gameCanvas);
@@ -1184,7 +1128,7 @@ namespace gdjs {
     isWebGLSupported(): boolean {
       return (
         !!this._pixiRenderer &&
-        this._pixiRenderer.type === PIXI.RENDERER_TYPE.WEBGL
+        this._pixiRenderer.type === PIXI.RendererType.WEBGL
       );
     }
 

@@ -26,7 +26,10 @@ export default [
       resolve({
           extensions: ['.js'],
       }),
-      typescript({ tsconfig: './tsconfig.json' }),
+      typescript({
+        tsconfig: './tsconfig.json',
+        include: ['src/**/*.ts', 'types/**/*.d.ts'],
+      }),
     ],
   },
 ];

@@ -14,51 +14,54 @@ namespace gdjs {
   // Set this to 0 to unload from memory ("uninstall") as soon as a font is unused.
   const uninstallCacheSize = 5;
 
-  /**
-   * Workaround: PIXI.BitmapFont keeps a direct reference to the texture it
-   * was installed with (`pageTextures`). When a resource is reloaded (e.g.
-   * during hot-reload after the image file changes on disk), the image manager
-   * creates a new PIXI.Texture but the existing BitmapFont still points to the
-   * old one. Ideally bitmap font resources would declare their image dependency
-   * via `embeddedResourcesMapping` so that resource unloading can cascade the
-   * invalidation automatically. Until then, we detect stale textures here.
-   */
-  const isBitmapFontTextureStale = (
-    bitmapFont: PIXI.BitmapFont,
-    currentTexture: PIXI.Texture
-  ): boolean => {
-    const pageTextures = bitmapFont.pageTextures;
-    return (
-      pageTextures &&
-      Object.values(pageTextures).some(
-        (tex: PIXI.Texture) =>
-          (tex.baseTexture && tex.baseTexture.destroyed) ||
-          tex.baseTexture !== currentTexture.baseTexture
-      )
-    );
+  const getBitmapFontCacheKey = (bitmapFontInstallKey: string): string =>
+    `${bitmapFontInstallKey}-bitmap`;
+
+  const getInstalledBitmapFont = (
+    bitmapFontInstallKey: string
+  ): PIXI.AbstractBitmapFont<any> | null => {
+    const cacheKey = getBitmapFontCacheKey(bitmapFontInstallKey);
+    return PIXI.Cache.has(cacheKey)
+      ? PIXI.Cache.get<PIXI.AbstractBitmapFont<any>>(cacheKey)
+      : null;
   };
 
-  interface MutableBitmapFont extends PIXI.BitmapFont {
-    font: string;
-  }
-
   /**
-   * We patch the installed font to use a name that is unique for each font data and texture,
-   * to avoid conflicts between different font files using the same font name (by default, the
-   * font name used by Pixi is the one inside the font data, but this name is not necessarily unique.
-   * For example, 2 resources can use the same font, or we can have multiple objects with the same
-   * font data and different textures).
+   * Uninstall a bitmap font from Pixi's Cache. For custom atlas-backed fonts,
+   * destroy only glyph sub-textures without destroying the shared atlas
+   * `TextureSource` owned by `PixiImageManager`.
    */
-  const patchInstalledBitmapFont = (
-    bitmapFont: PIXI.BitmapFont,
-    bitmapFontInstallKey: string
-  ) => {
-    const defaultName = bitmapFont.font;
-    // Patch Pixi's readonly `font` property to use the unique install key.
-    (bitmapFont as MutableBitmapFont).font = bitmapFontInstallKey;
-    PIXI.BitmapFont.available[bitmapFontInstallKey] = bitmapFont;
-    delete PIXI.BitmapFont.available[defaultName];
-    return PIXI.BitmapFont.available[bitmapFontInstallKey];
+  const uninstallBitmapFont = (bitmapFontInstallKey: string): void => {
+    const cacheKey = getBitmapFontCacheKey(bitmapFontInstallKey);
+    const bitmapFont = getInstalledBitmapFont(bitmapFontInstallKey);
+    if (!bitmapFont) {
+      return;
+    }
+
+    PIXI.Cache.remove(cacheKey);
+    if (bitmapFontInstallKey === defaultBitmapFontKey) {
+      bitmapFont.destroy();
+    } else {
+      for (const charKey in bitmapFont.chars) {
+        bitmapFont.chars[charKey]?.texture?.destroy(false);
+      }
+      bitmapFont.removeAllListeners();
+    }
+  };
+
+  const isBitmapFontTextureStale = (
+    bitmapFont: PIXI.AbstractBitmapFont<any>,
+    currentTexture: PIXI.Texture
+  ): boolean => {
+    const pages = bitmapFont.pages;
+    return (
+      !!pages &&
+      pages.some(
+        (page) =>
+          (page.texture.source && page.texture.source.destroyed) ||
+          page.texture.source !== currentTexture.source
+      )
+    );
   };
 
   const resourceKinds: Array<ResourceKind> = ['bitmapFont'];
@@ -107,9 +110,14 @@ namespace gdjs {
     /**
      * Get the instance of the default `Pixi.BitmapFont`, always available.
      */
-    getDefaultBitmapFont() {
+    getDefaultBitmapFont(): PIXI.AbstractBitmapFont<any> {
       if (this._defaultSlugFontName !== null) {
-        return PIXI.BitmapFont.available[this._defaultSlugFontName];
+        const cachedDefaultFont = getInstalledBitmapFont(
+          this._defaultSlugFontName
+        );
+        if (cachedDefaultFont) {
+          return cachedDefaultFont;
+        }
       }
 
       // Default bitmap font style
@@ -124,17 +132,15 @@ namespace gdjs {
         lineHeight: 20,
       });
 
-      // Generate default bitmapFont, and replace the name of PIXI.BitmapFont by a unique name
-      const defaultBitmapFont = patchInstalledBitmapFont(
-        PIXI.BitmapFont.from(fontFamily, bitmapFontStyle, {
-          // All the printable ASCII characters
-          chars: [[' ', '~']],
-        }),
-        defaultBitmapFontKey
-      );
+      const defaultBitmapFont = PIXI.BitmapFontManager.install({
+        name: defaultBitmapFontKey,
+        style: bitmapFontStyle,
+        // All the printable ASCII characters
+        chars: [[' ', '~']],
+      });
 
       // Define the default name used for the default bitmap font.
-      this._defaultSlugFontName = defaultBitmapFont.font;
+      this._defaultSlugFontName = defaultBitmapFont.fontFamily;
       return defaultBitmapFont;
     }
 
@@ -204,9 +210,7 @@ namespace gdjs {
           const oldestUnloadedPixiBitmapFontName =
             this._pixiBitmapFontsToUninstall.shift() as string;
 
-          if (PIXI.BitmapFont.available[oldestUnloadedPixiBitmapFontName]) {
-            PIXI.BitmapFont.uninstall(oldestUnloadedPixiBitmapFontName);
-          }
+          uninstallBitmapFont(oldestUnloadedPixiBitmapFontName);
           logger.log(
             'Bitmap Text',
             'Uninstalled BitmapFont "' +
@@ -226,24 +230,26 @@ namespace gdjs {
     obtainBitmapFont(
       bitmapFontResourceName: string,
       textureAtlasResourceName: string
-    ): PIXI.BitmapFont {
+    ): PIXI.AbstractBitmapFont<any> {
       const bitmapFontInstallKey =
         bitmapFontResourceName + '@' + textureAtlasResourceName;
 
+      const existingFont = getInstalledBitmapFont(bitmapFontInstallKey);
       if (
-        PIXI.BitmapFont.available[bitmapFontInstallKey] &&
+        existingFont &&
         isBitmapFontTextureStale(
-          PIXI.BitmapFont.available[bitmapFontInstallKey],
+          existingFont,
           this._imageManager.getPIXITexture(textureAtlasResourceName)
         )
       ) {
         // Texture was replaced, reinstall the font with the current texture.
-        PIXI.BitmapFont.uninstall(bitmapFontInstallKey);
+        uninstallBitmapFont(bitmapFontInstallKey);
       }
 
-      if (PIXI.BitmapFont.available[bitmapFontInstallKey]) {
+      const validExistingFont = getInstalledBitmapFont(bitmapFontInstallKey);
+      if (validExistingFont) {
         this._markBitmapFontAsUsed(bitmapFontInstallKey);
-        return PIXI.BitmapFont.available[bitmapFontInstallKey];
+        return validExistingFont;
       }
 
       // The Bitmap Font is not loaded, load it in memory.
@@ -267,11 +273,16 @@ namespace gdjs {
       );
 
       try {
-        // Create and install the Pixi.BitmapFont in memory:
-        const bitmapFont = patchInstalledBitmapFont(
-          PIXI.BitmapFont.install(fontData, texture),
-          bitmapFontInstallKey
-        );
+        const parsedFontData = PIXI.bitmapFontTextParser.test(fontData)
+          ? PIXI.bitmapFontTextParser.parse(fontData)
+          : PIXI.bitmapFontXMLStringParser.parse(fontData);
+        parsedFontData.fontFamily = bitmapFontInstallKey;
+
+        const bitmapFont = new PIXI.BitmapFont({
+          data: parsedFontData,
+          textures: [texture],
+        });
+        PIXI.Cache.set(getBitmapFontCacheKey(bitmapFontInstallKey), bitmapFont);
         this._markBitmapFontAsUsed(bitmapFontInstallKey);
         return bitmapFont;
       } catch (error) {
@@ -352,11 +363,11 @@ namespace gdjs {
      */
     dispose(): void {
       for (const bitmapFontInstallKey in this._pixiBitmapFontsInUse) {
-        PIXI.BitmapFont.uninstall(bitmapFontInstallKey);
+        uninstallBitmapFont(bitmapFontInstallKey);
       }
 
       for (const bitmapFontInstallKey of this._pixiBitmapFontsToUninstall) {
-        PIXI.BitmapFont.uninstall(bitmapFontInstallKey);
+        uninstallBitmapFont(bitmapFontInstallKey);
       }
 
       this._pixiBitmapFontsInUse = {};
@@ -368,10 +379,8 @@ namespace gdjs {
       this._loadedFontsData.delete(resourceData);
 
       // Don't eagerly uninstall fonts that are still in use by active objects.
-      // Uninstalling them here would cause PIXI.BitmapText.destroy to crash
-      // (accessing distanceFieldType on undefined) when those objects are
-      // later destroyed during hot-reload. The owning objects will release
-      // the fonts themselves via releaseBitmapFont when they are destroyed.
+      // The owning objects will release the fonts themselves via releaseBitmapFont
+      // when they are destroyed.
 
       for (
         let index = 0;
@@ -381,9 +390,7 @@ namespace gdjs {
         const bitmapFontInstallKey = this._pixiBitmapFontsToUninstall[index];
 
         if (bitmapFontInstallKey.startsWith(resourceData.name + '@')) {
-          if (PIXI.BitmapFont.available[bitmapFontInstallKey]) {
-            PIXI.BitmapFont.uninstall(bitmapFontInstallKey);
-          }
+          uninstallBitmapFont(bitmapFontInstallKey);
           this._pixiBitmapFontsToUninstall.splice(index, 1);
           index--;
         }

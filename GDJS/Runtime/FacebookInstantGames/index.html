@@ -44,13 +44,13 @@
 
         //Create a renderer
         var canvasArea = document.getElementById("canvasArea");
-        game.getRenderer().createStandardCanvas(canvasArea);
-
-        //Bind keyboards/mouse/touch events
-        game.getRenderer().bindStandardEvents(game.getInputManager(), window, document);
-
-        FBInstant.initializeAsync()
-        .then(function() {
+        Promise.all([
+            game.getRenderer().createStandardCanvas(canvasArea).then(function() {
+                //Bind keyboards/mouse/touch events
+                game.getRenderer().bindStandardEvents(game.getInputManager(), window, document);
+            }),
+            FBInstant.initializeAsync()
+        ]).then(function() {
             //Load all assets and start the game
             game.loadAllAssets(function() {
                 FBInstant.startGameAsync()

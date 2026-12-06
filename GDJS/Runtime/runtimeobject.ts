@@ -1498,7 +1498,7 @@ namespace gdjs {
       return this._runtimeScene
         .getGame()
         .getEffectsManager()
-        .clearEffects(rendererObject as PIXI.DisplayObject);
+        .clearEffects(rendererObject as PIXI.Container);
     }
 
     /**

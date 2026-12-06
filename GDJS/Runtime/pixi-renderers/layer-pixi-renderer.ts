@@ -12,11 +12,6 @@ namespace gdjs {
     effectName: string;
   };
 
-  interface ThreeWebGLTextureProperties {
-    __webglInit?: boolean;
-    __webglTexture?: WebGLTexture;
-  }
-
   /**
    * @returns 4 if the canvas is antialiased and the GPU can multisample
    * half-float render targets 4 times (some can't), 0 otherwise.
@@ -1272,7 +1267,7 @@ namespace gdjs {
             .getRuntimeScene()
             .getGame()
             .getRenderer()
-            .getPIXIRenderer() instanceof PIXI.Renderer
+            .getPIXIRenderer() instanceof PIXI.AbstractRenderer
         ) {
           // TODO Revert from `round` to `ceil` when the issue is fixed in Pixi.
           // Since the upgrade to Pixi 7, sprites are rounded with `round`
@@ -1506,7 +1501,7 @@ namespace gdjs {
      * @param zOrder The z order of the associated object.
      */
     addRendererObject(pixiChild: RendererObjectInterface, zOrder: float): void {
-      const child = pixiChild as PIXI.DisplayObject;
+      const child = pixiChild as PIXI.Container;
       child.zIndex = zOrder || LayerPixiRenderer.zeroZOrderForPixi;
       this._pixiContainer.addChild(child);
     }
@@ -1521,7 +1516,7 @@ namespace gdjs {
       pixiChild: RendererObjectInterface,
       newZOrder: float
     ): void {
-      const child = pixiChild as PIXI.DisplayObject;
+      const child = pixiChild as PIXI.Container;
       child.zIndex = newZOrder;
     }
 
@@ -1532,7 +1527,7 @@ namespace gdjs {
      * @param child The child (PIXI object) to be removed.
      */
     removeRendererObject(child: RendererObjectInterface): void {
-      this._pixiContainer.removeChild(child as PIXI.DisplayObject);
+      this._pixiContainer.removeChild(child as PIXI.Container);
     }
 
     has3DObjects(): boolean {
@@ -1566,7 +1561,7 @@ namespace gdjs {
      * so it can then be consumed by Three.js to render it in 3D.
      */
     private _createPixiRenderTexture(pixiRenderer: PIXI.Renderer | null): void {
-      if (!pixiRenderer || pixiRenderer.type !== PIXI.RENDERER_TYPE.WEBGL) {
+      if (!pixiRenderer || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
         return;
       }
       if (this._renderTexture) {
@@ -1586,14 +1581,15 @@ namespace gdjs {
         width: width || 100,
         height: height || 100,
         resolution,
+        scaleMode: 'linear',
+        dynamic: true,
       });
-      this._renderTexture.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR;
       logger.info(`RenderTexture created for layer ${this._layer.getName()}.`);
     }
 
     /**
      * Render the layer of the PixiJS RenderTexture, so that it can be then displayed
-     * with a blend mode (for a lighting layer) or consumed by Three.js (for 2D+3D layers).
+     * with a blend mode (for a lighting layer).
      */
     renderOnPixiRenderTexture(pixiRenderer: PIXI.Renderer) {
       if (!this._renderTexture) {
@@ -1611,57 +1607,25 @@ namespace gdjs {
         this._oldWidth = pixiRenderer.screen.width;
         this._oldHeight = pixiRenderer.screen.height;
       }
-      const oldRenderTexture = pixiRenderer.renderTexture.current || undefined;
-      const oldSourceFrame = pixiRenderer.renderTexture.sourceFrame;
-      pixiRenderer.renderTexture.bind(this._renderTexture);
 
       // The background is the ambient color for lighting layers
       // and transparent for 2D+3D layers.
       this._clearColor[3] = this._isLightingLayer ? 1 : 0;
-      pixiRenderer.renderTexture.clear(this._clearColor);
-
-      pixiRenderer.render(this._pixiContainer, {
-        renderTexture: this._renderTexture,
-        clear: false,
+      pixiRenderer.render({
+        container: this._pixiContainer,
+        target: this._renderTexture,
+        clear: true,
+        clearColor: this._clearColor,
       });
-      pixiRenderer.renderTexture.bind(
-        oldRenderTexture,
-        oldSourceFrame,
-        undefined
-      );
     }
 
     /**
-     * Set the texture of the 2D plane in the 3D world to be the same WebGL texture
-     * as the PixiJS RenderTexture - so that the 2D rendering can be shown in the 3D world.
+     * Update the 2D plane texture in the 3D world (replaced in Sub-Project 2).
      */
     updateThreePlaneTextureFromPixiRenderTexture(
-      threeRenderer: THREE.WebGLRenderer,
-      pixiRenderer: PIXI.Renderer
-    ): void {
-      if (!this._threePlaneTexture || !this._renderTexture) {
-        return;
-      }
-
-      const glTexture =
-        this._renderTexture.baseTexture._glTextures[pixiRenderer.CONTEXT_UID];
-      if (glTexture) {
-        // "Hack" into the Three.js renderer by getting the internal WebGL texture for the PixiJS plane,
-        // and set it so that it's the same as the WebGL texture for the PixiJS RenderTexture.
-        // This works because PixiJS and Three.js are using the same WebGL context.
-        const texture = threeRenderer.properties.get(this._threePlaneTexture);
-        if (typeof texture === 'object' && texture !== null) {
-          const webglTextureProperties = texture as ThreeWebGLTextureProperties;
-          if (!webglTextureProperties.__webglInit) {
-            // Otherwise, Three.js would create its own WebGL texture when the
-            // plane is first drawn, replacing this one: the first frame drawn
-            // (the only one in a gameplay test screenshot) would miss the 2D objects.
-            threeRenderer.initTexture(this._threePlaneTexture);
-          }
-          webglTextureProperties.__webglTexture = glTexture.texture;
-        }
-      }
-    }
+      _threeRenderer: THREE.WebGLRenderer,
+      _pixiRenderer: PIXI.Renderer
+    ): void {}
 
     /**
      * Enable the use of a PIXI.RenderTexture to render the PIXI.Container
@@ -1679,7 +1643,7 @@ namespace gdjs {
       }
 
       this._lightingSprite = new PIXI.Sprite(this._renderTexture);
-      this._lightingSprite.blendMode = PIXI.BLEND_MODES.MULTIPLY;
+      this._lightingSprite.blendMode = 'multiply';
       const parentPixiContainer =
         runtimeInstanceContainerRenderer.getRendererObject();
       if (parentPixiContainer) {
