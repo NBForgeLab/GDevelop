@@ -27,8 +27,7 @@ import PixiResourcesLoader, {
 } from '../../ObjectsRendering/PixiResourcesLoader';
 import { getModel3DBoundingBox } from '../../ObjectsRendering/Model3DBoundingBox';
 import useAlertDialog from '../../UI/Alert/useAlertDialog';
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 import { PropertyCheckbox, PropertyField } from './PropertyFields';
 import ResourceSelectorWithThumbnail from '../../ResourcesList/ResourceSelectorWithThumbnail';
 import { ChoiceProperty } from '../../BehaviorsEditor/Editors/Physics2Editor';
@@ -167,16 +166,19 @@ const Model3DEditor = ({
     loadGltf(properties.get('modelResourceName').getValue());
   }
 
-  const model3D = React.useMemo<THREE.Object3D | null>(() => {
+  const model3D = React.useMemo<PIXI3D.Model3D | null>(() => {
     if (!gltf) {
       return null;
     }
-    const clonedModel3D = SkeletonUtils.clone(gltf.scene);
-    const threeObject = new THREE.Group();
-    threeObject.rotation.order = 'ZYX';
-    threeObject.add(clonedModel3D);
-    return threeObject;
+    return new PIXI3D.Model3D(gltf);
   }, [gltf]);
+  React.useEffect(() => {
+    return () => {
+      if (model3D) {
+        model3D.destroy({ children: true, geometry: false, material: false });
+      }
+    };
+  }, [model3D]);
 
   const [originLocation, setOriginLocation] = React.useState<string>(() =>
     properties.get('originLocation').getValue()
@@ -283,19 +285,19 @@ const Model3DEditor = ({
     );
 
     let hasAddedAnimation = false;
-    for (const resourceAnimation of gltf.animations) {
-      if (animationSources.includes(resourceAnimation.name)) {
+    for (const animationName of Object.keys(gltf.animations)) {
+      if (animationSources.includes(animationName)) {
         continue;
       }
       const newAnimationName = model3DConfiguration.hasAnimationNamed(
-        resourceAnimation.name
+        animationName
       )
         ? ''
-        : resourceAnimation.name;
+        : animationName;
 
       const newAnimation = new gd.Model3DAnimation();
       newAnimation.setName(newAnimationName);
-      newAnimation.setSource(resourceAnimation.name);
+      newAnimation.setSource(animationName);
       model3DConfiguration.addAnimation(newAnimation);
       newAnimation.delete();
       hasAddedAnimation = true;
@@ -431,12 +433,12 @@ const Model3DEditor = ({
   );
 
   const sourceSelectOptions = gltf
-    ? gltf.animations.map((animation: THREE.AnimationClip) => {
+    ? Object.keys(gltf.animations).map((animationName) => {
         return (
           <SelectOption
-            key={animation.name}
-            value={animation.name}
-            label={animation.name}
+            key={animationName}
+            value={animationName}
+            label={animationName}
             shouldNotTranslate
           />
         );

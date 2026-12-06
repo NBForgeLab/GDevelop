@@ -1598,9 +1598,7 @@ export const getModelAnimationSources = async (
         project,
         content.modelResourceName
       );
-      return gltf && Array.isArray(gltf.animations)
-        ? gltf.animations.map((animation) => animation.name)
-        : null;
+      return gltf && gltf.animations ? Object.keys(gltf.animations) : null;
     }
     if (
       typeof content.spineResourceName === 'string' &&

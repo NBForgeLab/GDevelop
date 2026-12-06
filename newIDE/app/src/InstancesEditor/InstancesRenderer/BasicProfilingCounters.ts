@@ -11,7 +11,7 @@ export type BasicProfilingCounters = {
   totalInstancesUpdateTime: number;
   totalPixiRenderingTime: number;
   totalPixiUiRenderingTime: number;
-  totalThreeRenderingTime: number;
+  total3DRenderingTime: number;
 };
 
 export const makeBasicProfilingCounters = (): BasicProfilingCounters => {
@@ -21,7 +21,7 @@ export const makeBasicProfilingCounters = (): BasicProfilingCounters => {
     totalInstancesUpdateTime: 0,
     totalPixiRenderingTime: 0,
     totalPixiUiRenderingTime: 0,
-    totalThreeRenderingTime: 0,
+    total3DRenderingTime: 0,
   };
 };
 
@@ -33,7 +33,7 @@ export const resetBasicProfilingCounters = (
   basicProfilingCounters.totalInstancesUpdateTime = 0;
   basicProfilingCounters.totalPixiRenderingTime = 0;
   basicProfilingCounters.totalPixiUiRenderingTime = 0;
-  basicProfilingCounters.totalThreeRenderingTime = 0;
+  basicProfilingCounters.total3DRenderingTime = 0;
   return basicProfilingCounters;
 };
 
@@ -70,11 +70,11 @@ export const increasePixiUiRenderingTime = (
   basicProfilingCounters.totalPixiUiRenderingTime += pixiUiRenderingTime;
 };
 
-export const increaseThreeRenderingTime = (
+export const increase3DRenderingTime = (
   basicProfilingCounters: BasicProfilingCounters,
-  threeRenderingTime: number
+  rendering3DTime: number
 ) => {
-  basicProfilingCounters.totalThreeRenderingTime += threeRenderingTime;
+  basicProfilingCounters.total3DRenderingTime += rendering3DTime;
 };
 
 export const mergeBasicProfilingCounters = (
@@ -101,7 +101,7 @@ export const mergeBasicProfilingCounters = (
   destination.totalInstancesUpdateTime += source.totalInstancesUpdateTime;
   destination.totalPixiRenderingTime += source.totalPixiRenderingTime;
   destination.totalPixiUiRenderingTime += source.totalPixiUiRenderingTime;
-  destination.totalThreeRenderingTime += source.totalThreeRenderingTime;
+  destination.total3DRenderingTime += source.total3DRenderingTime;
   return destination;
 };
 
@@ -125,7 +125,7 @@ export const getBasicProfilingCountersText = (
     )}ms`
   );
   texts.push(
-    `Three rendering time: ${basicProfilingCounters.totalThreeRenderingTime.toFixed(
+    `3D rendering time: ${basicProfilingCounters.total3DRenderingTime.toFixed(
       2
     )}ms`
   );

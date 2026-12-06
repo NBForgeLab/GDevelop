@@ -19,8 +19,7 @@ import ResourcesLoader from '../ResourcesLoader';
 import RenderedInstance from './Renderers/RenderedInstance';
 import Rendered3DInstance from './Renderers/Rendered3DInstance';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils';
+import * as PIXI3D from '@pixi/3d';
 import optionalRequire from '../Utils/OptionalRequire';
 import {
   rgbOrHexToHexNumber,
@@ -101,17 +100,17 @@ const ObjectsRenderingService = {
     instance: gdInitialInstance,
     associatedObjectConfiguration: gdObjectConfiguration,
     pixiContainer: PIXI.Container,
-    threeGroup: THREE.Group | null,
+    container3D: PIXI3D.Container3D | null,
     getPropertyOverridings: (() => Map<string, string>) | null = null
   ): RenderedInstance | Rendered3DInstance {
     const objectType = associatedObjectConfiguration.getType();
-    if (threeGroup && this.renderers3D.hasOwnProperty(objectType)) {
+    if (container3D && this.renderers3D.hasOwnProperty(objectType)) {
       return new this.renderers3D[objectType](
         project,
         instance,
         associatedObjectConfiguration,
         pixiContainer,
-        threeGroup,
+        container3D,
         PixiResourcesLoader
       );
     } else if (this.renderers.hasOwnProperty(objectType))
@@ -136,7 +135,7 @@ const ObjectsRenderingService = {
             instance,
             associatedObjectConfiguration,
             pixiContainer,
-            threeGroup,
+            container3D,
             PixiResourcesLoader
           );
         } else if (eventsBasedObject.isUsingLegacyInstancesRenderer()) {
@@ -145,7 +144,7 @@ const ObjectsRenderingService = {
             instance,
             associatedObjectConfiguration,
             pixiContainer,
-            threeGroup,
+            container3D,
             PixiResourcesLoader
           );
         } else {
@@ -154,7 +153,7 @@ const ObjectsRenderingService = {
             instance,
             associatedObjectConfiguration,
             pixiContainer,
-            threeGroup,
+            container3D,
             PixiResourcesLoader,
             getPropertyOverridings
           );
@@ -310,10 +309,7 @@ const ObjectsRenderingService = {
   hexNumberToRGBArray, // Expose a ColorTransformer function, useful to manage different color types for the extensions
   gd, // Expose gd so that it can be used by renderers
   PIXI, // Expose PIXI so that it can be used by renderers
-  THREE, // Expose THREE so that it can be used by renderers
-  THREE_ADDONS: {
-    SkeletonUtils,
-  }, // Expose THREE so that it can be used by renderers
+  PIXI3D, // Expose PIXI3D so that it can be used by renderers
   RenderedInstance, // Expose the base class for renderers so that it can be used by renderers
   Rendered3DInstance, // Expose the base class for 3D renderers so that it can be used by renderers
 };

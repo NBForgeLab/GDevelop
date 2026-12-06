@@ -3,7 +3,6 @@ import Rendered3DInstance from '../../ObjectsRendering/Renderers/Rendered3DInsta
 import LayerRenderer from './LayerRenderer';
 import ViewPosition from '../ViewPosition';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
 import { rgbToHexNumber } from '../../Utils/ColorTransformer';
 import Rectangle from '../../Utils/Rectangle';
 import {
@@ -12,7 +11,7 @@ import {
   mergeBasicProfilingCounters,
   resetBasicProfilingCounters,
   increasePixiRenderingTime,
-  increaseThreeRenderingTime,
+  increase3DRenderingTime,
   increasePixiUiRenderingTime,
 } from './BasicProfilingCounters';
 
@@ -165,7 +164,7 @@ export default class InstancesRenderer {
     // TODO (3D) Check that it doesn't make the rendering slower.
     // TODO (3D) Should this container be used for the 2d editor
     //           instead of rendering layer one by one?
-    // TODO (3D) Should this container be used instead of THREE
+    // TODO (3D) Should this container be used instead of 3D rendering
     //           when the scene is zoomed out?
     this.pixiContainer = new PIXI.Container();
     this.pixiContainer.alpha = 0;
@@ -231,16 +230,11 @@ export default class InstancesRenderer {
 
   render(
     pixiRenderer: PIXI.Renderer,
-    threeRenderer: THREE.WebGLRenderer | null,
     viewPosition: ViewPosition,
     uiPixiContainer: PIXI.Container,
     backgroundPixiContainer: PIXI.Container
   ) {
     resetBasicProfilingCounters(this._basicProfilingCounters);
-
-    if (threeRenderer) {
-      threeRenderer.resetState();
-    }
 
     const { layout } = this;
 
@@ -305,62 +299,31 @@ export default class InstancesRenderer {
       const layerContainer = layerRenderer.getPixiContainer();
       viewPosition.applyTransformationToPixi(layerContainer);
 
-      const threeCamera = layerRenderer.getThreeCamera();
-      const threePlaneMesh = layerRenderer.getThreePlaneMesh();
-      if (threeCamera && threePlaneMesh) {
-        viewPosition.applyTransformationToThree(threeCamera, threePlaneMesh);
-        threeCamera.fov = layer.getCamera3DFieldOfView();
-      }
-
-      if (!threeRenderer) {
-        // Render a layer with 2D rendering (PixiJS) only.
-        const time = performance.now();
-        pixiRenderer.render({ container: layerContainer, clear: false });
-        increasePixiRenderingTime(
-          this._basicProfilingCounters,
-          performance.now() - time
+      const view3D = layerRenderer.getView3D();
+      const camera3D = layerRenderer.getCamera3D();
+      if (view3D && camera3D && layer.getVisibility()) {
+        viewPosition.applyTransformationTo3D(
+          view3D,
+          camera3D,
+          layer.getCamera3DFieldOfView()
         );
-      } else {
-        // Render a layer with 3D rendering, and possibly some 2D rendering too.
-        const threeScene = layerRenderer.getThreeScene();
-        const threeCamera = layerRenderer.getThreeCamera();
-
-        // Render the 3D objects of this layer.
-        if (threeScene && threeCamera) {
-          threeRenderer.resetState();
-
-          const pixiStartTime = performance.now();
-          layerRenderer.renderOnPixiRenderTexture(pixiRenderer);
-          layerRenderer.updateThreePlaneTextureFromPixiRenderTexture(
-            threeRenderer,
-            pixiRenderer
-          );
-          increasePixiRenderingTime(
-            this._basicProfilingCounters,
-            performance.now() - pixiStartTime
-          );
-
-          threeRenderer.resetState();
-
-          // Clear the depth as each layer is independent and display on top of the previous one,
-          // even 3D objects.
-          threeRenderer.clearDepth();
-
-          const threeStartTime = performance.now();
-          threeRenderer.render(threeScene, threeCamera);
-          increaseThreeRenderingTime(
-            this._basicProfilingCounters,
-            performance.now() - threeStartTime
-          );
-        }
+        const start3DTime = performance.now();
+        pixiRenderer.render({ container: view3D, clear: false });
+        increase3DRenderingTime(
+          this._basicProfilingCounters,
+          performance.now() - start3DTime
+        );
       }
+
+      const time = performance.now();
+      pixiRenderer.render({ container: layerContainer, clear: false });
+      increasePixiRenderingTime(
+        this._basicProfilingCounters,
+        performance.now() - time
+      );
     }
     this._updatePixiObjectsZOrder();
     this._cleanUnusedLayerRenderers();
-
-    if (threeRenderer) {
-      threeRenderer.resetState();
-    }
 
     const time = performance.now();
     pixiRenderer.render({ container: uiPixiContainer, clear: false });
@@ -368,10 +331,6 @@ export default class InstancesRenderer {
       this._basicProfilingCounters,
       performance.now() - time
     );
-
-    if (threeRenderer) {
-      threeRenderer.resetState();
-    }
   }
 
   _updatePixiObjectsZOrder() {

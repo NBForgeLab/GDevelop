@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 import {
   ensureModel3DMeasurementLoaded,
   getModel3DObjectSizeInfo,
@@ -7,8 +7,7 @@ import {
 
 /**
  * A model the size of which and the origin of which are known by construction,
- * standing in for a `.glb` (what the loader hands over is a three.js object,
- * whatever the file it was read from).
+ * standing in for a `.glb` (what the loader hands over is a `PIXI3D.Scene3DSource`).
  *
  * `boxSize` is the size of the geometry and `boxCenter` where its middle is,
  * so the origin of the model (0;0;0) is at a chosen place in it.
@@ -16,16 +15,36 @@ import {
 const makeModel = (
   boxSize: [number, number, number],
   boxCenter: [number, number, number]
-) => {
-  const model = new THREE.Group();
-  model.add(
-    new THREE.Mesh(
-      new THREE.BoxGeometry(...boxSize).translate(...boxCenter),
-      new THREE.MeshBasicMaterial()
-    )
-  );
-  return model;
+): PIXI3D.Scene3DSource => {
+  const source = new PIXI3D.Scene3DSource({
+    defaultScene: 0,
+    scenes: [{ children: [0] }],
+    nodes: [
+      {
+        label: 'Model',
+        children: [],
+        geometry: 0,
+        materials: [0],
+        position: new Float32Array(boxCenter),
+      },
+    ],
+  });
+  source.geometries.push([
+    new PIXI3D.CubeGeometry({
+      width: boxSize[0],
+      height: boxSize[1],
+      depth: boxSize[2],
+    }),
+  ]);
+  source.materials.push(new PIXI3D.FlatMaterial());
+  return source;
 };
+
+const EMPTY_MODEL = new PIXI3D.Scene3DSource({
+  defaultScene: 0,
+  scenes: [{ children: [] }],
+  nodes: [],
+});
 
 // Geometry spanning x -1..3, y -0.5..1.5, z 0..2: the origin of the model is a
 // quarter along its width, three quarters along its height (the renderer flips
@@ -60,8 +79,8 @@ const makeModel3DObjectProperties = (overrides: Record<string, any> = {}) => ({
   ...overrides,
 });
 
-const makeLoader = (model: any) => ({
-  get3DModel: () => Promise.resolve({ scene: model }),
+const makeLoader = (model: PIXI3D.Scene3DSource) => ({
+  get3DModel: () => Promise.resolve(model),
 });
 const failingLoader = {
   get3DModel: () => Promise.reject(new Error('unreadable model')),
@@ -250,12 +269,16 @@ describe('Model3DSizeInfo', () => {
   });
 
   describe('reading the models', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
     it('measures a model once for concurrent reads of it', async () => {
       const project: any = {};
       const object: any = makeModel3DObject(makeModel3DObjectProperties());
       const model = makeModel([4, 2, 2], [1, 0.5, 1]);
-      const updateMatrixWorld = jest.spyOn(model, 'updateMatrixWorld');
-      const gltf = Promise.resolve({ scene: model });
+      const destroyModel = jest.spyOn(PIXI3D.Model3D.prototype, 'destroy');
+      const gltf = Promise.resolve(model);
 
       await Promise.all(
         Array(20)
@@ -267,15 +290,15 @@ describe('Model3DSizeInfo', () => {
           )
       );
 
-      // Rotated and put back once: a single measurement.
-      expect(updateMatrixWorld).toHaveBeenCalledTimes(2);
+      // Measured once and temporary Model3D disposed once.
+      expect(destroyModel).toHaveBeenCalledTimes(1);
     });
 
     it('measures a model once for repeated reads of it', async () => {
       const project: any = {};
       const object: any = makeModel3DObject(makeModel3DObjectProperties());
       const model = makeModel([4, 2, 2], [1, 0.5, 1]);
-      const updateMatrixWorld = jest.spyOn(model, 'updateMatrixWorld');
+      const destroyModel = jest.spyOn(PIXI3D.Model3D.prototype, 'destroy');
       const loader = makeLoader(model);
 
       for (let readCount = 0; readCount < 20; readCount++) {
@@ -283,7 +306,7 @@ describe('Model3DSizeInfo', () => {
       }
 
       // The loader hands the same model every time: it is measured once.
-      expect(updateMatrixWorld).toHaveBeenCalledTimes(2);
+      expect(destroyModel).toHaveBeenCalledTimes(1);
       expect(getModel3DObjectSizeInfo(object, project)).toMatchObject({
         originX: 25,
       });
@@ -357,7 +380,7 @@ describe('Model3DSizeInfo', () => {
       await ensureModel3DMeasurementLoaded(
         object,
         project,
-        makeLoader(new THREE.Group())
+        makeLoader(EMPTY_MODEL)
       );
 
       expect(isModel3DObjectMeasured(object, project)).toBe(false);

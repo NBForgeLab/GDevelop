@@ -2,12 +2,6 @@ import { EventsFunctionTreeViewItemContent } from './EventsFunctionTreeViewItemC
 import { EventsBasedObjectTreeViewItemContent } from './EventsBasedObjectTreeViewItemContent';
 import { EventsBasedBehaviorTreeViewItemContent } from './EventsBasedBehaviorTreeViewItemContent';
 
-// Transitively imported, but shipped as untransformed ESM that Jest cannot
-// load. jest.mock is hoisted above imports by babel-jest.
-jest.mock('three/src/math/MathUtils', () => ({
-  generateUUID: () => 'mock-uuid',
-}));
-
 // Selection must stay side-effect free: the tree view also selects
 // programmatically, notably when a drag starts. Opening is done on click.
 describe('EventsFunctionsList item contents', () => {

@@ -20,7 +20,6 @@ import Grid from './Grid';
 import WindowBorder from './WindowBorder';
 import WindowMask from './WindowMask';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
 import FpsLimiter from './FpsLimiter';
 import { startPIXITicker, stopPIXITicker } from '../Utils/PIXITicker';
 import StatusBar from './StatusBar';
@@ -63,12 +62,25 @@ import { AffineTransformation } from '../Utils/AffineTransformation';
 import { ErrorFallbackComponent } from '../UI/ErrorBoundary';
 import { startNativeAppActivity } from '../Utils/NativeAppLifecycle';
 import { Trans } from '@lingui/macro';
-import { generateUUID } from 'three/src/math/MathUtils';
 import {
   getTilesGridCoordinatesFromPointerSceneCoordinates,
   getTileSet,
   isTileSetBadlyConfigured,
 } from '../Utils/TileMap';
+
+const generateUUID = (): string => {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
 
 const gd: libGDevelop = global.gd;
 
@@ -167,7 +179,6 @@ export default class InstancesEditor extends Component<Props, State> {
   fpsLimiter: FpsLimiter = new FpsLimiter({ maxFps: 60, idleFps: 10 });
   canvasArea: HTMLDivElement | null | undefined;
   pixiRenderer: PIXI.Renderer | null = null;
-  threeRenderer: THREE.WebGLRenderer | null = null;
   _isInitializingRenderer: boolean = false;
   keyboardShortcuts!: KeyboardShortcuts;
   pinchHandler!: PinchHandler;
@@ -267,9 +278,7 @@ export default class InstancesEditor extends Component<Props, State> {
     const initialWidth = this.props.width || 1;
     const initialHeight = this.props.height || 1;
 
-    // Three.js WebGL context sharing is deferred until @pixi/3d integration in Sub-Project 2.
-    this._showObjectInstancesIn3D = false;
-    this.threeRenderer = null;
+    this._showObjectInstancesIn3D = this.props.showObjectInstancesIn3D;
 
     let pixiRenderer: PIXI.Renderer;
     try {
@@ -717,15 +726,6 @@ export default class InstancesEditor extends Component<Props, State> {
     if (this.pixiRenderer) {
       this.pixiRenderer.destroy();
     }
-    const { threeRenderer } = this;
-    if (threeRenderer) {
-      // Release the WebGL context (shared with PixiJS) right away: otherwise its
-      // GPU memory is only freed when garbage collected, and a new one is
-      // created each time the editor is shown again.
-      threeRenderer.dispose();
-      threeRenderer.forceContextLoss();
-      this.threeRenderer = null;
-    }
   }
 
   // To be updated, see https://reactjs.org/docs/react-component.html#unsafe_componentwillreceiveprops.
@@ -740,17 +740,10 @@ export default class InstancesEditor extends Component<Props, State> {
 
       if (this.pixiRenderer) {
         try {
-          if (this.threeRenderer) {
-            this.threeRenderer.resetState();
-          }
-
           this.pixiRenderer.resize(width, height);
-          if (this.threeRenderer) {
-            this.threeRenderer.setSize(width, height);
-          }
         } catch (error) {
           console.error(
-            'Error while resizing the renderers, will be retried on next frame:',
+            'Error while resizing the renderer, will be retried on next frame:',
             error
           );
         }
@@ -1877,7 +1870,6 @@ export default class InstancesEditor extends Component<Props, State> {
 
         this.instancesRenderer.render(
           this.pixiRenderer,
-          this.threeRenderer,
           this.viewPosition,
           this.uiPixiContainer,
           this.backgroundPixiContainer

@@ -21,9 +21,22 @@ import {
 import { ColumnStackLayout } from './Layout';
 import AlertMessage from './AlertMessage';
 import BackgroundText from './BackgroundText';
-import { generateUUID } from 'three/src/math/MathUtils';
 import IconButton from './IconButton';
 import Cross from './CustomSvgIcons/Cross';
+
+const generateUUID = (): string => {
+  if (
+    typeof crypto !== 'undefined' &&
+    typeof crypto.randomUUID === 'function'
+  ) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
 
 const TypedReactErrorBoundary =
   ReactErrorBoundary as unknown as React.ComponentType<

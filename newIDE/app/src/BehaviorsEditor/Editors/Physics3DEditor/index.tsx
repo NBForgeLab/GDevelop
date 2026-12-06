@@ -30,7 +30,7 @@ import ResourceSelectorWithThumbnail from '../../../ResourcesList/ResourceSelect
 import PixiResourcesLoader, {
   type Loaded3DModel,
 } from '../../../ObjectsRendering/PixiResourcesLoader';
-import * as THREE from 'three';
+import { getGeometryIndices } from '../../../ObjectsRendering/Pixi3DMath';
 import AlertMessage from '../../../UI/AlertMessage';
 
 const gd: libGDevelop = global.gd;
@@ -148,17 +148,16 @@ const Physics3DEditor = (props: Props): React.ReactNode => {
       return 0;
     }
     let triangleCount = 0;
-    gltf.scene.traverse((object3d: THREE.Object3D) => {
-      const mesh = object3d as THREE.Mesh;
-      if (!mesh.isMesh) {
-        return;
+    for (const primitiveGroup of gltf.geometries) {
+      if (!primitiveGroup) continue;
+      for (const geometry of primitiveGroup) {
+        if (!geometry) continue;
+        const indices = getGeometryIndices(geometry);
+        const count =
+          indices && indices.length > 0 ? indices.length : geometry.vertexCount;
+        triangleCount += Math.floor(count / 3);
       }
-      const index = mesh.geometry.getIndex();
-      const positionAttribute = mesh.geometry.getAttribute('position');
-      triangleCount += Math.floor(
-        (index ? index : positionAttribute).count / 3
-      );
-    });
+    }
     return triangleCount;
   }, [gltf]);
 

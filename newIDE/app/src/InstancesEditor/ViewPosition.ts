@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 import Rectangle from '../Utils/Rectangle';
 import { type InstancesEditorSettings } from './InstancesEditorSettings';
 import RenderedInstance from '../ObjectsRendering/Renderers/RenderedInstance';
@@ -160,35 +160,23 @@ export default class ViewPosition {
     container.scale.y = this.instancesEditorSettings.zoomFactor;
   }
 
-  applyTransformationToThree(
-    threeCamera: THREE.PerspectiveCamera,
-    threePlaneMesh: THREE.Mesh
+  applyTransformationTo3D(
+    view3D: PIXI3D.View3D,
+    camera3D: PIXI3D.Camera3D,
+    fov: number
   ) {
-    threeCamera.aspect = this._width / this._height;
+    const safeWidth = Math.max(1, this._width);
+    const safeHeight = Math.max(1, this._height);
+    view3D.setSize(safeWidth, safeHeight);
+    camera3D.fov = fov;
 
     const zoomFactor = this.instancesEditorSettings.zoomFactor;
 
-    threeCamera.position.x = this.viewX;
-    threeCamera.position.y = -this.viewY; // Inverted because the scene is mirrored on Y axis.
-    threeCamera.rotation.z = 0;
-
-    // Set the camera so that it displays the whole PixiJS plane, as if it was a 2D rendering.
-    // The Z position is computed by taking the half height of the displayed rendering,
-    // and using the angle of the triangle defined by the field of view to compute the length
-    // of the triangle defining the distance between the camera and the rendering plane.
-    const cameraFovInRadians = RenderedInstance.toRad(threeCamera.fov);
+    // Set the camera so that it displays the whole 2D scene at z=0.
+    const cameraFovInRadians = RenderedInstance.toRad(camera3D.fov);
     const cameraZPosition =
-      (0.5 * this._height) / zoomFactor / Math.tan(0.5 * cameraFovInRadians);
-    threeCamera.position.z = cameraZPosition;
-    threeCamera.far = cameraZPosition + 2000;
-    threeCamera.updateProjectionMatrix();
-
-    // Adapt the plane size so that it covers the whole screen.
-    threePlaneMesh.scale.x = this._width / zoomFactor;
-    threePlaneMesh.scale.y = this._height / zoomFactor;
-    // Adapt the plane position so that it's always displayed on the whole screen.
-    threePlaneMesh.position.x = threeCamera.position.x;
-    threePlaneMesh.position.y = -threeCamera.position.y; // Inverted because the scene is mirrored on Y axis.
-    threePlaneMesh.rotation.z = 0;
+      (0.5 * safeHeight) / zoomFactor / Math.tan(0.5 * cameraFovInRadians);
+    camera3D.position.set(this.viewX, -this.viewY, cameraZPosition);
+    camera3D.far = cameraZPosition + 2000;
   }
 }

@@ -4,14 +4,14 @@ import { type MonacoApi } from './MonacoSetup';
 const fs = optionalRequire('fs');
 const path = optionalRequire('path');
 
-// Avoid conflicts in declaration of PIXI and THREE namespaces.
+// Avoid conflicts in declaration of PIXI and PIXI3D namespaces.
 const excludedFiles = [
-  'global-three.d.ts',
+  'global-pixi-3d.d.ts',
   'global-pixi.d.ts',
   'global-pixi-filters.d.ts',
   'pixi-tilemap.d.ts',
   'pixi.js',
-  'three.js',
+  'pixi-3d.js',
 ];
 
 export const setupAutocompletions = (monaco: MonacoApi): Promise<void> => {
@@ -129,7 +129,7 @@ export const setupAutocompletions = (monaco: MonacoApi): Promise<void> => {
     const eventToolsPath = path.join(runtimePath, 'events-tools');
     const inGameEditorPath = path.join(runtimePath, 'InGameEditor');
     const gameplayTestsPath = path.join(runtimePath, 'gameplay-tests');
-    const threeTypesPath = path.join(runtimeTypesPath, 'three');
+    const pixi3DTypesPath = path.join(runtimeTypesPath, 'pixi-3d');
     const pixiTypesPath = path.join(runtimeTypesPath, 'pixi');
 
     importAllJsFilesFromFolder(runtimePath);
@@ -141,7 +141,7 @@ export const setupAutocompletions = (monaco: MonacoApi): Promise<void> => {
     importAllJsFilesFromFolder(eventToolsPath);
     importAllJsFilesFromFolder(inGameEditorPath);
     importAllJsFilesFromFolder(gameplayTestsPath);
-    importAllJsFilesFromFolderRecursively(threeTypesPath);
+    importAllJsFilesFromFolderRecursively(pixi3DTypesPath);
     importAllJsFilesFromFolderRecursively(pixiTypesPath);
 
     fs.readdir(

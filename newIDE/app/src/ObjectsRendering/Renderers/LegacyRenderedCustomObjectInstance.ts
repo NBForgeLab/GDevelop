@@ -16,7 +16,8 @@ import {
   getProportionalPositionZ,
 } from './LegacyCustomObjectLayoutingModel';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
+import { setNodeRotationZYX } from '../Pixi3DMath';
 
 const gd: libGDevelop = global.gd;
 
@@ -26,7 +27,7 @@ type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
  * Renderer for gd.CustomObject (the class is not exposed to newIDE)
  */
 export default class LegacyRenderedCustomObjectInstance
-  extends Rendered3DInstance<PIXI.Container, THREE.Group>
+  extends Rendered3DInstance<PIXI.Container, PIXI3D.Container3D>
   implements LayoutedParent<RenderedInstance | Rendered3DInstance>
 {
   childrenInstances: ChildInstance[];
@@ -48,7 +49,7 @@ export default class LegacyRenderedCustomObjectInstance
     instance: gdInitialInstance,
     associatedObjectConfiguration: gdObjectConfiguration,
     pixiContainer: PIXI.Container,
-    threeGroup: THREE.Group | null,
+    container3D: PIXI3D.Container3D | null,
     pixiResourcesLoader: typeof PixiResourcesLoader
   ) {
     super(
@@ -56,7 +57,7 @@ export default class LegacyRenderedCustomObjectInstance
       instance,
       associatedObjectConfiguration,
       pixiContainer,
-      threeGroup,
+      container3D,
       pixiResourcesLoader
     );
 
@@ -65,12 +66,11 @@ export default class LegacyRenderedCustomObjectInstance
     this._pixiObject = pixiObject;
     this._pixiContainer.addChild(pixiObject);
 
-    if (this._threeGroup) {
-      // No Three group means the instance should only be rendered in 2D.
-      const threeObject = new THREE.Group();
-      threeObject.rotation.order = 'ZYX';
-      this._threeGroup.add(threeObject);
-      this._threeObject = threeObject;
+    if (this._container3D) {
+      // No 3D container means the instance should only be rendered in 2D.
+      const object3D = new PIXI3D.Container3D();
+      this._container3D.addChild(object3D);
+      this._object3D = object3D;
     }
 
     const customObjectConfiguration = gd.asCustomObjectConfiguration(
@@ -155,16 +155,16 @@ export default class LegacyRenderedCustomObjectInstance
         childInstance as unknown as gdInitialInstance,
         childObjectConfiguration,
         pixiObject,
-        this._threeObject
+        this._object3D
       );
       if (!childLayout.isShown) {
         if (renderer._pixiObject) pixiObject.removeChild(renderer._pixiObject);
         if (
-          this._threeObject &&
+          this._object3D &&
           renderer instanceof Rendered3DInstance &&
-          renderer._threeObject
+          renderer._object3D
         ) {
-          this._threeObject.remove(renderer._threeObject);
+          this._object3D.removeChild(renderer._object3D);
         }
       }
 
@@ -302,18 +302,23 @@ export default class LegacyRenderedCustomObjectInstance
     const centerY = this.getCenterY();
     const centerZ = this.getCenterZ();
 
-    const threeObject = this._threeObject;
-    if (threeObject && is3D) {
-      threeObject.rotation.set(
+    const object3D = this._object3D;
+    if (object3D && is3D) {
+      setNodeRotationZYX(
+        object3D,
         RenderedInstance.toRad(this._instance.getRotationX()),
         RenderedInstance.toRad(this._instance.getRotationY()),
         RenderedInstance.toRad(this._instance.getAngle())
       );
-      threeObject.position.set(-centerX, -centerY, -centerZ);
-      threeObject.position.applyEuler(threeObject.rotation);
-      threeObject.position.x += this._instance.getX() + centerX - originX;
-      threeObject.position.y += this._instance.getY() + centerY - originY;
-      threeObject.position.z += this._instance.getZ() + centerZ - originZ;
+      const pos = new PIXI3D.Vector3(
+        -centerX,
+        -centerY,
+        -centerZ
+      ).applyQuaternion(object3D.quaternion);
+      pos.x += this._instance.getX() + centerX - originX;
+      pos.y += this._instance.getY() + centerY - originY;
+      pos.z += this._instance.getZ() + centerZ - originZ;
+      object3D.position.copyFrom(pos);
     }
     if (this._pixiObject) {
       this._pixiObject.pivot.x = centerX;

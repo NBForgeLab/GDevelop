@@ -5,7 +5,7 @@ import getObjectByName from '../../Utils/GetObjectByName';
 import ViewPosition from '../ViewPosition';
 
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 import { shouldBeHandledByPinch } from '../PinchHandler';
 import { makeDoubleClickable } from './PixiDoubleClickEvent';
 import Rectangle from '../../Utils/Rectangle';
@@ -97,16 +97,9 @@ export default class LayerRenderer {
   _oldHeight: number | null = null;
 
   // For a 3D (or 2D+3D) layer:
-  _threeGroup: THREE.Group | null = null;
-  _threeScene: THREE.Scene | null = null;
-  _threeCamera: THREE.PerspectiveCamera | null = null;
-
-  // For a 2D+3D layer, the 2D rendering is done on the render texture
-  // and then must be displayed on a plane in the 3D world:
-  _threePlaneTexture: THREE.Texture | null = null;
-  _threePlaneGeometry: THREE.PlaneGeometry | null = null;
-  _threePlaneMaterial: THREE.ShaderMaterial | null = null;
-  _threePlaneMesh: THREE.Mesh | null = null;
+  _view3D: PIXI3D.View3D | null = null;
+  _camera3D: PIXI3D.Camera3D | null = null;
+  _container3D: PIXI3D.Container3D | null = null;
 
   _showObjectInstancesIn3D: boolean;
 
@@ -241,12 +234,12 @@ export default class LayerRenderer {
         }
 
         if (renderedInstance instanceof Rendered3DInstance) {
-          const threeObject = renderedInstance.getThreeObject();
-          if (threeObject) {
-            threeObject.visible = isVisible;
+          const object3D = renderedInstance.get3DObject();
+          if (object3D) {
+            object3D.visible = isVisible;
           }
-          if (this._threeGroup && threeObject) {
-            this._threeGroup.add(threeObject);
+          if (this._container3D && object3D) {
+            this._container3D.addChild(object3D);
           }
         }
       } catch (error) {
@@ -277,16 +270,16 @@ export default class LayerRenderer {
     return this.pixiContainer;
   }
 
-  getThreeScene(): THREE.Scene | null {
-    return this._threeScene;
+  getView3D(): PIXI3D.View3D | null {
+    return this._view3D;
   }
 
-  getThreeCamera(): THREE.PerspectiveCamera | null {
-    return this._threeCamera;
+  getCamera3D(): PIXI3D.Camera3D | null {
+    return this._camera3D;
   }
 
-  getThreePlaneMesh(): THREE.Mesh | null {
-    return this._threePlaneMesh;
+  getContainer3D(): PIXI3D.Container3D | null {
+    return this._container3D;
   }
 
   getRendererOfInstance(
@@ -457,7 +450,7 @@ export default class LayerRenderer {
             instance,
             associatedObject.getConfiguration(),
             this.pixiContainer,
-            this._threeGroup
+            this._container3D
           );
       } else {
         renderedInstance = this.renderedInstances[instance.ptr] =
@@ -609,12 +602,12 @@ export default class LayerRenderer {
 
   _computeViewBounds() {
     /**
-     * Add a margin around the view. Culling will hide PIXI and THREE objects,
+     * Add a margin around the view. Culling will hide PIXI and 3D objects,
      * and hidden objects won't respond to events.
      * Hence, this margin allows for two things:
      * - it allows the cursor to go slightly out of the canvas when moving an
      *   instance, and still have the instance to follow the cursor.
-     * - THREE objects, depending on their shape and orientation, should appear
+     * - 3D objects, depending on their shape and orientation, should appear
      *   on the screen even though their coordinates are off the view. This margin
      *   should cover most of the cases.
      */
@@ -645,116 +638,40 @@ export default class LayerRenderer {
   }
 
   /**
-   * Create Three.js objects for 3D rendering of this layer.
+   * Create @pixi/3d objects for 3D rendering of this layer.
    */
   _setup3dRendering(pixiRenderer: PIXI.Renderer): void {
-    if (this._threeScene || this._threeGroup || this._threeCamera) {
+    if (this._view3D || this._container3D || this._camera3D) {
       throw new Error(
         'Tried to setup 3D rendering for a layer that is already set up.'
       );
     }
 
-    const threeScene = new THREE.Scene();
-    this._threeScene = threeScene;
+    const camera3D = new PIXI3D.Camera3D({
+      fov: 45,
+      near: 3,
+      far: 2000,
+    });
+    this._camera3D = camera3D;
 
-    // Use a mirroring on the Y axis to follow the same axis as in the 2D, PixiJS, rendering.
-    // We use a mirroring rather than a camera rotation so that the Z order is not changed.
-    threeScene.scale.y = -1;
-
-    this._threeGroup = new THREE.Group();
-    this._threeGroup.rotation.order = 'ZYX';
-    threeScene.add(this._threeGroup);
-
-    const light = new THREE.HemisphereLight();
-    light.intensity = Math.PI;
-    light.color = new THREE.Color(1, 1, 1);
-    light.groundColor = new THREE.Color(0.25, 0.25, 0.25);
-    light.position.set(0, 0, 1);
-    const lightGroup = new THREE.Group();
-    lightGroup.rotation.order = 'ZYX';
-    lightGroup.rotation.x = -Math.PI / 4;
-    lightGroup.add(light);
-    threeScene.add(lightGroup);
-
-    const threeCamera = new THREE.PerspectiveCamera(45, 1, 3, 2000);
-    threeCamera.rotation.order = 'ZYX';
-    this._threeCamera = threeCamera;
-
-    if (
-      this._renderTexture ||
-      this._threePlaneGeometry ||
-      this._threePlaneMaterial ||
-      this._threePlaneTexture ||
-      this._threePlaneMesh
-    ) {
-      throw new Error(
-        'Tried to setup PixiJS plane for 2D rendering in 3D for a layer that is already set up.'
-      );
-    }
-
-    // If we have both 2D and 3D objects to be rendered, create a render texture that PixiJS will use
-    // to render, and that will be projected on a plane by Three.js
-    this._createPixiRenderTexture(pixiRenderer);
-
-    // Create the texture to project on the plane.
-    // Use a buffer to create a "fake" DataTexture, just so the texture
-    // is considered initialized by Three.js.
-    const width = 1;
-    const height = 1;
-    const size = width * height;
-    const data = new Uint8Array(4 * size);
-    const threePlaneTexture = new THREE.DataTexture(data, width, height);
-    threePlaneTexture.needsUpdate = true;
-    this._threePlaneTexture = threePlaneTexture;
-
-    threePlaneTexture.generateMipmaps = false;
-    const filter =
-      this.project.getScaleMode() === 'nearest'
-        ? THREE.NearestFilter
-        : THREE.LinearFilter;
-    threePlaneTexture.minFilter = filter;
-    threePlaneTexture.magFilter = filter;
-    threePlaneTexture.wrapS = THREE.ClampToEdgeWrapping;
-    threePlaneTexture.wrapT = THREE.ClampToEdgeWrapping;
-
-    // Create the plane that will show this texture.
-    const threePlaneGeometry = new THREE.PlaneGeometry(1, 1);
-    this._threePlaneGeometry = threePlaneGeometry;
-    // This disable the gamma correction done by THREE as PIXI is already doing it.
-    const noGammaCorrectionShader: THREE.ShaderMaterialParameters = {
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D map;
-        varying vec2 vUv;
-        void main() {
-          vec4 texel = texture2D(map, vUv);
-          gl_FragColor = texel;
-        }
-      `,
-      uniforms: {
-        map: { value: this._threePlaneTexture },
+    const view3D = new PIXI3D.View3D({
+      width: pixiRenderer.screen.width || 100,
+      height: pixiRenderer.screen.height || 100,
+      camera: camera3D,
+      environment: {
+        skyColor: 0xffffff,
+        groundColor: 0x404040,
+        up: { x: 0, y: 0.7071, z: 0.7071 },
+        intensity: 1,
       },
-      side: THREE.FrontSide,
-      transparent: true,
-    };
-    const threePlaneMaterial = new THREE.ShaderMaterial(
-      noGammaCorrectionShader
-    );
-    this._threePlaneMaterial = threePlaneMaterial;
+    });
+    this._view3D = view3D;
 
-    // Finally, create the mesh shown in the scene.
-    const threePlaneMesh = new THREE.Mesh(
-      threePlaneGeometry,
-      threePlaneMaterial
-    );
-    threeScene.add(threePlaneMesh);
-    this._threePlaneMesh = threePlaneMesh;
+    // Mirror Y axis to match 2D PixiJS coordinates (Y down).
+    const container3D = new PIXI3D.Container3D();
+    container3D.scale.y = -1;
+    view3D.root.addChild(container3D);
+    this._container3D = container3D;
   }
 
   /**
@@ -816,15 +733,6 @@ export default class LayerRenderer {
     });
   }
 
-  /**
-   * Three.js WebGL context/texture sharing was removed for Pixi v8 compatibility;
-   * full 3D migration to @pixi/3d will replace this path in Sub-Project 2.
-   */
-  updateThreePlaneTextureFromPixiRenderTexture(
-    _threeRenderer: THREE.WebGLRenderer,
-    _pixiRenderer: PIXI.Renderer
-  ): void {}
-
   _updatePixiObjectsZOrder() {
     this.pixiContainer.children.sort(
       (a: ZOrderedDisplayObject, b: ZOrderedDisplayObject) => {
@@ -838,8 +746,8 @@ export default class LayerRenderer {
   _updateVisibility() {
     const isVisible = this.layer.getVisibility();
     this.pixiContainer.visible = isVisible;
-    if (this._threeScene) {
-      this._threeScene.visible = isVisible;
+    if (this._view3D) {
+      this._view3D.visible = isVisible;
     }
   }
 
@@ -903,7 +811,11 @@ export default class LayerRenderer {
       }
     }
 
-    // Destroy the container
+    // Destroy the containers
+    if (this._view3D) {
+      this._view3D.destroy({ children: true });
+      this._view3D = null;
+    }
     this.pixiContainer.destroy();
 
     // Destroy the object iterating on instances

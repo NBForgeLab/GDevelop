@@ -9,7 +9,6 @@ import { type PrimitiveValueField } from '../PropertiesEditor/PropertiesEditorSc
 jest.mock('../ObjectEditor/ObjectsEditorService', () => ({}));
 jest.mock('../UI/EditorMosaic', () => () => null);
 jest.mock('../ObjectEditor/ObjectEditorDialog', () => () => null);
-jest.mock('three/src/math/MathUtils', () => ({ generateUUID: () => 'uuid' }));
 jest.mock('../ObjectsRendering/PixiResourcesLoader', () => ({}));
 jest.mock('../ObjectsRendering/ObjectsRenderingService', () => ({}));
 jest.mock('./MosaicEditorsDisplay', () => () => null);

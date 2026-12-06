@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
+import { makeRotationMatrixFromEulerZYX } from '../../ObjectsRendering/Pixi3DMath';
 import { mapFor } from '../../Utils/MapFor';
 import { getObjectSizeInfo, type EditorPixiResourcesLoader } from '../Utils';
 import {
@@ -115,35 +116,61 @@ const getInstanceBox = (
   }
 
   const centerInSpace = minimumCorner.map((min, axis) => min + center[axis]);
-  const box = new THREE.Box3(
-    new THREE.Vector3(...minimumCorner),
-    new THREE.Vector3(...maximumCorner)
+  const minVec = new PIXI3D.Vector3(
+    minimumCorner[0],
+    minimumCorner[1],
+    minimumCorner[2]
+  );
+  const maxVec = new PIXI3D.Vector3(
+    maximumCorner[0],
+    maximumCorner[1],
+    maximumCorner[2]
   );
   // A flip mirrors the box around the center, which moves it when the center
   // is not the middle of the box.
-  flips.forEach((isFlipped, axis) => {
-    if (!isFlipped) return;
-    const min = 2 * centerInSpace[axis] - box.max.getComponent(axis);
-    const max = 2 * centerInSpace[axis] - box.min.getComponent(axis);
-    box.min.setComponent(axis, min);
-    box.max.setComponent(axis, max);
-  });
+  if (flips[0]) {
+    const newMin = 2 * centerInSpace[0] - maxVec.x;
+    const newMax = 2 * centerInSpace[0] - minVec.x;
+    minVec.x = newMin;
+    maxVec.x = newMax;
+  }
+  if (flips[1]) {
+    const newMin = 2 * centerInSpace[1] - maxVec.y;
+    const newMax = 2 * centerInSpace[1] - minVec.y;
+    minVec.y = newMin;
+    maxVec.y = newMax;
+  }
+  if (flips[2]) {
+    const newMin = 2 * centerInSpace[2] - maxVec.z;
+    const newMax = 2 * centerInSpace[2] - minVec.z;
+    minVec.z = newMin;
+    maxVec.z = newMax;
+  }
 
-  const toCenter = new THREE.Vector3(...centerInSpace);
-  // `Box3.applyMatrix4` transforms the 8 corners and takes their bounds.
-  box.translate(toCenter.clone().negate());
-  box.applyMatrix4(
-    new THREE.Matrix4().makeRotationFromEuler(
-      new THREE.Euler(
-        (rotations[0] * Math.PI) / 180,
-        (rotations[1] * Math.PI) / 180,
-        (rotations[2] * Math.PI) / 180,
-        'ZYX'
-      )
-    )
+  const rotationMatrix = makeRotationMatrixFromEulerZYX(
+    (rotations[0] * Math.PI) / 180,
+    (rotations[1] * Math.PI) / 180,
+    (rotations[2] * Math.PI) / 180
   );
-  box.translate(toCenter);
-  return { min: box.min.toArray(), max: box.max.toArray() };
+  const rotatedBox = new PIXI3D.Box();
+  const corner = new PIXI3D.Vector3();
+  for (const x of [minVec.x, maxVec.x]) {
+    for (const y of [minVec.y, maxVec.y]) {
+      for (const z of [minVec.z, maxVec.z]) {
+        corner
+          .set(x - centerInSpace[0], y - centerInSpace[1], z - centerInSpace[2])
+          .applyMatrix4(rotationMatrix);
+        corner.x += centerInSpace[0];
+        corner.y += centerInSpace[1];
+        corner.z += centerInSpace[2];
+        rotatedBox.expandByPoint(corner);
+      }
+    }
+  }
+  return {
+    min: [rotatedBox.min.x, rotatedBox.min.y, rotatedBox.min.z],
+    max: [rotatedBox.max.x, rotatedBox.max.y, rotatedBox.max.z],
+  };
 };
 
 /** The box occupied by the child instances of a variant, in its local space. */

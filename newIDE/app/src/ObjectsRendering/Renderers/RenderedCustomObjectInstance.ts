@@ -11,7 +11,8 @@ import {
 } from './CustomObjectLayoutingModel';
 import { mapVector } from '../../Utils/MapFor';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
+import { setNodeRotationZYX } from '../Pixi3DMath';
 
 const gd: libGDevelop = global.gd;
 
@@ -101,7 +102,7 @@ type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
  * Renderer for gd.CustomObject (the class is not exposed to newIDE)
  */
 export default class RenderedCustomObjectInstance
-  extends Rendered3DInstance<PIXI.Container, THREE.Group>
+  extends Rendered3DInstance<PIXI.Container, PIXI3D.Container3D>
   implements LayoutedParent<RenderedInstance | Rendered3DInstance>
 {
   _isRenderedIn3D = false;
@@ -119,7 +120,7 @@ export default class RenderedCustomObjectInstance
     instance: gdInitialInstance,
     associatedObjectConfiguration: gdObjectConfiguration,
     pixiContainer: PIXI.Container,
-    threeGroup: THREE.Group | null,
+    container3D: PIXI3D.Container3D | null,
     pixiResourcesLoader: typeof PixiResourcesLoader,
     getPropertyOverridings: (() => Map<string, string>) | null = null
   ) {
@@ -128,7 +129,7 @@ export default class RenderedCustomObjectInstance
       instance,
       associatedObjectConfiguration,
       pixiContainer,
-      threeGroup,
+      container3D,
       pixiResourcesLoader,
       getPropertyOverridings
     );
@@ -137,12 +138,11 @@ export default class RenderedCustomObjectInstance
     this._pixiObject = new PIXI.Container();
     this._pixiContainer.addChild(this._pixiObject);
 
-    if (this._threeGroup) {
-      // No Three group means the instance should only be rendered in 2D.
-      const threeObject = new THREE.Group();
-      threeObject.rotation.order = 'ZYX';
-      this._threeGroup.add(threeObject);
-      this._threeObject = threeObject;
+    if (this._container3D) {
+      // No 3D container means the instance should only be rendered in 2D.
+      const object3D = new PIXI3D.Container3D();
+      this._container3D.addChild(object3D);
+      this._object3D = object3D;
     }
 
     const customObjectConfiguration = gd.asCustomObjectConfiguration(
@@ -197,9 +197,9 @@ export default class RenderedCustomObjectInstance
         if (isVisible) renderedInstance.update();
 
         if (renderedInstance instanceof Rendered3DInstance) {
-          const threeObject = renderedInstance.getThreeObject();
-          if (threeObject) {
-            threeObject.visible = isVisible;
+          const object3D = renderedInstance.get3DObject();
+          if (object3D) {
+            object3D.visible = isVisible;
           }
         }
       } catch (error) {
@@ -294,7 +294,7 @@ export default class RenderedCustomObjectInstance
             instance,
             childObjectConfiguration,
             pixiObject,
-            this._threeObject,
+            this._object3D,
             getChildPropertyOverridings
           )
         : new RenderedUnknownInstance(
@@ -519,25 +519,30 @@ export default class RenderedCustomObjectInstance
       const scaleY = this.getHeight() / this.getDefaultHeight();
       const scaleZ = this.getDepth() / this.getDefaultDepth();
 
-      const threeObject = this._threeObject;
-      if (threeObject && is3D) {
+      const object3D = this._object3D;
+      if (object3D && is3D) {
         const pivotX = this.getCenterX() - this.getOriginX();
         const pivotY = this.getCenterY() - this.getOriginY();
         const pivotZ = this.getCenterZ() - this.getOriginZ();
 
-        threeObject.rotation.set(
+        setNodeRotationZYX(
+          object3D,
           RenderedInstance.toRad(this._instance.getRotationX()),
           RenderedInstance.toRad(this._instance.getRotationY()),
           RenderedInstance.toRad(this._instance.getAngle())
         );
 
-        threeObject.position.set(-pivotX, -pivotY, -pivotZ);
-        threeObject.position.applyEuler(threeObject.rotation);
-        threeObject.position.x += this._instance.getX() + pivotX;
-        threeObject.position.y += this._instance.getY() + pivotY;
-        threeObject.position.z += this._instance.getZ() + pivotZ;
+        const pos = new PIXI3D.Vector3(
+          -pivotX,
+          -pivotY,
+          -pivotZ
+        ).applyQuaternion(object3D.quaternion);
+        pos.x += this._instance.getX() + pivotX;
+        pos.y += this._instance.getY() + pivotY;
+        pos.z += this._instance.getZ() + pivotZ;
+        object3D.position.copyFrom(pos);
 
-        threeObject.scale.set(scaleX, scaleY, scaleZ);
+        object3D.scale.set(scaleX, scaleY, scaleZ);
       }
 
       const unscaledCenterX =
@@ -570,18 +575,23 @@ export default class RenderedCustomObjectInstance
       const centerY = this.getCenterY();
       const centerZ = this.getCenterZ();
 
-      const threeObject = this._threeObject;
-      if (threeObject && is3D) {
-        threeObject.rotation.set(
+      const object3D = this._object3D;
+      if (object3D && is3D) {
+        setNodeRotationZYX(
+          object3D,
           RenderedInstance.toRad(this._instance.getRotationX()),
           RenderedInstance.toRad(this._instance.getRotationY()),
           RenderedInstance.toRad(this._instance.getAngle())
         );
-        threeObject.position.set(-centerX, -centerY, -centerZ);
-        threeObject.position.applyEuler(threeObject.rotation);
-        threeObject.position.x += this._instance.getX() + centerX - originX;
-        threeObject.position.y += this._instance.getY() + centerY - originY;
-        threeObject.position.z += this._instance.getZ() + centerZ - originZ;
+        const pos = new PIXI3D.Vector3(
+          -centerX,
+          -centerY,
+          -centerZ
+        ).applyQuaternion(object3D.quaternion);
+        pos.x += this._instance.getX() + centerX - originX;
+        pos.y += this._instance.getY() + centerY - originY;
+        pos.z += this._instance.getZ() + centerZ - originZ;
+        object3D.position.copyFrom(pos);
       }
       if (this._pixiObject) {
         this._pixiObject.pivot.x = centerX - originX;

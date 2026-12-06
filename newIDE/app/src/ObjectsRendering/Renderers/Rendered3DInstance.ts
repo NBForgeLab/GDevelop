@@ -1,24 +1,24 @@
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 import PixiResourcesLoader from '../PixiResourcesLoader';
 
 /**
  * Rendered3DInstance is the base class used for creating 3D renderers of instances,
- * which display on the scene editor, using Three.js, the instance of an object (see InstancesEditor).
+ * which display on the scene editor, using @pixi/3d, the instance of an object (see InstancesEditor).
  * It can also display 2D artifacts on Pixi 2D plane (3D object shadow projected on the plane for instance).
  */
 export default class Rendered3DInstance<
   TPixiObject extends PIXI.Container = PIXI.Container,
-  TThreeObject extends THREE.Object3D = THREE.Object3D,
+  T3DObject extends PIXI3D.Container3D = PIXI3D.Container3D,
 > {
   _project: gdProject;
   _instance: gdInitialInstance;
   _associatedObjectConfiguration: gdObjectConfiguration;
   _pixiContainer: PIXI.Container;
-  _threeGroup: THREE.Group | null;
+  _container3D: PIXI3D.Container3D | null;
   _pixiResourcesLoader: typeof PixiResourcesLoader;
   _pixiObject: TPixiObject | null;
-  _threeObject: TThreeObject | null;
+  _object3D: T3DObject | null;
   wasUsed: boolean;
   _wasDestroyed: boolean;
   _getPropertyOverridings: (() => Map<string, string>) | null;
@@ -28,16 +28,16 @@ export default class Rendered3DInstance<
     instance: gdInitialInstance,
     associatedObjectConfiguration: gdObjectConfiguration,
     pixiContainer: PIXI.Container,
-    threeGroup: THREE.Group | null,
+    container3D: PIXI3D.Container3D | null,
     pixiResourcesLoader: typeof PixiResourcesLoader,
     getPropertyOverridings: (() => Map<string, string>) | null = null
   ) {
     this._pixiObject = null;
-    this._threeObject = null;
+    this._object3D = null;
     this._instance = instance;
     this._associatedObjectConfiguration = associatedObjectConfiguration;
     this._pixiContainer = pixiContainer;
-    this._threeGroup = threeGroup;
+    this._container3D = container3D;
     this._project = project;
     this._pixiResourcesLoader = pixiResourcesLoader;
     this._getPropertyOverridings = getPropertyOverridings;
@@ -82,8 +82,8 @@ export default class Rendered3DInstance<
     return this._pixiObject;
   }
 
-  getThreeObject(): THREE.Object3D | null {
-    return this._threeObject;
+  get3DObject(): PIXI3D.Container3D | null {
+    return this._object3D;
   }
 
   getInstance(): gdInitialInstance {
@@ -99,8 +99,8 @@ export default class Rendered3DInstance<
     this._wasDestroyed = true;
     if (this._pixiObject !== null)
       this._pixiContainer.removeChild(this._pixiObject);
-    if (this._threeObject !== null && this._threeGroup !== null)
-      this._threeGroup.remove(this._threeObject);
+    if (this._object3D !== null && this._container3D !== null)
+      this._container3D.removeChild(this._object3D);
   }
 
   /**
@@ -134,6 +134,18 @@ export default class Rendered3DInstance<
     return this.getDepth() / 2;
   }
 
+  getDefaultWidth(): number {
+    return 32;
+  }
+
+  getDefaultHeight(): number {
+    return 32;
+  }
+
+  getDefaultDepth(): number {
+    return 32;
+  }
+
   getCustomWidth(): number {
     return this._instance.getCustomWidth();
   }
@@ -147,46 +159,43 @@ export default class Rendered3DInstance<
   }
 
   getWidth(): number {
-    return this._instance.hasCustomSize()
-      ? this.getCustomWidth()
-      : this.getDefaultWidth();
+    if (this._instance.hasCustomSize()) {
+      return this.getCustomWidth();
+    }
+    return this.getDefaultWidth();
   }
 
   getHeight(): number {
-    return this._instance.hasCustomSize()
-      ? this.getCustomHeight()
-      : this.getDefaultHeight();
+    if (this._instance.hasCustomSize()) {
+      return this.getCustomHeight();
+    }
+    return this.getDefaultHeight();
   }
 
   getDepth(): number {
-    // For compatibility, a custom depth can be used, without necessarily a custom width/height.
-    return this._instance.hasCustomDepth()
-      ? this.getCustomDepth()
-      : this.getDefaultDepth();
-  }
-
-  /**
-   * Return the width of the instance when the instance doesn't have a custom size.
-   */
-  getDefaultWidth(): number {
-    return 32;
-  }
-
-  /**
-   * Return the height of the instance when the instance doesn't have a custom size.
-   */
-  getDefaultHeight(): number {
-    return 32;
-  }
-
-  /**
-   * Return the depth of the instance when the instance doesn't have a custom size.
-   */
-  getDefaultDepth(): number {
-    return 32;
+    if (this._instance.hasCustomSize()) {
+      return this.getCustomDepth() || this.getDefaultDepth();
+    }
+    return this.getDefaultDepth();
   }
 
   getPropertyOverridings(): Map<string, string> | null {
     return this._getPropertyOverridings && this._getPropertyOverridings();
+  }
+
+  getLeft(): number {
+    return this._instance.getX() - this.getOriginX();
+  }
+
+  getTop(): number {
+    return this._instance.getY() - this.getOriginY();
+  }
+
+  getBottom(): number {
+    return this.getTop() + this.getHeight();
+  }
+
+  getRight(): number {
+    return this.getLeft() + this.getWidth();
   }
 }

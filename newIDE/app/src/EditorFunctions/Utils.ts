@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import type * as PIXI3D from '@pixi/3d';
 import type PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
 import { type AssetShortHeader } from '../Utils/GDevelopServices/Asset';
 import { mapFor, mapVector } from '../Utils/MapFor';
@@ -30,10 +30,7 @@ export const isTextureValid = (
       : texture.valid)
   );
 
-export type PixiResourcesLoaderModel3D = {
-  scene?: THREE.Object3D | null;
-  animations?: Array<{ name: string }>;
-};
+export type PixiResourcesLoaderModel3D = PIXI3D.Scene3DSource;
 
 export type PixiResourcesLoaderSpine = {
   skeleton: {

@@ -1,33 +1,30 @@
 import Rendered3DInstance from './Rendered3DInstance';
 import PixiResourcesLoader from '../PixiResourcesLoader';
 import ResourcesLoader from '../../ResourcesLoader';
+import { setNodeRotationZYX } from '../Pixi3DMath';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 
 const gd: libGDevelop = global.gd;
 
-let transparentMaterial: THREE.MeshBasicMaterial | null = null;
+let transparentMaterial: PIXI3D.FlatMaterial | null = null;
 const getTransparentMaterial = () => {
   if (!transparentMaterial)
-    transparentMaterial = new THREE.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0,
-      // Set the alpha test to to ensure the faces behind are rendered
-      // (no "back face culling" that would still be done if alphaTest is not set).
-      alphaTest: 1,
+    transparentMaterial = new PIXI3D.FlatMaterial({
+      alphaMode: 'mask',
+      alpha: 0,
+      alphaCutoff: 1,
     });
 
   return transparentMaterial;
 };
-
-const vertexColors: Array<number> = [];
 
 /**
  * Renderer for gd.SpriteObject
  */
 export default class RenderedSprite3DInstance extends Rendered3DInstance<
   PIXI.Graphics,
-  THREE.Mesh
+  PIXI3D.Mesh3D
 > {
   _renderedAnimation: number;
   _renderedDirection: number;
@@ -45,7 +42,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     instance: gdInitialInstance,
     associatedObjectConfiguration: gdObjectConfiguration,
     pixiContainer: PIXI.Container,
-    threeGroup: THREE.Group | null,
+    container3D: PIXI3D.Container3D | null,
     pixiResourcesLoader: typeof PixiResourcesLoader
   ) {
     super(
@@ -53,7 +50,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
       instance,
       associatedObjectConfiguration,
       pixiContainer,
-      threeGroup,
+      container3D,
       pixiResourcesLoader
     );
 
@@ -68,21 +65,24 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     this._pixiContainer.addChild(this._pixiObject);
 
     this.updateSprite();
-    const geometry = new THREE.PlaneGeometry(1, -1);
-    // Set a white tint.
-    vertexColors.length = geometry.attributes.position.count * 3;
-    vertexColors.fill(1);
-    geometry.setAttribute(
-      'color',
-      new THREE.BufferAttribute(new Float32Array(vertexColors), 3)
-    );
+    // CW winding inside -Y scaled container3D keeps world triangles CCW.
+    const geometry = new PIXI3D.Geometry3D({
+      positions: new Float32Array([
+        -0.5, 0.5, 0, 0.5, 0.5, 0, 0.5, -0.5, 0, -0.5, -0.5, 0,
+      ]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
+      uvs: new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]),
+      indices: new Uint16Array([0, 1, 2, 0, 2, 3]),
+    });
 
-    const threeObject = new THREE.Mesh(geometry, getTransparentMaterial());
-    threeObject.rotation.order = 'ZYX';
-    if (this._threeGroup) {
-      this._threeGroup.add(threeObject);
+    const object3D = new PIXI3D.Mesh3D({
+      geometry,
+      material: getTransparentMaterial(),
+    });
+    if (this._container3D) {
+      this._container3D.addChild(object3D);
     }
-    this._threeObject = threeObject;
+    this._object3D = object3D;
 
     this.updateTextureAndSprite();
   }
@@ -121,9 +121,9 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     return 'res/unknown32.png';
   }
 
-  updateThreeObject(): void {
-    const threeObject = this._threeObject;
-    if (!threeObject) {
+  update3DObject(): void {
+    const object3D = this._object3D;
+    if (!object3D) {
       return;
     }
 
@@ -134,27 +134,29 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     const originX = this._originX - this._textureWidth / 2;
     const originY = this._originY - this._textureHeight / 2;
 
-    threeObject.rotation.set(
+    setNodeRotationZYX(
+      object3D,
       Rendered3DInstance.toRad(this._instance.getRotationX()),
       Rendered3DInstance.toRad(this._instance.getRotationY()),
       Rendered3DInstance.toRad(this._instance.getAngle())
     );
 
-    threeObject.position.set(-pivotX, -pivotY, 0);
-    threeObject.position.applyEuler(threeObject.rotation);
-    threeObject.position.x += pivotX - originX;
-    threeObject.position.y += pivotY - originY;
-    threeObject.position.x *= width / this._textureWidth;
-    threeObject.position.y *= height / this._textureHeight;
-    threeObject.position.x += this._instance.getX();
-    threeObject.position.y += this._instance.getY();
-    threeObject.position.z += this._instance.getZ();
+    const tempPos = new PIXI3D.Vector3(-pivotX, -pivotY, 0);
+    tempPos.applyQuaternion(object3D.quaternion);
+    tempPos.x += pivotX - originX;
+    tempPos.y += pivotY - originY;
+    tempPos.x *= width / this._textureWidth;
+    tempPos.y *= height / this._textureHeight;
+    tempPos.x += this._instance.getX();
+    tempPos.y += this._instance.getY();
+    tempPos.z += this._instance.getZ();
+    object3D.position.copyFrom(tempPos);
 
     const scaleX = width * (this._instance.isFlippedX() ? -1 : 1);
     const scaleY = height * (this._instance.isFlippedY() ? -1 : 1);
     const scaleZ = 1 * (this._instance.isFlippedZ() ? -1 : 1);
 
-    threeObject.scale.set(scaleX, scaleY, scaleZ);
+    object3D.scale.set(scaleX, scaleY, scaleZ);
   }
 
   updateSprite(): boolean {
@@ -223,7 +225,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     this._textureWidth = texture.width;
     this._textureHeight = texture.height;
 
-    const material = await this._pixiResourcesLoader.getThreeMaterial(
+    const material = await this._pixiResourcesLoader.get3DMaterial(
       this._project,
       imageName,
       {
@@ -232,8 +234,8 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
       }
     );
     if (this._wasDestroyed) return;
-    if (this._threeObject) {
-      this._threeObject.material = material;
+    if (this._object3D) {
+      this._object3D.material = material;
     }
 
     this._originX = sprite ? sprite.getOrigin().getX() : 0;
@@ -249,7 +251,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
       this._centerY = center.getY();
     }
 
-    this.updateThreeObject();
+    this.update3DObject();
   }
 
   update(): void {
@@ -257,7 +259,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     if (this._renderedAnimation !== animation) {
       this.updateTextureAndSprite();
     } else {
-      this.updateThreeObject();
+      this.update3DObject();
     }
     this.updatePixiObject();
   }

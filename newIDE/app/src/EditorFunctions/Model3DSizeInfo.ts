@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
 import { getModel3DBoundingBox } from '../ObjectsRendering/Model3DBoundingBox';
 import { type ObjectSizeInfo } from './Utils';
 
@@ -6,7 +6,7 @@ export type Model3DLoader = {
   get3DModel?: (
     project: gdProject,
     resourceName: string
-  ) => Promise<{ scene?: THREE.Object3D | null } | null | undefined>;
+  ) => Promise<PIXI3D.Scene3DSource | null | undefined>;
 };
 
 const MODEL_3D_OBJECT_TYPE = 'Scene3D::Model3DObject';
@@ -99,7 +99,7 @@ type ProjectMeasurements = {
   measured: Map<
     string,
     {
-      gltfScene: THREE.Object3D;
+      modelSource: PIXI3D.Scene3DSource;
       measurement: Model3DMeasurement;
     }
   >;
@@ -150,15 +150,21 @@ const getModelKey = (settings: Model3DSettings): string =>
  * `gdjs.Model3DRuntimeObject3DRenderer`.
  */
 const measureModel = (
-  gltfScene: THREE.Object3D,
+  modelSource: PIXI3D.Scene3DSource,
   settings: Model3DSettings
 ): Model3DMeasurement | null => {
-  const boundingBox = getModel3DBoundingBox(gltfScene, {
-    rotationX: settings.rotationX,
-    rotationY: settings.rotationY,
-    rotationZ: settings.rotationZ,
-    keepsModelOrigin: settings.originLocation === 'ModelOrigin',
-  });
+  const model3D = new PIXI3D.Model3D(modelSource);
+  let boundingBox: PIXI3D.Box;
+  try {
+    boundingBox = getModel3DBoundingBox(model3D, {
+      rotationX: settings.rotationX,
+      rotationY: settings.rotationY,
+      rotationZ: settings.rotationZ,
+      keepsModelOrigin: settings.originLocation === 'ModelOrigin',
+    });
+  } finally {
+    model3D.destroy({ children: true, geometry: false, material: false });
+  }
   const modelSize = [
     boundingBox.max.x - boundingBox.min.x,
     boundingBox.max.y - boundingBox.min.y,
@@ -210,21 +216,21 @@ export const ensureModel3DMeasurementLoaded = (
         project,
         settings.modelResourceName
       );
-      if (!gltf || !gltf.scene) {
+      if (!gltf) {
         measured.delete(key);
         return;
       }
       // The very same model as the one already measured: nothing changed about
       // it, and measuring it again would only walk it for the same numbers.
       const alreadyMeasured = measured.get(key);
-      if (alreadyMeasured && alreadyMeasured.gltfScene === gltf.scene) return;
+      if (alreadyMeasured && alreadyMeasured.modelSource === gltf) return;
 
-      const measurement = measureModel(gltf.scene, settings);
+      const measurement = measureModel(gltf, settings);
       if (!measurement) {
         measured.delete(key);
         return;
       }
-      measured.set(key, { gltfScene: gltf.scene, measurement });
+      measured.set(key, { modelSource: gltf, measurement });
     } catch {
       // The model became unreadable (missing resource, unreadable file...):
       // what was measured on the previous one no longer describes it.

@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import * as PIXI3D from '@pixi/3d';
+import { computeWorldBoundingBox, setNodeRotationZYX } from './Pixi3DMath';
 
 /**
  * The bounding box of a 3D model, as the editor and the game engine measure it:
@@ -7,13 +8,13 @@ import * as THREE from 'three';
  * face of a cube, and the inside stays part of the object).
  *
  * The same measure is done by `gdjs.Model3DRuntimeObject3DRenderer`
- * (`stretchModelIntoUnitaryCube`) and by `Model3DRendered2DInstance` in
+ * (`stretchNodeIntoUnitaryCube`) and by `Model3DRendered2DInstance` in
  * `Extensions/3D/JsExtension.js`: keep them identical.
  *
- * `threeObject` is rotated and put back as it was.
+ * `container3D` is rotated and put back as it was.
  */
 export const getModel3DBoundingBox = (
-  threeObject: THREE.Object3D,
+  container3D: PIXI3D.Container3D,
   {
     rotationX,
     rotationY,
@@ -28,27 +29,25 @@ export const getModel3DBoundingBox = (
     // point of the box.
     keepsModelOrigin: boolean;
   }
-): THREE.Box3 => {
-  const savedRotation = threeObject.rotation.clone();
-  let boundingBox: THREE.Box3;
+): PIXI3D.Box => {
+  const savedQuat = container3D.quaternion.clone();
+  let boundingBox: PIXI3D.Box;
   try {
-    threeObject.rotation.order = 'ZYX';
-    threeObject.rotation.set(
+    setNodeRotationZYX(
+      container3D,
       (rotationX * Math.PI) / 180,
       (rotationY * Math.PI) / 180,
       (rotationZ * Math.PI) / 180
     );
-    threeObject.updateMatrixWorld(true);
-    boundingBox = new THREE.Box3().setFromObject(threeObject);
+    boundingBox = computeWorldBoundingBox(container3D, new PIXI3D.Box(), true);
   } finally {
     // A measurement that throws must not leave the model rotated: it is
     // shared with everything else showing it.
-    threeObject.rotation.copy(savedRotation);
-    threeObject.updateMatrixWorld(true);
+    container3D.quaternion.copyFrom(savedQuat);
   }
 
   if (keepsModelOrigin) {
-    boundingBox.expandByPoint(new THREE.Vector3(0, 0, 0));
+    boundingBox.expandByPoint({ x: 0, y: 0, z: 0 });
   }
   return boundingBox;
 };

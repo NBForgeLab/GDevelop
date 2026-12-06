@@ -70,13 +70,8 @@ if (!args['skip-sources']) {
         { ...copyOptions, filter: ['**/*.js', '**/*.ts'] }
       ),
       copy(
-        path.join(gdevelopRootPath, 'GDJS', 'node_modules', '@types', 'three'),
-        path.join(typesDestinationPath, 'three'),
-        { ...copyOptions, filter: ['*.d.ts'] }
-      ),
-      copy(
-        path.join(gdevelopRootPath, 'GDJS', 'node_modules', '@types', 'three', 'src'),
-        path.join(typesDestinationPath, 'three', 'src'),
+        path.join(gdevelopRootPath, 'GDJS', 'node_modules', '@pixi', '3d', 'dist'),
+        path.join(typesDestinationPath, 'pixi-3d'),
         { ...copyOptions, filter: ['**/*.d.ts'] }
       ),
       copy(

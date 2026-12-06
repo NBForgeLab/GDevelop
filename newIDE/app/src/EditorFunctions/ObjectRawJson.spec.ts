@@ -515,9 +515,13 @@ describe('object raw JSON and renames', () => {
         ...makeFakeLaunchFunctionOptionsWithProject(project),
         PixiResourcesLoader: {
           ...PixiResourcesLoaderMock,
-          get3DModel: async () => ({
-            animations: [{ name: 'Armature|Idle' }, { name: 'Armature|Run' }],
-          }),
+          get3DModel: async () =>
+            ({
+              animations: {
+                'Armature|Idle': {},
+                'Armature|Run': {},
+              },
+            }) as any,
         },
         args: {
           scope: sceneScope,

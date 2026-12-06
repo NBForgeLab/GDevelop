@@ -71,7 +71,6 @@ const VIRTUAL_CLASSIC_WORKER_FACTORY_PREFIX =
 const LOCALES_PATH_RE = /[\\/]src[\\/]locales[\\/]/;
 const LOCALE_CHUNK_FACADE_RE = /[\\/]src[\\/]locales[\\/]([^\\/]+)[\\/]/;
 const MONACO_CHUNK_RE = /[\\/]node_modules[\\/](?:react-)?monaco-editor[\\/]/;
-const VENDOR_THREE_RE = /[\\/]node_modules[\\/]three[\\/]/;
 const VENDOR_PIXI_RE =
   /[\\/]node_modules[\\/](?:pixi\.js|pixi-filters|@pixi|@esotericsoftware[\\/](?:spine-pixi-v8|spine-canvas|spine-core))[\\/]/;
 const VENDOR_FIREBASE_RE = /[\\/]node_modules[\\/](?:firebase|@firebase)[\\/]/;
@@ -563,7 +562,6 @@ export default defineConfig(({ command, mode }) => {
           chunkFileNames: getChunkFileName,
           codeSplitting: {
             groups: [
-              { name: 'vendor-three', test: VENDOR_THREE_RE },
               { name: 'vendor-pixi', test: VENDOR_PIXI_RE },
               { name: 'vendor-firebase', test: VENDOR_FIREBASE_RE },
             ],

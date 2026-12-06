@@ -2799,8 +2799,60 @@ module.exports = {
     const RenderedInstance = objectsRenderingService.RenderedInstance;
     const Rendered3DInstance = objectsRenderingService.Rendered3DInstance;
     const PIXI = objectsRenderingService.PIXI;
-    const THREE = objectsRenderingService.THREE;
-    const THREE_ADDONS = objectsRenderingService.THREE_ADDONS;
+    const PIXI3D = objectsRenderingService.PIXI3D;
+
+    const _tempQuat = new PIXI3D.Quaternion();
+    const _tempMatrix = new PIXI3D.Matrix4();
+    const _tempCorner = new PIXI3D.Vector3();
+
+    /**
+     * @param {PIXI3D.Container3D} node
+     * @param {number} rx
+     * @param {number} ry
+     * @param {number} rz
+     */
+    const setNodeRotationZYX = (node, rx, ry, rz) => {
+      const c1 = Math.cos(rx * 0.5);
+      const s1 = Math.sin(rx * 0.5);
+      const c2 = Math.cos(ry * 0.5);
+      const s2 = Math.sin(ry * 0.5);
+      const c3 = Math.cos(rz * 0.5);
+      const s3 = Math.sin(rz * 0.5);
+
+      _tempQuat.set(
+        s1 * c2 * c3 - c1 * s2 * s3,
+        c1 * s2 * c3 + s1 * c2 * s3,
+        c1 * c2 * s3 - s1 * s2 * c3,
+        c1 * c2 * c3 + s1 * s2 * s3
+      );
+      node.quaternion.copyFrom(_tempQuat);
+    };
+
+    /**
+     * @param {PIXI3D.Container3D} node
+     * @returns {PIXI3D.Box}
+     */
+    const computeNodeBoundingBox = (node) => {
+      const box = new PIXI3D.Box().makeEmpty();
+      node.traverse((child) => {
+        if (!(child instanceof PIXI3D.Mesh3D) || !child.geometry) {
+          return;
+        }
+        const worldMatrix = child.getGlobalTransform(_tempMatrix);
+        const positions = PIXI3D.getAttributeData(
+          child.geometry,
+          'aPosition',
+          3
+        );
+        for (let i = 0; i + 2 < positions.length; i += 3) {
+          _tempCorner
+            .set(positions[i], positions[i + 1], positions[i + 2])
+            .applyMatrix4(worldMatrix);
+          box.expandByPoint(_tempCorner);
+        }
+      });
+      return box;
+    };
 
     /** @type {Record<number, number>} */
     const materialIndexToFaceIndex = {
@@ -2811,6 +2863,72 @@ module.exports = {
       4: 0,
       5: 1,
     };
+
+    /** @type {Array<{ positions: readonly number[]; normals: readonly number[] }>} */
+    const CUBE_FACE_SPECS = [
+      // 0: Right (+X)
+      {
+        positions: [
+          0.5, 0.5, 0.5,
+          0.5, 0.5, -0.5,
+          0.5, -0.5, 0.5,
+          0.5, -0.5, -0.5,
+        ],
+        normals: [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0],
+      },
+      // 1: Left (-X)
+      {
+        positions: [
+          -0.5, 0.5, -0.5,
+          -0.5, 0.5, 0.5,
+          -0.5, -0.5, -0.5,
+          -0.5, -0.5, 0.5,
+        ],
+        normals: [-1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0],
+      },
+      // 2: Bottom (+Y local, becomes -Y in world)
+      {
+        positions: [
+          -0.5, 0.5, -0.5,
+          0.5, 0.5, -0.5,
+          -0.5, 0.5, 0.5,
+          0.5, 0.5, 0.5,
+        ],
+        normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+      },
+      // 3: Top (-Y local, becomes +Y in world)
+      {
+        positions: [
+          -0.5, -0.5, 0.5,
+          0.5, -0.5, 0.5,
+          -0.5, -0.5, -0.5,
+          0.5, -0.5, -0.5,
+        ],
+        normals: [0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0],
+      },
+      // 4: Front (+Z)
+      {
+        positions: [
+          -0.5, 0.5, 0.5,
+          0.5, 0.5, 0.5,
+          -0.5, -0.5, 0.5,
+          0.5, -0.5, 0.5,
+        ],
+        normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
+      },
+      // 5: Back (-Z)
+      {
+        positions: [
+          0.5, 0.5, -0.5,
+          -0.5, 0.5, -0.5,
+          0.5, -0.5, -0.5,
+          -0.5, -0.5, -0.5,
+        ],
+        normals: [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1],
+      },
+    ];
+
+    const CW_QUAD_INDICES = new Uint16Array([0, 1, 2, 2, 1, 3]);
 
     /** @type {Record<number, [number, number]>} */
     const noRepeatTextureVertexIndexToUvMapping = {
@@ -2860,21 +2978,19 @@ module.exports = {
       return null;
     };
 
-    /** @type {THREE.MeshBasicMaterial | null} */
+    /** @type {PIXI3D.FlatMaterial | null} */
     let transparentMaterial = null;
     /**
-     * @returns {THREE.MeshBasicMaterial}
+     * @returns {PIXI3D.FlatMaterial}
      */
     const getTransparentMaterial = () => {
       if (transparentMaterial) {
         return transparentMaterial;
       }
-      const newTransparentMaterial = new THREE.MeshBasicMaterial({
-        transparent: true,
-        opacity: 0,
-        // Set the alpha test to to ensure the faces behind are rendered
-        // (no "back face culling" that would still be done if alphaTest is not set).
-        alphaTest: 1,
+      const newTransparentMaterial = new PIXI3D.FlatMaterial({
+        baseColor: [1, 1, 1, 0],
+        alphaMode: 'mask',
+        alphaCutoff: 1,
       });
       transparentMaterial = newTransparentMaterial;
       return newTransparentMaterial;
@@ -3122,34 +3238,18 @@ module.exports = {
     }
 
     /**
-     * @param {THREE.Material | undefined} material
+     * @param {PIXI3D.BaseMaterial3D | undefined} material
      * @returns {{ width: number, height: number } | null}
      */
     const getMaterialTextureSize = (material) => {
-      if (
-        !material ||
-        !('map' in material) ||
-        !material.map ||
-        typeof material.map !== 'object' ||
-        !('source' in material.map) ||
-        !material.map.source ||
-        typeof material.map.source !== 'object' ||
-        !('data' in material.map.source)
-      ) {
+      if (!material || !material.textures || !material.textures.baseColor) {
         return null;
       }
-      const data = material.map.source.data;
-      if (
-        !data ||
-        typeof data !== 'object' ||
-        !('width' in data) ||
-        !('height' in data) ||
-        typeof data.width !== 'number' ||
-        typeof data.height !== 'number'
-      ) {
+      const map = material.textures.baseColor;
+      if (!map.width || !map.height) {
         return null;
       }
-      return { width: data.width, height: data.height };
+      return { width: map.width, height: map.height };
     };
 
     class RenderedCube3DObject3DInstance extends Rendered3DInstance {
@@ -3165,13 +3265,15 @@ module.exports = {
       _shouldUseTransparentTexture = false;
       _materialType = '';
       _tint = '';
+      /** @type {PIXI3D.Mesh3D[]} */
+      _faceMeshes = [];
 
       /**
        * @param {gd.Project} project
        * @param {gd.InitialInstance} instance
        * @param {gd.ObjectConfiguration} associatedObjectConfiguration
        * @param {PIXI.Container} pixiContainer
-       * @param {THREE.Group | null} threeGroup
+       * @param {PIXI3D.Container3D | null} container3D
        * @param {PixiResourcesLoader} pixiResourcesLoader
        */
       constructor(
@@ -3179,7 +3281,7 @@ module.exports = {
         instance,
         associatedObjectConfiguration,
         pixiContainer,
-        threeGroup,
+        container3D,
         pixiResourcesLoader
       ) {
         super(
@@ -3187,32 +3289,51 @@ module.exports = {
           instance,
           associatedObjectConfiguration,
           pixiContainer,
-          threeGroup,
+          container3D,
           pixiResourcesLoader
         );
         this._pixiObject = new PIXI.Graphics();
         this._pixiContainer.addChild(this._pixiObject);
 
-        const geometry = new THREE.BoxGeometry(1, 1, 1);
-        /** @type {THREE.Material[]} */
-        const materials = [
-          getTransparentMaterial(),
-          getTransparentMaterial(),
-          getTransparentMaterial(),
-          getTransparentMaterial(),
-          getTransparentMaterial(),
-          getTransparentMaterial(),
-        ];
-        this._threeObject = new THREE.Mesh(geometry, materials);
-        this._threeObject.rotation.order = 'ZYX';
-        if (this._threeGroup) {
-          this._threeGroup.add(this._threeObject);
+        const cubeContainer = new PIXI3D.Container3D();
+        this._faceMeshes = CUBE_FACE_SPECS.map((spec) => {
+          const geometry = new PIXI3D.Geometry3D({
+            positions: new Float32Array(spec.positions),
+            normals: new Float32Array(spec.normals),
+            uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
+            colors: new Float32Array(16).fill(1),
+            indices: CW_QUAD_INDICES,
+            dynamic: true,
+          });
+          const mesh = new PIXI3D.Mesh3D({
+            geometry,
+            material: getTransparentMaterial(),
+          });
+          mesh.visible = false;
+          cubeContainer.addChild(mesh);
+          return mesh;
+        });
+
+        this._object3D = cubeContainer;
+        if (this._container3D) {
+          this._container3D.addChild(this._object3D);
         }
 
-        this.updateThreeObject();
+        this.update3DObject();
       }
 
-      async _updateThreeObjectMaterials() {
+      onRemovedFromScene() {
+        super.onRemovedFromScene();
+        if (this._object3D) {
+          this._object3D.destroy({
+            children: true,
+            geometry: true,
+            material: false,
+          });
+        }
+      }
+
+      async _update3DObjectMaterials() {
         /**
          * @param {gd.Project} project
          * @param {number} faceIndex
@@ -3222,7 +3343,7 @@ module.exports = {
             return getTransparentMaterial();
           }
 
-          return await this._pixiResourcesLoader.getThreeMaterial(
+          return await this._pixiResourcesLoader.get3DMaterial(
             project,
             this._faceResourceNames[faceIndex],
             {
@@ -3242,36 +3363,36 @@ module.exports = {
         ]);
         if (this._wasDestroyed) return;
 
-        this._threeObject.material[0] = materials[0];
-        this._threeObject.material[1] = materials[1];
-        this._threeObject.material[2] = materials[2];
-        this._threeObject.material[3] = materials[3];
-        this._threeObject.material[4] = materials[4];
-        this._threeObject.material[5] = materials[5];
+        for (let materialIndex = 0; materialIndex < 6; materialIndex++) {
+          const faceIndex = materialIndexToFaceIndex[materialIndex];
+          const faceMesh = this._faceMeshes[materialIndex];
+          faceMesh.material = materials[materialIndex];
+          faceMesh.visible = !!this._faceVisibilities[faceIndex];
+        }
 
         this._updateTextureUvMapping();
       }
 
       _updateTint() {
-        const tints = [];
         const normalizedTint = objectsRenderingService
           .hexNumberToRGBArray(
             objectsRenderingService.rgbOrHexToHexNumber(this._tint)
           )
-          .map((component) => component / 255);
+          .map((component) => PIXI3D.srgbToLinear(component / 255));
 
-        for (
-          let i = 0;
-          i < this._threeObject.geometry.attributes.position.count;
-          i++
-        ) {
-          tints.push(...normalizedTint);
+        for (const faceMesh of this._faceMeshes) {
+          const colorAttr = faceMesh.geometry.attributes.aColor0;
+          if (!colorAttr) continue;
+          const data = /** @type {Float32Array} */ (colorAttr.buffer.data);
+          for (let i = 0; i < 4; i++) {
+            const offset = i * 4;
+            data[offset] = normalizedTint[0];
+            data[offset + 1] = normalizedTint[1];
+            data[offset + 2] = normalizedTint[2];
+            data[offset + 3] = 1;
+          }
+          colorAttr.buffer.update();
         }
-
-        this._threeObject.geometry.setAttribute(
-          'color',
-          new THREE.BufferAttribute(new Float32Array(tints), 3)
-        );
       }
 
       /**
@@ -3282,7 +3403,7 @@ module.exports = {
         return getFirstVisibleFaceResourceName(objectConfiguration);
       }
 
-      updateThreeObject() {
+      update3DObject() {
         const object = gd.castObject(
           this._associatedObjectConfiguration,
           gd.ObjectJsImplementation
@@ -3299,13 +3420,14 @@ module.exports = {
         const height = this.getHeight();
         const depth = this.getDepth();
 
-        this._threeObject.position.set(
+        this._object3D.position.set(
           this._instance.getX() + width / 2,
           this._instance.getY() + height / 2,
           this._instance.getZ() + depth / 2
         );
 
-        this._threeObject.rotation.set(
+        setNodeRotationZYX(
+          this._object3D,
           RenderedInstance.toRad(this._instance.getRotationX()),
           RenderedInstance.toRad(this._instance.getRotationY()),
           RenderedInstance.toRad(this._instance.getAngle())
@@ -3420,47 +3542,31 @@ module.exports = {
         const scaleY = height * (this._instance.isFlippedY() ? -1 : 1);
         const scaleZ = depth * (this._instance.isFlippedZ() ? -1 : 1);
         if (
-          scaleX !== this._threeObject.scale.x ||
-          scaleY !== this._threeObject.scale.y ||
-          scaleZ !== this._threeObject.scale.z
+          scaleX !== this._object3D.scale.x ||
+          scaleY !== this._object3D.scale.y ||
+          scaleZ !== this._object3D.scale.z
         ) {
-          this._threeObject.scale.set(scaleX, scaleY, scaleZ);
+          this._object3D.scale.set(scaleX, scaleY, scaleZ);
           uvMappingDirty = true;
         }
 
-        if (materialsDirty) this._updateThreeObjectMaterials();
+        if (materialsDirty) this._update3DObjectMaterials();
         if (uvMappingDirty) this._updateTextureUvMapping();
         if (tintDirty) this._updateTint();
       }
 
       /**
-       * Updates the UV mapping of the geometry in order to repeat a material
+       * Updates the UV mapping of each face geometry in order to repeat a material
        * over the different faces of the cube.
-       * The mesh must be configured with a list of materials in order
-       * for the method to work.
        */
       _updateTextureUvMapping() {
-        const pos = /** @type {THREE.BufferAttribute} */ (
-          this._threeObject.geometry.getAttribute('position')
-        );
-        const uvMapping = /** @type {THREE.BufferAttribute} */ (
-          this._threeObject.geometry.getAttribute('uv')
-        );
-        const startIndex = 0;
-        const endIndex = 23;
         const tileScale = this._tileScale || 1;
-        for (
-          let vertexIndex = startIndex;
-          vertexIndex <= endIndex;
-          vertexIndex++
-        ) {
-          const materialIndex = Math.floor(
-            vertexIndex /
-              // Each face of the cube has 4 points
-              4
-          );
-          const material = this._threeObject.material[materialIndex];
-          const textureSize = getMaterialTextureSize(material);
+        const shouldOrientateFacesTowardsY = this._facesOrientation === 'Y';
+        const objectScale = this._object3D.scale;
+
+        for (let materialIndex = 0; materialIndex < 6; materialIndex++) {
+          const faceMesh = this._faceMeshes[materialIndex];
+          const textureSize = getMaterialTextureSize(faceMesh.material);
           if (!textureSize) {
             continue;
           }
@@ -3469,160 +3575,144 @@ module.exports = {
             this._shouldRepeatTextureOnFace[
               materialIndexToFaceIndex[materialIndex]
             ];
-
-          const shouldOrientateFacesTowardsY = this._facesOrientation === 'Y';
-
-          let x = 0;
-          let y = 0;
-          switch (materialIndex) {
-            case 0:
-              // Right face
-              if (shouldRepeatTexture) {
-                if (shouldOrientateFacesTowardsY) {
-                  x =
-                    -(this._threeObject.scale.z / textureSize.width) *
-                    (pos.getZ(vertexIndex) - 0.5);
-                  y =
-                    -(this._threeObject.scale.y / textureSize.height) *
-                    (pos.getY(vertexIndex) + 0.5);
-                } else {
-                  x =
-                    -(this._threeObject.scale.y / textureSize.width) *
-                    (pos.getY(vertexIndex) - 0.5);
-                  y =
-                    (this._threeObject.scale.z / textureSize.height) *
-                    (pos.getZ(vertexIndex) - 0.5);
-                }
-              } else {
-                if (shouldOrientateFacesTowardsY) {
-                  [x, y] =
-                    noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-                } else {
-                  [x, y] =
-                    noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
-                      vertexIndex % 4
-                    ];
-                }
-              }
-              break;
-            case 1:
-              // Left face
-              if (shouldRepeatTexture) {
-                if (shouldOrientateFacesTowardsY) {
-                  x =
-                    (this._threeObject.scale.z / textureSize.width) *
-                    (pos.getZ(vertexIndex) + 0.5);
-                  y =
-                    -(this._threeObject.scale.y / textureSize.height) *
-                    (pos.getY(vertexIndex) + 0.5);
-                } else {
-                  x =
-                    (this._threeObject.scale.y / textureSize.width) *
-                    (pos.getY(vertexIndex) + 0.5);
-                  y =
-                    (this._threeObject.scale.z / textureSize.height) *
-                    (pos.getZ(vertexIndex) - 0.5);
-                }
-              } else {
-                if (shouldOrientateFacesTowardsY) {
-                  [x, y] =
-                    noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-                } else {
-                  [x, y] =
-                    noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
-                      vertexIndex % 4
-                    ];
-                  x = -x;
-                  y = -y;
-                }
-              }
-              break;
-            case 2:
-              // Bottom face
-              if (shouldRepeatTexture) {
-                x =
-                  (this._threeObject.scale.x / textureSize.width) *
-                  (pos.getX(vertexIndex) + 0.5);
-                y =
-                  (this._threeObject.scale.z / textureSize.height) *
-                  (pos.getZ(vertexIndex) - 0.5);
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-              }
-              break;
-            case 3:
-              // Top face
-              if (shouldRepeatTexture) {
-                if (shouldOrientateFacesTowardsY) {
-                  x =
-                    (this._threeObject.scale.x / textureSize.width) *
-                    (pos.getX(vertexIndex) + 0.5);
-                  y =
-                    -(this._threeObject.scale.z / textureSize.height) *
-                    (pos.getZ(vertexIndex) + 0.5);
-                } else {
-                  x =
-                    -(this._threeObject.scale.x / textureSize.width) *
-                    (pos.getX(vertexIndex) - 0.5);
-                  y =
-                    (this._threeObject.scale.z / textureSize.height) *
-                    (pos.getZ(vertexIndex) - 0.5);
-                }
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-                if (!shouldOrientateFacesTowardsY) {
-                  x = -x;
-                  y = -y;
-                }
-              }
-              break;
-            case 4:
-              // Front face
-              if (shouldRepeatTexture) {
-                x =
-                  (this._threeObject.scale.x / textureSize.width) *
-                  (pos.getX(vertexIndex) + 0.5);
-                y =
-                  -(this._threeObject.scale.y / textureSize.height) *
-                  (pos.getY(vertexIndex) + 0.5);
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-              }
-              break;
-            case 5:
-              // Back face
-              const shouldBackFaceBeUpThroughXAxisRotation =
-                this._backFaceUpThroughWhichAxisRotation === 'X';
-
-              if (shouldRepeatTexture) {
-                x =
-                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                  (this._threeObject.scale.x / textureSize.width) *
-                  (pos.getX(vertexIndex) +
-                    (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) * 0.5);
-                y =
-                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                  (this._threeObject.scale.y / textureSize.height) *
-                  (pos.getY(vertexIndex) +
-                    (shouldBackFaceBeUpThroughXAxisRotation ? -1 : 1) * 0.5);
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
-                if (shouldBackFaceBeUpThroughXAxisRotation) {
-                  x = -x;
-                  y = -y;
-                }
-              }
-              break;
-            default:
-              [x, y] = noRepeatTextureVertexIndexToUvMapping[vertexIndex % 4];
+          const pos = CUBE_FACE_SPECS[materialIndex].positions;
+          const uvData = /** @type {Float32Array | null} */ (
+            faceMesh.geometry.uvs
+          );
+          if (!uvData) {
+            continue;
           }
-          if (shouldRepeatTexture && tileScale !== 1) {
-            x /= tileScale;
-            y /= tileScale;
+
+          for (let indexOnFace = 0; indexOnFace < 4; indexOnFace++) {
+            const px = pos[indexOnFace * 3];
+            const py = pos[indexOnFace * 3 + 1];
+            const pz = pos[indexOnFace * 3 + 2];
+
+            let x = 0;
+            let y = 0;
+            switch (materialIndex) {
+              case 0:
+                // Right face
+                if (shouldRepeatTexture) {
+                  if (shouldOrientateFacesTowardsY) {
+                    x = -(objectScale.z / textureSize.width) * (pz - 0.5);
+                    y = -(objectScale.y / textureSize.height) * (py + 0.5);
+                  } else {
+                    x = -(objectScale.y / textureSize.width) * (py - 0.5);
+                    y = (objectScale.z / textureSize.height) * (pz - 0.5);
+                  }
+                } else {
+                  if (shouldOrientateFacesTowardsY) {
+                    [x, y] =
+                      noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                  } else {
+                    [x, y] =
+                      noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
+                        indexOnFace
+                      ];
+                  }
+                }
+                break;
+              case 1:
+                // Left face
+                if (shouldRepeatTexture) {
+                  if (shouldOrientateFacesTowardsY) {
+                    x = (objectScale.z / textureSize.width) * (pz + 0.5);
+                    y = -(objectScale.y / textureSize.height) * (py + 0.5);
+                  } else {
+                    x = (objectScale.y / textureSize.width) * (py + 0.5);
+                    y = (objectScale.z / textureSize.height) * (pz - 0.5);
+                  }
+                } else {
+                  if (shouldOrientateFacesTowardsY) {
+                    [x, y] =
+                      noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                  } else {
+                    [x, y] =
+                      noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
+                        indexOnFace
+                      ];
+                    x = -x;
+                    y = -y;
+                  }
+                }
+                break;
+              case 2:
+                // Bottom face
+                if (shouldRepeatTexture) {
+                  x = (objectScale.x / textureSize.width) * (px + 0.5);
+                  y = (objectScale.z / textureSize.height) * (pz - 0.5);
+                } else {
+                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                }
+                break;
+              case 3:
+                // Top face
+                if (shouldRepeatTexture) {
+                  if (shouldOrientateFacesTowardsY) {
+                    x = (objectScale.x / textureSize.width) * (px + 0.5);
+                    y = -(objectScale.z / textureSize.height) * (pz + 0.5);
+                  } else {
+                    x = -(objectScale.x / textureSize.width) * (px - 0.5);
+                    y = (objectScale.z / textureSize.height) * (pz - 0.5);
+                  }
+                } else {
+                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                  if (!shouldOrientateFacesTowardsY) {
+                    x = -x;
+                    y = -y;
+                  }
+                }
+                break;
+              case 4:
+                // Front face
+                if (shouldRepeatTexture) {
+                  x = (objectScale.x / textureSize.width) * (px + 0.5);
+                  y = -(objectScale.y / textureSize.height) * (py + 0.5);
+                } else {
+                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                }
+                break;
+              case 5: {
+                // Back face
+                const shouldBackFaceBeUpThroughXAxisRotation =
+                  this._backFaceUpThroughWhichAxisRotation === 'X';
+
+                if (shouldRepeatTexture) {
+                  x =
+                    (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
+                    (objectScale.x / textureSize.width) *
+                    (px +
+                      (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) * 0.5);
+                  y =
+                    (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
+                    (objectScale.y / textureSize.height) *
+                    (py +
+                      (shouldBackFaceBeUpThroughXAxisRotation ? -1 : 1) * 0.5);
+                } else {
+                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                  if (shouldBackFaceBeUpThroughXAxisRotation) {
+                    x = -x;
+                    y = -y;
+                  }
+                }
+                break;
+              }
+              default:
+                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+            }
+            if (shouldRepeatTexture && tileScale !== 1) {
+              x /= tileScale;
+              y /= tileScale;
+            }
+            uvData[indexOnFace * 2] = x;
+            uvData[indexOnFace * 2 + 1] = y;
           }
-          uvMapping.setXY(vertexIndex, x, y);
+          const uvAttr = faceMesh.geometry.attributes.aUV;
+          if (uvAttr) {
+            uvAttr.buffer.update();
+          }
         }
-        uvMapping.needsUpdate = true;
       }
 
       updatePixiObject() {
@@ -3650,7 +3740,7 @@ module.exports = {
 
       update() {
         this.updatePixiObject();
-        this.updateThreeObject();
+        this.update3DObject();
       }
 
       getDefaultWidth() {
@@ -3737,17 +3827,14 @@ module.exports = {
 
         this._pixiResourcesLoader
           .get3DModel(project, modelResourceName)
-          .then((model3d) => {
+          .then((modelSource) => {
             if (this._wasDestroyed) return;
-            const clonedModel3D = THREE_ADDONS.SkeletonUtils.clone(
-              model3d.scene
-            );
-            // This group hold the rotation defined by properties.
-            const threeObject = new THREE.Group();
-            threeObject.rotation.order = 'ZYX';
-            threeObject.add(clonedModel3D);
+            const model3d = new PIXI3D.Model3D(modelSource);
+            // Measure default origin/bounds using rotated model container.
+            const rotatedNode = new PIXI3D.Container3D();
+            rotatedNode.addChild(model3d);
             this._updateDefaultTransformation(
-              threeObject,
+              rotatedNode,
               rotationX,
               rotationY,
               rotationZ,
@@ -3756,6 +3843,7 @@ module.exports = {
               this._defaultDepth,
               keepAspectRatio
             );
+            model3d.destroy({ children: true, material: false, geometry: false });
           });
       }
 
@@ -3829,7 +3917,7 @@ module.exports = {
       }
 
       /**
-       * @param {THREE.Group} threeObject
+       * @param {PIXI3D.Container3D} rotatedNode
        * @param {number} rotationX
        * @param {number} rotationY
        * @param {number} rotationZ
@@ -3839,7 +3927,7 @@ module.exports = {
        * @param {boolean} keepAspectRatio
        */
       _updateDefaultTransformation(
-        threeObject,
+        rotatedNode,
         rotationX,
         rotationY,
         rotationZ,
@@ -3851,13 +3939,13 @@ module.exports = {
         // These formulas are also used in:
         // - gdjs.Model3DRuntimeObject3DRenderer._updateDefaultTransformation
         // - Model3DEditor.modelSize
-        threeObject.rotation.set(
+        setNodeRotationZYX(
+          rotatedNode,
           (rotationX * Math.PI) / 180,
           (rotationY * Math.PI) / 180,
           (rotationZ * Math.PI) / 180
         );
-        threeObject.updateMatrixWorld(true);
-        const boundingBox = new THREE.Box3().setFromObject(threeObject);
+        const boundingBox = computeNodeBoundingBox(rotatedNode);
         const shouldKeepModelOrigin =
           this._originPoint[0] === null ||
           this._originPoint[1] === null ||
@@ -3870,13 +3958,11 @@ module.exports = {
           // For instance, a model can be 1 face of a cube and we want to keep the
           // inside as part of the object even if it's just void.
           // It also avoids to have the origin outside of the object box.
-          boundingBox.expandByPoint(
-            new THREE.Vector3(
-              this._originPoint[0] === null ? 0 : boundingBox.min.x,
-              this._originPoint[1] === null ? 0 : boundingBox.min.y,
-              this._originPoint[2] === null ? 0 : boundingBox.min.z
-            )
-          );
+          boundingBox.expandByPoint({
+            x: this._originPoint[0] === null ? 0 : boundingBox.min.x,
+            y: this._originPoint[1] === null ? 0 : boundingBox.min.y,
+            z: this._originPoint[2] === null ? 0 : boundingBox.min.z,
+          });
         }
 
         const modelWidth = boundingBox.max.x - boundingBox.min.x;
@@ -3891,48 +3977,6 @@ module.exports = {
 
         // The model is flipped on Y axis.
         this._modelOriginPoint[1] = 1 - this._modelOriginPoint[1];
-
-        // Center the model.
-        const centerPoint = this._centerPoint;
-        if (centerPoint[0]) {
-          threeObject.position.x = -(
-            boundingBox.min.x +
-            modelWidth * centerPoint[0]
-          );
-        }
-        if (centerPoint[1]) {
-          // The model is flipped on Y axis.
-          threeObject.position.y = -(
-            boundingBox.min.y +
-            modelHeight * (1 - centerPoint[1])
-          );
-        }
-        if (centerPoint[2]) {
-          threeObject.position.z = -(
-            boundingBox.min.z +
-            modelDepth * centerPoint[2]
-          );
-        }
-
-        // Rotate the model.
-        threeObject.scale.set(1, 1, 1);
-        threeObject.rotation.set(
-          (rotationX * Math.PI) / 180,
-          (rotationY * Math.PI) / 180,
-          (rotationZ * Math.PI) / 180
-        );
-
-        // Stretch the model in a 1x1x1 cube.
-        const scaleX = modelWidth < epsilon ? 1 : 1 / modelWidth;
-        const scaleY = modelHeight < epsilon ? 1 : 1 / modelHeight;
-        const scaleZ = modelDepth < epsilon ? 1 : 1 / modelDepth;
-
-        const scaleMatrix = new THREE.Matrix4();
-        // Flip on Y because the Y axis is on the opposite side of direct basis.
-        // It avoids models to be like a mirror refection.
-        scaleMatrix.makeScale(scaleX, -scaleY, scaleZ);
-        threeObject.updateMatrix();
-        threeObject.applyMatrix4(scaleMatrix);
 
         if (keepAspectRatio) {
           // Reduce the object dimensions to keep aspect ratio.
@@ -4060,8 +4104,11 @@ module.exports = {
       /** @type {[number, number, number]} */
       _modelOriginPoint = [0, 0, 0];
 
-      /** @type {THREE.Object3D | null} */
-      _clonedModel3D = null;
+      /** @type {PIXI3D.Model3D | null} */
+      _model3D = null;
+
+      /** @type {PIXI3D.Container3D | null} */
+      _modelGroup = null;
 
       /** @type {string | undefined} */
       _modelResourceName = undefined;
@@ -4071,7 +4118,7 @@ module.exports = {
        * @param {gd.InitialInstance} instance
        * @param {gd.ObjectConfiguration} associatedObjectConfiguration
        * @param {PIXI.Container} pixiContainer
-       * @param {THREE.Group | null} threeGroup
+       * @param {PIXI3D.Container3D | null} container3D
        * @param {PixiResourcesLoader} pixiResourcesLoader
        */
       constructor(
@@ -4079,7 +4126,7 @@ module.exports = {
         instance,
         associatedObjectConfiguration,
         pixiContainer,
-        threeGroup,
+        container3D,
         pixiResourcesLoader
       ) {
         super(
@@ -4087,19 +4134,29 @@ module.exports = {
           instance,
           associatedObjectConfiguration,
           pixiContainer,
-          threeGroup,
+          container3D,
           pixiResourcesLoader
         );
 
         this._pixiObject = new PIXI.Graphics();
         this._pixiContainer.addChild(this._pixiObject);
 
-        this._threeObject = new THREE.Group();
-        this._threeObject.rotation.order = 'ZYX';
-        this._threeObject.castShadow = true;
-        this._threeObject.receiveShadow = true;
-        if (this._threeGroup) {
-          this._threeGroup.add(this._threeObject);
+        this._object3D = new PIXI3D.Container3D();
+        if (this._container3D) {
+          this._container3D.addChild(this._object3D);
+        }
+      }
+
+      onRemovedFromScene() {
+        super.onRemovedFromScene();
+        if (this._model3D) {
+          this._model3D.removeFromParent();
+          this._model3D.destroy({
+            children: true,
+            material: false,
+            geometry: false,
+          });
+          this._model3D = null;
         }
       }
 
@@ -4162,30 +4219,31 @@ module.exports = {
       }
 
       _updateDefaultTransformation() {
-        if (!this._clonedModel3D) {
+        if (!this._model3D) {
           // Model is not ready - nothing to do.
           return;
         }
 
-        if (this._threeModelGroup) {
-          // Remove any previous container as we will recreate it just below
-          this._threeObject.clear();
+        this._model3D.removeFromParent();
+        if (this._modelGroup) {
+          this._modelGroup.removeFromParent();
         }
 
-        // This group hold the rotation defined by properties.
-        // Always restart from a new group to avoid miscomputing bounding boxes/sizes.
-        const threeModelGroup = new THREE.Group();
-        this._threeModelGroup = threeModelGroup;
-        threeModelGroup.rotation.order = 'ZYX';
-        threeModelGroup.add(this._clonedModel3D);
+        // Separate stretched (scale + Y flip) and rotated/centered nodes to
+        // preserve ZYX rotation order and avoid parent scale contamination.
+        const stretchedNode = new PIXI3D.Container3D();
+        const rotatedNode = new PIXI3D.Container3D();
+        stretchedNode.addChild(rotatedNode);
+        rotatedNode.addChild(this._model3D);
+        this._modelGroup = stretchedNode;
 
-        threeModelGroup.rotation.set(
+        setNodeRotationZYX(
+          rotatedNode,
           (this._rotationX * Math.PI) / 180,
           (this._rotationY * Math.PI) / 180,
           (this._rotationZ * Math.PI) / 180
         );
-        threeModelGroup.updateMatrixWorld(true);
-        const boundingBox = new THREE.Box3().setFromObject(threeModelGroup);
+        const boundingBox = computeNodeBoundingBox(rotatedNode);
 
         const shouldKeepModelOrigin =
           this._originPoint[0] === null ||
@@ -4199,13 +4257,11 @@ module.exports = {
           // For instance, a model can be 1 face of a cube and we want to keep the
           // inside as part of the object even if it's just void.
           // It also avoids to have the origin outside of the object box.
-          boundingBox.expandByPoint(
-            new THREE.Vector3(
-              this._originPoint[0] === null ? 0 : boundingBox.min.x,
-              this._originPoint[1] === null ? 0 : boundingBox.min.y,
-              this._originPoint[2] === null ? 0 : boundingBox.min.z
-            )
-          );
+          boundingBox.expandByPoint({
+            x: this._originPoint[0] === null ? 0 : boundingBox.min.x,
+            y: this._originPoint[1] === null ? 0 : boundingBox.min.y,
+            z: this._originPoint[2] === null ? 0 : boundingBox.min.z,
+          });
         }
 
         const modelWidth = boundingBox.max.x - boundingBox.min.x;
@@ -4224,44 +4280,31 @@ module.exports = {
         // Center the model.
         const centerPoint = this._centerPoint;
         if (centerPoint[0] !== null) {
-          threeModelGroup.position.x = -(
+          rotatedNode.position.x = -(
             boundingBox.min.x +
             modelWidth * centerPoint[0]
           );
         }
         if (centerPoint[1] !== null) {
           // The model is flipped on Y axis.
-          threeModelGroup.position.y = -(
+          rotatedNode.position.y = -(
             boundingBox.min.y +
             modelHeight * (1 - centerPoint[1])
           );
         }
         if (centerPoint[2] !== null) {
-          threeModelGroup.position.z = -(
+          rotatedNode.position.z = -(
             boundingBox.min.z +
             modelDepth * centerPoint[2]
           );
         }
 
-        // Rotate the model.
-        threeModelGroup.scale.set(1, 1, 1);
-        threeModelGroup.rotation.set(
-          (this._rotationX * Math.PI) / 180,
-          (this._rotationY * Math.PI) / 180,
-          (this._rotationZ * Math.PI) / 180
-        );
-
-        // Stretch the model in a 1x1x1 cube.
+        // Stretch the model in a 1x1x1 cube and flip Y so net determinant with
+        // the layer's Y-flipped container stays positive.
         const scaleX = modelWidth < epsilon ? 1 : 1 / modelWidth;
         const scaleY = modelHeight < epsilon ? 1 : 1 / modelHeight;
         const scaleZ = modelDepth < epsilon ? 1 : 1 / modelDepth;
-
-        const scaleMatrix = new THREE.Matrix4();
-        // Flip on Y because the Y axis is on the opposite side of direct basis.
-        // It avoids models to be like a mirror refection.
-        scaleMatrix.makeScale(scaleX, -scaleY, scaleZ);
-        threeModelGroup.updateMatrix();
-        threeModelGroup.applyMatrix4(scaleMatrix);
+        stretchedNode.scale.set(scaleX, -scaleY, scaleZ);
 
         if (this._keepAspectRatio) {
           // Reduce the object dimensions to keep aspect ratio.
@@ -4328,10 +4371,10 @@ module.exports = {
           this._defaultDepth = this._originalDepth;
         }
 
-        this._threeObject.add(threeModelGroup);
+        this._object3D.addChild(stretchedNode);
       }
 
-      updateThreeObject() {
+      update3DObject() {
         const object = gd.castObject(
           this._associatedObjectConfiguration,
           gd.Model3DObjectConfiguration
@@ -4393,33 +4436,40 @@ module.exports = {
 
           this._pixiResourcesLoader
             .get3DModel(this._project, modelResourceName)
-            .then((model3d) => {
+            .then((modelSource) => {
               if (this._wasDestroyed) return;
-              this._clonedModel3D = THREE_ADDONS.SkeletonUtils.clone(
-                model3d.scene
-              );
+              if (this._model3D) {
+                this._model3D.removeFromParent();
+                this._model3D.destroy({
+                  children: true,
+                  material: false,
+                  geometry: false,
+                });
+              }
+              this._model3D = new PIXI3D.Model3D(modelSource);
 
               this._updateDefaultTransformation();
             });
         }
 
-        this._updateThreeObjectPosition();
+        this._update3DObjectPosition();
       }
 
-      _updateThreeObjectPosition() {
+      _update3DObjectPosition() {
         const width = this.getWidth();
         const height = this.getHeight();
         const depth = this.getDepth();
 
         const originPoint = this.getOriginPoint();
         const centerPoint = this.getCenterPoint();
-        this._threeObject.position.set(
+        this._object3D.position.set(
           this._instance.getX() - width * (originPoint[0] - centerPoint[0]),
           this._instance.getY() - height * (originPoint[1] - centerPoint[1]),
           this._instance.getZ() - depth * (originPoint[2] - centerPoint[2])
         );
 
-        this._threeObject.rotation.set(
+        setNodeRotationZYX(
+          this._object3D,
           RenderedInstance.toRad(this._instance.getRotationX()),
           RenderedInstance.toRad(this._instance.getRotationY()),
           RenderedInstance.toRad(this._instance.getAngle())
@@ -4430,11 +4480,11 @@ module.exports = {
         const scaleZ = depth * (this._instance.isFlippedZ() ? -1 : 1);
 
         if (
-          scaleX !== this._threeObject.scale.x ||
-          scaleY !== this._threeObject.scale.y ||
-          scaleZ !== this._threeObject.scale.z
+          scaleX !== this._object3D.scale.x ||
+          scaleY !== this._object3D.scale.y ||
+          scaleZ !== this._object3D.scale.z
         ) {
-          this._threeObject.scale.set(scaleX, scaleY, scaleZ);
+          this._object3D.scale.set(scaleX, scaleY, scaleZ);
         }
       }
 
@@ -4464,7 +4514,7 @@ module.exports = {
 
       update() {
         this.updatePixiObject();
-        this.updateThreeObject();
+        this.update3DObject();
       }
 
       getDefaultWidth() {

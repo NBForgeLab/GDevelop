@@ -1,7 +1,6 @@
 import * as React from 'react';
 import * as PIXI from 'pixi.js';
-import * as THREE from 'three';
-import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils';
+import * as PIXI3D from '@pixi/3d';
 import type { EditorProps } from '../ObjectEditor/Editors/EditorProps';
 import type ResourcesLoader from '../ResourcesLoader';
 import type PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
@@ -67,7 +66,7 @@ export type Instance3DRendererConstructor = new (
   instance: gdInitialInstance,
   associatedObjectConfiguration: gdObjectConfiguration,
   pixiContainer: PIXI.Container,
-  threeGroup: THREE.Group | null,
+  container3D: PIXI3D.Container3D | null,
   pixiResourcesLoader: typeof PixiResourcesLoader,
   getPropertyOverridings?: (() => Map<string, string>) | null
 ) => Rendered3DInstance;
@@ -94,10 +93,7 @@ export interface JsExtensionObjectsRenderingService {
   hexNumberToRGBArray: (value: number) => [number, number, number];
   gd: libGDevelop;
   PIXI: typeof PIXI;
-  THREE: typeof THREE;
-  THREE_ADDONS: {
-    SkeletonUtils: typeof SkeletonUtils;
-  };
+  PIXI3D: typeof PIXI3D;
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;
 }

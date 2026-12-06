@@ -1,10 +1,8 @@
 import slugs from 'slugs';
 import axios from 'axios';
 import * as PIXI from 'pixi.js';
+import * as PIXI3D from '@pixi/3d';
 import { Spine, TextureAtlas } from '@esotericsoftware/spine-pixi-v8';
-import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader';
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader';
 import ResourcesLoader from '../ResourcesLoader';
 import { loadFontFace } from '../Utils/FontFaceLoader';
 import { checkIfCredentialsRequired } from '../Utils/CrossOrigin';
@@ -49,51 +47,38 @@ type ResourcePromise<T> = {
   [resourceName: string]: Promise<T>;
 };
 
-export type Loaded3DModel = Omit<GLTF, 'parser'> & {
-  parser?: GLTF['parser'];
+export type Loaded3DModel = PIXI3D.Scene3DSource;
+
+const GLB_MAGIC = 0x46546c67;
+
+const isGlbBuffer = (data: ArrayBuffer): boolean => {
+  if (data.byteLength < 12) return false;
+  return new DataView(data).getUint32(0, true) === GLB_MAGIC;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const isDisposableThreeTexture = (
-  value: unknown
-): value is {
-  isTexture: true;
-  dispose: () => void;
-  image?: unknown;
-} =>
-  typeof value === 'object' &&
-  value !== null &&
-  'isTexture' in value &&
-  value.isTexture === true &&
-  'dispose' in value &&
-  typeof value.dispose === 'function';
+const removeMetalnessFromSource = (source: PIXI3D.Scene3DSource) => {
+  for (const material of source.materials) {
+    if (material instanceof PIXI3D.Material3D) {
+      material.metallic = 0;
+    }
+  }
+};
 
 /**
- * Release the GPU memory of a 3D model, and the decoded images of its
- * textures: they would otherwise stay in memory until garbage collected.
+ * Release the GPU memory of a 3D model and its textures.
  */
 const dispose3DModel = (model: Loaded3DModel) => {
-  model.scene.traverse((object: THREE.Object3D) => {
-    const mesh = object as THREE.Mesh;
-    if (mesh.geometry) mesh.geometry.dispose();
-    const materials = Array.isArray(mesh.material)
-      ? mesh.material
-      : mesh.material
-        ? [mesh.material]
-        : [];
-    for (const material of materials) {
-      for (const value of Object.values(material)) {
-        if (!isDisposableThreeTexture(value)) continue;
-        value.dispose();
-        const image = value.image;
-        if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
-          image.close();
-      }
-      material.dispose();
-    }
-  });
+  if (model.destroyed) return;
+  for (const material of model.materials) {
+    material?.destroy();
+  }
+  if (model._imageUrls.length > 0) {
+    PIXI.Assets.unload(model._imageUrls).catch(() => {});
+  }
+  model.destroy();
 };
 
 let loadedBitmapFonts: Record<string, { data: unknown }> = {};
@@ -249,8 +234,8 @@ const invalidTexture = createPixiTextureFromUrl('res/invalid_texture.png');
 const loadingTexture = createPixiTextureFromUrl(
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAIAQMAAAD+wSzIAAAAA1BMVEXX19f5cgrAAAAAAXRSTlMz/za5cAAAAApJREFUCNdjQAMAABAAAbSqgB8AAAAASUVORK5CYII='
 );
-let loadedOrLoadingThreeTextures: ResourcePromise<THREE.Texture> = {};
-let loadedOrLoadingThreeMaterials: ResourcePromise<THREE.Material> = {};
+let loadedOrLoading3DTextures: ResourcePromise<PIXI.Texture> = {};
+let loadedOrLoading3DMaterials: ResourcePromise<PIXI3D.BaseMaterial3D> = {};
 let loadedOrLoading3DModelPromises: ResourcePromise<Loaded3DModel> = {};
 let spineAtlasPromises: ResourcePromise<SpineTextureAtlasOrLoadingError> = {};
 let spineDataPromises: ResourcePromise<SpineDataOrLoadingError> = {};
@@ -283,36 +268,46 @@ const createInvalidModel = (): Loaded3DModel => {
    * The invalid model is a box with magenta (#ff00ff) faces, to be
    * easily spotted if rendered on screen.
    */
-  const group = new THREE.Group();
-  group.add(
-    new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({ color: '#ff00ff' })
-    )
+  const source = new PIXI3D.Scene3DSource({
+    defaultScene: 0,
+    scenes: [{ children: [0] }],
+    nodes: [
+      {
+        label: 'InvalidModel',
+        children: [],
+        geometry: 0,
+        materials: [0],
+      },
+    ],
+  });
+  source.geometries.push([
+    new PIXI3D.CubeGeometry({ width: 1, height: 1, depth: 1 }),
+  ]);
+  source.materials.push(
+    new PIXI3D.FlatMaterial({
+      baseColor: '#ff00ff',
+      doubleSided: true,
+    })
   );
-  return {
-    scene: group,
-    animations: [],
-    cameras: [],
-    scenes: [],
-    asset: {},
-    userData: {},
-  };
+  return source;
 };
 const invalidModel: Loaded3DModel = createInvalidModel();
 
-let gltfLoader: GLTFLoader | null = null;
-const getOrCreateGltfLoader = (): GLTFLoader => {
-  if (!gltfLoader) {
-    gltfLoader = new GLTFLoader();
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath(dracoDecoderPath);
-    gltfLoader.setDRACOLoader(dracoLoader);
-  }
-  return gltfLoader;
+let dracoPathConfigured = false;
+const ensureDracoDecoderConfigured = () => {
+  if (dracoPathConfigured) return;
+  dracoPathConfigured = true;
+  const resolveUrl = (relativePath: string) =>
+    typeof window !== 'undefined' && window.location
+      ? new URL(relativePath, window.location.href).href
+      : relativePath;
+  PIXI3D.setDracoDecoderPath({
+    jsUrl: resolveUrl(`${dracoDecoderPath}draco_wasm_wrapper.js`),
+    wasmUrl: resolveUrl(`${dracoDecoderPath}draco_decoder.wasm`),
+  });
 };
 
-const load3DModel = (
+const load3DModel = async (
   project: gdProject,
   resourceName: string
 ): Promise<Loaded3DModel> => {
@@ -320,30 +315,72 @@ const load3DModel = (
     resourceName.length === 0 ||
     !project.getResourcesManager().hasResource(resourceName)
   )
-    return Promise.resolve(invalidModel);
+    return invalidModel;
 
   const resource = project.getResourcesManager().getResource(resourceName);
-  if (resource.getKind() !== 'model3D') return Promise.resolve(invalidModel);
+  if (resource.getKind() !== 'model3D') return invalidModel;
 
   const url = ResourcesLoader.getResourceFullUrl(project, resourceName, {
     isResourceForPixi: true,
   });
 
-  const loader = getOrCreateGltfLoader();
-  loader.withCredentials = checkIfCredentialsRequired(url);
-  return new Promise((resolve, reject) => {
-    loader.load(
-      url,
-      (gltf: GLTF) => {
-        traverseToRemoveMetalnessFromMeshes(gltf.scene);
-        resolve(gltf);
-      },
-      undefined,
-      (error: unknown) => {
-        reject(error);
-      }
-    );
+  ensureDracoDecoderConfigured();
+
+  const response = await fetch(url, {
+    credentials: checkIfCredentialsRequired(url) ? 'include' : 'same-origin',
   });
+  if (!response.ok) {
+    throw new Error(
+      `Failed to load 3D model "${resourceName}" (${response.status}).`
+    );
+  }
+  const data = await response.arrayBuffer();
+  const basePath = url.substring(0, url.lastIndexOf('/') + 1);
+
+  let json: Parameters<typeof PIXI3D.parseGltf>[0];
+  let buffers: ArrayBuffer[] = [];
+  if (isGlbBuffer(data)) {
+    const parsedGlb = PIXI3D.glbToGltf(data);
+    json = parsedGlb.json;
+    buffers = parsedGlb.buffers;
+  } else {
+    json = JSON.parse(new TextDecoder().decode(data)) as Parameters<
+      typeof PIXI3D.parseGltf
+    >[0];
+    if (Array.isArray(json.buffers)) {
+      buffers = await Promise.all(
+        json.buffers.map(async (buf) => {
+          if (!buf.uri) return new ArrayBuffer(0);
+          const resolved = buf.uri.startsWith('data:')
+            ? buf.uri
+            : basePath + buf.uri;
+          const resp = await fetch(resolved, {
+            credentials: checkIfCredentialsRequired(resolved)
+              ? 'include'
+              : 'same-origin',
+          });
+          return resp.ok ? resp.arrayBuffer() : new ArrayBuffer(0);
+        })
+      );
+    }
+  }
+
+  const declaredCount = json.buffers ? json.buffers.length : 0;
+  for (let i = buffers.length; i < declaredCount; i++) {
+    buffers.push(new ArrayBuffer(0));
+  }
+
+  await PIXI3D.normalizeMeshopt(json, buffers);
+  const images = await PIXI3D.loadImages(
+    json,
+    basePath,
+    buffers,
+    PIXI.Assets.loader
+  );
+  const source = await PIXI3D.parseGltf(json, buffers, images.textures);
+  source._imageUrls.push(...images.urls);
+  removeMetalnessFromSource(source);
+  return source;
 };
 
 const determineCrossOrigin = (url: string) => {
@@ -370,45 +407,12 @@ const applyPixiTextureSettings = (
   texture.source.scaleMode = getPixiScaleMode(gd.asImageResource(resource));
 };
 
-const applyThreeTextureSettings = (
-  resource: gdResource,
-  threeTexture: THREE.Texture
-) => {
-  if (resource.getKind() !== 'image') return;
-
-  const imageResource = gd.asImageResource(resource);
-  const filter = imageResource.isSmooth()
-    ? THREE.LinearFilter
-    : THREE.NearestFilter;
-  threeTexture.magFilter = filter;
-  threeTexture.minFilter = filter;
+const get3DTextureSettingsScaleMode = (
+  resource: gdResource
+): 'linear' | 'nearest' => {
+  if (resource.getKind() !== 'image') return 'linear';
+  return getPixiScaleMode(gd.asImageResource(resource));
 };
-
-// If modifying this function, make sure to update Resource3DPreview.worker.js copy.
-const removeMetalness = (material: THREE.Material): void => {
-  const standardMaterial = material as THREE.MeshStandardMaterial;
-  if (standardMaterial.metalness) {
-    standardMaterial.metalness = 0;
-  }
-};
-
-// If modifying this function, make sure to update Resource3DPreview.worker.js copy.
-const removeMetalnessFromMesh = (node: THREE.Object3D): void => {
-  const mesh = node as THREE.Mesh;
-  if (!mesh.material) {
-    return;
-  }
-  if (Array.isArray(mesh.material)) {
-    for (let index = 0; index < mesh.material.length; index++) {
-      removeMetalness(mesh.material[index]);
-    }
-  } else {
-    removeMetalness(mesh.material);
-  }
-};
-
-const traverseToRemoveMetalnessFromMeshes = (node: THREE.Object3D) =>
-  node.traverse(removeMetalnessFromMesh);
 
 export const readEmbeddedResourcesMapping = (
   resource: gdResource
@@ -482,13 +486,13 @@ export default class PixiResourcesLoader {
    */
   static async burstCache(): Promise<void> {
     const pixiTextureEntries = loadedOrLoadingPixiTextures.getAllEntries();
-    const threeTexturePromises = Object.keys(loadedOrLoadingThreeTextures).map(
-      (key) => loadedOrLoadingThreeTextures[key]
+    const texture3DPromises = Object.keys(loadedOrLoading3DTextures).map(
+      (key) => loadedOrLoading3DTextures[key]
     );
-    const threeMaterialPromises = Object.keys(
-      loadedOrLoadingThreeMaterials
-    ).map((key) => loadedOrLoadingThreeMaterials[key]);
-    const threeModelPromises = Object.keys(loadedOrLoading3DModelPromises).map(
+    const material3DPromises = Object.keys(loadedOrLoading3DMaterials).map(
+      (key) => loadedOrLoading3DMaterials[key]
+    );
+    const model3DPromises = Object.keys(loadedOrLoading3DModelPromises).map(
       (key) => loadedOrLoading3DModelPromises[key]
     );
     const spineAliases = [
@@ -499,8 +503,8 @@ export default class PixiResourcesLoader {
     loadedBitmapFonts = {};
     loadedFontFamilies = {};
     loadedOrLoadingPixiTextures.clear();
-    loadedOrLoadingThreeTextures = {};
-    loadedOrLoadingThreeMaterials = {};
+    loadedOrLoading3DTextures = {};
+    loadedOrLoading3DMaterials = {};
     loadedOrLoading3DModelPromises = {};
     spineAtlasPromises = {};
     spineDataPromises = {};
@@ -539,16 +543,18 @@ export default class PixiResourcesLoader {
       }
     );
 
-    // Three.js textures, materials and models are only cached here (already
+    // 3D textures, materials and models are only cached here (already
     // emptied above): release them when they are loaded, without waiting for
     // it, as some of them may never finish loading (e.g. a failed image).
-    threeTexturePromises.forEach((promise) =>
-      promise.then((threeTexture) => threeTexture.dispose(), logUnloadError)
+    texture3DPromises.forEach((promise) =>
+      promise.then((texture3D) => {
+        if (!texture3D.destroyed) texture3D.destroy(true);
+      }, logUnloadError)
     );
-    threeMaterialPromises.forEach((promise) =>
-      promise.then((material) => material.dispose(), logUnloadError)
+    material3DPromises.forEach((promise) =>
+      promise.then((material) => material.destroy(), logUnloadError)
     );
-    threeModelPromises.forEach((promise) =>
+    model3DPromises.forEach((promise) =>
       promise.then((model) => {
         if (model !== invalidModel) dispose3DModel(model);
       }, logUnloadError)
@@ -732,13 +738,13 @@ export default class PixiResourcesLoader {
     }
     if (
       Object.prototype.hasOwnProperty.call(
-        loadedOrLoadingThreeTextures,
+        loadedOrLoading3DTextures,
         resourceName
       )
     ) {
-      const threeTexture = await loadedOrLoadingThreeTextures[resourceName];
-      threeTexture.dispose();
-      delete loadedOrLoadingThreeTextures[resourceName];
+      const texture3D = await loadedOrLoading3DTextures[resourceName];
+      if (!texture3D.destroyed) texture3D.destroy(true);
+      delete loadedOrLoading3DTextures[resourceName];
     }
     if (
       Object.prototype.hasOwnProperty.call(spineAtlasPromises, resourceName)
@@ -767,14 +773,14 @@ export default class PixiResourcesLoader {
     }
 
     const matchingMaterialCacheKeys = Object.keys(
-      loadedOrLoadingThreeMaterials
+      loadedOrLoading3DMaterials
     ).filter((key) => key.startsWith(resourceName));
     if (matchingMaterialCacheKeys.length > 0) {
       await Promise.all(
         matchingMaterialCacheKeys.map(async (key) => {
-          const material = await loadedOrLoadingThreeMaterials[key];
-          material.dispose();
-          delete loadedOrLoadingThreeMaterials[key];
+          const material = await loadedOrLoading3DMaterials[key];
+          material.destroy();
+          delete loadedOrLoading3DMaterials[key];
         })
       );
     }
@@ -1029,32 +1035,25 @@ export default class PixiResourcesLoader {
   }
 
   /**
-   * Return the three.js texture associated to the specified resource name.
-   * Returns a placeholder texture if not found.
-   * @param project The project
-   * @param resourceName The name of the resource
-   * @returns The requested texture, or a placeholder if not found.
+   * Return the PixiJS texture configured for 3D use (with repeat wrapping)
+   * associated to the specified resource name.
    */
-  static async getThreeTexture(
+  static async get3DTexture(
     project: gdProject,
     resourceName: string
-  ): Promise<THREE.Texture> {
-    const loadedOrLoadingPromise = loadedOrLoadingThreeTextures[resourceName];
+  ): Promise<PIXI.Texture> {
+    const loadedOrLoadingPromise = loadedOrLoading3DTextures[resourceName];
     if (loadedOrLoadingPromise) return loadedOrLoadingPromise;
 
-    // Texture is not loaded, load it now from the PixiJS texture.
-    // TODO (3D) - optimization: don't load the PixiJS Texture if not used by PixiJS.
-    // TODO (3D) - optimization: Ideally we could even share the same WebGL texture.
     const pixiTexture = PixiResourcesLoader.getPIXITexture(
       project,
       resourceName
     );
 
     if (!isPixiTextureValid(pixiTexture)) {
-      // Post pone texture update if texture is not loaded.
       return new Promise((resolve) => {
         pixiTexture.once('update', () =>
-          resolve(this.getThreeTexture(project, resourceName))
+          resolve(this.get3DTexture(project, resourceName))
         );
       });
     }
@@ -1062,6 +1061,7 @@ export default class PixiResourcesLoader {
     const image = pixiTexture.source.resource;
     if (
       !(image instanceof HTMLImageElement) &&
+      !(image instanceof HTMLCanvasElement) &&
       !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
     ) {
       throw new Error(
@@ -1069,27 +1069,28 @@ export default class PixiResourcesLoader {
       );
     }
 
-    const threeTexture = new THREE.Texture(image);
-    threeTexture.wrapS = THREE.RepeatWrapping;
-    threeTexture.wrapT = THREE.RepeatWrapping;
-    threeTexture.colorSpace = THREE.SRGBColorSpace;
-    threeTexture.needsUpdate = true;
-
     const resource = project.getResourcesManager().getResource(resourceName);
-    applyThreeTextureSettings(resource, threeTexture);
+    const scaleMode = get3DTextureSettingsScaleMode(resource);
+    const repeatingSource = new PIXI.ImageSource({
+      resource: image,
+      addressMode: 'repeat',
+      autoGenerateMipmaps: true,
+      scaleMode,
+      label: `${resourceName}:3d`,
+    });
+    const texture3D = new PIXI.Texture({
+      source: repeatingSource,
+      label: `${resourceName}:3d`,
+    });
 
-    return (loadedOrLoadingThreeTextures[resourceName] =
-      Promise.resolve(threeTexture));
+    return (loadedOrLoading3DTextures[resourceName] =
+      Promise.resolve(texture3D));
   }
 
   /**
-   * Return the three.js material associated to the specified resource name.
-   * @param project The project
-   * @param resourceName The name of the resource
-   * @param options Set if the material should be transparent or not.
-   * @returns The requested material.
+   * Return the `@pixi/3d` material associated to the specified resource name.
    */
-  static async getThreeMaterial(
+  static async get3DMaterial(
     project: gdProject,
     resourceName: string,
     {
@@ -1099,40 +1100,39 @@ export default class PixiResourcesLoader {
       useTransparentTexture: boolean;
       forceBasicMaterial: boolean;
     }
-  ): Promise<THREE.Material> {
+  ): Promise<PIXI3D.BaseMaterial3D> {
     const cacheKey = `${resourceName}|transparent:${useTransparentTexture.toString()}|basic:${forceBasicMaterial.toString()}`;
-    const loadedOrLoadingPromise = loadedOrLoadingThreeMaterials[cacheKey];
+    const loadedOrLoadingPromise = loadedOrLoading3DMaterials[cacheKey];
     if (loadedOrLoadingPromise) return loadedOrLoadingPromise;
 
-    return (loadedOrLoadingThreeMaterials[cacheKey] = this.getThreeTexture(
+    return (loadedOrLoading3DMaterials[cacheKey] = this.get3DTexture(
       project,
       resourceName
-    ).then((texture) => {
-      const material = forceBasicMaterial
-        ? new THREE.MeshBasicMaterial({
-            map: texture,
-            side: useTransparentTexture ? THREE.DoubleSide : THREE.FrontSide,
-            transparent: useTransparentTexture,
+    ).then((baseColorTexture) => {
+      const alphaMode = useTransparentTexture ? 'blend' : 'opaque';
+      const doubleSided = useTransparentTexture;
+      return forceBasicMaterial
+        ? new PIXI3D.FlatMaterial({
+            baseColorTexture,
+            alphaMode,
+            doubleSided,
             vertexColors: true,
           })
-        : new THREE.MeshStandardMaterial({
-            map: texture,
-            side: useTransparentTexture ? THREE.DoubleSide : THREE.FrontSide,
-            transparent: useTransparentTexture,
-            metalness: 0,
+        : new PIXI3D.Material3D({
+            baseColorTexture,
+            alphaMode,
+            doubleSided,
+            metallic: 0,
             vertexColors: true,
           });
-
-      return material;
     }));
   }
 
   /**
-   * Return the three.js material associated to the specified resource name.
+   * Return the `@pixi/3d` model source associated to the specified resource name.
    * @param project The project
    * @param resourceName The name of the resource
-   * @param options
-   * @returns The requested material.
+   * @returns The requested model source.
    */
   static get3DModel(
     project: gdProject,
