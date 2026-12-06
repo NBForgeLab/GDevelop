@@ -63,6 +63,55 @@ describe('PixiResourcesLoader Pixi v8 + @pixi/3d audit', () => {
     await PixiResourcesLoader.burstCache();
   });
 
+  it('keeps the 2D model placeholder when the model fails to load', async () => {
+    const extension = require('../../../../Extensions/3D/JsExtension.js');
+    const RenderedInstance = require('./Renderers/RenderedInstance').default;
+    const Rendered3DInstance =
+      require('./Renderers/Rendered3DInstance').default;
+    const registerInstanceRenderer = jest.fn();
+    extension.registerInstanceRenderers({
+      PIXI,
+      PIXI3D,
+      Pixi3DMath: {},
+      RenderedInstance,
+      Rendered3DInstance,
+      registerInstanceRenderer,
+      registerInstance3DRenderer: jest.fn(),
+    });
+    const registration = registerInstanceRenderer.mock.calls.find(
+      ([type]) => type === 'Scene3D::Model3DObject'
+    );
+    if (!registration) throw new Error('Model 3D renderer was not registered');
+    const [, Model3DRendered2DInstance] = registration;
+    const container = new PIXI.Container();
+    const instance = new gd.InitialInstance();
+    const model = new gd.Model3DObjectConfiguration();
+    model.updateProperty('modelResourceName', 'BrokenModel');
+    const failure = new Error('Invalid model');
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      new Model3DRendered2DInstance(
+        makeMockProject(),
+        instance,
+        model,
+        container,
+        { get3DModel: () => Promise.reject(failure) }
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Unable to display 3D model "BrokenModel".',
+        failure
+      );
+      expect(container.children).toHaveLength(1);
+      expect(container.children[0]).toBeInstanceOf(PIXI.Graphics);
+    } finally {
+      errorSpy.mockRestore();
+      container.destroy({ children: true });
+      model.delete();
+      instance.delete();
+    }
+  });
+
   it('provides valid Pixi v8 placeholder textures and safely falls back for empty or missing resources', () => {
     const invalidTex = PixiResourcesLoader.getInvalidPIXITexture();
     const loadingTex = PixiResourcesLoader.getLoadingPIXITexture();

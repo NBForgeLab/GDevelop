@@ -24,11 +24,17 @@ export const setupAutocompletions = async (
 
   const readDirectory = async (folder: string): Promise<SourceEntry[]> => {
     const entries = await fs.promises.readdir(folder, { withFileTypes: true });
-    return Promise.all(
+    const sources = await Promise.all(
       entries.map(async (entry) => {
         const type = entry.isSymbolicLink()
-          ? await fs.promises.stat(path.join(folder, entry.name))
+          ? await fs.promises
+              .stat(path.join(folder, entry.name))
+              .catch((error) => {
+                if (error.code === 'ENOENT') return null;
+                throw error;
+              })
           : entry;
+        if (!type) return null;
         return {
           name: entry.name,
           isDirectory: type.isDirectory(),
@@ -36,6 +42,7 @@ export const setupAutocompletions = async (
         };
       })
     );
+    return sources.filter((entry) => entry !== null);
   };
 
   const readSources = async (
@@ -74,7 +81,11 @@ export const setupAutocompletions = async (
 
   // Register the sources to preserve the types and comments stripped from the runtime build.
   const runtime = path.join(gdjsRoot, 'Runtime-sources');
-  const runtimeEntries = await readDirectory(runtime);
+  const runtimeEntries = await readDirectory(runtime).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!runtimeEntries) return;
   const runtimeFolders = new Set([
     'libs',
     'pixi-renderers',

@@ -273,4 +273,24 @@ describe('gdjs.Model3DManager', () => {
     expect(models[0]).to.be.a(PIXI3D.Scene3DSource);
     expect(models[1]).to.be.a(PIXI3D.Scene3DSource);
   });
+
+  it('retries a failed model with its replacement file under the same resource name', async () => {
+    const resource = makeResource('missing-model.glb');
+    const manager = createManager([resource]);
+    const failure = await manager.loadResource(resource.name).then(
+      () => null,
+      (error) => error
+    );
+    expect(String(failure)).to.contain('HTTP 404');
+
+    const projectData = gdjs.createProjectData({
+      resources: {
+        resources: [{ ...resource, file: makeResource(resourceNames[0]).file }],
+      },
+    });
+    manager._resourceLoader.getRuntimeGame().setProjectData(projectData);
+
+    const model = await loadModel(manager, resource.name);
+    expect(getBaseColorTexture(model)).to.be.ok();
+  });
 });

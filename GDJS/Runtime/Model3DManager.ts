@@ -149,10 +149,13 @@ namespace gdjs {
       if (typeof PIXI3D === 'undefined') {
         return;
       }
-      // Keep a resource name bound to its live source until it is unloaded.
-      let asset =
-        this._assetsByName.get(resourceName) ??
-        this._assetsByFile.get(resource.file);
+      let asset = this._assetsByName.get(resourceName);
+      // Keep live sources until unload, but retry unresolved resources with their current file.
+      if (asset && !asset.source && asset.file !== resource.file) {
+        this._releaseAsset(resourceName, asset);
+        asset = undefined;
+      }
+      asset ??= this._assetsByFile.get(resource.file);
       if (!asset) {
         asset = {
           file: resource.file,

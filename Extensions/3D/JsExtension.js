@@ -4047,6 +4047,9 @@ module.exports = {
               keepAspectRatio
             );
             model3d.destroy({ children: true, material: false, geometry: false });
+          })
+          .catch((error) => {
+            console.error(`Unable to display 3D model "${modelResourceName}".`, error);
           });
       }
 

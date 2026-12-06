@@ -48,7 +48,7 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
     });
   });
 
-  it('handles linked directories and stops at recursive directory cycles', async () => {
+  it('loads linked sources while skipping broken links and directory cycles', async () => {
     const root = await realFs.promises.mkdtemp(path.join(tmpdir(), 'gdjs-'));
     const runtime = path.join(root, 'Runtime-sources');
     const types = path.join(runtime, 'types');
@@ -58,6 +58,7 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
     const pixi = path.join(types, 'pixi');
     const directoryWithFileSuffix = path.join(runtime, 'directory.ts');
     const cycle = path.join(shared, 'cycle');
+    const brokenLink = path.join(shared, 'broken');
     const content = 'declare const linked: number;';
     const addExtraLib = jest.fn();
 
@@ -69,6 +70,7 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
       [shared, pixi],
       [shared, directoryWithFileSuffix],
       [shared, cycle],
+      [path.join(root, 'missing'), brokenLink],
     ]) {
       await realFs.promises.symlink(target, link, 'junction');
     }
@@ -94,6 +96,7 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
         pixi,
         directoryWithFileSuffix,
         cycle,
+        brokenLink,
         source,
       ]) {
         await realFs.promises.unlink(entry);
@@ -103,7 +106,7 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
     }
   });
 
-  it('reports a missing runtime source directory to the caller', async () => {
+  it('skips autocompletion sources when the runtime source directory is missing', async () => {
     const emptyRoot = await realFs.promises.mkdtemp(
       path.join(tmpdir(), 'gdjs-')
     );
@@ -114,9 +117,7 @@ describe('LocalCodeEditorAutocompletions Pixi v8 + @pixi/3d audit', () => {
 
     try {
       findGDJSMock.mockResolvedValueOnce({ gdjsRoot: emptyRoot });
-      await expect(setupAutocompletions(mockMonaco)).rejects.toThrow(
-        'Runtime-sources'
-      );
+      await expect(setupAutocompletions(mockMonaco)).resolves.toBeUndefined();
       expect(addExtraLib).not.toHaveBeenCalled();
     } finally {
       await realFs.promises.rmdir(emptyRoot);
