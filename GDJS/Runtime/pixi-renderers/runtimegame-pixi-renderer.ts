@@ -1021,13 +1021,6 @@ namespace gdjs {
     }
 
     /**
-     * Get the Three.js renderer for the game - if any.
-     */
-    getThreeRenderer(): THREE.WebGLRenderer | null {
-      return null;
-    }
-
-    /**
      * Get the DOM element used as a container for HTML elements to display
      * on top of the game.
      */

@@ -19,7 +19,7 @@ namespace gdjs {
     isLightingLayer?: () => boolean;
     getName: () => string;
     getRendererObject: () => RendererObjectInterface | null | undefined;
-    get3DRendererObject: () => THREE.Object3D | null | undefined;
+    get3DRendererObject: () => PIXI3D.Container3D | null | undefined;
     getRuntimeLayer?: () => gdjs.RuntimeLayer;
   }
 

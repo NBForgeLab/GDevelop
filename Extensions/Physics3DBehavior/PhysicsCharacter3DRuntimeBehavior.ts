@@ -466,16 +466,18 @@ namespace gdjs {
     }
 
     _moveObjectToPhysicsRotation(physicsRotation: Jolt.Quat): void {
-      const threeObject = this.owner3D.get3DRendererObject();
-      threeObject.quaternion.x = physicsRotation.GetX();
-      threeObject.quaternion.y = physicsRotation.GetY();
-      threeObject.quaternion.z = physicsRotation.GetZ();
-      threeObject.quaternion.w = physicsRotation.GetW();
-      // TODO Avoid this instantiation
-      const euler = new THREE.Euler(0, 0, 0, 'ZYX');
-      euler.setFromQuaternion(threeObject.quaternion);
+      const rendererObject = this.owner3D.get3DRendererObject();
+      rendererObject.quaternion.set(
+        physicsRotation.GetX(),
+        physicsRotation.GetY(),
+        physicsRotation.GetZ(),
+        physicsRotation.GetW()
+      );
+      const euler = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(
+        rendererObject.quaternion
+      );
       // No need to update the rotation for X and Y as CharacterVirtual doesn't change it.
-      this.owner3D.setAngle(gdjs.toDegrees(euler.z));
+      this.owner3D.setAngle(gdjs.toDegrees(euler[2]));
     }
 
     override onCreated() {

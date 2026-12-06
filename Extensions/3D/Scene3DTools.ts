@@ -13,11 +13,11 @@ namespace gdjs {
       ): float => {
         const layer = runtimeScene.getLayer(layerName);
         const layerRenderer = layer.getRenderer();
-        const threeCamera = layerRenderer.getThreeCamera();
-        const fov = threeCamera
-          ? threeCamera instanceof THREE.OrthographicCamera
+        const camera3D = layerRenderer.getCamera3D();
+        const fov = camera3D
+          ? camera3D.mode === 'orthographic'
             ? null
-            : threeCamera.fov
+            : camera3D.fov
           : assumedFovIn2D;
         return layer.getCameraZ(fov, cameraIndex);
       };
@@ -30,11 +30,11 @@ namespace gdjs {
       ) => {
         const layer = runtimeScene.getLayer(layerName);
         const layerRenderer = layer.getRenderer();
-        const threeCamera = layerRenderer.getThreeCamera();
-        const fov = threeCamera
-          ? threeCamera instanceof THREE.OrthographicCamera
+        const camera3D = layerRenderer.getCamera3D();
+        const fov = camera3D
+          ? camera3D.mode === 'orthographic'
             ? null
-            : threeCamera.fov
+            : camera3D.fov
           : assumedFovIn2D;
         layer.setCameraZ(z, fov, cameraIndex);
       };
@@ -166,29 +166,16 @@ namespace gdjs {
         isStandingOnY: boolean
       ) => {
         if (!object) return;
-
-        const layer = runtimeScene.getLayer(layerName);
-        const layerRenderer = layer.getRenderer();
-
-        const threeCamera = layerRenderer.getThreeCamera();
-        if (!threeCamera) return;
-
-        if (isStandingOnY) {
-          threeCamera.up.set(0, 1, 0);
-        } else {
-          threeCamera.up.set(0, 0, 1);
-        }
-        const inverseWorldScale = runtimeScene.getRenderer3DInverseWorldScale();
         const target: gdjs.RuntimeObject & { getZ?: () => float } = object;
-        threeCamera.lookAt(
-          target.getCenterXInScene() * inverseWorldScale,
-          -target.getCenterYInScene() * inverseWorldScale,
-          typeof target.getZ === 'function'
-            ? target.getZ() * inverseWorldScale
-            : 0
+        turnCameraTowardPosition(
+          runtimeScene,
+          target.getCenterXInScene(),
+          target.getCenterYInScene(),
+          typeof target.getZ === 'function' ? target.getZ() : 0,
+          layerName,
+          cameraIndex,
+          isStandingOnY
         );
-        // The layer angle takes over the 3D camera Z rotation.
-        layer.setCameraRotation(gdjs.toDegrees(-threeCamera.rotation.z));
       };
 
       export const turnCameraTowardPosition = (
@@ -203,22 +190,27 @@ namespace gdjs {
         const layer = runtimeScene.getLayer(layerName);
         const layerRenderer = layer.getRenderer();
 
-        const threeCamera = layerRenderer.getThreeCamera();
-        if (!threeCamera) return;
+        const camera3D = layerRenderer.getCamera3D();
+        if (!camera3D || typeof PIXI3D === 'undefined') return;
 
-        if (isStandingOnY) {
-          threeCamera.up.set(0, 1, 0);
-        } else {
-          threeCamera.up.set(0, 0, 1);
-        }
         const inverseWorldScale = runtimeScene.getRenderer3DInverseWorldScale();
-        threeCamera.lookAt(
-          x * inverseWorldScale,
-          -y * inverseWorldScale,
-          z * inverseWorldScale
+        const up = isStandingOnY
+          ? { x: 0, y: 1, z: 0 }
+          : { x: 0, y: 0, z: 1 };
+        const rotMatrix = new PIXI3D.Matrix4().lookAt(
+          camera3D.position,
+          {
+            x: x * inverseWorldScale,
+            y: -y * inverseWorldScale,
+            z: z * inverseWorldScale,
+          },
+          up
         );
-        // The layer angle takes over the 3D camera Z rotation.
-        layer.setCameraRotation(gdjs.toDegrees(-threeCamera.rotation.z));
+        const quat = new PIXI3D.Quaternion().setFromRotationMatrix(rotMatrix);
+        const euler = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(quat);
+        layer.setCameraRotationX(gdjs.toDegrees(euler[0]), cameraIndex);
+        layer.setCameraRotationY(gdjs.toDegrees(euler[1]), cameraIndex);
+        layer.setCameraRotation(gdjs.toDegrees(-euler[2]), cameraIndex);
       };
 
       export const getNearPlane = (

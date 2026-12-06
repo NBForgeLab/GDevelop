@@ -9,60 +9,70 @@ namespace gdjs {
         target: EffectsTarget,
         effectData: EffectData
       ): gdjs.PixiFiltersTools.Filter {
-        if (typeof THREE === 'undefined') {
+        if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
         return new (class implements gdjs.PixiFiltersTools.Filter {
-          shaderPass: THREE_ADDONS.ShaderPass;
-          _isEnabled: boolean;
+          _exposure: number = 1;
+          _isEnabled: boolean = false;
 
-          constructor() {
-            this.shaderPass = new THREE_ADDONS.ShaderPass(
-              THREE_ADDONS.ExposureShader
-            );
-            this._isEnabled = false;
+          private _syncViewExposure(effectTarget: EffectsTarget): void {
+            if (this._isEnabled && effectTarget instanceof gdjs.Layer) {
+              const view3D = effectTarget.getRenderer().getView3D();
+              if (view3D) {
+                view3D.exposure = this._exposure;
+              }
+            }
           }
 
-          isEnabled(target: EffectsTarget): boolean {
+          isEnabled(effectTarget: EffectsTarget): boolean {
             return this._isEnabled;
           }
-          setEnabled(target: EffectsTarget, enabled: boolean): boolean {
+          setEnabled(effectTarget: EffectsTarget, enabled: boolean): boolean {
             if (this._isEnabled === enabled) {
               return true;
             }
             if (enabled) {
-              return this.applyEffect(target);
+              return this.applyEffect(effectTarget);
             } else {
-              return this.removeEffect(target);
+              return this.removeEffect(effectTarget);
             }
           }
-          applyEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
+          applyEffect(effectTarget: EffectsTarget): boolean {
+            if (!(effectTarget instanceof gdjs.Layer)) {
               return false;
             }
-            target
-              .getRenderer()
-              .addPostProcessingPass(this.shaderPass, effectData.name);
+            const view3D = effectTarget.getRenderer().getView3D();
+            if (!view3D) {
+              return false;
+            }
             this._isEnabled = true;
+            view3D.exposure = this._exposure;
             return true;
           }
-          removeEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
+          removeEffect(effectTarget: EffectsTarget): boolean {
+            if (!(effectTarget instanceof gdjs.Layer)) {
               return false;
             }
-            target.getRenderer().removePostProcessingPass(this.shaderPass);
+            const view3D = effectTarget.getRenderer().getView3D();
+            if (view3D) {
+              view3D.exposure = 1;
+            }
             this._isEnabled = false;
             return true;
           }
-          updatePreRender(target: gdjs.EffectsTarget): void {}
+          updatePreRender(effectTarget: gdjs.EffectsTarget): void {
+            this._syncViewExposure(effectTarget);
+          }
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'exposure') {
-              this.shaderPass.uniforms[parameterName].value = value;
+              this._exposure = Math.max(0, value);
+              this._syncViewExposure(target);
             }
           }
           getDoubleParameter(parameterName: string): number {
             if (parameterName === 'exposure') {
-              return this.shaderPass.uniforms[parameterName].value;
+              return this._exposure;
             }
             return 0;
           }
@@ -73,12 +83,13 @@ namespace gdjs {
           }
           updateBooleanParameter(parameterName: string, value: boolean): void {}
           getNetworkSyncData(): ExposureFilterNetworkSyncData {
-            return { e: this.shaderPass.uniforms.exposure.value };
+            return { e: this._exposure };
           }
           updateFromNetworkSyncData(
             syncData: ExposureFilterNetworkSyncData
           ): void {
-            this.shaderPass.uniforms.exposure.value = syncData.e;
+            this._exposure = syncData.e;
+            this._syncViewExposure(target);
           }
         })();
       }

@@ -4,46 +4,15 @@ namespace gdjs {
     e: number;
   }
 
-  const toneMappingFunctions = {
-    Neutral: 'NeutralToneMapping',
-    ACESFilmic: 'ACESFilmicToneMapping',
-    AgX: 'AgXToneMapping',
-    Reinhard: 'ReinhardToneMapping',
-    Cineon: 'CineonToneMapping',
+  const toneMappingModes: Record<string, PIXI3D.ToneMapping> = {
+    None: 'none',
+    ACES: 'aces',
+    Reinhard: 'reinhard',
+    Uncharted2: 'uncharted2',
   };
-  type ToneMappingMode = keyof typeof toneMappingFunctions;
+  type ToneMappingMode = keyof typeof toneMappingModes;
   const isToneMappingMode = (mode: string): mode is ToneMappingMode =>
-    toneMappingFunctions.hasOwnProperty(mode);
-
-  const toneMappingShader = {
-    defines: {
-      TONE_MAPPING_FUNCTION: toneMappingFunctions.Neutral,
-    },
-    uniforms: {
-      tDiffuse: { value: null },
-      exposure: { value: 1.0 },
-    },
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      #include <common>
-      #include <tonemapping_pars_fragment>
-
-      uniform sampler2D tDiffuse;
-      uniform float exposure;
-
-      varying vec2 vUv;
-
-      void main() {
-        vec4 color = texture2D(tDiffuse, vUv);
-        gl_FragColor = vec4(TONE_MAPPING_FUNCTION(color.rgb * exposure), color.a);
-      }`,
-  };
+    Object.prototype.hasOwnProperty.call(toneMappingModes, mode);
 
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::ToneMapping',
@@ -52,58 +21,78 @@ namespace gdjs {
         target: EffectsTarget,
         effectData: EffectData
       ): gdjs.PixiFiltersTools.Filter {
-        if (typeof THREE === 'undefined') {
+        if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
         return new (class implements gdjs.PixiFiltersTools.Filter {
-          shaderPass: THREE_ADDONS.ShaderPass;
           _isEnabled: boolean = false;
-          _mode: ToneMappingMode = 'Neutral';
+          _mode: ToneMappingMode = 'None';
+          _exposure: number = 1;
 
-          constructor() {
-            this.shaderPass = new THREE_ADDONS.ShaderPass(toneMappingShader);
+          private _applyToView(effectTarget: EffectsTarget): boolean {
+            if (!(effectTarget instanceof gdjs.Layer)) {
+              return false;
+            }
+            const view3D = effectTarget.getRenderer().getView3D();
+            if (!view3D) {
+              return false;
+            }
+            view3D.toneMapping = toneMappingModes[this._mode];
+            if (this._exposure !== 1) {
+              view3D.exposure = this._exposure;
+            }
+            return true;
           }
 
-          isEnabled(target: EffectsTarget): boolean {
+          isEnabled(effectTarget: EffectsTarget): boolean {
             return this._isEnabled;
           }
-          setEnabled(target: EffectsTarget, enabled: boolean): boolean {
+          setEnabled(effectTarget: EffectsTarget, enabled: boolean): boolean {
             if (this._isEnabled === enabled) {
               return true;
             }
             if (enabled) {
-              return this.applyEffect(target);
+              return this.applyEffect(effectTarget);
             } else {
-              return this.removeEffect(target);
+              return this.removeEffect(effectTarget);
             }
           }
-          applyEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
+          applyEffect(effectTarget: EffectsTarget): boolean {
+            if (!this._applyToView(effectTarget)) {
               return false;
             }
-            target
-              .getRenderer()
-              .addPostProcessingPass(this.shaderPass, effectData.name);
             this._isEnabled = true;
             return true;
           }
-          removeEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
+          removeEffect(effectTarget: EffectsTarget): boolean {
+            if (!(effectTarget instanceof gdjs.Layer)) {
               return false;
             }
-            target.getRenderer().removePostProcessingPass(this.shaderPass);
+            const view3D = effectTarget.getRenderer().getView3D();
+            if (view3D) {
+              view3D.toneMapping = 'none';
+              if (this._exposure !== 1) {
+                view3D.exposure = 1;
+              }
+            }
             this._isEnabled = false;
             return true;
           }
-          updatePreRender(target: gdjs.EffectsTarget): void {}
+          updatePreRender(effectTarget: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'exposure') {
-              this.shaderPass.uniforms.exposure.value = Math.max(0, value);
+              this._exposure = Math.max(0, value);
+              if (this._isEnabled && target instanceof gdjs.Layer) {
+                const view3D = target.getRenderer().getView3D();
+                if (view3D) {
+                  view3D.exposure = this._exposure;
+                }
+              }
             }
           }
           getDoubleParameter(parameterName: string): number {
             if (parameterName === 'exposure') {
-              return this.shaderPass.uniforms.exposure.value;
+              return this._exposure;
             }
             return 0;
           }
@@ -117,9 +106,9 @@ namespace gdjs {
               return;
             }
             this._mode = mode;
-            this.shaderPass.material.defines.TONE_MAPPING_FUNCTION =
-              toneMappingFunctions[this._mode];
-            this.shaderPass.material.needsUpdate = true;
+            if (this._isEnabled) {
+              this._applyToView(target);
+            }
           }
           updateColorParameter(parameterName: string, value: number): void {}
           getColorParameter(parameterName: string): number {
@@ -129,12 +118,15 @@ namespace gdjs {
           getNetworkSyncData(): ToneMappingFilterNetworkSyncData {
             return {
               m: this._mode,
-              e: this.shaderPass.uniforms.exposure.value,
+              e: this._exposure,
             };
           }
           updateFromNetworkSyncData(data: ToneMappingFilterNetworkSyncData) {
             this._setMode(data.m);
-            this.shaderPass.uniforms.exposure.value = data.e;
+            this._exposure = data.e;
+            if (this._isEnabled) {
+              this._applyToView(target);
+            }
           }
         })();
       }

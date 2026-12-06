@@ -1272,8 +1272,8 @@ namespace gdjs {
       const { owner3D } = this;
       const { worldInvScale } = this._sharedData;
       const quaternion = owner3D.get3DRendererObject().quaternion;
-      const corner = new THREE.Vector3();
-      const box = new THREE.Box3();
+      const corner = new PIXI3D.Vector3();
+      const box = new PIXI3D.Box();
       for (const x of [area.minX - margin, area.maxX + margin]) {
         for (const y of [area.minY - margin, area.maxY + margin]) {
           for (const z of [0, 1]) {
@@ -1288,16 +1288,15 @@ namespace gdjs {
           }
         }
       }
-      box.expandByScalar(1);
       const min = new Jolt.Vec3(
-        (owner3D.getCenterXInScene() + box.min.x) * worldInvScale,
-        (owner3D.getCenterYInScene() + box.min.y) * worldInvScale,
-        (owner3D.getCenterZInScene() + box.min.z) * worldInvScale
+        (owner3D.getCenterXInScene() + (box.min.x - 1)) * worldInvScale,
+        (owner3D.getCenterYInScene() + (box.min.y - 1)) * worldInvScale,
+        (owner3D.getCenterZInScene() + (box.min.z - 1)) * worldInvScale
       );
       const max = new Jolt.Vec3(
-        (owner3D.getCenterXInScene() + box.max.x) * worldInvScale,
-        (owner3D.getCenterYInScene() + box.max.y) * worldInvScale,
-        (owner3D.getCenterZInScene() + box.max.z) * worldInvScale
+        (owner3D.getCenterXInScene() + (box.max.x + 1)) * worldInvScale,
+        (owner3D.getCenterYInScene() + (box.max.y + 1)) * worldInvScale,
+        (owner3D.getCenterZInScene() + (box.max.z + 1)) * worldInvScale
       );
       const aaBox = new Jolt.AABox(min, max);
       const broadPhaseLayerFilter = new Jolt.BroadPhaseLayerFilter();
@@ -1331,33 +1330,28 @@ namespace gdjs {
             ''
         );
 
-      const modelInCube = new THREE.Group();
-      modelInCube.rotation.order = 'ZYX';
-      const root = THREE_ADDONS.SkeletonUtils.clone(originalModel.scene);
-      modelInCube.add(root);
-
       const data = model3DRuntimeObject._data.content;
-      model3DRuntimeObject._renderer.stretchModelIntoUnitaryCube(
-        modelInCube,
-        data.rotationX,
-        data.rotationY,
-        data.rotationZ
-      );
+      const modelInCube =
+        gdjs.Model3DRuntimeObjectRenderer.buildModelInUnitaryCube(
+          originalModel,
+          model3DRuntimeObject,
+          data.rotationX,
+          data.rotationY,
+          data.rotationZ
+        );
 
-      const threeObject = new THREE.Group();
-      threeObject.rotation.order = 'ZYX';
-      threeObject.add(modelInCube);
+      const container3D = new PIXI3D.Container3D();
+      container3D.addChild(modelInCube);
       const object = this.owner3D;
-      threeObject.scale.set(
+      container3D.scale.set(
         object.isFlippedX() ? -width : width,
         object.isFlippedY() ? -height : height,
         object.isFlippedZ() ? -depth : depth
       );
 
-      threeObject.updateMatrixWorld();
-
       // For indexed triangles
-      const vector3 = new THREE.Vector3();
+      const vector3 = new PIXI3D.Vector3();
+      const worldMatrix = new PIXI3D.Matrix4();
       const float3 = new Jolt.Float3(0, 0, 0);
       const vertexList = new Jolt.VertexList();
       const indexedTriangle = new Jolt.IndexedTriangle();
@@ -1370,20 +1364,25 @@ namespace gdjs {
       const b = new Jolt.Vec3();
       const c = new Jolt.Vec3();
 
-      threeObject.traverse((object3d) => {
-        const mesh = object3d as THREE.Mesh;
-        if (!mesh.isMesh) {
+      container3D.traverse((node: PIXI3D.Container3D) => {
+        if (!(node instanceof PIXI3D.Mesh3D) || !node.geometry) {
           return;
         }
-        const positionAttribute = mesh.geometry.getAttribute('position');
-        object3d.getWorldScale(vector3);
-        const shouldTrianglesBeFlipped = vector3.x * vector3.y * vector3.z < 0;
-        const index = mesh.geometry.getIndex();
-        if (index) {
+        const positions = PIXI3D.getAttributeData(
+          node.geometry,
+          'aPosition',
+          3
+        );
+        const vertexCount = Math.floor(positions.length / 3);
+        node.getGlobalTransform(worldMatrix);
+        const shouldTrianglesBeFlipped = worldMatrix.determinant() < 0;
+        const indices = gdjs.Pixi3DTools.getGeometryIndices(node.geometry);
+        if (indices && indices.length > 0) {
           vertexList.clear();
-          for (let i = 0; i < positionAttribute.count; i++) {
-            vector3.fromBufferAttribute(positionAttribute, i);
-            object3d.localToWorld(vector3);
+          for (let i = 0; i < vertexCount; i++) {
+            vector3
+              .set(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
+              .applyMatrix4(worldMatrix);
             float3.x = vector3.x;
             float3.y = vector3.y;
             float3.z = vector3.z;
@@ -1391,16 +1390,16 @@ namespace gdjs {
             vertexList.push_back(float3);
           }
           indexedTriangleList.clear();
-          for (let i = 0; i < index.count; i += 3) {
+          for (let i = 0; i + 2 < indices.length; i += 3) {
             indexedTriangle.set_mIdx(
               0,
-              index.getX(shouldTrianglesBeFlipped ? i + 1 : i)
+              indices[shouldTrianglesBeFlipped ? i + 1 : i]
             );
             indexedTriangle.set_mIdx(
               1,
-              index.getX(shouldTrianglesBeFlipped ? i : i + 1)
+              indices[shouldTrianglesBeFlipped ? i : i + 1]
             );
-            indexedTriangle.set_mIdx(2, index.getX(i + 2));
+            indexedTriangle.set_mIdx(2, indices[i + 2]);
             // The list create a copy of the IndexedTriangle.
             indexedTriangleList.push_back(indexedTriangle);
           }
@@ -1415,17 +1414,28 @@ namespace gdjs {
           );
         } else {
           triangleList.clear();
-          for (let i = 0; i < positionAttribute.count; i += 3) {
-            vector3.fromBufferAttribute(positionAttribute, i);
-            object3d.localToWorld(vector3);
+          for (let i = 0; i + 2 < vertexCount; i += 3) {
+            vector3
+              .set(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
+              .applyMatrix4(worldMatrix);
             a.Set(vector3.x, vector3.y, vector3.z);
 
-            vector3.fromBufferAttribute(positionAttribute, i + 1);
-            object3d.localToWorld(vector3);
+            vector3
+              .set(
+                positions[(i + 1) * 3],
+                positions[(i + 1) * 3 + 1],
+                positions[(i + 1) * 3 + 2]
+              )
+              .applyMatrix4(worldMatrix);
             b.Set(vector3.x, vector3.y, vector3.z);
 
-            vector3.fromBufferAttribute(positionAttribute, i + 2);
-            object3d.localToWorld(vector3);
+            vector3
+              .set(
+                positions[(i + 2) * 3],
+                positions[(i + 2) * 3 + 1],
+                positions[(i + 2) * 3 + 2]
+              )
+              .applyMatrix4(worldMatrix);
             c.Set(vector3.x, vector3.y, vector3.z);
 
             // The triangle's setter is not easy to use so we create new instances.
@@ -1443,6 +1453,7 @@ namespace gdjs {
           meshes.push(new Jolt.MeshShapeSettings(triangleList));
         }
       });
+      container3D.destroy({ children: true, geometry: false, material: false });
       Jolt.destroy(float3);
       Jolt.destroy(vertexList);
       Jolt.destroy(indexedTriangle);
@@ -1690,12 +1701,12 @@ namespace gdjs {
     }
 
     _getPhysicsRotation(result: Jolt.Quat): Jolt.Quat {
-      const threeObject = this.owner3D.get3DRendererObject();
+      const rendererObject = this.owner3D.get3DRendererObject();
       result.Set(
-        threeObject.quaternion.x,
-        threeObject.quaternion.y,
-        threeObject.quaternion.z,
-        threeObject.quaternion.w
+        rendererObject.quaternion.x,
+        rendererObject.quaternion.y,
+        rendererObject.quaternion.z,
+        rendererObject.quaternion.w
       );
       return result;
     }
@@ -1713,17 +1724,19 @@ namespace gdjs {
     }
 
     _moveObjectToPhysicsRotation(physicsRotation: Jolt.Quat): void {
-      const threeObject = this.owner3D.get3DRendererObject();
-      threeObject.quaternion.x = physicsRotation.GetX();
-      threeObject.quaternion.y = physicsRotation.GetY();
-      threeObject.quaternion.z = physicsRotation.GetZ();
-      threeObject.quaternion.w = physicsRotation.GetW();
-      // TODO Avoid this instantiation
-      const euler = new THREE.Euler(0, 0, 0, 'ZYX');
-      euler.setFromQuaternion(threeObject.quaternion);
-      this.owner3D.setRotationX(gdjs.toDegrees(euler.x));
-      this.owner3D.setRotationY(gdjs.toDegrees(euler.y));
-      this.owner3D.setAngle(gdjs.toDegrees(euler.z));
+      const rendererObject = this.owner3D.get3DRendererObject();
+      rendererObject.quaternion.set(
+        physicsRotation.GetX(),
+        physicsRotation.GetY(),
+        physicsRotation.GetZ(),
+        physicsRotation.GetW()
+      );
+      const euler = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(
+        rendererObject.quaternion
+      );
+      this.owner3D.setRotationX(gdjs.toDegrees(euler[0]));
+      this.owner3D.setRotationY(gdjs.toDegrees(euler[1]));
+      this.owner3D.setAngle(gdjs.toDegrees(euler[2]));
     }
 
     getWorldScale(): float {

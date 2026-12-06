@@ -304,9 +304,8 @@ namespace gdjs {
     positions: Array<float>,
     indices: Array<integer>
   ): void => {
-    const point = new THREE.Vector3();
-    const euler = new THREE.Euler();
-    euler.order = 'ZYX';
+    const point = new PIXI3D.Vector3();
+    const quat = new PIXI3D.Quaternion();
 
     const indicesOffset = Math.round(positions.length / 3);
     for (let index = 0; index + 2 < cubePositions.length; index = index + 3) {
@@ -319,12 +318,13 @@ namespace gdjs {
       z *= object.getDepth();
 
       point.set(x, y, z);
-      euler.set(
+      gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+        quat,
         gdjs.toRad(object.getRotationX()),
         gdjs.toRad(object.getRotationY()),
         gdjs.toRad(object.getAngle())
       );
-      point.applyEuler(euler);
+      point.applyQuaternion(quat);
 
       x = object.getCenterXInScene() + point.x;
       y = object.getCenterYInScene() + point.y;
@@ -382,15 +382,13 @@ namespace gdjs {
       addBoxFor(object, positions, indices);
       return;
     }
-    const point = new THREE.Vector3();
+    const point = new PIXI3D.Vector3();
     // A matrix avoids computing the rotation again for each vertex.
-    const rotation = new THREE.Matrix4().makeRotationFromEuler(
-      new THREE.Euler(
-        gdjs.toRad(object.getRotationX()),
-        gdjs.toRad(object.getRotationY()),
-        gdjs.toRad(object.getAngle()),
-        'ZYX'
-      )
+    const rotation = gdjs.Pixi3DTools.makeRotationMatrixFromEulerZYX(
+      gdjs.toRad(object.getRotationX()),
+      gdjs.toRad(object.getRotationY()),
+      gdjs.toRad(object.getAngle()),
+      new PIXI3D.Matrix4()
     );
     const width = object.getWidth();
     const height = object.getHeight();
@@ -502,83 +500,102 @@ namespace gdjs {
           ''
       );
 
-    const modelInCube = new THREE.Group();
-    modelInCube.rotation.order = 'ZYX';
-    const root = THREE_ADDONS.SkeletonUtils.clone(originalModel.scene);
-    modelInCube.add(root);
-
     const data = model3DRuntimeObject._data.content;
-    model3DRuntimeObject._renderer.stretchModelIntoUnitaryCube(
-      modelInCube,
-      data.rotationX,
-      data.rotationY,
-      data.rotationZ
-    );
+    const modelInCube =
+      gdjs.Model3DRuntimeObjectRenderer.buildModelInUnitaryCube(
+        originalModel,
+        model3DRuntimeObject,
+        data.rotationX,
+        data.rotationY,
+        data.rotationZ
+      );
 
-    const threeObject = new THREE.Group();
-    threeObject.rotation.order = 'ZYX';
-    threeObject.add(modelInCube);
+    const container3D = new PIXI3D.Container3D();
+    container3D.addChild(modelInCube);
     const object = model3DRuntimeObject;
     const width = object.getWidth();
     const height = object.getHeight();
     const depth = object.getDepth();
-    threeObject.scale.set(
+    container3D.scale.set(
       object.isFlippedX() ? -width : width,
       object.isFlippedY() ? -height : height,
       object.isFlippedZ() ? -depth : depth
     );
-    threeObject.position.set(
+    container3D.position.set(
       object.getCenterXInScene(),
       object.getCenterYInScene(),
       object.getCenterZInScene()
     );
-    threeObject.rotation.set(
+    gdjs.Pixi3DTools.setNodeRotationZYX(
+      container3D,
       gdjs.toRad(object.getRotationX()),
       gdjs.toRad(object.getRotationY()),
       gdjs.toRad(object.getAngle())
     );
 
-    threeObject.updateMatrixWorld();
+    const vector3 = new PIXI3D.Vector3();
+    const worldMatrix = new PIXI3D.Matrix4();
 
-    // For indexed triangles
-    const vector3 = new THREE.Vector3();
-
-    threeObject.traverse((object3d) => {
-      const mesh = object3d as THREE.Mesh;
-      if (!mesh.isMesh) {
+    container3D.traverse((node: PIXI3D.Container3D) => {
+      if (!(node instanceof PIXI3D.Mesh3D) || !node.geometry) {
         return;
       }
       const indicesOffset = Math.round(positions.length / 3);
-      const positionAttribute = mesh.geometry.getAttribute('position');
-      object3d.getWorldScale(vector3);
+      const positionData = PIXI3D.getAttributeData(
+        node.geometry,
+        'aPosition',
+        3
+      );
+      const vertexCount = Math.floor(positionData.length / 3);
+      node.getGlobalTransform(worldMatrix);
       // Negate it because we swap Y and Z.
-      const shouldTrianglesBeFlipped = !(vector3.x * vector3.y * vector3.z < 0);
-      const index = mesh.geometry.getIndex();
-      if (index) {
-        for (let i = 0; i < positionAttribute.count; i++) {
-          vector3.fromBufferAttribute(positionAttribute, i);
-          object3d.localToWorld(vector3);
+      const shouldTrianglesBeFlipped = !(worldMatrix.determinant() < 0);
+      const indexData = gdjs.Pixi3DTools.getGeometryIndices(node.geometry);
+      if (indexData && indexData.length > 0) {
+        for (let i = 0; i < vertexCount; i++) {
+          vector3
+            .set(
+              positionData[i * 3],
+              positionData[i * 3 + 1],
+              positionData[i * 3 + 2]
+            )
+            .applyMatrix4(worldMatrix);
           positions.push(vector3.x, vector3.z, vector3.y);
         }
-        for (let i = 0; i < index.count; i += 3) {
+        for (let i = 0; i + 2 < indexData.length; i += 3) {
           indices.push(
-            indicesOffset + index.getX(shouldTrianglesBeFlipped ? i + 1 : i),
-            indicesOffset + index.getX(shouldTrianglesBeFlipped ? i : i + 1),
-            indicesOffset + index.getX(i + 2)
+            indicesOffset + indexData[shouldTrianglesBeFlipped ? i + 1 : i],
+            indicesOffset + indexData[shouldTrianglesBeFlipped ? i : i + 1],
+            indicesOffset + indexData[i + 2]
           );
         }
       } else {
-        for (let i = 0; i < positionAttribute.count; i += 3) {
-          vector3.fromBufferAttribute(positionAttribute, i);
-          object3d.localToWorld(vector3);
+        for (let i = 0; i + 2 < vertexCount; i += 3) {
+          vector3
+            .set(
+              positionData[i * 3],
+              positionData[i * 3 + 1],
+              positionData[i * 3 + 2]
+            )
+            .applyMatrix4(worldMatrix);
           positions.push(vector3.x, vector3.z, vector3.y);
 
-          vector3.fromBufferAttribute(positionAttribute, i + 1);
-          object3d.localToWorld(vector3);
+          vector3
+            .set(
+              positionData[(i + 1) * 3],
+              positionData[(i + 1) * 3 + 1],
+              positionData[(i + 1) * 3 + 2]
+            )
+            .applyMatrix4(worldMatrix);
           positions.push(vector3.x, vector3.z, vector3.y);
 
-          vector3.fromBufferAttribute(positionAttribute, i + 2);
-          object3d.localToWorld(vector3);
+          vector3
+            .set(
+              positionData[(i + 2) * 3],
+              positionData[(i + 2) * 3 + 1],
+              positionData[(i + 2) * 3 + 2]
+            )
+            .applyMatrix4(worldMatrix);
           positions.push(vector3.x, vector3.z, vector3.y);
 
           indices.push(
@@ -589,6 +606,7 @@ namespace gdjs {
         }
       }
     });
+    container3D.destroy({ children: true, geometry: false, material: false });
   };
 
   // The following code is inspired from Critterai

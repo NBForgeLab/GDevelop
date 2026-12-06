@@ -3,97 +3,29 @@ namespace gdjs {
 
   const epsilon = 1 / (1 << 16);
 
-  interface MaterialWithMetalness extends THREE.Material {
-    metalness: number;
-  }
-
-  interface MaterialWithColor extends THREE.Material {
-    color: THREE.Color;
-  }
-
-  interface MaterialWithMap extends THREE.Material {
-    map: THREE.Texture | null;
-  }
-
-  const hasMetalness = (
-    material: THREE.Material
-  ): material is MaterialWithMetalness =>
-    'metalness' in material && typeof material.metalness === 'number';
-
-  const hasColor = (material: THREE.Material): material is MaterialWithColor =>
-    'color' in material && material.color instanceof THREE.Color;
-
-  const hasMap = (material: THREE.Material): material is MaterialWithMap =>
-    'map' in material && material.map instanceof THREE.Texture;
-
-  const removeMetalness = (material: THREE.Material): void => {
-    if (hasMetalness(material) && material.metalness) {
-      material.metalness = 0;
-    }
+  type CrossfadeState = {
+    from: PIXI3D.AnimationState;
+    to: PIXI3D.AnimationState;
+    elapsed: float;
+    duration: float;
   };
-
-  const removeMetalnessFromMesh = (node: THREE.Object3D) => {
-    const mesh = node as THREE.Mesh;
-    if (!mesh.material) {
-      return;
-    }
-    if (Array.isArray(mesh.material)) {
-      for (let index = 0; index < mesh.material.length; index++) {
-        removeMetalness(mesh.material[index]);
-      }
-    } else {
-      removeMetalness(mesh.material);
-    }
-  };
-
-  const traverseToRemoveMetalnessFromMeshes = (node: THREE.Object3D) =>
-    node.traverse(removeMetalnessFromMesh);
-
-  const convertToBasicMaterial = (
-    material: THREE.Material
-  ): THREE.MeshBasicMaterial => {
-    const basicMaterial = new THREE.MeshBasicMaterial();
-    basicMaterial.name = material.name;
-    if (hasColor(material)) {
-      basicMaterial.color = material.color;
-    }
-    if (hasMap(material)) {
-      basicMaterial.map = material.map;
-    }
-    return basicMaterial;
-  };
-
-  const setBasicMaterialTo = (node: THREE.Object3D): void => {
-    const mesh = node as THREE.Mesh;
-    if (!mesh.material) {
-      return;
-    }
-
-    if (Array.isArray(mesh.material)) {
-      for (let index = 0; index < mesh.material.length; index++) {
-        mesh.material[index] = convertToBasicMaterial(mesh.material[index]);
-      }
-    } else {
-      mesh.material = convertToBasicMaterial(mesh.material);
-    }
-  };
-
-  const traverseToSetBasicMaterialFromMeshes = (node: THREE.Object3D) =>
-    node.traverse(setBasicMaterialTo);
 
   class Model3DRuntimeObject3DRenderer extends gdjs.RuntimeObject3DRenderer {
     private _model3DRuntimeObject: gdjs.Model3DRuntimeObject;
-    /**
-     * The 3D model stretched in a 1x1x1 cube.
-     */
-    private _threeObject: THREE.Object3D;
-    private _originalModel: gdjs.LoadedGLTFModel;
-    private _animationMixer: THREE.AnimationMixer;
-    private _action: THREE.AnimationAction | null;
+    /** Holds `(scaleX, -scaleY, scaleZ)` fitting the model into a 1x1x1 cube. */
+    private _stretchedNode: PIXI3D.Container3D;
+    /** Holds the model's base `(rotationX, rotationY, rotationZ)` and origin offset. */
+    private _rotatedNode: PIXI3D.Container3D;
+    private _model3D: PIXI3D.Model3D | null = null;
+    private _originalModel: PIXI3D.Scene3DSource;
+    private _ownedMaterials: PIXI3D.BaseMaterial3D[] = [];
+    private _currentState: PIXI3D.AnimationState | null = null;
+    private _crossfade: CrossfadeState | null = null;
+    private _isAnimationPaused: boolean = false;
+    private _animationNames: string[] = [];
 
     /**
      * The model origin evaluated according to the object configuration.
-     *
      * Coordinates are between 0 and 1.
      */
     private _modelOriginPoint: FloatPoint3D;
@@ -102,36 +34,68 @@ namespace gdjs {
       runtimeObject: gdjs.Model3DRuntimeObject,
       instanceContainer: gdjs.RuntimeInstanceContainer
     ) {
-      // GLB files with skeleton must not have any transformation to work properly.
       const originalModel = instanceContainer
         .getGame()
         .getModel3DManager()
         .getRequiredModel(runtimeObject._modelResourceName);
-      // _updateModel will actually add a clone of the model.
-      const model = new THREE.Group();
 
-      // Create a group to transform the object according to
-      // position, angle and dimensions.
-      const group = new THREE.Group();
-      group.rotation.order = 'ZYX';
-      group.add(model);
+      const group = new PIXI3D.Container3D();
       super(runtimeObject, instanceContainer, group);
 
+      this._stretchedNode = new PIXI3D.Container3D();
+      this._rotatedNode = new PIXI3D.Container3D();
+      this._stretchedNode.addChild(this._rotatedNode);
+      group.addChild(this._stretchedNode);
+
       this._model3DRuntimeObject = runtimeObject;
-      this._threeObject = model;
       this._originalModel = originalModel;
+      this._animationNames = Object.keys(originalModel.animations);
       this._modelOriginPoint = [0, 0, 0];
 
       this.updateSize();
       this.updatePosition();
       this.updateRotation();
+    }
 
-      this._animationMixer = new THREE.AnimationMixer(model);
-      this._action = null;
+    private _disposeCurrentModel(): void {
+      if (this._model3D) {
+        this._model3D.removeFromParent();
+        this._model3D.destroy({ children: true, material: false, geometry: false });
+        this._model3D = null;
+      }
+      for (const material of this._ownedMaterials) {
+        material.destroy();
+      }
+      this._ownedMaterials = [];
+      this._currentState = null;
+      this._crossfade = null;
+    }
+
+    onDestroy(): void {
+      this._disposeCurrentModel();
     }
 
     updateAnimation(timeDelta: float) {
-      this._animationMixer.update(timeDelta);
+      if (!this._model3D || !this._model3D.player) {
+        return;
+      }
+      if (this._crossfade && !this._isAnimationPaused) {
+        this._crossfade.elapsed += timeDelta;
+        const t =
+          this._crossfade.duration > 0
+            ? Math.min(1, this._crossfade.elapsed / this._crossfade.duration)
+            : 1;
+        this._crossfade.from.weight = 1 - t;
+        this._crossfade.to.weight = t;
+        if (t >= 1) {
+          this._crossfade.from.stop();
+          this._crossfade.to.weight = 1;
+          this._crossfade = null;
+        }
+      }
+      this._model3D.player.update({
+        deltaMS: timeDelta * 1000,
+      } as PIXI.Ticker);
     }
 
     override updatePosition() {
@@ -176,107 +140,131 @@ namespace gdjs {
     }
 
     /**
-     * Transform `threeObject` to fit in a 1x1x1 cube.
-     *
-     * When the object change of size, rotation or position,
-     * the transformation is done on the parent of `threeObject`.
-     *
-     * This function doesn't mutate anything outside of `threeObject`.
+     * Transform the model subtree to fit in a 1x1x1 cube.
      */
-    stretchModelIntoUnitaryCube(
-      threeObject: THREE.Object3D,
+    static stretchNodeIntoUnitaryCube(
+      stretchedNode: PIXI3D.Container3D,
+      rotatedNode: PIXI3D.Container3D,
+      originPoint: Array<float | null>,
+      centerPoint: Array<float | null>,
       rotationX: float,
       rotationY: float,
       rotationZ: float
-    ): THREE.Box3 {
-      // These formulas are also used in:
-      // - Model3DEditor.modelSize
-      // - Model3DRendered2DInstance
-      threeObject.rotation.set(
+    ): PIXI3D.Box {
+      stretchedNode.scale.set(1, 1, 1);
+      rotatedNode.position.set(0, 0, 0);
+      rotatedNode.scale.set(1, 1, 1);
+      gdjs.Pixi3DTools.setNodeRotationZYX(
+        rotatedNode,
         gdjs.toRad(rotationX),
         gdjs.toRad(rotationY),
         gdjs.toRad(rotationZ)
       );
-      threeObject.updateMatrixWorld(true);
-      const boundingBox = new THREE.Box3().setFromObject(threeObject);
+
+      // Measure bounding box in local rotated space (isolated from parent scale/rotation).
+      const wasParent = stretchedNode.parent;
+      if (wasParent) {
+        wasParent.removeChild(stretchedNode);
+      }
+      const boundingBox = gdjs.Pixi3DTools.computeWorldBoundingBox(
+        rotatedNode,
+        new PIXI3D.Box(),
+        true
+      );
+      if (wasParent) {
+        wasParent.addChild(stretchedNode);
+      }
 
       const shouldKeepModelOrigin =
-        this._model3DRuntimeObject._originPoint[0] === null ||
-        this._model3DRuntimeObject._originPoint[1] === null ||
-        this._model3DRuntimeObject._originPoint[2] === null;
+        originPoint[0] === null ||
+        originPoint[1] === null ||
+        originPoint[2] === null;
       if (boundingBox.isEmpty()) {
         boundingBox.min.set(0, 0, 0);
         boundingBox.max.set(0, 0, 0);
       } else if (shouldKeepModelOrigin) {
-        // Keep the origin as part of the model.
-        // For instance, a model can be 1 face of a cube and we want to keep the
-        // inside as part of the object even if it's just void.
-        // It also avoids to have the origin outside of the object box.
-        boundingBox.expandByPoint(
-          new THREE.Vector3(
-            this._model3DRuntimeObject._originPoint[0] === null
-              ? 0
-              : boundingBox.min.x,
-            this._model3DRuntimeObject._originPoint[1] === null
-              ? 0
-              : boundingBox.min.y,
-            this._model3DRuntimeObject._originPoint[2] === null
-              ? 0
-              : boundingBox.min.z
-          )
-        );
+        boundingBox.expandByPoint({
+          x: originPoint[0] === null ? 0 : boundingBox.min.x,
+          y: originPoint[1] === null ? 0 : boundingBox.min.y,
+          z: originPoint[2] === null ? 0 : boundingBox.min.z,
+        });
       }
+
       const modelWidth = boundingBox.max.x - boundingBox.min.x;
       const modelHeight = boundingBox.max.y - boundingBox.min.y;
       const modelDepth = boundingBox.max.z - boundingBox.min.z;
 
-      // Center the model.
-      const centerPoint = this._model3DRuntimeObject._centerPoint;
       if (centerPoint[0] !== null) {
-        threeObject.position.x = -(
+        rotatedNode.position.x = -(
           boundingBox.min.x +
           modelWidth * centerPoint[0]
         );
       }
       if (centerPoint[1] !== null) {
-        // The model is flipped on Y axis.
-        threeObject.position.y = -(
+        rotatedNode.position.y = -(
           boundingBox.min.y +
           modelHeight * (1 - centerPoint[1])
         );
       }
       if (centerPoint[2] !== null) {
-        threeObject.position.z = -(
+        rotatedNode.position.z = -(
           boundingBox.min.z +
           modelDepth * centerPoint[2]
         );
       }
 
-      // Rotate the model.
-      threeObject.scale.set(1, 1, 1);
-      threeObject.rotation.set(
-        gdjs.toRad(rotationX),
-        gdjs.toRad(rotationY),
-        gdjs.toRad(rotationZ)
-      );
-
-      // Stretch the model in a 1x1x1 cube.
       const scaleX = modelWidth < epsilon ? 1 : 1 / modelWidth;
       const scaleY = modelHeight < epsilon ? 1 : 1 / modelHeight;
       const scaleZ = modelDepth < epsilon ? 1 : 1 / modelDepth;
 
-      const scaleMatrix = new THREE.Matrix4();
-      // Flip on Y because the Y axis is on the opposite side of direct basis.
-      // It avoids models to be like a mirror refection.
-      scaleMatrix.makeScale(scaleX, -scaleY, scaleZ);
-      threeObject.updateMatrix();
-      threeObject.applyMatrix4(scaleMatrix);
+      // Double-flip Y (`_world3DContainer` has `-invScale` and `_stretchedNode`
+      // has `-scaleY`) so net determinant is positive and glTF CCW winding stays intact.
+      stretchedNode.scale.set(scaleX, -scaleY, scaleZ);
 
       return boundingBox;
     }
 
+    static buildModelInUnitaryCube(
+      originalModel: PIXI3D.Scene3DSource,
+      model3DRuntimeObject: gdjs.Model3DRuntimeObject,
+      rotationX: float,
+      rotationY: float,
+      rotationZ: float
+    ): PIXI3D.Container3D {
+      const stretchedNode = new PIXI3D.Container3D();
+      const rotatedNode = new PIXI3D.Container3D();
+      const model3D = new PIXI3D.Model3D(originalModel);
+      rotatedNode.addChild(model3D);
+      stretchedNode.addChild(rotatedNode);
+      Model3DRuntimeObject3DRenderer.stretchNodeIntoUnitaryCube(
+        stretchedNode,
+        rotatedNode,
+        model3DRuntimeObject._originPoint,
+        model3DRuntimeObject._centerPoint,
+        rotationX,
+        rotationY,
+        rotationZ
+      );
+      return stretchedNode;
+    }
+
+    stretchModelIntoUnitaryCube(
+      rotationX: float,
+      rotationY: float,
+      rotationZ: float
+    ): PIXI3D.Box {
+      return Model3DRuntimeObject3DRenderer.stretchNodeIntoUnitaryCube(
+        this._stretchedNode,
+        this._rotatedNode,
+        this._model3DRuntimeObject._originPoint,
+        this._model3DRuntimeObject._centerPoint,
+        rotationX,
+        rotationY,
+        rotationZ
+      );
+    }
+
     private _updateDefaultTransformation(
-      threeObject: THREE.Object3D,
       rotationX: float,
       rotationY: float,
       rotationZ: float,
@@ -286,7 +274,6 @@ namespace gdjs {
       keepAspectRatio: boolean
     ) {
       const boundingBox = this.stretchModelIntoUnitaryCube(
-        threeObject,
         rotationX,
         rotationY,
         rotationZ
@@ -306,7 +293,6 @@ namespace gdjs {
       this._modelOriginPoint[1] = 1 - this._modelOriginPoint[1];
 
       if (keepAspectRatio) {
-        // Reduce the object dimensions to keep aspect ratio.
         const widthRatio =
           modelWidth < epsilon
             ? Number.POSITIVE_INFINITY
@@ -334,10 +320,6 @@ namespace gdjs {
       }
     }
 
-    /**
-     * `_updateModel` should always be called after this method.
-     * Ideally, use `Model3DRuntimeObject#_reloadModel` instead.
-     */
     _reloadModel(
       runtimeObject: Model3DRuntimeObject,
       instanceContainer: gdjs.RuntimeInstanceContainer
@@ -346,6 +328,43 @@ namespace gdjs {
         .getGame()
         .getModel3DManager()
         .getRequiredModel(runtimeObject._modelResourceName);
+      this._animationNames = Object.keys(this._originalModel.animations);
+    }
+
+    private _createMaterialOverrides(): PIXI3D.MaterialOverrides | undefined {
+      const materialType = this._model3DRuntimeObject._materialType;
+      if (
+        materialType ===
+        gdjs.Model3DRuntimeObject.MaterialType.StandardWithoutMetalness
+      ) {
+        return (material: PIXI3D.BaseMaterial3D) => {
+          if (material instanceof PIXI3D.Material3D) {
+            const cloned = material.clone({
+              metallic: 0,
+            } as PIXI3D.Material3DOptions) as PIXI3D.Material3D;
+            this._ownedMaterials.push(cloned);
+            return cloned;
+          }
+          return material;
+        };
+      }
+      if (materialType === gdjs.Model3DRuntimeObject.MaterialType.Basic) {
+        return (material: PIXI3D.BaseMaterial3D) => {
+          const flat = new PIXI3D.FlatMaterial({
+            label: material.label,
+            baseColor: material.baseColor,
+            baseColorTexture: material.textures.baseColor,
+            alpha: material.alpha,
+            alphaMode: material.alphaMode,
+            alphaCutoff: material.alphaCutoff,
+            doubleSided: material.doubleSided,
+            vertexColors: material.vertexColors,
+          });
+          this._ownedMaterials.push(flat);
+          return flat;
+        };
+      }
+      return undefined;
     }
 
     _updateModel(
@@ -357,20 +376,20 @@ namespace gdjs {
       originalDepth: float,
       keepAspectRatio: boolean
     ) {
-      // Start from the original model because:
-      // - _replaceMaterials is destructive
-      // - _updateDefaultTransformation may need to work with meshes in local space
+      this._disposeCurrentModel();
 
-      // This group hold the rotation defined by properties.
-      const threeObject = new THREE.Group();
-      threeObject.rotation.order = 'ZYX';
-      const root = THREE_ADDONS.SkeletonUtils.clone(this._originalModel.scene);
-      threeObject.add(root);
-
-      this._replaceMaterials(threeObject);
+      const model3D = new PIXI3D.Model3D({
+        source: this._originalModel,
+        autoUpdate: false,
+        autoPlay: false,
+        castShadow: this._model3DRuntimeObject._isCastingShadow,
+        receiveShadow: this._model3DRuntimeObject._isReceivingShadow,
+        materials: this._createMaterialOverrides(),
+      });
+      this._model3D = model3D;
+      this._rotatedNode.addChild(model3D);
 
       this._updateDefaultTransformation(
-        threeObject,
         rotationX,
         rotationY,
         rotationZ,
@@ -379,16 +398,9 @@ namespace gdjs {
         originalDepth,
         keepAspectRatio
       );
-
-      // Replace the 3D object.
-      this.get3DRendererObject().remove(this._threeObject);
-      this.get3DRendererObject().add(threeObject);
-      this._threeObject = threeObject;
       this.updatePosition();
       this._updateShadow();
 
-      // Start the current animation on the new 3D object.
-      this._animationMixer = new THREE.AnimationMixer(root);
       const isAnimationPaused = this._model3DRuntimeObject.isAnimationPaused();
       this._model3DRuntimeObject.setAnimationIndex(
         this._model3DRuntimeObject.getAnimationIndex()
@@ -398,71 +410,64 @@ namespace gdjs {
       }
     }
 
-    /**
-     * Replace materials to better work with lights (or no light).
-     */
-    private _replaceMaterials(threeObject: THREE.Object3D) {
-      if (
-        this._model3DRuntimeObject._materialType ===
-        gdjs.Model3DRuntimeObject.MaterialType.StandardWithoutMetalness
-      ) {
-        traverseToRemoveMetalnessFromMeshes(threeObject);
-      } else if (
-        this._model3DRuntimeObject._materialType ===
-        gdjs.Model3DRuntimeObject.MaterialType.Basic
-      ) {
-        traverseToSetBasicMaterialFromMeshes(threeObject);
-      }
+    getAnimationCount(): integer {
+      return this._animationNames.length;
     }
 
-    getAnimationCount() {
-      return this._originalModel.animations.length;
-    }
-
-    getAnimationName(animationIndex: integer) {
-      return this._originalModel.animations[animationIndex].name;
+    getAnimationName(animationIndex: integer): string {
+      return this._animationNames[animationIndex] || '';
     }
 
     _updateShadow() {
-      this._threeObject.traverse((child) => {
-        child.castShadow = this._model3DRuntimeObject._isCastingShadow;
-        child.receiveShadow = this._model3DRuntimeObject._isReceivingShadow;
+      if (!this._model3D) return;
+      const castShadow = this._model3DRuntimeObject._isCastingShadow;
+      const receiveShadow = this._model3DRuntimeObject._isReceivingShadow;
+      this._model3D.traverse((child) => {
+        if (child instanceof PIXI3D.Mesh3D) {
+          child.castShadow = castShadow;
+          child.receiveShadow = receiveShadow;
+          child.invalidate();
+        }
       });
     }
 
-    /**
-     * Return true if animation has ended.
-     * The animation had ended if:
-     * - it's not configured as a loop;
-     * - the current frame is the last frame;
-     * - the last frame has been displayed long enough.
-     */
     hasAnimationEnded(): boolean {
-      if (!this._action) {
+      if (!this._currentState) {
         return true;
       }
-      return !this._action.isRunning();
+      if (this._isAnimationPaused) {
+        return false;
+      }
+      return !this._currentState.playing;
     }
 
-    animationPaused() {
-      if (!this._action) {
-        return;
+    animationPaused(): boolean | undefined {
+      if (!this._currentState) {
+        return undefined;
       }
-      return this._action.paused;
+      return this._isAnimationPaused;
     }
 
     pauseAnimation() {
-      if (!this._action) {
+      if (!this._currentState) {
         return;
       }
-      this._action.paused = true;
+      this._isAnimationPaused = true;
+      this._currentState.stop();
+      if (this._crossfade) {
+        this._crossfade.from.stop();
+      }
     }
 
     resumeAnimation() {
-      if (!this._action) {
+      if (!this._currentState) {
         return;
       }
-      this._action.paused = false;
+      this._isAnimationPaused = false;
+      this._currentState.play();
+      if (this._crossfade) {
+        this._crossfade.from.play();
+      }
     }
 
     playAnimation(
@@ -470,68 +475,83 @@ namespace gdjs {
       shouldLoop: boolean,
       ignoreCrossFade: boolean = false
     ) {
-      const clip = THREE.AnimationClip.findByName(
-        this._originalModel.animations,
-        animationName
-      );
-      if (!clip) {
+      if (!this._model3D || !this._model3D.player) {
+        return;
+      }
+      const player = this._model3D.player;
+      const animation = player.getAnimation(animationName);
+      if (!animation) {
         console.error(
           `The GLB file: ${this._model3DRuntimeObject._modelResourceName} doesn't have any animation named: ${animationName}`
         );
         return;
       }
-      const previousAction = this._action;
-      this._action = this._animationMixer.clipAction(clip);
-      // Reset the animation and play it from the start.
-      // `clipAction` always gives back the same action for a given animation
-      // and its likely to be in a finished or at least started state.
-      this._action.reset();
-      this._action.setLoop(
-        shouldLoop ? THREE.LoopRepeat : THREE.LoopOnce,
-        Number.POSITIVE_INFINITY
-      );
-      this._action.clampWhenFinished = true;
-      this._action.timeScale =
-        this._model3DRuntimeObject.getAnimationSpeedScale();
 
-      if (
-        previousAction &&
-        previousAction !== this._action &&
-        !ignoreCrossFade
-      ) {
-        this._action.crossFadeFrom(
-          previousAction,
-          this._model3DRuntimeObject._crossfadeDuration,
-          false
-        );
+      const previousState = this._currentState;
+      if (this._crossfade) {
+        this._crossfade.from.stop();
+        this._crossfade = null;
       }
-      this._action.play();
-      // Make sure the first frame is displayed.
-      this._animationMixer.update(0);
+
+      const nextState = player.getState(animationName);
+      nextState.loop = shouldLoop;
+      nextState.animationSpeed =
+        this._model3DRuntimeObject.getAnimationSpeedScale();
+      this._isAnimationPaused = false;
+      nextState.gotoAndPlay(0);
+
+      const fadeDuration = this._model3DRuntimeObject._crossfadeDuration;
+      if (
+        previousState &&
+        previousState !== nextState &&
+        !ignoreCrossFade &&
+        fadeDuration > 0
+      ) {
+        previousState.weight = 1;
+        previousState.play();
+        nextState.weight = 0;
+        this._crossfade = {
+          from: previousState,
+          to: nextState,
+          elapsed: 0,
+          duration: fadeDuration,
+        };
+      } else {
+        if (previousState && previousState !== nextState) {
+          previousState.stop();
+        }
+        nextState.weight = 1;
+      }
+
+      this._currentState = nextState;
+      player.update({ deltaMS: 0 } as PIXI.Ticker);
     }
 
     getAnimationElapsedTime(): float {
-      return this._action ? this._action.time : 0;
+      return this._currentState ? this._currentState.time : 0;
     }
 
     setAnimationElapsedTime(time: float): void {
-      if (this._action) {
-        this._action.time = time;
+      if (!this._currentState) return;
+      if (this._isAnimationPaused) {
+        this._currentState.gotoAndStop(time);
+      } else {
+        this._currentState.time = time;
+        if (this._model3D && this._model3D.player) {
+          this._model3D.player.update({ deltaMS: 0 } as PIXI.Ticker);
+        }
       }
     }
 
     setAnimationTimeScale(timeScale: float): void {
-      if (this._action) {
-        this._action.timeScale = timeScale;
+      if (this._currentState) {
+        this._currentState.animationSpeed = timeScale;
       }
     }
 
     getAnimationDuration(animationName: string): float {
-      const clip = THREE.AnimationClip.findByName(
-        this._originalModel.animations,
-        animationName
-      );
-      return clip ? clip.duration : 0;
+      const animation = this._originalModel.animations[animationName];
+      return animation ? animation.duration : 0;
     }
   }
 

@@ -58,7 +58,7 @@ namespace gdjs {
       return this._pixiContainer;
     }
 
-    get3DRendererObject(): THREE.Object3D | null {
+    get3DRendererObject(): PIXI3D.Container3D | null {
       return null;
     }
 

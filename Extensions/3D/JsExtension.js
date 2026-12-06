@@ -2628,14 +2628,13 @@ module.exports = {
       const properties = effect.getProperties();
       properties
         .getOrCreate('mode')
-        .setValue('Neutral')
+        .setValue('None')
         .setLabel(_('Mode'))
         .setType('choice')
-        .addChoice('Neutral', _('Neutral (keeps the colors of the scene)'))
-        .addChoice('ACESFilmic', _('ACES Filmic (cinematic, contrasted)'))
-        .addChoice('AgX', _('AgX (realistic, soft)'))
+        .addChoice('None', _('None (no tone curve)'))
+        .addChoice('ACES', _('ACES Filmic (cinematic, contrasted)'))
         .addChoice('Reinhard', _('Reinhard'))
-        .addChoice('Cineon', _('Cineon'));
+        .addChoice('Uncharted2', _('Uncharted 2'));
       properties
         .getOrCreate('exposure')
         .setValue('1')
@@ -2764,60 +2763,6 @@ module.exports = {
         .setDescription(
           _(
             'Higher qualities use more samples, giving less noisy shadows but being slower to render.'
-          )
-        );
-    }
-    {
-      const effect = extension
-        .addEffect('DepthOfField')
-        .setFullName(_('Depth of field'))
-        .setDescription(
-          _(
-            'Blur what is closer or further than the focus distance, like a camera lens. Put it before the bloom and the tone mapping, if any.'
-          )
-        )
-        .markAsNotWorkingForObjects()
-        .markAsOnlyWorkingFor3D()
-        .addIncludeFile('Extensions/3D/DepthOfFieldEffect.js');
-      const properties = effect.getProperties();
-      properties
-        .getOrCreate('focusDistance')
-        .setValue('500')
-        .setLabel(_('Focus distance'))
-        .setType('number')
-        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setDescription(
-          _('Distance from the camera where the image is the sharpest.')
-        );
-      properties
-        .getOrCreate('focusRange')
-        .setValue('600')
-        .setLabel(_('Focus range'))
-        .setType('number')
-        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setDescription(
-          _('Depth around the focus distance staying fully sharp.')
-        );
-      properties
-        .getOrCreate('transitionDistance')
-        .setValue('1500')
-        .setLabel(_('Transition distance'))
-        .setType('number')
-        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setDescription(
-          _(
-            'Distance after the focus range over which the blur increases up to its maximum.'
-          )
-        );
-      properties
-        .getOrCreate('maxBlur')
-        .setValue('6')
-        .setLabel(_('Maximum blur'))
-        .setType('number')
-        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setDescription(
-          _(
-            'Blur radius of the most out-of-focus parts, in pixels of the game resolution.'
           )
         );
     }

@@ -943,14 +943,18 @@ namespace gdjs {
       object: gdjs.RuntimeObject,
       boxArea: gdjs.SurfaceArea
     ): gdjs.NavMeshArea {
-      const point = new THREE.Vector3();
-      const euler = new THREE.Euler(0, 0, gdjs.toRad(object.getAngle()), 'ZYX');
+      const point = new PIXI3D.Vector3();
+      const quat = new PIXI3D.Quaternion();
+      let rx = 0;
+      let ry = 0;
+      const rz = gdjs.toRad(object.getAngle());
       let depth = 0;
       if (gdjs.Base3DHandler.is3D(object)) {
-        euler.x = gdjs.toRad(object.getRotationX());
-        euler.y = gdjs.toRad(object.getRotationY());
+        rx = gdjs.toRad(object.getRotationX());
+        ry = gdjs.toRad(object.getRotationY());
         depth = object.getDepth();
       }
+      gdjs.Pixi3DTools.setQuaternionFromEulerZYX(quat, rx, ry, rz);
       let area: gdjs.NavMeshArea | null = null;
       for (const boxX of [boxArea.minX, boxArea.maxX]) {
         for (const boxY of [boxArea.minY, boxArea.maxY]) {
@@ -960,7 +964,7 @@ namespace gdjs {
               (boxY - 0.5) * object.getHeight(),
               (boxZ - 0.5) * depth
             );
-            point.applyEuler(euler);
+            point.applyQuaternion(quat);
             const x = object.getCenterXInScene() + point.x;
             const z = this.toNavMeshZ(object.getCenterYInScene() + point.y);
             const cornerArea = { minX: x, minZ: z, maxX: x, maxZ: z };

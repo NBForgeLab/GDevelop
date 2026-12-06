@@ -4,6 +4,12 @@ namespace gdjs {
     f: number;
     c: number;
   }
+  const getView3D = (target: EffectsTarget): PIXI3D.View3D | null => {
+    if (target instanceof gdjs.Layer) {
+      return target.getRenderer().getView3D();
+    }
+    return null;
+  };
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::LinearFog',
     new (class implements gdjs.PixiFiltersTools.FilterCreator {
@@ -11,24 +17,29 @@ namespace gdjs {
         target: EffectsTarget,
         effectData: EffectData
       ): gdjs.PixiFiltersTools.Filter {
-        if (typeof THREE === 'undefined') {
+        if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
         return new (class implements gdjs.PixiFiltersTools.Filter {
-          fog: THREE.Fog;
-          // In scene units: the fog is converted to the Three.js world units
-          // before each rendering, as the world scale can change in the editor.
+          private _color: number = 0xffffff;
+          // In scene units: converted to world units before each rendering,
+          // as the world scale can change in the editor.
           private _near: float = 200;
           private _far: float = 2000;
+          fog: PIXI3D.Fog;
 
           constructor() {
-            this.fog = new THREE.Fog(0xffffff);
+            this.fog = {
+              type: 'linear',
+              color: this._color,
+              near: this._near,
+              far: this._far,
+            };
           }
 
           isEnabled(target: EffectsTarget): boolean {
-            const scene = target.get3DRendererObject() as
-              THREE.Scene | null | undefined;
-            return scene ? scene.fog === this.fog : false;
+            const view3D = getView3D(target);
+            return view3D ? view3D.fog === this.fog : false;
           }
           setEnabled(target: EffectsTarget, enabled: boolean): boolean {
             if (enabled) {
@@ -38,21 +49,22 @@ namespace gdjs {
             }
           }
           applyEffect(target: EffectsTarget): boolean {
-            const scene = target.get3DRendererObject() as
-              THREE.Scene | null | undefined;
-            if (!scene || scene.fog === undefined) {
+            const view3D = getView3D(target);
+            if (!view3D) {
               return false;
             }
-            scene.fog = this.fog;
+            this._updateFogDistances();
+            view3D.fog = this.fog;
             return true;
           }
           removeEffect(target: EffectsTarget): boolean {
-            const scene = target.get3DRendererObject() as
-              THREE.Scene | null | undefined;
-            if (!scene || scene.fog === undefined) {
+            const view3D = getView3D(target);
+            if (!view3D) {
               return false;
             }
-            scene.fog = null;
+            if (view3D.fog === this.fog) {
+              view3D.fog = null;
+            }
             return true;
           }
           updatePreRender(target: gdjs.EffectsTarget): void {
@@ -82,19 +94,19 @@ namespace gdjs {
           }
           updateStringParameter(parameterName: string, value: string): void {
             if (parameterName === 'color') {
-              this.fog.color = new THREE.Color(
-                gdjs.rgbOrHexStringToNumber(value)
-              );
+              this._color = gdjs.rgbOrHexStringToNumber(value);
+              this.fog.color = this._color;
             }
           }
           updateColorParameter(parameterName: string, value: number): void {
             if (parameterName === 'color') {
-              this.fog.color.setHex(value);
+              this._color = value;
+              this.fog.color = value;
             }
           }
           getColorParameter(parameterName: string): number {
             if (parameterName === 'color') {
-              return this.fog.color.getHex();
+              return this._color;
             }
             return 0;
           }
@@ -103,7 +115,7 @@ namespace gdjs {
             return {
               n: this._near,
               f: this._far,
-              c: this.fog.color.getHex(),
+              c: this._color,
             };
           }
           updateFromNetworkSyncData(
@@ -112,7 +124,8 @@ namespace gdjs {
             this._near = data.n;
             this._far = data.f;
             this._updateFogDistances();
-            this.fog.color.setHex(data.c);
+            this._color = data.c;
+            this.fog.color = data.c;
           }
         })();
       }

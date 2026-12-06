@@ -767,7 +767,7 @@ namespace gdjs {
     };
 
     type CustomObjectRendererLike = {
-      get3DRendererObject?: () => THREE.Object3D | null;
+      get3DRendererObject?: () => PIXI3D.Container3D | null;
       getRendererObject?: () => PIXI.Container | null;
     };
 
@@ -800,7 +800,7 @@ namespace gdjs {
       getInnerAreaMaxZ?: () => float;
       getUnrotatedAABBMinZ?: () => float;
       getUnrotatedAABBMaxZ?: () => float;
-      getLocalTransformation3D?: () => THREE.Matrix4 | null;
+      getLocalTransformation3D?: () => PIXI3D.Matrix4 | null;
       applyObjectTransformation?: (
         x: float,
         y: float,
@@ -819,8 +819,8 @@ namespace gdjs {
     };
 
     /**
-     * Whether a Three.js or PixiJS node, or one of its descendants, draws
-     * something by itself: a Three.js mesh, sprite, points, line or light,
+     * Whether a `@pixi/3d` or PixiJS node, or one of its descendants, draws
+     * something by itself: a 3D mesh, sprite, particle container or light,
      * a PixiJS sprite, text, mesh or graphics (they carry a texture or a
      * geometry). A plain group or container does not.
      */
@@ -831,16 +831,17 @@ namespace gdjs {
       if (!node || typeof node !== 'object' || depth > MAX_CHILDREN_DEPTH) {
         return false;
       }
-      const candidate = node as RenderableTreeNode;
       if (
-        candidate.isMesh ||
-        candidate.isSprite ||
-        candidate.isPoints ||
-        candidate.isLine ||
-        candidate.isLight ||
-        !!candidate.texture ||
-        !!candidate.geometry
+        typeof PIXI3D !== 'undefined' &&
+        (node instanceof PIXI3D.Mesh3D ||
+          node instanceof PIXI3D.Sprite3D ||
+          node instanceof PIXI3D.Light ||
+          node instanceof PIXI3D.ParticleContainer3D)
       ) {
+        return true;
+      }
+      const candidate = node as RenderableTreeNode;
+      if (!!candidate.texture || !!candidate.geometry) {
         return true;
       }
       const children: Array<unknown> = Array.isArray(candidate.children)
@@ -1045,10 +1046,8 @@ namespace gdjs {
 
     /** The field of view to give to `setCameraZ` for the camera of a layer. */
     const getCameraFieldOfView = (layer: gdjs.RuntimeLayer): float | null => {
-      const threeCamera = layer.getRenderer().getThreeCamera();
-      return threeCamera && !(threeCamera instanceof THREE.OrthographicCamera)
-        ? threeCamera.fov
-        : null;
+      const camera3D = layer.getRenderer().getCamera3D();
+      return camera3D && camera3D.mode !== 'orthographic' ? camera3D.fov : null;
     };
 
     const getLayerCameraState = (
@@ -1644,7 +1643,7 @@ namespace gdjs {
 
         // The containers hold the (empty) layers of the custom object, which
         // are plain groups: only something that draws by itself counts.
-        const threeContainer =
+        const container3D =
           typeof renderer.get3DRendererObject === 'function'
             ? renderer.get3DRendererObject()
             : null;
@@ -1653,7 +1652,7 @@ namespace gdjs {
             ? renderer.getRendererObject()
             : null;
         return (
-          hasRenderableDescendant(threeContainer, 0) ||
+          hasRenderableDescendant(container3D, 0) ||
           hasRenderableDescendant(pixiContainer, 0)
         );
       }
@@ -2192,24 +2191,39 @@ namespace gdjs {
           Math.abs(layer.getCameraRotationY()) > 0.001
         ) {
           const renderer = layer.getRenderer();
-          const threeCamera =
-            renderer && typeof renderer.getThreeCamera === 'function'
-              ? renderer.getThreeCamera()
+          const camera3D =
+            renderer && typeof renderer.getCamera3D === 'function'
+              ? renderer.getCamera3D()
               : null;
-          if (threeCamera && typeof THREE !== 'undefined') {
-            threeCamera.updateMatrixWorld();
-            // The three.js world Y axis is the opposite of the scene one
-            // and the three.js world is scaled by the inverse world scale
+          if (camera3D && typeof PIXI3D !== 'undefined') {
+            const aspect = layer.getWidth() / Math.max(1, layer.getHeight());
+            const rotMatrix = gdjs.Pixi3DTools.makeRotationMatrixFromEulerZYX(
+              gdjs.toRad(layer.getCameraRotationX()),
+              gdjs.toRad(layer.getCameraRotationY()),
+              -gdjs.toRad(layer.getCameraRotation()),
+              new PIXI3D.Matrix4()
+            );
+            rotMatrix.setPosition(camera3D.position);
+            const viewMatrix = new PIXI3D.Matrix4().getInverse(rotMatrix);
+            const projMatrix = camera3D.computeProjection(
+              aspect,
+              new PIXI3D.Matrix4()
+            );
+            const viewProj = new PIXI3D.Matrix4().multiplyMatrices(
+              projMatrix,
+              viewMatrix
+            );
+            // The 3D world Y axis is the opposite of the scene one
+            // and the 3D world is scaled by the inverse world scale
             // (see `transformTo3DWorld`, the inverse of this projection).
             const inverseWorldScale = layer
               .getRuntimeScene()
               .getRenderer3DInverseWorldScale();
-            const vector = new THREE.Vector3(
+            const vector = new PIXI3D.Vector3(
               x * inverseWorldScale,
               -y * inverseWorldScale,
               0
-            );
-            vector.project(threeCamera);
+            ).applyMatrix4(viewProj);
             if (Number.isFinite(vector.x) && Number.isFinite(vector.y)) {
               return [
                 ((vector.x + 1) / 2) * layer.getWidth(),
@@ -2667,42 +2681,33 @@ namespace gdjs {
       }
 
       /**
-       * The Euler angles a 3D object (a cube, a 3D model...) is rotated
-       * with: the ones of its THREE object, in the `ZYX` order of the engine
-       * (`RuntimeObject3DRenderer.updateRotation`, called by every
-       * `setAngle`/`setRotationX`/`setRotationY`, keeps them in sync with
-       * the object). Null for anything else than a 3D object rendered with
-       * a THREE object.
+       * The quaternion rotation of a 3D object (a cube, a 3D model...), in
+       * world/parent space (`ZYX` order composed into the node quaternion).
+       * Null for anything other than a 3D object rendered with a `Container3D`.
        */
       private _get3DObjectRotation(
         object: gdjs.RuntimeObject
-      ): THREE.Euler | null {
+      ): PIXI3D.Quaternion | null {
         const inspectableObject: InspectableRuntimeObject = object;
         if (
-          typeof THREE === 'undefined' ||
+          typeof PIXI3D === 'undefined' ||
           typeof inspectableObject.getRotationX !== 'function' ||
           typeof inspectableObject.getRotationY !== 'function' ||
           typeof object.get3DRendererObject !== 'function'
         ) {
           return null;
         }
-        const threeObject3D: THREE.Object3D | null =
-          object.get3DRendererObject() || null;
-        return threeObject3D ? threeObject3D.rotation : null;
+        const container3D = object.get3DRendererObject() || null;
+        return container3D ? container3D.quaternion : null;
       }
 
       /**
        * The 8 corners of the box of a 3D object in the space of its parent,
-       * oriented like the renderer orients it: the box the object has when
-       * it is not rotated, turned around the point the renderer places its
-       * THREE object at - its center (`getCenterXInScene()`...), which is
-       * also the point the engine rotates its hit boxes around - with
-       * `rotation`, whose `ZYX` order includes the angle around Z (hence the
-       * unrotated box, and not `getAABB()`).
+       * oriented like the renderer orients it.
        */
       private _make3DObjectBoxCorners(
         object: gdjs.RuntimeObject,
-        rotation: THREE.Euler
+        rotation: PIXI3D.Quaternion
       ): Array<GameplayTestPoint3D> {
         const inspectableObject: InspectableRuntimeObject = object;
         const localZRange = this._getLocalZRange(object);
@@ -2731,9 +2736,9 @@ namespace gdjs {
           }
         );
         const corners = makeBoxCorners(relativeBox);
-        const vector = new THREE.Vector3();
+        const vector = new PIXI3D.Vector3();
         for (const corner of corners) {
-          vector.set(corner.x, corner.y, corner.z).applyEuler(rotation);
+          vector.set(corner.x, corner.y, corner.z).applyQuaternion(rotation);
           corner.x = vector.x + center.x;
           corner.y = vector.y + center.y;
           corner.z = vector.z + center.z;
@@ -2814,14 +2819,14 @@ namespace gdjs {
         object: gdjs.RuntimeObject
       ): (point: GameplayTestPoint3D) => void {
         const inspectableObject: InspectableRuntimeObject = object;
-        const transformation3D: THREE.Matrix4 | null =
-          typeof THREE !== 'undefined' &&
+        const transformation3D: PIXI3D.Matrix4 | null =
+          typeof PIXI3D !== 'undefined' &&
           typeof inspectableObject.getLocalTransformation3D === 'function'
             ? inspectableObject.getLocalTransformation3D() || null
             : null;
         if (transformation3D) {
           const matrix = transformation3D.clone();
-          const vector = new THREE.Vector3();
+          const vector = new PIXI3D.Vector3();
           return (point) => {
             vector.set(point.x, point.y, point.z).applyMatrix4(matrix);
             point.x = vector.x;
@@ -4168,43 +4173,22 @@ namespace gdjs {
 
         const gameRenderer = this._runtimeGame.getRenderer();
         const pixiRenderer = gameRenderer.getPIXIRenderer();
-        const threeRenderer = gameRenderer.getThreeRenderer();
-        const currentScene = this._runtimeGame
-          .getSceneStack()
-          .getCurrentScene();
-        const layerNames: Array<string> = [];
-        if (currentScene) currentScene.getAllLayerNames(layerNames);
-        const effectComposers = layerNames.map((layerName) =>
-          currentScene
-            ? currentScene
-                .getLayer(layerName)
-                .getRenderer()
-                .getThreeEffectComposer()
-            : null
-        );
-        const setPixelRatio = (pixiResolution: float, threeRatio: float) => {
+        const setPixelRatio = (pixiResolution: float) => {
           if (pixiRenderer) {
             pixiRenderer.resolution = pixiResolution;
             pixiRenderer.resize(gameWidth, gameHeight);
-          }
-          if (threeRenderer) threeRenderer.setPixelRatio(threeRatio);
-          for (const effectComposer of effectComposers) {
-            if (effectComposer) effectComposer.setPixelRatio(threeRatio);
           }
         };
         const previousPixiResolution = pixiRenderer
           ? pixiRenderer.resolution
           : 1;
-        const previousThreePixelRatio = threeRenderer
-          ? threeRenderer.getPixelRatio()
-          : 1;
         // A tiny bit more, so that a rounding error never gives a pixel less.
         const drawingPixelRatio = width / gameWidth + 1e-9;
-        setPixelRatio(drawingPixelRatio, drawingPixelRatio);
+        setPixelRatio(drawingPixelRatio);
         try {
           draw();
         } finally {
-          setPixelRatio(previousPixiResolution, previousThreePixelRatio);
+          setPixelRatio(previousPixiResolution);
         }
       }
 
@@ -4362,8 +4346,8 @@ namespace gdjs {
         }
         const layerName = options.layer || '';
         const layer = this._getLayerForCamera(layerName);
-        const threeCamera = layer.getRenderer().getThreeCamera();
-        if (!threeCamera) {
+        const camera3D = layer.getRenderer().getCamera3D();
+        if (!camera3D || typeof PIXI3D === 'undefined') {
           throw new Error(
             `The layer "${layerName}" has no 3D camera: use \`setCamera\` to place a 2D camera.`
           );
@@ -4371,33 +4355,31 @@ namespace gdjs {
         const target = this._getLookAtTarget(options.to);
         const inverseWorldScale =
           this._getCurrentScene().getRenderer3DInverseWorldScale();
-        // The same rotation as `threeCamera.lookAt`, read back in the order
-        // the layer renderer composes the camera rotations (Z, then Y, then
-        // X), with Z up as in 3D scenes.
-        const camera = new THREE.PerspectiveCamera();
-        camera.up.set(0, 0, 1);
-        camera.position.set(
-          options.from.x * inverseWorldScale,
-          -options.from.y * inverseWorldScale,
-          options.from.z * inverseWorldScale
+        const rotMatrix = new PIXI3D.Matrix4().lookAt(
+          {
+            x: options.from.x * inverseWorldScale,
+            y: -options.from.y * inverseWorldScale,
+            z: options.from.z * inverseWorldScale,
+          },
+          {
+            x: target.x * inverseWorldScale,
+            y: -target.y * inverseWorldScale,
+            z: target.z * inverseWorldScale,
+          },
+          { x: 0, y: 0, z: 1 }
         );
-        camera.lookAt(
-          target.x * inverseWorldScale,
-          -target.y * inverseWorldScale,
-          target.z * inverseWorldScale
+        const quaternion = new PIXI3D.Quaternion().setFromRotationMatrix(
+          rotMatrix
         );
-        const rotation = new THREE.Euler().setFromQuaternion(
-          camera.quaternion,
-          'ZYX'
-        );
+        const rotation = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(quaternion);
         this.setCamera({
           layer: layerName,
           x: options.from.x,
           y: options.from.y,
           z: options.from.z,
-          angle: -gdjs.toDegrees(rotation.z),
-          rotationX: gdjs.toDegrees(rotation.x),
-          rotationY: gdjs.toDegrees(rotation.y),
+          angle: -gdjs.toDegrees(rotation[2]),
+          rotationX: gdjs.toDegrees(rotation[0]),
+          rotationY: gdjs.toDegrees(rotation[1]),
           keepAfterScreenshot: options.keepAfterScreenshot,
         });
       }
@@ -4460,12 +4442,15 @@ namespace gdjs {
         if (!object) {
           throw new Error(`No instance with the id ${id}.`);
         }
-        const threeObject = object.get3DRendererObject();
-        if (!threeObject) return null;
-        threeObject.updateWorldMatrix(true, true);
-        const box = new THREE.Box3().setFromObject(threeObject, true);
+        const container3D = object.get3DRendererObject();
+        if (!container3D || typeof PIXI3D === 'undefined') return null;
+        const box = gdjs.Pixi3DTools.computeWorldBoundingBox(
+          container3D,
+          new PIXI3D.Box(),
+          true
+        );
         if (box.isEmpty()) return null;
-        // The Three.js world is mirrored on Y and scaled by the inverse of
+        // The 3D world is mirrored on Y and scaled by the inverse of
         // the world scale (see `getRenderer3DInverseWorldScale`).
         const worldScale = this._getCurrentScene().getRenderer3DWorldScale();
         return {
@@ -4532,13 +4517,6 @@ namespace gdjs {
         visitSubsections(framesAverageMeasures, framesMaxMeasures, '');
         sections.sort((a, b) => b.avgTimeMs - a.avgTimeMs);
 
-        const gameRenderer = this._runtimeGame.getRenderer();
-        const threeRenderer =
-          typeof gameRenderer.getThreeRenderer === 'function'
-            ? gameRenderer.getThreeRenderer()
-            : null;
-        const threeInfo = threeRenderer ? threeRenderer.info : null;
-
         const performanceMemory =
           typeof performance !== 'undefined'
             ? (performance as PerformanceWithMemory).memory || null
@@ -4592,14 +4570,7 @@ namespace gdjs {
           frameTimesMs,
           frameTimesBucketSize,
           objectCounts: this._getObjectCounts(),
-          renderer: threeInfo
-            ? {
-                drawCalls: threeInfo.render.calls,
-                triangles: threeInfo.render.triangles,
-                geometries: threeInfo.memory.geometries,
-                textures: threeInfo.memory.textures,
-              }
-            : null,
+          renderer: null,
           ...(performanceMemory
             ? {
                 jsHeapUsedMb:

@@ -3,32 +3,67 @@ namespace gdjs {
     b: number;
     c: number;
   }
-  // `THREE_ADDONS.BrightnessContrastShader`, applied on the color of each pixel
-  // rather than on its color premultiplied by its opacity. Otherwise, the
-  // transparent parts of the layer would be changed too, and would be drawn
-  // on top of the layers rendered before this one.
-  const brightnessAndContrastFragmentShader = /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float brightness;
-    uniform float contrast;
 
-    varying vec2 vUv;
+  class BrightnessAndContrastPostEffect extends PIXI3D.PostEffect {
+    protected readonly uniforms = new PIXI.UniformGroup({
+      // x: brightness, y: contrast
+      uParams: { value: new Float32Array([0, 0, 0, 0]), type: 'vec4<f32>' },
+    });
 
-    void main() {
-      gl_FragColor = texture2D(tDiffuse, vUv);
-      float opacity = clamp(gl_FragColor.a, 0.0, 1.0);
-      if (opacity <= 0.0) {
-        return;
-      }
+    protected readonly fragment: PIXI3D.EffectFragment = {
+      gpu: /* wgsl */ `
+        fn effect(uv: vec2<f32>) -> vec4<f32> {
+          var texColor = sampleColor(uv);
+          let opacity = clamp(texColor.a, 0.0, 1.0);
+          if (opacity <= 0.0) {
+            return texColor;
+          }
+          var color = texColor.rgb / opacity + fx.uParams.x;
+          let contrast = fx.uParams.y;
+          if (contrast > 0.0) {
+            color = (color - 0.5) / max(1.0 - contrast, 0.0001) + 0.5;
+          } else {
+            color = (color - 0.5) * (1.0 + contrast) + 0.5;
+          }
+          return vec4<f32>(max(color, vec3<f32>(0.0)) * opacity, texColor.a);
+        }
+      `,
+      gl: /* glsl */ `
+        vec4 effect(vec2 uv) {
+          vec4 texColor = sampleColor(uv);
+          float opacity = clamp(texColor.a, 0.0, 1.0);
+          if (opacity <= 0.0) {
+            return texColor;
+          }
+          vec3 color = texColor.rgb / opacity + uParams.x;
+          float contrast = uParams.y;
+          if (contrast > 0.0) {
+            color = (color - 0.5) / max(1.0 - contrast, 0.0001) + 0.5;
+          } else {
+            color = (color - 0.5) * (1.0 + contrast) + 0.5;
+          }
+          return vec4(max(color, vec3(0.0)) * opacity, texColor.a);
+        }
+      `,
+    };
 
-      vec3 color = gl_FragColor.rgb / opacity + brightness;
-      if (contrast > 0.0) {
-        color = (color - 0.5) / (1.0 - contrast) + 0.5;
-      } else {
-        color = (color - 0.5) * (1.0 + contrast) + 0.5;
-      }
-      gl_FragColor.rgb = max(color, 0.0) * opacity;
-    }`;
+    constructor() {
+      super({ stage: 'afterToneMapping' });
+    }
+
+    get brightness(): number {
+      return (this.uniforms.uniforms.uParams as Float32Array)[0];
+    }
+    set brightness(value: number) {
+      this.writeLane(this.uniforms, 'uParams', 0, value);
+    }
+    get contrast(): number {
+      return (this.uniforms.uniforms.uParams as Float32Array)[1];
+    }
+    set contrast(value: number) {
+      this.writeLane(this.uniforms, 'uParams', 1, value);
+    }
+  }
 
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::BrightnessAndContrast',
@@ -37,18 +72,15 @@ namespace gdjs {
         target: EffectsTarget,
         effectData: EffectData
       ): gdjs.PixiFiltersTools.Filter {
-        if (typeof THREE === 'undefined') {
+        if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
         return new (class implements gdjs.PixiFiltersTools.Filter {
-          shaderPass: THREE_ADDONS.ShaderPass;
+          pass: BrightnessAndContrastPostEffect;
           _isEnabled: boolean;
 
           constructor() {
-            this.shaderPass = new THREE_ADDONS.ShaderPass({
-              ...THREE_ADDONS.BrightnessContrastShader,
-              fragmentShader: brightnessAndContrastFragmentShader,
-            });
+            this.pass = new BrightnessAndContrastPostEffect();
             this._isEnabled = false;
           }
 
@@ -71,7 +103,7 @@ namespace gdjs {
             }
             target
               .getRenderer()
-              .addPostProcessingPass(this.shaderPass, effectData.name);
+              .addPostProcessingPass(this.pass, effectData.name);
             this._isEnabled = true;
             return true;
           }
@@ -79,25 +111,25 @@ namespace gdjs {
             if (!(target instanceof gdjs.Layer)) {
               return false;
             }
-            target.getRenderer().removePostProcessingPass(this.shaderPass);
+            target.getRenderer().removePostProcessingPass(this.pass);
             this._isEnabled = false;
             return true;
           }
           updatePreRender(target: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'brightness') {
-              this.shaderPass.uniforms[parameterName].value = value;
+              this.pass.brightness = value;
             }
             if (parameterName === 'contrast') {
-              this.shaderPass.uniforms[parameterName].value = value;
+              this.pass.contrast = value;
             }
           }
           getDoubleParameter(parameterName: string): number {
             if (parameterName === 'brightness') {
-              return this.shaderPass.uniforms[parameterName].value;
+              return this.pass.brightness;
             }
             if (parameterName === 'contrast') {
-              return this.shaderPass.uniforms[parameterName].value;
+              return this.pass.contrast;
             }
             return 0;
           }
@@ -109,15 +141,15 @@ namespace gdjs {
           updateBooleanParameter(parameterName: string, value: boolean): void {}
           getNetworkSyncData(): BrightnessAndContrastFilterNetworkSyncData {
             return {
-              b: this.shaderPass.uniforms.brightness.value,
-              c: this.shaderPass.uniforms.contrast.value,
+              b: this.pass.brightness,
+              c: this.pass.contrast,
             };
           }
           updateFromNetworkSyncData(
             data: BrightnessAndContrastFilterNetworkSyncData
           ) {
-            this.shaderPass.uniforms.brightness.value = data.b;
-            this.shaderPass.uniforms.contrast.value = data.c;
+            this.pass.brightness = data.b;
+            this.pass.contrast = data.c;
           }
         })();
       }

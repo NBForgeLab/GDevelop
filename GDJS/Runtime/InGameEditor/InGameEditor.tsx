@@ -40,38 +40,727 @@ namespace gdjs {
     return node;
   }
 
-  type TransformControlsGizmo =
-    import('three/examples/jsm/controls/TransformControls').TransformControlsGizmo &
-      Pick<THREE_ADDONS.TransformControls, 'axis' | 'enabled'> & {
-        _originalUpdateMatrixWorld?: THREE.Object3D['updateMatrixWorld'];
-        _customHighlightColor?: number;
-      };
-
-  type GizmoHandle<Material = THREE.Material | THREE.Material[]> =
-    THREE.Object3D & {
-      geometry?: THREE.BufferGeometry;
-      material?: Material;
-    };
-
-  type GizmoColorMaterial = (
-    THREE.MeshBasicMaterial | THREE.LineBasicMaterial
-  ) & {
-    _color?: THREE.Color;
-    _opacity?: number;
-  };
-
-  type TransformControlsWithDragPoints = THREE_ADDONS.TransformControls & {
-    pointStart: THREE.Vector3;
-    pointEnd: THREE.Vector3;
-  };
-
-  type TransformControlsHelperObject = THREE.Object3D & {
-    isTransformControls?: boolean;
-  };
-
-  type ThreeObjectWithRuntimeObject = THREE.Object3D & {
+  type Container3DWithRuntimeObject = PIXI3D.Container3D & {
     gdjsRuntimeObject?: gdjs.RuntimeObject | null;
+    _isGdjsEditorHelper?: boolean;
   };
+
+  type DummyTransform3D = {
+    position: PIXI3D.Vector3;
+    quaternion: PIXI3D.Quaternion;
+    eulerZYX: [float, float, float];
+    scale: PIXI3D.Vector3;
+  };
+
+  const tagEditorHelper = (node: PIXI3D.Container3D): void => {
+    (node as Container3DWithRuntimeObject)._isGdjsEditorHelper = true;
+    for (const child of node.children) {
+      tagEditorHelper(child);
+    }
+  };
+
+  const isEditorHelperNode = (node: PIXI3D.Container3D): boolean => {
+    let current: PIXI3D.Container3D | null = node;
+    while (current) {
+      if ((current as Container3DWithRuntimeObject)._isGdjsEditorHelper) {
+        return true;
+      }
+      current = current.parent;
+    }
+    return false;
+  };
+
+  const _rayHelperMat = new (
+    typeof PIXI3D !== 'undefined' ? PIXI3D.Matrix4 : class {}
+  )() as PIXI3D.Matrix4;
+
+  const buildCursorRay3D = (
+    camera3D: PIXI3D.Camera3D,
+    normalizedX: float,
+    normalizedY: float,
+    aspect: float,
+    out: PIXI3D.Ray = new PIXI3D.Ray()
+  ): PIXI3D.Ray => {
+    _rayHelperMat.compose(
+      camera3D.position,
+      camera3D.quaternion,
+      camera3D.scale
+    );
+    const m = _rayHelperMat.elements;
+    const safeAspect = aspect > 0 ? aspect : 1;
+    const zoom = camera3D.zoom || 1;
+
+    if (camera3D.mode === 'orthographic') {
+      const halfW = camera3D.orthographicSize / zoom;
+      const halfH = halfW / safeAspect;
+      const lx = normalizedX * halfW;
+      const ly = normalizedY * halfH;
+      out.origin.set(
+        camera3D.position.x + m[0] * lx + m[4] * ly,
+        camera3D.position.y + m[1] * lx + m[5] * ly,
+        camera3D.position.z + m[2] * lx + m[6] * ly
+      );
+      out.direction.set(-m[8], -m[9], -m[10]).normalize();
+    } else {
+      const tanHalfY = Math.tan(gdjs.toRad(camera3D.fov) * 0.5) / zoom;
+      const tanHalfX = tanHalfY * safeAspect;
+      const lx = normalizedX * tanHalfX;
+      const ly = normalizedY * tanHalfY;
+      out.origin.copyFrom(camera3D.position);
+      out.direction
+        .set(
+          m[0] * lx + m[4] * ly - m[8],
+          m[1] * lx + m[5] * ly - m[9],
+          m[2] * lx + m[6] * ly - m[10]
+        )
+        .normalize();
+    }
+    return out;
+  };
+
+  let sharedUnitBoxWireframeGeometry: PIXI3D.Geometry3D | null = null;
+  const getSharedUnitBoxWireframeGeometry = (): PIXI3D.Geometry3D => {
+    if (!sharedUnitBoxWireframeGeometry) {
+      sharedUnitBoxWireframeGeometry = new PIXI3D.Geometry3D({
+        positions: new Float32Array([
+          0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0,
+          0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1,
+        ]),
+        indices: new Uint16Array([
+          0, 1, 1, 2, 2, 3, 3, 0,
+          4, 5, 5, 6, 6, 7, 7, 4,
+          0, 4, 1, 5, 2, 6, 3, 7,
+        ]),
+        topology: 'line-list',
+      });
+    }
+    return sharedUnitBoxWireframeGeometry;
+  };
+
+  /**
+   * Wireframe AABB helper built from a shared unit line-list geometry.
+   */
+  class BoxWireframeHelper3D extends PIXI3D.Container3D {
+    private _material: PIXI3D.FlatMaterial;
+    private _mesh: PIXI3D.Mesh3D;
+
+    constructor(color: PIXI.ColorSource = 0xf2a63c, depthTest: boolean = false) {
+      super();
+      this._material = new PIXI3D.FlatMaterial({
+        baseColor: color,
+        alpha: 1,
+        alphaMode: 'blend',
+        fog: false,
+        doubleSided: true,
+      });
+      this._material.state.depthTest = depthTest;
+      this._material.state.depthMask = false;
+      this._mesh = new PIXI3D.Mesh3D({
+        geometry: getSharedUnitBoxWireframeGeometry(),
+        material: this._material,
+        castShadow: false,
+        receiveShadow: false,
+      });
+      this.addChild(this._mesh);
+      tagEditorHelper(this);
+    }
+
+    setFromMinMax(
+      minX: float,
+      minY: float,
+      minZ: float,
+      maxX: float,
+      maxY: float,
+      maxZ: float
+    ): void {
+      this.position.set(minX, minY, minZ);
+      this.scale.set(maxX - minX, maxY - minY, maxZ - minZ);
+    }
+
+    setDepthTest(depthTest: boolean): void {
+      if (this._material.state.depthTest === depthTest) return;
+      this._material.state.depthTest = depthTest;
+      this._mesh.invalidate();
+    }
+
+    setColor(color: PIXI.ColorSource): void {
+      this._material.baseColor = color;
+    }
+
+    dispose(): void {
+      this.removeFromParent();
+      this._material.destroy();
+    }
+  }
+
+  type TransformGizmoAxis = 'X' | 'Y' | 'Z' | 'XY' | 'YZ' | 'XZ' | 'XYZ' | null;
+
+  type TransformGizmoHandleEntry = {
+    mesh: PIXI3D.Mesh3D;
+    material: PIXI3D.FlatMaterial;
+    axis: Exclude<TransformGizmoAxis, null>;
+    baseColor: number;
+  };
+
+  /**
+   * 3D transform gizmo implemented natively with `@pixi/3d` (`Container3D` +
+   * `Mesh3D` + `FlatMaterial` + `gdjs.Pixi3DTools.raycastMeshes`).
+   * Positioned and oriented in 3D world units inside `view3D.root`, synchronized
+   * with a `DummyTransform3D` in GDevelop scene units.
+   */
+  class TransformGizmo3D {
+    private _helperRoot: PIXI3D.Container3D;
+    private _modeContainers: Record<
+      'translate' | 'rotate' | 'scale',
+      PIXI3D.Container3D
+    >;
+    private _handlesByMode: Record<
+      'translate' | 'rotate' | 'scale',
+      TransformGizmoHandleEntry[]
+    >;
+    private _geometriesToDestroy: PIXI3D.Geometry3D[] = [];
+    private _materialsToDestroy: PIXI3D.FlatMaterial[] = [];
+
+    private _camera: PIXI3D.Camera3D;
+    private _domElement: HTMLElement | undefined;
+    private _worldScale: float;
+    private _inverseWorldScale: float;
+    private _target: DummyTransform3D | null = null;
+    private _mode: 'translate' | 'rotate' | 'scale' = 'translate';
+    private _rotationSnap: float | null = null;
+    private _changeListeners: Array<() => void> = [];
+
+    axis: TransformGizmoAxis = null;
+    dragging: boolean = false;
+    pointStart: PIXI3D.Vector3 = new PIXI3D.Vector3();
+    pointEnd: PIXI3D.Vector3 = new PIXI3D.Vector3();
+
+    private _dragStartDummyPos = new PIXI3D.Vector3();
+    private _dragStartDummyQuat = new PIXI3D.Quaternion();
+    private _dragStartDummyScale = new PIXI3D.Vector3(1, 1, 1);
+    private _dragStartWorldPoint = new PIXI3D.Vector3();
+    private _dragPlaneNormal = new PIXI3D.Vector3();
+    private _dragPlaneConstant = 0;
+    private _dragAxisDir = new PIXI3D.Vector3();
+    private _dragRotateStartVec = new PIXI3D.Vector3();
+    private _lastRay = new PIXI3D.Ray();
+
+    private _onPointerDownBound: (event: PointerEvent) => void;
+    private _onPointerMoveBound: (event: PointerEvent) => void;
+    private _onPointerUpBound: (event: PointerEvent) => void;
+
+    constructor(
+      camera: PIXI3D.Camera3D,
+      domElement: HTMLElement | undefined,
+      worldScale: float,
+      inverseWorldScale: float
+    ) {
+      this._camera = camera;
+      this._domElement = domElement;
+      this._worldScale = worldScale;
+      this._inverseWorldScale = inverseWorldScale;
+
+      this._helperRoot = new PIXI3D.Container3D();
+      this._modeContainers = {
+        translate: new PIXI3D.Container3D(),
+        rotate: new PIXI3D.Container3D(),
+        scale: new PIXI3D.Container3D(),
+      };
+      this._handlesByMode = { translate: [], rotate: [], scale: [] };
+
+      this._buildGizmoMeshes();
+      this._helperRoot.addChild(
+        this._modeContainers.translate,
+        this._modeContainers.rotate,
+        this._modeContainers.scale
+      );
+      tagEditorHelper(this._helperRoot);
+      this.mode = 'translate';
+
+      this._onPointerDownBound = (event) => this._handlePointerDown(event);
+      this._onPointerMoveBound = (event) => this._handlePointerMove(event);
+      this._onPointerUpBound = () => this._handlePointerUp();
+
+      if (this._domElement) {
+        this._domElement.addEventListener(
+          'pointerdown',
+          this._onPointerDownBound
+        );
+        window.addEventListener('pointermove', this._onPointerMoveBound);
+        window.addEventListener('pointerup', this._onPointerUpBound);
+        window.addEventListener('pointercancel', this._onPointerUpBound);
+      }
+    }
+
+    get mode(): 'translate' | 'rotate' | 'scale' {
+      return this._mode;
+    }
+
+    set mode(value: 'translate' | 'rotate' | 'scale') {
+      this._mode = value;
+      this._modeContainers.translate.visible = value === 'translate';
+      this._modeContainers.rotate.visible = value === 'rotate';
+      this._modeContainers.scale.visible = value === 'scale';
+      this.axis = null;
+      this._refreshHighlight();
+    }
+
+    getHelper(): PIXI3D.Container3D {
+      return this._helperRoot;
+    }
+
+    attach(target: DummyTransform3D): void {
+      this._target = target;
+      this.syncTransform();
+    }
+
+    detach(): void {
+      this._target = null;
+      this.dragging = false;
+      this.axis = null;
+    }
+
+    setRotationSnap(snapRad: float | null): void {
+      this._rotationSnap = snapRad;
+    }
+
+    addEventListener(eventName: 'change', listener: () => void): void {
+      if (eventName === 'change') {
+        this._changeListeners.push(listener);
+      }
+    }
+
+    private _emitChange(): void {
+      for (const listener of this._changeListeners) {
+        listener();
+      }
+    }
+
+    syncTransform(): void {
+      if (!this._target) return;
+      this._helperRoot.position.set(
+        this._target.position.x * this._inverseWorldScale,
+        -this._target.position.y * this._inverseWorldScale,
+        this._target.position.z * this._inverseWorldScale
+      );
+      // Orient gizmo to match target orientation only for scale (local axes) or identity for world translate/rotate.
+      if (this._mode === 'scale') {
+        gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+          this._helperRoot.quaternion,
+          -this._target.eulerZYX[0],
+          this._target.eulerZYX[1],
+          -this._target.eulerZYX[2]
+        );
+      } else {
+        this._helperRoot.quaternion.identity();
+      }
+      const dist = Math.max(
+        0.1,
+        this._helperRoot.position.distanceTo(this._camera.position)
+      );
+      const gizmoWorldSize =
+        this._camera.mode === 'orthographic'
+          ? (this._camera.orthographicSize / (this._camera.zoom || 1)) * 0.25
+          : dist * Math.tan(gdjs.toRad(this._camera.fov) * 0.5) * 0.25;
+      this._helperRoot.scale.set(gizmoWorldSize, gizmoWorldSize, gizmoWorldSize);
+    }
+
+    private _makeOverlayMaterial(color: number, alpha: float = 0.9): PIXI3D.FlatMaterial {
+      const material = new PIXI3D.FlatMaterial({
+        baseColor: color,
+        alpha,
+        alphaMode: 'blend',
+        fog: false,
+        doubleSided: true,
+      });
+      material.state.depthTest = false;
+      material.state.depthMask = false;
+      this._materialsToDestroy.push(material);
+      return material;
+    }
+
+    private _addHandleMesh(
+      mode: 'translate' | 'rotate' | 'scale',
+      axis: Exclude<TransformGizmoAxis, null>,
+      geometry: PIXI3D.Geometry3D,
+      color: number,
+      alpha: float,
+      configure: (mesh: PIXI3D.Mesh3D) => void
+    ): void {
+      const material = this._makeOverlayMaterial(color, alpha);
+      const mesh = new PIXI3D.Mesh3D({
+        geometry,
+        material,
+        castShadow: false,
+        receiveShadow: false,
+      });
+      configure(mesh);
+      this._modeContainers[mode].addChild(mesh);
+      this._handlesByMode[mode].push({ mesh, material, axis, baseColor: color });
+    }
+
+    private _buildGizmoMeshes(): void {
+      const xColor = 0xf53e63;
+      const yColor = 0xa4e507;
+      const zColor = 0x36a9f5;
+      const xyzColor = 0xffffff;
+
+      const shaftGeo = new PIXI3D.CylinderGeometry({
+        radiusTop: 0.025,
+        radiusBottom: 0.025,
+        height: 0.85,
+        radialSegments: 8,
+      });
+      const coneGeo = new PIXI3D.ConeGeometry({
+        radius: 0.075,
+        height: 0.24,
+        radialSegments: 10,
+      });
+      const planeGeo = new PIXI3D.PlaneGeometry({ width: 0.28, height: 0.28 });
+      const boxTipGeo = new PIXI3D.CubeGeometry({
+        width: 0.14,
+        height: 0.14,
+        depth: 0.14,
+      });
+      const centerGeo = new PIXI3D.SphereGeometry({
+        radius: 0.11,
+        widthSegments: 12,
+        heightSegments: 8,
+      });
+      const ringGeo = new PIXI3D.TorusGeometry({
+        radius: 0.95,
+        tube: 0.03,
+        radialSegments: 8,
+        tubularSegments: 48,
+      });
+      this._geometriesToDestroy.push(
+        shaftGeo,
+        coneGeo,
+        planeGeo,
+        boxTipGeo,
+        centerGeo,
+        ringGeo
+      );
+
+      // Translate & scale axis specs aligned to GDevelop axes (+X, -Y world = +Y scene, +Z).
+      const axisSpecs: Array<{
+        axis: 'X' | 'Y' | 'Z';
+        color: number;
+        rotEuler: [float, float, float];
+        dir: [float, float, float];
+      }> = [
+        { axis: 'X', color: xColor, rotEuler: [0, 0, -Math.PI / 2], dir: [1, 0, 0] },
+        { axis: 'Y', color: yColor, rotEuler: [0, 0, Math.PI], dir: [0, -1, 0] },
+        { axis: 'Z', color: zColor, rotEuler: [Math.PI / 2, 0, 0], dir: [0, 0, 1] },
+      ];
+
+      for (const spec of axisSpecs) {
+        this._addHandleMesh('translate', spec.axis, shaftGeo, spec.color, 0.95, (m) => {
+          m.position.set(spec.dir[0] * 0.45, spec.dir[1] * 0.45, spec.dir[2] * 0.45);
+          m.rotation.set(spec.rotEuler[0], spec.rotEuler[1], spec.rotEuler[2]);
+        });
+        this._addHandleMesh('translate', spec.axis, coneGeo, spec.color, 0.95, (m) => {
+          m.position.set(spec.dir[0] * 0.96, spec.dir[1] * 0.96, spec.dir[2] * 0.96);
+          m.rotation.set(spec.rotEuler[0], spec.rotEuler[1], spec.rotEuler[2]);
+        });
+        this._addHandleMesh('scale', spec.axis, shaftGeo, spec.color, 0.95, (m) => {
+          m.position.set(spec.dir[0] * 0.45, spec.dir[1] * 0.45, spec.dir[2] * 0.45);
+          m.rotation.set(spec.rotEuler[0], spec.rotEuler[1], spec.rotEuler[2]);
+        });
+        this._addHandleMesh('scale', spec.axis, boxTipGeo, spec.color, 0.95, (m) => {
+          m.position.set(spec.dir[0] * 0.94, spec.dir[1] * 0.94, spec.dir[2] * 0.94);
+        });
+      }
+
+      // Planar translate handles (XY, YZ, XZ)
+      this._addHandleMesh('translate', 'XY', planeGeo, zColor, 0.45, (m) => {
+        m.position.set(0.32, -0.32, 0);
+      });
+      this._addHandleMesh('translate', 'XZ', planeGeo, yColor, 0.45, (m) => {
+        m.position.set(0.32, 0, 0.32);
+        m.rotation.set(Math.PI / 2, 0, 0);
+      });
+      this._addHandleMesh('translate', 'YZ', planeGeo, xColor, 0.45, (m) => {
+        m.position.set(0, -0.32, 0.32);
+        m.rotation.set(0, Math.PI / 2, 0);
+      });
+
+      // Center XYZ handles
+      this._addHandleMesh('translate', 'XYZ', centerGeo, xyzColor, 0.6, () => {});
+      this._addHandleMesh('scale', 'XYZ', boxTipGeo, xyzColor, 0.85, () => {});
+
+      // Rotate rings (Torus lies in XY plane around Z)
+      this._addHandleMesh('rotate', 'X', ringGeo, xColor, 0.9, (m) => {
+        m.rotation.set(0, Math.PI / 2, 0);
+      });
+      this._addHandleMesh('rotate', 'Y', ringGeo, yColor, 0.9, (m) => {
+        m.rotation.set(Math.PI / 2, 0, 0);
+      });
+      this._addHandleMesh('rotate', 'Z', ringGeo, zColor, 0.9, () => {});
+    }
+
+    private _refreshHighlight(): void {
+      const entries = this._handlesByMode[this._mode];
+      for (const entry of entries) {
+        const highlighted =
+          this.axis !== null &&
+          (entry.axis === this.axis ||
+            (entry.axis.length === 1 && this.axis.includes(entry.axis)));
+        entry.material.baseColor = highlighted ? 0xeeeeee : entry.baseColor;
+        entry.material.alpha = highlighted
+          ? 1.0
+          : entry.axis.length === 2
+            ? 0.45
+            : 0.95;
+      }
+    }
+
+    private _computeRayFromEvent(event: PointerEvent): boolean {
+      if (!this._domElement) return false;
+      const rect = this._domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      buildCursorRay3D(
+        this._camera,
+        nx,
+        ny,
+        rect.width / rect.height,
+        this._lastRay
+      );
+      return true;
+    }
+
+    private _pickAxis(): TransformGizmoAxis {
+      const activeContainer = this._modeContainers[this._mode];
+      this.syncTransform();
+      const hits = gdjs.Pixi3DTools.raycastMeshes(
+        this._lastRay,
+        [activeContainer],
+        true
+      );
+      if (hits.length === 0) return null;
+      const hitMesh = hits[0].object;
+      const match = this._handlesByMode[this._mode].find(
+        (entry) => entry.mesh === hitMesh
+      );
+      return match ? match.axis : null;
+    }
+
+    private _getAxisWorldDirection(axis: string): PIXI3D.Vector3 {
+      const localDir = new PIXI3D.Vector3(
+        axis === 'X' ? 1 : 0,
+        axis === 'Y' ? -1 : 0,
+        axis === 'Z' ? 1 : 0
+      );
+      if (this._mode === 'scale') {
+        localDir.applyQuaternion(this._helperRoot.quaternion);
+      }
+      return localDir.normalize();
+    }
+
+    private _intersectDragPlane(out: PIXI3D.Vector3): boolean {
+      const denom = this._dragPlaneNormal.dot(this._lastRay.direction);
+      if (Math.abs(denom) < 1e-6) return false;
+      const t =
+        -(this._dragPlaneNormal.dot(this._lastRay.origin) + this._dragPlaneConstant) /
+        denom;
+      if (!Number.isFinite(t)) return false;
+      out
+        .copyFrom(this._lastRay.origin)
+        .addScaledVector(this._lastRay.direction, t);
+      return true;
+    }
+
+    private _handlePointerDown(event: PointerEvent): void {
+      if (event.button !== 0 || !this._target) return;
+      if (!this._computeRayFromEvent(event)) return;
+      const picked = this._pickAxis();
+      if (!picked) return;
+
+      this.axis = picked;
+      this.dragging = true;
+      this._refreshHighlight();
+      this._dragStartDummyPos.copyFrom(this._target.position);
+      this._dragStartDummyQuat.copyFrom(this._target.quaternion);
+      this._dragStartDummyScale.copyFrom(this._target.scale);
+
+      const centerWorld = this._helperRoot.position.clone();
+      const camDir = new PIXI3D.Vector3()
+        .copyFrom(this._camera.position)
+        .subtract(centerWorld)
+        .normalize();
+
+      if (this._mode === 'rotate') {
+        const rotAxis = this._getAxisWorldDirection(picked);
+        this._dragAxisDir.copyFrom(rotAxis);
+        this._dragPlaneNormal.copyFrom(rotAxis);
+        if (Math.abs(this._dragPlaneNormal.dot(camDir)) < 0.1) {
+          this._dragPlaneNormal.copyFrom(camDir);
+        }
+      } else if (picked.length === 2) {
+        if (picked === 'XY') this._dragPlaneNormal.set(0, 0, 1);
+        else if (picked === 'XZ') this._dragPlaneNormal.set(0, -1, 0);
+        else this._dragPlaneNormal.set(1, 0, 0);
+      } else if (picked === 'XYZ') {
+        this._dragPlaneNormal.copyFrom(camDir);
+      } else {
+        this._dragAxisDir.copyFrom(this._getAxisWorldDirection(picked));
+        const cross = new PIXI3D.Vector3().cross.call(
+          new PIXI3D.Vector3().copyFrom(camDir),
+          this._dragAxisDir
+        );
+        this._dragPlaneNormal
+          .copyFrom(this._dragAxisDir)
+          .cross(cross)
+          .normalize();
+        if (this._dragPlaneNormal.magnitudeSquared() < 1e-6) {
+          this._dragPlaneNormal.copyFrom(camDir);
+        }
+      }
+
+      this._dragPlaneConstant = -this._dragPlaneNormal.dot(centerWorld);
+      if (!this._intersectDragPlane(this._dragStartWorldPoint)) {
+        this._dragStartWorldPoint.copyFrom(centerWorld);
+      }
+      this.pointStart.set(0, 0, 0);
+      this.pointEnd.set(0, 0, 0);
+      this._dragRotateStartVec
+        .copyFrom(this._dragStartWorldPoint)
+        .subtract(centerWorld);
+      this._emitChange();
+    }
+
+    private _handlePointerMove(event: PointerEvent): void {
+      if (!this._target) return;
+      if (!this._computeRayFromEvent(event)) return;
+
+      if (!this.dragging) {
+        const picked = this._pickAxis();
+        if (picked !== this.axis) {
+          this.axis = picked;
+          this._refreshHighlight();
+        }
+        return;
+      }
+
+      const currentWorldPoint = new PIXI3D.Vector3();
+      if (!this._intersectDragPlane(currentWorldPoint)) return;
+
+      const deltaWorld = currentWorldPoint
+        .clone()
+        .subtract(this._dragStartWorldPoint);
+      const centerWorld = this._helperRoot.position;
+
+      if (this._mode === 'translate') {
+        if (this.axis && this.axis.length === 1) {
+          const proj = deltaWorld.dot(this._dragAxisDir);
+          deltaWorld.copyFrom(this._dragAxisDir).multiplyScalar(proj);
+        }
+        this.pointEnd.copyFrom(deltaWorld);
+        this._target.position.set(
+          this._dragStartDummyPos.x + deltaWorld.x * this._worldScale,
+          this._dragStartDummyPos.y - deltaWorld.y * this._worldScale,
+          this._dragStartDummyPos.z + deltaWorld.z * this._worldScale
+        );
+      } else if (this._mode === 'scale') {
+        const offsetWorld = currentWorldPoint.clone().subtract(centerWorld);
+        const startOffsetWorld = this._dragStartWorldPoint
+          .clone()
+          .subtract(centerWorld);
+        this.pointStart.copyFrom(startOffsetWorld);
+        this.pointEnd.copyFrom(offsetWorld);
+
+        const gizmoScale = Math.max(1e-4, this._helperRoot.scale.x);
+        if (this.axis === 'XYZ') {
+          const startDist = Math.max(0.05 * gizmoScale, startOffsetWorld.magnitude());
+          const ratio = Math.max(0.01, offsetWorld.magnitude() / startDist);
+          this._target.scale.set(
+            this._dragStartDummyScale.x * ratio,
+            this._dragStartDummyScale.y * ratio,
+            this._dragStartDummyScale.z * ratio
+          );
+        } else if (this.axis) {
+          const proj = deltaWorld.dot(this._dragAxisDir);
+          const ratio = Math.max(0.01, 1 + proj / gizmoScale);
+          this._target.scale.set(
+            this.axis === 'X'
+              ? this._dragStartDummyScale.x * ratio
+              : this._dragStartDummyScale.x,
+            this.axis === 'Y'
+              ? this._dragStartDummyScale.y * ratio
+              : this._dragStartDummyScale.y,
+            this.axis === 'Z'
+              ? this._dragStartDummyScale.z * ratio
+              : this._dragStartDummyScale.z
+          );
+        }
+      } else if (this._mode === 'rotate' && this.axis) {
+        const curVec = currentWorldPoint.clone().subtract(centerWorld);
+        const startLen = this._dragRotateStartVec.magnitude();
+        const curLen = curVec.magnitude();
+        if (startLen > 1e-5 && curLen > 1e-5) {
+          const v0 = this._dragRotateStartVec.clone().divideScalar(startLen);
+          const v1 = curVec.divideScalar(curLen);
+          const cross = new PIXI3D.Vector3().copyFrom(v0).cross(v1);
+          let angleRad = Math.atan2(
+            cross.dot(this._dragAxisDir),
+            Math.max(-1, Math.min(1, v0.dot(v1)))
+          );
+          if (this._rotationSnap && this._rotationSnap > 0) {
+            angleRad =
+              Math.round(angleRad / this._rotationSnap) * this._rotationSnap;
+          }
+          // Convert world axis rotation to GDevelop scene coordinates (mirrored on Y, so angle negates).
+          const sceneAxisX = this._dragAxisDir.x;
+          const sceneAxisY = -this._dragAxisDir.y;
+          const sceneAxisZ = this._dragAxisDir.z;
+          const deltaQuat = new PIXI3D.Quaternion().setFromAxisAngle(
+            { x: sceneAxisX, y: sceneAxisY, z: sceneAxisZ },
+            -angleRad
+          );
+          deltaQuat.multiply(
+            this._dragStartDummyQuat,
+            this._target.quaternion
+          );
+          this._target.eulerZYX = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(
+            this._target.quaternion
+          );
+        }
+      }
+
+      this.syncTransform();
+      this._emitChange();
+    }
+
+    private _handlePointerUp(): void {
+      if (!this.dragging) return;
+      this.dragging = false;
+      this._emitChange();
+    }
+
+    dispose(): void {
+      this.detach();
+      if (this._domElement) {
+        this._domElement.removeEventListener(
+          'pointerdown',
+          this._onPointerDownBound
+        );
+        window.removeEventListener('pointermove', this._onPointerMoveBound);
+        window.removeEventListener('pointerup', this._onPointerUpBound);
+        window.removeEventListener('pointercancel', this._onPointerUpBound);
+      }
+      this._helperRoot.removeFromParent();
+      for (const material of this._materialsToDestroy) {
+        material.destroy();
+      }
+      for (const geometry of this._geometriesToDestroy) {
+        geometry.destroy();
+      }
+      this._materialsToDestroy = [];
+      this._geometriesToDestroy = [];
+    }
+  }
 
   type InstanceDataWithDefaultSize = InstanceData & {
     defaultWidth: float;
@@ -83,300 +772,6 @@ namespace gdjs {
     Omit<CustomObjectConfiguration, 'isInnerAreaFollowingParentSize'> & {
       isFakeObjectForVariantEditor?: boolean;
     };
-
-  const gizmoModes = ['translate', 'rotate', 'scale'] as const;
-
-  // Three.js keeps the gizmo on a private property of TransformControls.
-  const getTransformControlsGizmo = (
-    controls: THREE_ADDONS.TransformControls
-  ) =>
-    (
-      controls as THREE_ADDONS.TransformControls & {
-        _gizmo?: TransformControlsGizmo;
-      }
-    )._gizmo;
-
-  /**
-   * Adapt the Three.js TransformControls gizmos so that the axis are in the same direction as in GDevelop.
-   * This does not change the way the controls work (notably when dragged), it's only a visual adaptation.
-   */
-  const patchAxesOnTransformControlsGizmos = (
-    controls: THREE_ADDONS.TransformControls
-  ) => {
-    const gizmoRoot = controls && getTransformControlsGizmo(controls);
-    if (!gizmoRoot) return;
-
-    // Flip gizmo (visual), picker (raycast), and helper (guide lines)
-    const groupsToFlip = ['gizmo', 'picker', 'helper'] as const;
-
-    // Bake axis reflections into geometry so per-frame handle scaling
-    // inside TransformControlsGizmo.updateMatrixWorld() won't undo it.
-    const flipY = new THREE.Matrix4().makeScale(1, -1, 1);
-    const flipX = new THREE.Matrix4().makeScale(-1, 1, 1);
-
-    // For translate mode: flip Y-axis handles
-    const shouldFlipYByName = (name: string) =>
-      name === 'Y' || name === 'XY' || name === 'YZ';
-
-    // For scale mode: flip X-axis handles
-    const shouldFlipXByName = (name: string) =>
-      name === 'X' || name === 'XY' || name === 'XZ';
-
-    // Process translate mode (flip Y)
-    for (const group of groupsToFlip) {
-      const root = gizmoRoot[group] && gizmoRoot[group]['translate'];
-      if (!root) continue;
-
-      root.traverse((obj: GizmoHandle) => {
-        if (!obj || !obj.geometry) return;
-        const name = obj.name || '';
-        if (!shouldFlipYByName(name)) return;
-
-        // Bake the Y flip directly into the geometry
-        obj.geometry.applyMatrix4(flipY);
-
-        // Keep raycasting bounds correct after mutation
-        if (typeof obj.geometry.computeBoundingBox === 'function') {
-          obj.geometry.computeBoundingBox();
-        }
-        if (typeof obj.geometry.computeBoundingSphere === 'function') {
-          obj.geometry.computeBoundingSphere();
-        }
-      });
-    }
-
-    // Process scale mode (flip X)
-    for (const group of groupsToFlip) {
-      const root = gizmoRoot[group] && gizmoRoot[group]['scale'];
-      if (!root) continue;
-
-      root.traverse((obj: GizmoHandle) => {
-        if (!obj || !obj.geometry) return;
-        const name = obj.name || '';
-        if (!shouldFlipXByName(name)) return;
-
-        // Bake the X flip directly into the geometry
-        obj.geometry.applyMatrix4(flipX);
-
-        // Keep raycasting bounds correct after mutation
-        if (typeof obj.geometry.computeBoundingBox === 'function') {
-          obj.geometry.computeBoundingBox();
-        }
-        if (typeof obj.geometry.computeBoundingSphere === 'function') {
-          obj.geometry.computeBoundingSphere();
-        }
-      });
-    }
-  };
-
-  const patchColorsOnTransformControlsGizmos = (
-    controls: THREE_ADDONS.TransformControls
-  ) => {
-    const gizmoRoot = controls && getTransformControlsGizmo(controls);
-    if (!gizmoRoot) return;
-
-    const colorMap = {
-      x: 0xf53e63,
-      y: 0xa4e507,
-      z: 0x36a9f5,
-      e: 0xffff00,
-      xyz: 0xffffff,
-      xyze: 0x787878,
-      highlight: 0xeeeeee,
-    };
-    const groups = ['gizmo', 'helper'] as const;
-
-    // Helper to determine which color to use based on handle name
-    const getColorForHandle = (name: string) => {
-      const nameLower = (name || '').toLowerCase();
-
-      if (nameLower === 'xyze') return colorMap.xyze;
-      if (nameLower === 'xyz') return colorMap.xyz;
-      if (nameLower === 'e') return colorMap.e;
-
-      // For plane handles (XY, YZ, XZ), use the color of the missing axis
-      if (nameLower === 'xy') return colorMap.z;
-      if (nameLower === 'yz') return colorMap.x;
-      if (nameLower === 'xz') return colorMap.y;
-
-      // Single axis handles
-      if (nameLower === 'x' || nameLower.includes('x')) return colorMap.x;
-      if (nameLower === 'y' || nameLower.includes('y')) return colorMap.y;
-      if (nameLower === 'z' || nameLower.includes('z')) return colorMap.z;
-
-      return null;
-    };
-
-    // Apply colors to all gizmo materials
-    for (const mode of gizmoModes) {
-      for (const group of groups) {
-        const root = gizmoRoot[group] && gizmoRoot[group][mode];
-        if (!root) continue;
-
-        root.traverse((obj: GizmoHandle<GizmoColorMaterial>) => {
-          if (!obj || !obj.material) return;
-
-          const color = getColorForHandle(obj.name);
-          if (color === null) return;
-
-          // Update the material color and store it as the base color
-          obj.material.color.setHex(color);
-          obj.material._color = obj.material.color.clone();
-          obj.material._opacity = obj.material.opacity;
-        });
-      }
-    }
-
-    // Patch the gizmo's updateMatrixWorld to use custom highlight color
-    if (!gizmoRoot._originalUpdateMatrixWorld) {
-      gizmoRoot._originalUpdateMatrixWorld =
-        gizmoRoot.updateMatrixWorld.bind(gizmoRoot);
-      gizmoRoot._customHighlightColor = colorMap.highlight;
-
-      gizmoRoot.updateMatrixWorld = function (
-        this: TransformControlsGizmo,
-        force?: boolean
-      ) {
-        // Call original update first
-        this._originalUpdateMatrixWorld!(force);
-
-        // Override the highlight color if an axis is selected
-        const axis = this.axis;
-        if (this.enabled && axis) {
-          for (const mode of gizmoModes) {
-            for (const group of groups) {
-              const root = this[group] && this[group][mode];
-              if (!root) continue;
-
-              root.traverse((obj: GizmoHandle<GizmoColorMaterial>) => {
-                if (!obj || !obj.material) return;
-
-                // Check if this handle should be highlighted
-                const shouldHighlight =
-                  obj.name === axis ||
-                  axis.split('').some((a) => obj.name === a);
-
-                if (shouldHighlight) {
-                  // Apply custom highlight color
-                  obj.material.color.setHex(this._customHighlightColor!);
-                  obj.material.opacity = 1.0;
-                }
-              });
-            }
-          }
-        }
-      };
-    } else {
-      // Update the stored highlight color if already patched
-      gizmoRoot._customHighlightColor = colorMap.highlight;
-    }
-  };
-
-  function patchNegativeAxisHandlesOnTransformControlsGizmos(
-    controls: THREE_ADDONS.TransformControls
-  ) {
-    const gizmo = getTransformControlsGizmo(controls);
-    if (!gizmo) return;
-
-    // Helper function to remove specific children from gizmo groups
-    function removeNegativeHandles(
-      gizmoGroup: THREE.Object3D,
-      mode: 'translate' | 'scale'
-    ) {
-      if (!gizmoGroup || !gizmoGroup.children) return;
-
-      const toRemove: GizmoHandle[] = [];
-      const seenAxes: Record<'X' | 'Y' | 'Z', GizmoHandle[]> = {
-        X: [],
-        Y: [],
-        Z: [],
-      };
-
-      // First pass: catalog all children by axis
-      gizmoGroup.children.forEach((child) => {
-        if (child.name === 'X' || child.name === 'Y' || child.name === 'Z') {
-          seenAxes[child.name].push(child);
-        }
-      });
-
-      // Second pass: mark negative handles for removal
-      Object.values(seenAxes).forEach((axisChildren) => {
-        if (mode === 'translate' && axisChildren.length >= 2) {
-          // In translate: [positive arrow at index 0, negative arrow at index 1, line at index 2]
-          // Remove the negative arrow (index 1)
-          toRemove.push(axisChildren[1]);
-        } else if (mode === 'scale' && axisChildren.length >= 3) {
-          // In scale: [negative cube at index 0, line at index 1, positive cube at index 2]
-          // Remove the negative cube (index 2)
-          toRemove.push(axisChildren[0]);
-        }
-      });
-
-      // Remove marked children
-      toRemove.forEach((child) => {
-        gizmoGroup.remove(child);
-        if (child.geometry) child.geometry.dispose();
-        if (child.material && Array.isArray(child.material)) {
-          child.material.forEach((material) => material.dispose());
-        } else if (child.material) {
-          child.material.dispose();
-        }
-      });
-    }
-
-    // Only process the visual gizmos, NOT the pickers (which handle interaction)
-    if (gizmo.gizmo && gizmo.gizmo['translate']) {
-      removeNegativeHandles(gizmo.gizmo['translate'], 'translate');
-    }
-
-    if (gizmo.gizmo && gizmo.gizmo['scale']) {
-      removeNegativeHandles(gizmo.gizmo['scale'], 'scale');
-    }
-
-    // Keep the pickers intact for interaction - they're invisible anyway
-  }
-
-  /**
-   * Remove the near-infinite white guide lines shown by the Three.js TransformControls
-   * when an axis is hovered or dragged (helpers named X/Y/Z for translate/scale,
-   * AXIS for rotate). They cross the whole scene, which is distracting -
-   * especially when manipulating small objects.
-   */
-  function patchAxisGuideLinesOnTransformControlsGizmos(
-    controls: THREE_ADDONS.TransformControls
-  ) {
-    const gizmo = getTransformControlsGizmo(controls);
-    if (!gizmo || !gizmo.helper) return;
-
-    // Only the axis guide lines are removed: the other helpers (START/END/DELTA,
-    // giving a discreet feedback of the movement while dragging) are kept.
-    const guideLineNamesByMode = {
-      translate: ['X', 'Y', 'Z'],
-      rotate: ['AXIS'],
-      scale: ['X', 'Y', 'Z'],
-    };
-
-    for (const mode of gizmoModes) {
-      const helperGroup = gizmo.helper[mode];
-      if (!helperGroup || !helperGroup.children) continue;
-
-      const guideLines = helperGroup.children.filter((child) =>
-        guideLineNamesByMode[mode].includes(child.name)
-      );
-
-      guideLines.forEach((guideLine: GizmoHandle) => {
-        helperGroup.remove(guideLine);
-        // Geometries and materials are cloned per handle by TransformControls,
-        // so they can safely be disposed.
-        if (guideLine.geometry) guideLine.geometry.dispose();
-        if (Array.isArray(guideLine.material)) {
-          guideLine.material.forEach((material) => material.dispose());
-        } else if (guideLine.material) {
-          guideLine.material.dispose();
-        }
-      });
-    }
-  }
 
   const getSvgIconUrl = (game: RuntimeGame, resourceName: string) => {
     const resource = game.getResourceLoader().getResource(resourceName);
@@ -690,7 +1085,7 @@ namespace gdjs {
 
   type SelectionRotation = {
     /** The rotation applied to the selection, in scene coordinates. */
-    quaternion: THREE.Quaternion;
+    quaternion: PIXI3D.Quaternion;
     /** The point, in scene coordinates, around which the objects are rotated. */
     pivot: Point3D;
   };
@@ -1241,9 +1636,13 @@ namespace gdjs {
     private _changeHappened = false;
     private startTime = 0;
     // Only used inside `move`, kept here to avoid allocations during a drag.
-    private _temporaryRotatedCenterOffset = new THREE.Vector3();
-    private _temporaryRotatedObjectEuler = new THREE.Euler(0, 0, 0, 'ZYX');
-    private _temporaryRotatedObjectQuaternion = new THREE.Quaternion();
+    private _temporaryRotatedCenterOffset = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+    )() as PIXI3D.Vector3;
+    private _temporaryRotatedObjectEuler: [float, float, float] = [0, 0, 0];
+    private _temporaryRotatedObjectQuaternion = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Quaternion : class {}
+    )() as PIXI3D.Quaternion;
 
     constructor(editor: InGameEditor) {
       this.editor = editor;
@@ -1352,19 +1751,21 @@ namespace gdjs {
           // center: the rotation is applied to each object orientation and
           // each object center is rotated around the pivot.
           const { quaternion, pivot } = rotation;
-          const objectEuler = this._temporaryRotatedObjectEuler;
           const objectQuaternion = this._temporaryRotatedObjectQuaternion;
-          objectEuler.set(
+          gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+            objectQuaternion,
             gdjs.toRad(rotationX),
             gdjs.toRad(rotationY),
-            gdjs.toRad(angle),
-            'ZYX'
+            gdjs.toRad(angle)
           );
-          objectQuaternion.setFromEuler(objectEuler).premultiply(quaternion);
-          objectEuler.setFromQuaternion(objectQuaternion, 'ZYX');
-          rotationX = gdjs.toDegrees(objectEuler.x);
-          rotationY = gdjs.toDegrees(objectEuler.y);
-          angle = gdjs.toDegrees(objectEuler.z);
+          quaternion.multiply(objectQuaternion, objectQuaternion);
+          const objectEuler = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(
+            objectQuaternion,
+            this._temporaryRotatedObjectEuler
+          );
+          rotationX = gdjs.toDegrees(objectEuler[0]);
+          rotationY = gdjs.toDegrees(objectEuler[1]);
+          angle = gdjs.toDegrees(objectEuler[2]);
 
           const rotatedCenterOffset = this._temporaryRotatedCenterOffset;
           rotatedCenterOffset
@@ -1679,24 +2080,22 @@ namespace gdjs {
     }
   }
 
-  const getCameraForwardVector = (threeCamera: THREE.Camera) => {
-    // Make sure camera's matrixWorld is up-to-date (usually is, but good practice).
-    threeCamera.updateMatrixWorld();
+  const _forwardCameraMatrix = new (
+    typeof PIXI3D !== 'undefined' ? PIXI3D.Matrix4 : class {}
+  )() as PIXI3D.Matrix4;
 
-    // threeCamera.matrixWorld is a 4x4. In Three.js, the columns correspond to:
-    //   [ right.x,   up.x,    forwardNeg.x,  pos.x
-    //     right.y,   up.y,    forwardNeg.y,  pos.y
-    //     right.z,   up.z,    forwardNeg.z,  pos.z
-    //     0,         0,       0,             1     ]
-    //
-    // By default, a Three.js camera looks down the -Z axis, so the "forward" axis
-    // in the matrix is actually the negative Z column. We'll call it "forward" below.
-    const elements = threeCamera.matrixWorld.elements;
-
-    // Local forward axis in world space (note we take the negative of that column).
-    const forward = new THREE.Vector3(-elements[8], elements[9], -elements[10]);
-
-    // Normalize it, just in case (they should generally be unit vectors).
+  const getCameraForwardVector = (camera3D: PIXI3D.Camera3D) => {
+    _forwardCameraMatrix.compose(
+      camera3D.position,
+      camera3D.quaternion,
+      camera3D.scale
+    );
+    const elements = _forwardCameraMatrix.elements;
+    const forward = new PIXI3D.Vector3(
+      -elements[8],
+      elements[9],
+      -elements[10]
+    );
     forward.normalize();
 
     return { forward };
@@ -1771,12 +2170,12 @@ namespace gdjs {
       maxX: 1,
       maxY: 1,
     };
-    private _threeInnerArea: THREE.Object3D | null = null;
-    private _threeWindowMask: THREE.Object3D | null = null;
+    private _innerAreaOutline: BoxWireframeHelper3D | null = null;
+    private _windowMaskOutline: BoxWireframeHelper3D | null = null;
     private _unregisterContextLostListener: (() => void) | null = null;
-    private _tempVector2d: THREE.Vector2 = new THREE.Vector2();
-    private _raycaster: THREE.Raycaster = new THREE.Raycaster();
-    private _segmentRaycaster: THREE.Raycaster = new THREE.Raycaster();
+    private _tempRay: PIXI3D.Ray = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Ray : class {}
+    )() as PIXI3D.Ray;
 
     private _isVisible = true;
     private _timeSinceLastInteraction = 0;
@@ -1795,7 +2194,12 @@ namespace gdjs {
 
     private _isTransformControlsHovered = false;
 
-    private _selectionBox: THREE_ADDONS.SelectionBox | null = null;
+    private _selectionBox: {
+      startX: float;
+      startY: float;
+      endX: float;
+      endY: float;
+    } | null = null;
     private _selectionBoxElement: HTMLDivElement;
     private _selectionBoxStartCursorX: float = 0;
     private _selectionBoxStartCursorY: float = 0;
@@ -1806,7 +2210,7 @@ namespace gdjs {
       new Map();
     // Markers displayed on instances that are hidden when the scene starts
     // (which stay visible in the editor).
-    private _hiddenInstanceMarkers: Map<RuntimeObject, THREE.Sprite> =
+    private _hiddenInstanceMarkers: Map<RuntimeObject, PIXI3D.Sprite3D> =
       new Map();
     private _objectMover2D = new ObjectMover2D(this);
     private _objectMover3D = new ObjectMover3D(this);
@@ -2120,10 +2524,10 @@ namespace gdjs {
       }
       this._editedLocation = null;
       // The 3D scene is rebuilt and the inner area marker is lost in the process.
-      this._threeInnerArea = null;
+      this._innerAreaOutline = null;
       this._innerArea = null;
       this._isEditing2DCustomObject = false;
-      this._threeWindowMask = null;
+      this._windowMaskOutline = null;
       const previousEditorId = this._editorId;
       const previousSelectedLayerName = this._selectedLayerName;
       this._selectedLayerName = '';
@@ -2541,12 +2945,6 @@ namespace gdjs {
 
     getEditorGrid(): EditorGrid {
       return this._editorGrid;
-    }
-
-    private _getTempVector2d(x: float, y: float): THREE.Vector2 {
-      this._tempVector2d.x = x;
-      this._tempVector2d.y = y;
-      return this._tempVector2d;
     }
 
     zoomToInitialPosition(visibleScreenArea: {
@@ -3007,8 +3405,6 @@ namespace gdjs {
     private _updateSelectionBox() {
       const inputManager = this._runtimeGame.getInputManager();
       const runtimeGame = this._runtimeGame;
-      const threeRenderer = runtimeGame.getRenderer().getThreeRenderer();
-      if (!threeRenderer) return;
       const currentScene = this._currentScene;
       if (!currentScene) return;
       const editedInstanceContainer = this._editedInstanceContainer;
@@ -3017,9 +3413,9 @@ namespace gdjs {
       if (!cameraLayer) return;
 
       const runtimeLayerRender = cameraLayer.getRenderer();
-      const threeCamera = runtimeLayerRender.getThreeCamera();
-      const threeScene = runtimeLayerRender.getThreeScene();
-      if (!threeCamera || !threeScene) return;
+      const camera3D = runtimeLayerRender.getCamera3D();
+      const view3D = runtimeLayerRender.getView3D();
+      if (!camera3D || !view3D) return;
 
       const cursorX = inputManager.getCursorX();
       const cursorY = inputManager.getCursorY();
@@ -3042,11 +3438,8 @@ namespace gdjs {
       }
       if (inputManager.isMouseButtonPressed(0) && canSelectionBoxBeUsed) {
         if (this._wasMouseLeftButtonPressed && this._selectionBox) {
-          this._selectionBox.endPoint.set(
-            this._getNormalizedScreenX(cursorX),
-            this._getNormalizedScreenY(cursorY),
-            0.5
-          );
+          this._selectionBox.endX = this._getNormalizedScreenX(cursorX);
+          this._selectionBox.endY = this._getNormalizedScreenY(cursorY);
           const minX = Math.min(this._selectionBoxStartCursorX, cursorX);
           const minY = Math.min(this._selectionBoxStartCursorY, cursorY);
           const maxX = Math.max(this._selectionBoxStartCursorX, cursorX);
@@ -3056,15 +3449,14 @@ namespace gdjs {
           this._selectionBoxElement.style.width = maxX - minX + 'px';
           this._selectionBoxElement.style.height = maxY - minY + 'px';
         } else {
-          this._selectionBox = new THREE_ADDONS.SelectionBox(
-            threeCamera,
-            threeScene
-          );
-          this._selectionBox.startPoint.set(
-            this._getNormalizedScreenX(cursorX),
-            this._getNormalizedScreenY(cursorY),
-            0.5
-          );
+          const sx = this._getNormalizedScreenX(cursorX);
+          const sy = this._getNormalizedScreenY(cursorY);
+          this._selectionBox = {
+            startX: sx,
+            startY: sy,
+            endX: sx,
+            endY: sy,
+          };
           const domElementContainer = runtimeGame
             .getRenderer()
             .getDomElementContainer();
@@ -3085,58 +3477,128 @@ namespace gdjs {
         this._selectionBox
       ) {
         if (
-          !this._selectionBox.endPoint.equals(this._selectionBox.startPoint) &&
+          (this._selectionBox.endX !== this._selectionBox.startX ||
+            this._selectionBox.endY !== this._selectionBox.startY) &&
           !this._selectionControls.hasActuallyMoved() &&
           !hasMultipleTouches
         ) {
           // Selection rectangle ended.
-
           const objects = new Set<gdjs.RuntimeObject>();
-          // TODO Cut the selection box part that is over the horizon.
           const projectedSelectionBox: gdjs.Polygon = new gdjs.Polygon();
           projectedSelectionBox.vertices.push(
             this._getProjectedPoint(
               this._getUnormalizedScreenPoint([
-                this._selectionBox.startPoint.x,
-                this._selectionBox.startPoint.y,
+                this._selectionBox.startX,
+                this._selectionBox.startY,
               ])
             ) as FloatPoint,
             this._getProjectedPoint(
               this._getUnormalizedScreenPoint([
-                this._selectionBox.startPoint.x,
-                this._selectionBox.endPoint.y,
+                this._selectionBox.startX,
+                this._selectionBox.endY,
               ])
             ) as FloatPoint,
             this._getProjectedPoint(
               this._getUnormalizedScreenPoint([
-                this._selectionBox.endPoint.x,
-                this._selectionBox.endPoint.y,
+                this._selectionBox.endX,
+                this._selectionBox.endY,
               ])
             ) as FloatPoint,
             this._getProjectedPoint(
               this._getUnormalizedScreenPoint([
-                this._selectionBox.endPoint.x,
-                this._selectionBox.startPoint.y,
+                this._selectionBox.endX,
+                this._selectionBox.startY,
               ])
             ) as FloatPoint
           );
           if (!projectedSelectionBox.vertices.every(Boolean)) {
+            this._abortSelectionBox();
             return;
           }
+          const minNdcX = Math.min(
+            this._selectionBox.startX,
+            this._selectionBox.endX
+          );
+          const maxNdcX = Math.max(
+            this._selectionBox.startX,
+            this._selectionBox.endX
+          );
+          const minNdcY = Math.min(
+            this._selectionBox.startY,
+            this._selectionBox.endY
+          );
+          const maxNdcY = Math.max(
+            this._selectionBox.startY,
+            this._selectionBox.endY
+          );
+          const inverseWorldScale =
+            currentScene.getRenderer3DInverseWorldScale();
+          const aspect =
+            cameraLayer.getWidth() / Math.max(1, cameraLayer.getHeight());
+          const rotMat = new PIXI3D.Matrix4().compose(
+            camera3D.position,
+            camera3D.quaternion,
+            camera3D.scale
+          );
+          const viewMat = new PIXI3D.Matrix4().getInverse(rotMat);
+          const projMat = camera3D.computeProjection(
+            aspect,
+            new PIXI3D.Matrix4()
+          );
+          const viewProj = new PIXI3D.Matrix4().multiplyMatrices(
+            projMat,
+            viewMat
+          );
+          const tempVec = new PIXI3D.Vector3();
+
           for (const object of editedInstanceContainer.getAdhocListOfAllInstances()) {
-            if (
-              !is3D(object) &&
-              isAABBInsidePolygon(projectedSelectionBox, object.getAABB())
-            ) {
-              objects.add(object);
-            }
-          }
-          for (const selectThreeObject of this._selectionBox.select()) {
-            // TODO Select the object if all its meshes are inside the rectangle
-            // instead of if any is.
-            const object = this._getObject3D(selectThreeObject);
-            if (object) {
-              objects.add(object);
+            if (!is3D(object)) {
+              if (isAABBInsidePolygon(projectedSelectionBox, object.getAABB())) {
+                objects.add(object);
+              }
+            } else {
+              const obj3D = object.get3DRendererObject();
+              if (!obj3D) continue;
+              const box = gdjs.Pixi3DTools.computeWorldBoundingBox(
+                obj3D,
+                new PIXI3D.Box(),
+                true
+              );
+              const pts = !box.isEmpty()
+                ? [
+                    [
+                      (box.min.x + box.max.x) * 0.5,
+                      (box.min.y + box.max.y) * 0.5,
+                      (box.min.z + box.max.z) * 0.5,
+                    ],
+                    [box.min.x, box.min.y, box.min.z],
+                    [box.max.x, box.max.y, box.max.z],
+                  ]
+                : [
+                    [
+                      object.getCenterXInScene() * inverseWorldScale,
+                      -object.getCenterYInScene() * inverseWorldScale,
+                      object.getCenterZInScene() * inverseWorldScale,
+                    ],
+                  ];
+              let inside = false;
+              for (const [px, py, pz] of pts) {
+                tempVec.set(px, py, pz).applyMatrix4(viewProj);
+                if (
+                  tempVec.z >= -1 &&
+                  tempVec.z <= 1 &&
+                  tempVec.x >= minNdcX &&
+                  tempVec.x <= maxNdcX &&
+                  tempVec.y >= minNdcY &&
+                  tempVec.y <= maxNdcY
+                ) {
+                  inside = true;
+                  break;
+                }
+              }
+              if (inside) {
+                objects.add(object);
+              }
             }
           }
           if (!isShiftPressed(inputManager)) {
@@ -3154,8 +3616,6 @@ namespace gdjs {
             }
           }
           this._sendSelectionUpdate();
-        } else {
-          // Selection rectangle was discarded.
         }
         this._abortSelectionBox();
       }
@@ -3261,9 +3721,9 @@ namespace gdjs {
           if (!instanceData || !instanceData.hidden) continue;
 
           const objectLayer = this.getEditorLayer(object.getLayer());
-          const threeGroup =
-            objectLayer && objectLayer.getRenderer().getThreeGroup();
-          if (!threeGroup) continue;
+          const world3DContainer =
+            objectLayer && objectLayer.getRenderer().get3DRendererObject();
+          if (!world3DContainer) continue;
 
           let marker = this._hiddenInstanceMarkers.get(object);
           if (!marker) {
@@ -3271,8 +3731,8 @@ namespace gdjs {
             this._hiddenInstanceMarkers.set(object, marker);
           }
           // Also handles the object having changed of layer.
-          if (marker.parent !== threeGroup) {
-            threeGroup.add(marker);
+          if (marker.parent !== world3DContainer) {
+            world3DContainer.addChild(marker);
           }
           const width = object.getWidth();
           const height = object.getHeight();
@@ -3280,32 +3740,26 @@ namespace gdjs {
           const boundingRadius =
             Math.sqrt(width * width + height * height + depth * depth) / 2;
 
-          // The marker size follows the size of the object (so it never
-          // dwarfs a small object seen from afar, and stays legible on a big
-          // object seen from close), within absolute limits.
           let markerSize = Math.min(Math.max(boundingRadius * 0.4, 16), 128);
 
-          // Start from the true center of the object (the world can be
-          // navigated from any angle in 3D)...
           marker.position.set(
             object.getCenterXInScene(),
             object.getCenterYInScene(),
             is3D(object) ? object.getZ() + object.getDepth() / 2 : 0
           );
-          // ...then move the marker towards the camera, just out of the
-          // object's bounding sphere: on screen it stays at the center of the
-          // object, but the object can't occlude its own marker - while
-          // other objects in front of it properly do (the marker is
-          // depth-tested).
-          const threeCamera = objectLayer.getRenderer().getThreeCamera();
-          if (threeCamera) {
-            const cameraLocalPosition = threeGroup.worldToLocal(
-              threeCamera.getWorldPosition(temporaryVector3)
+          const camera3D = objectLayer.getRenderer().getCamera3D();
+          if (camera3D) {
+            const worldScale = this._currentScene
+              ? this._currentScene.getRenderer3DWorldScale()
+              : 1;
+            const cameraScenePos = temporaryVector3.set(
+              camera3D.position.x * worldScale,
+              -camera3D.position.y * worldScale,
+              camera3D.position.z * worldScale
             );
-            const towardsCamera = cameraLocalPosition.sub(marker.position);
-            const cameraDistance = towardsCamera.length();
+            const towardsCamera = cameraScenePos.subtract(marker.position);
+            const cameraDistance = towardsCamera.magnitude();
             if (cameraDistance > 0) {
-              // Don't go past the camera if it's inside the bounding sphere.
               const offset = Math.min(
                 boundingRadius * 1.05,
                 cameraDistance * 0.9
@@ -3315,10 +3769,7 @@ namespace gdjs {
                 offset
               );
 
-              // When the camera gets close to a (big) object, the marker
-              // would take a lot of space on screen: cap its size to a
-              // fraction of the viewport height.
-              if (threeCamera instanceof THREE.PerspectiveCamera) {
+              if (camera3D.mode !== 'orthographic') {
                 const markerCameraDistance = Math.max(
                   cameraDistance - offset,
                   1
@@ -3326,7 +3777,7 @@ namespace gdjs {
                 const viewportWorldHeightAtMarker =
                   2 *
                   markerCameraDistance *
-                  Math.tan(THREE.MathUtils.degToRad(threeCamera.fov / 2));
+                  Math.tan(gdjs.toRad(camera3D.fov / 2));
                 markerSize = Math.min(
                   markerSize,
                   viewportWorldHeightAtMarker * 0.05
@@ -3342,6 +3793,7 @@ namespace gdjs {
       this._hiddenInstanceMarkers.forEach((marker, object) => {
         if (!stillHiddenObjects.has(object)) {
           marker.removeFromParent();
+          marker.destroy();
           this._hiddenInstanceMarkers.delete(object);
         }
       });
@@ -3676,70 +4128,54 @@ namespace gdjs {
       if (!layer) {
         return;
       }
-      const threeGroup = layer.getRenderer().getThreeGroup();
-      if (!threeGroup) {
+      const threeWorldContainer = layer.getRenderer().get3DRendererObject();
+      if (!threeWorldContainer) {
         return;
       }
-      if (!this._threeInnerArea) {
-        const boxMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(1, 1, 1),
-          new THREE.MeshBasicMaterial({
-            transparent: true,
-            opacity: 0,
-            alphaTest: 1,
-          })
+      if (!this._innerAreaOutline) {
+        const helper = new BoxWireframeHelper3D(
+          '#444444',
+          this.getEditorMode() !== '2d-editor'
         );
-        boxMesh.position.x = 0.5;
-        boxMesh.position.y = 0.5;
-        boxMesh.position.z = 0.5;
-        const box = new THREE.BoxHelper(boxMesh, '#444444');
-        box.rotation.order = 'ZYX';
-        box.material.depthTest = false;
-        if (this.getEditorMode() === '2d-editor') {
-          box.material.depthTest = false;
-          box.renderOrder = Number.MAX_SAFE_INTEGER;
-        } else {
-          box.material.depthTest = true;
-          box.renderOrder = 0;
-        }
-        box.material.fog = false;
-        const container = new THREE.Group();
-        container.rotation.order = 'ZYX';
-        container.add(box);
-        threeGroup.add(container);
-        this._threeInnerArea = container;
+        threeWorldContainer.addChild(helper);
+        this._innerAreaOutline = helper;
       }
-      const threeInnerArea = this._threeInnerArea;
+      const innerAreaOutline = this._innerAreaOutline;
       // Make sure it moves to the current top layer.
       if (this._hasTopVisibleLayerChanged) {
-        threeInnerArea.removeFromParent();
+        innerAreaOutline.removeFromParent();
       }
-      if (!threeInnerArea.parent) {
-        threeGroup.add(threeInnerArea);
+      if (!innerAreaOutline.parent) {
+        threeWorldContainer.addChild(innerAreaOutline);
       }
+      innerAreaOutline.setDepthTest(this.getEditorMode() !== '2d-editor');
       if (this._innerArea) {
         const innerArea = this._innerArea;
-        threeInnerArea.scale.x = innerArea.max[0] - innerArea.min[0];
-        threeInnerArea.scale.y = innerArea.max[1] - innerArea.min[1];
-        threeInnerArea.scale.z = innerArea.max[2] - innerArea.min[2];
-        threeInnerArea.position.x = innerArea.min[0];
-        threeInnerArea.position.y = innerArea.min[1];
-        threeInnerArea.position.z = innerArea.min[2];
+        innerAreaOutline.setFromMinMax(
+          innerArea.min[0],
+          innerArea.min[1],
+          innerArea.min[2],
+          innerArea.max[0],
+          innerArea.max[1],
+          innerArea.max[2]
+        );
       } else {
-        threeInnerArea.scale.x = this._runtimeGame.getOriginalWidth();
-        threeInnerArea.scale.y = this._runtimeGame.getOriginalHeight();
-        threeInnerArea.scale.z = 0.01;
-        threeInnerArea.position.x = 0;
-        threeInnerArea.position.y = 0;
-        threeInnerArea.position.z = 0;
+        innerAreaOutline.setFromMinMax(
+          0,
+          0,
+          0,
+          this._runtimeGame.getOriginalWidth(),
+          this._runtimeGame.getOriginalHeight(),
+          0.01
+        );
       }
     }
 
     private _updateWindowMaskOutline(): void {
       if (!this._currentScene) return;
 
-      if (this._threeWindowMask && this.getEditorMode() === '3d-editor') {
-        this._threeWindowMask.removeFromParent();
+      if (this._windowMaskOutline && this.getEditorMode() === '3d-editor') {
+        this._windowMaskOutline.removeFromParent();
         return;
       }
 
@@ -3747,51 +4183,40 @@ namespace gdjs {
       if (!layer) {
         return;
       }
-      const threeGroup = layer.getRenderer().getThreeGroup();
-      if (!threeGroup) {
+      const threeWorldContainer = layer.getRenderer().get3DRendererObject();
+      if (!threeWorldContainer) {
         return;
       }
-      if (!this._threeWindowMask) {
-        const boxMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(1, 1, 1),
-          new THREE.MeshBasicMaterial({
-            transparent: true,
-            opacity: 0,
-            alphaTest: 1,
-          })
-        );
-        const box = new THREE.BoxHelper(boxMesh, '#000000');
-        box.rotation.order = 'ZYX';
-        box.material.depthTest = false;
-        box.material.depthTest = false;
-        box.renderOrder = Number.MAX_SAFE_INTEGER;
-        box.material.fog = false;
-        const container = new THREE.Group();
-        container.rotation.order = 'ZYX';
-        container.add(box);
-        this._threeWindowMask = container;
+      if (!this._windowMaskOutline) {
+        this._windowMaskOutline = new BoxWireframeHelper3D('#000000', false);
       }
-      const threeWindowMask = this._threeWindowMask;
+      const windowMaskOutline = this._windowMaskOutline;
       if (
         this._instancesEditorSettings &&
         !this._instancesEditorSettings.windowMask
       ) {
-        threeWindowMask.removeFromParent();
+        windowMaskOutline.removeFromParent();
         return;
       }
       // Make sure it moves to the current top layer.
       if (this._hasTopVisibleLayerChanged) {
-        threeWindowMask.removeFromParent();
+        windowMaskOutline.removeFromParent();
       }
-      if (!threeWindowMask.parent) {
-        threeGroup.add(threeWindowMask);
+      if (!windowMaskOutline.parent) {
+        threeWorldContainer.addChild(windowMaskOutline);
       }
-      threeWindowMask.scale.x = this._runtimeGame.getOriginalWidth();
-      threeWindowMask.scale.y = this._runtimeGame.getOriginalHeight();
-      threeWindowMask.scale.z = 0.01;
-      threeWindowMask.position.x = layer.getCameraX();
-      threeWindowMask.position.y = layer.getCameraY();
-      threeWindowMask.position.z = 0;
+      const w = this._runtimeGame.getOriginalWidth();
+      const h = this._runtimeGame.getOriginalHeight();
+      const cx = layer.getCameraX();
+      const cy = layer.getCameraY();
+      windowMaskOutline.setFromMinMax(
+        cx - w / 2,
+        cy - h / 2,
+        -0.005,
+        cx + w / 2,
+        cy + h / 2,
+        0.005
+      );
     }
 
     private _handleContextMenu() {
@@ -4026,11 +4451,11 @@ namespace gdjs {
           const cameraLayer = this._getCameraLayer(
             this._draggedNewObject.getLayer()
           );
-          const threeScene = cameraLayer
-            ? cameraLayer.getRenderer().getThreeScene()
+          const world3DContainer = cameraLayer
+            ? cameraLayer.getRenderer().get3DRendererObject()
             : null;
-          if (threeScene) {
-            this._editorGrid.setTreeScene(threeScene);
+          if (world3DContainer) {
+            this._editorGrid.setParentContainer3D(world3DContainer);
           }
           this._editorGrid.setVisible(true);
           if (this._editorGrid.isSnappingEnabled(inputManager, isAltPressed)) {
@@ -4061,7 +4486,7 @@ namespace gdjs {
 
       if (dropped) {
         if (this._draggedNewObject) {
-          const isLayer3D = selectedLayer.getRenderer().getThreeGroup();
+          const isLayer3D = selectedLayer.getRenderer().get3DRendererObject();
           if (isLayer3D) {
             const cameraX = selectedLayer.getCameraX();
             const cameraY = selectedLayer.getCameraY();
@@ -4149,14 +4574,13 @@ namespace gdjs {
       const deltaY = cursorY - cameraY;
       const deltaZ = 0 - cameraZ;
 
-      const threeCamera = layer.getRenderer().getThreeCamera();
-      if (!threeCamera) {
+      const camera3D = layer.getRenderer().getCamera3D();
+      if (!camera3D) {
         return [cursorX, cursorY];
       }
-      const { forward } = getCameraForwardVector(threeCamera);
-      // It happens when the cursor is over the horizon and projected on the plane Z = 0.
+      const { forward } = getCameraForwardVector(camera3D);
       const isCursorBehindTheCamera =
-        forward.dot(new THREE.Vector3(deltaX, deltaY, deltaZ)) < 1;
+        forward.dot({ x: deltaX, y: deltaY, z: deltaZ }) < 1;
       if (isCursorBehindTheCamera) {
         return null;
       }
@@ -4188,17 +4612,17 @@ namespace gdjs {
       const cursorX = projectedCursor[0];
       const cursorY = projectedCursor[1];
 
-      const threeCamera = layer.getRenderer().getThreeCamera();
-      if (!threeCamera) {
+      const camera3D = layer.getRenderer().getCamera3D();
+      if (!camera3D) {
         return projectedCursor;
       }
-      const { forward } = getCameraForwardVector(threeCamera);
+      const { forward } = getCameraForwardVector(camera3D);
       const deltaX = cursorX - cameraX;
       const deltaY = cursorY - cameraY;
       const deltaZ = 0 - cameraZ;
       // It happens when the cursor is over the horizon and projected on the plane Z = 0.
       const isCursorBehindTheCamera =
-        forward.dot(new THREE.Vector3(deltaX, deltaY, deltaZ)) < 1;
+        forward.dot({ x: deltaX, y: deltaY, z: deltaZ }) < 1;
       if (isCursorBehindTheCamera) {
         return null;
       }
@@ -4294,41 +4718,45 @@ namespace gdjs {
       );
     }
 
-    private _isThreeObjectVisible(threeObject: THREE.Object3D): boolean {
-      let currentThreeObject: THREE.Object3D | null = threeObject;
-      while (currentThreeObject) {
-        if (!currentThreeObject.visible) return false;
-        currentThreeObject = currentThreeObject.parent;
+    private _isContainer3DVisible(node: PIXI3D.Container3D): boolean {
+      let current: PIXI3D.Container3D | null = node;
+      while (current) {
+        if (!current.visible) return false;
+        current = current.parent;
       }
       return true;
     }
 
-    private setRayFromCursor(
-      raycaster: THREE.Raycaster,
-      threeCamera: THREE.Camera
+    private _setRayFromCursor(
+      ray: PIXI3D.Ray,
+      camera3D: PIXI3D.Camera3D,
+      layer: gdjs.RuntimeLayer
     ) {
       const inputManager = this._runtimeGame.getInputManager();
-      const normalizedDeviceCoordinates = this._getTempVector2d(
+      const aspect = layer.getWidth() / Math.max(1, layer.getHeight());
+      buildCursorRay3D(
+        camera3D,
         this._getNormalizedScreenX(inputManager.getCursorX()),
-        this._getNormalizedScreenY(inputManager.getCursorY())
+        this._getNormalizedScreenY(inputManager.getCursorY()),
+        aspect,
+        ray
       );
-      raycaster.setFromCamera(normalizedDeviceCoordinates, threeCamera);
     }
 
     _raycastFromCursorOnTopLayer(
-      objects: Array<THREE.Object3D>
-    ): Array<THREE.Intersection> {
+      objects: Array<PIXI3D.Container3D>
+    ): Array<gdjs.Pixi3DTools.RaycastMeshHit> {
       const topVisibleLayer = this.getTopVisibleLayer();
-      if (!topVisibleLayer) {
+      if (!topVisibleLayer || typeof PIXI3D === 'undefined') {
         return [];
       }
       const runtimeLayerRender = topVisibleLayer.getRenderer();
-      const threeCamera = runtimeLayerRender.getThreeCamera();
-      if (!threeCamera) {
+      const camera3D = runtimeLayerRender.getCamera3D();
+      if (!camera3D) {
         return [];
       }
-      this.setRayFromCursor(this._raycaster, threeCamera);
-      return this._raycaster.intersectObjects(objects, true);
+      this._setRayFromCursor(this._tempRay, camera3D, topVisibleLayer);
+      return gdjs.Pixi3DTools.raycastMeshes(this._tempRay, objects, true);
     }
 
     // TODO: Cache the result for the frame
@@ -4337,12 +4765,13 @@ namespace gdjs {
         excludedObjects?: Array<gdjs.RuntimeObject>;
         ignoreUnselectableInstances?: boolean;
       } = {}
-    ): THREE.Intersection | null {
+    ): gdjs.Pixi3DTools.RaycastMeshHit | null {
       const { excludedObjects, ignoreUnselectableInstances } = options;
       const closestHit = this._getClosestIntersection({
-        raycaster: this._raycaster,
-        setRay: (raycaster, threeCamera) =>
-          this.setRayFromCursor(raycaster, threeCamera),
+        getRay: (camera3D, _world3DContainer, runtimeLayer) => {
+          this._setRayFromCursor(this._tempRay, camera3D, runtimeLayer);
+          return { ray: this._tempRay, maxDistance: Infinity };
+        },
         excludedObjects,
         // Unselectable instances are skipped when picking an object, so that
         // objects behind them can be selected.
@@ -4361,59 +4790,30 @@ namespace gdjs {
      * units, and the instance it belongs to (if any).
      */
     private _getClosestIntersection({
-      raycaster,
-      setRay,
+      getRay,
       excludedObjects,
       isRuntimeObjectIgnored,
     }: {
-      raycaster: THREE.Raycaster;
-      /** Set the ray in the Three.js world coordinates of a layer. */
-      setRay: (
-        raycaster: THREE.Raycaster,
-        threeCamera: THREE.Camera,
-        threeGroup: THREE.Group
-      ) => void;
+      getRay: (
+        camera3D: PIXI3D.Camera3D,
+        world3DContainer: PIXI3D.Container3D,
+        runtimeLayer: gdjs.RuntimeLayer
+      ) => { ray: PIXI3D.Ray; maxDistance: float };
       excludedObjects?: Array<gdjs.RuntimeObject>;
       isRuntimeObjectIgnored?: (
         runtimeObject: gdjs.RuntimeObject | null
       ) => boolean;
     }): {
-      intersect: THREE.Intersection;
+      intersect: gdjs.Pixi3DTools.RaycastMeshHit;
       runtimeObject: gdjs.RuntimeObject | null;
     } | null {
       const currentScene = this._currentScene;
-      const threeRenderer = this._runtimeGame.getRenderer().getThreeRenderer();
-      if (!currentScene || !threeRenderer) return null;
+      if (!currentScene || typeof PIXI3D === 'undefined') return null;
 
-      // Only check layer 0, on which Three.js objects are by default,
-      // and move selection boxes + dragged object to layer 1 so they
-      // are not considered by raycasting.
-      raycaster.layers.set(0);
-      this._selectionBoxes.forEach((box) => box.setLayer(1));
-      if (this._threeInnerArea) {
-        for (const child of this._threeInnerArea.children) {
-          child.layers.set(1);
-        }
-      }
-      if (this._threeWindowMask) {
-        for (const child of this._threeWindowMask.children) {
-          child.layers.set(1);
-        }
-      }
-      if (excludedObjects) {
-        for (const excludedObject of excludedObjects) {
-          if (is3D(excludedObject)) {
-            const draggedRendererObject = excludedObject.get3DRendererObject();
-            if (draggedRendererObject) {
-              draggedRendererObject.layers.set(1);
-              draggedRendererObject.traverse((object) => object.layers.set(1));
-            }
-          }
-        }
-      }
+      const excludedSet = new Set<gdjs.RuntimeObject>(excludedObjects || []);
 
       let closestHit: {
-        intersect: THREE.Intersection;
+        intersect: gdjs.Pixi3DTools.RaycastMeshHit;
         runtimeObject: gdjs.RuntimeObject | null;
       } | null = null;
       const worldScale = currentScene.getRenderer3DWorldScale();
@@ -4421,29 +4821,41 @@ namespace gdjs {
       currentScene.getAllLayerNames(layerNames);
       layerNames.forEach((layerName) => {
         const runtimeLayer = currentScene.getLayer(layerName);
-        // Three.js raycasting ignores the visibility of objects.
         if (!runtimeLayer.isVisible()) return;
         const runtimeLayerRender = runtimeLayer.getRenderer();
-        const threeCamera = runtimeLayerRender.getThreeCamera();
-        const threeGroup = runtimeLayerRender.getThreeGroup();
-        if (!threeCamera || !threeGroup) return;
+        const camera3D = runtimeLayerRender.getCamera3D();
+        const world3DContainer = runtimeLayerRender.get3DRendererObject();
+        if (!camera3D || !world3DContainer) return;
 
-        // Note that raycasting is done by Three.js, which means it could slow down
-        // if lots of 3D objects are shown. We consider that if this needs improvements,
-        // this must be handled by the game engine culling
-        setRay(raycaster, threeCamera, threeGroup);
-        const intersects = raycaster.intersectObjects(
-          threeGroup.children,
+        const { ray, maxDistance } = getRay(
+          camera3D,
+          world3DContainer,
+          runtimeLayer
+        );
+        const pickableRoots: PIXI3D.Container3D[] = [];
+        for (const child of world3DContainer.children) {
+          if (
+            !(child as Container3DWithRuntimeObject)._isGdjsEditorHelper &&
+            child.visible
+          ) {
+            pickableRoots.push(child);
+          }
+        }
+        const intersects = gdjs.Pixi3DTools.raycastMeshes(
+          ray,
+          pickableRoots,
           true
         );
 
-        // Three.js raycasting ignores visibility, so hidden objects are skipped
-        // here.
         for (const intersect of intersects) {
-          if (!this._isThreeObjectVisible(intersect.object)) continue;
+          if (intersect.distance > maxDistance) break;
+          if (!this._isContainer3DVisible(intersect.object)) continue;
+          if (isEditorHelperNode(intersect.object)) continue;
           const runtimeObject = this._getObject3D(intersect.object);
-          if (isRuntimeObjectIgnored && isRuntimeObjectIgnored(runtimeObject))
+          if (runtimeObject && excludedSet.has(runtimeObject)) continue;
+          if (isRuntimeObjectIgnored && isRuntimeObjectIgnored(runtimeObject)) {
             continue;
+          }
 
           intersect.distance *= worldScale;
           intersect.point.x *= worldScale;
@@ -4458,31 +4870,6 @@ namespace gdjs {
           break;
         }
       });
-
-      // Reset selection boxes layers so they are properly displayed.
-      this._selectionBoxes.forEach((box) => box.setLayer(0));
-      if (this._threeInnerArea) {
-        for (const child of this._threeInnerArea.children) {
-          child.layers.set(0);
-        }
-      }
-      if (this._threeWindowMask) {
-        for (const child of this._threeWindowMask.children) {
-          child.layers.set(0);
-        }
-      }
-      // Also reset the layer of the object being added.
-      if (excludedObjects) {
-        for (const excludedObject of excludedObjects) {
-          if (is3D(excludedObject)) {
-            const draggedRendererObject = excludedObject.get3DRendererObject();
-            if (draggedRendererObject) {
-              draggedRendererObject.layers.set(0);
-              draggedRendererObject.traverse((object) => object.layers.set(0));
-            }
-          }
-        }
-      }
 
       return closestHit;
     }
@@ -4499,10 +4886,6 @@ namespace gdjs {
       if (!this._currentScene || !editedInstanceContainer) {
         return { editedLocation: null, hits: request.rays.map(() => null) };
       }
-      // Like at each frame, so that the objects show the last changes sent
-      // by the editor: the meshes of custom objects are only updated by their
-      // events, and their position before being rendered. Frames are not
-      // rendered while the editor is hidden.
       this._currentScene._updateObjectsForInGameEditor();
       this._currentScene._updateObjectsPreRender();
       const includedObjectNames = request.includedObjectNames
@@ -4521,9 +4904,9 @@ namespace gdjs {
         ray: InGameEditorRay
       ): boolean =>
         !runtimeObject ||
+        isFilteredOut(runtimeObject) ||
         (!!ray.excludedInstanceUuid &&
-          runtimeObject.persistentUuid === ray.excludedInstanceUuid) ||
-        isFilteredOut(runtimeObject);
+          runtimeObject.persistentUuid === ray.excludedInstanceUuid);
 
       if (request.mode === '2d') {
         return {
@@ -4537,34 +4920,10 @@ namespace gdjs {
           ),
         };
       }
-      // The meshes of the objects filtered out are not tested at all: a mesh
-      // with many triangles (like water) would be tested by every ray.
-      const leftOutThreeObjects: Array<{
-        threeObject: THREE.Object3D;
-        layersMask: integer;
-      }> = [];
-      for (const runtimeObject of editedInstanceContainer.getAdhocListOfAllInstances()) {
-        if (!is3D(runtimeObject) || !isFilteredOut(runtimeObject)) continue;
-        const rendererObject = runtimeObject.get3DRendererObject();
-        if (!rendererObject) continue;
-        rendererObject.traverse((threeObject) => {
-          leftOutThreeObjects.push({
-            threeObject,
-            layersMask: threeObject.layers.mask,
-          });
-          threeObject.layers.set(1);
-        });
-      }
-      try {
-        return {
-          editedLocation: this._editedLocation,
-          hits: this._raycast3D(request.rays, isRuntimeObjectIgnored),
-        };
-      } finally {
-        for (const { threeObject, layersMask } of leftOutThreeObjects) {
-          threeObject.layers.mask = layersMask;
-        }
-      }
+      return {
+        editedLocation: this._editedLocation,
+        hits: this._raycast3D(request.rays, isRuntimeObjectIgnored),
+      };
     }
 
     private _raycast3D(
@@ -4575,33 +4934,33 @@ namespace gdjs {
       ) => boolean
     ): Array<InGameEditorRaycastHit | null> {
       const currentScene = this._currentScene;
-      if (!currentScene) return rays.map(() => null);
-      // Instances changed by the editor since the last frame are not moved
-      // yet in the Three.js world.
-      const layerNames: Array<string> = [];
-      currentScene.getAllLayerNames(layerNames);
-      for (const layerName of layerNames) {
-        const threeScene = currentScene
-          .getLayer(layerName)
-          .getRenderer()
-          .getThreeScene();
-        if (threeScene) threeScene.updateMatrixWorld();
+      if (!currentScene || typeof PIXI3D === 'undefined') {
+        return rays.map(() => null);
       }
 
-      const from = new THREE.Vector3();
-      const to = new THREE.Vector3();
+      const inverseWorldScale = currentScene.getRenderer3DInverseWorldScale();
+      const from = new PIXI3D.Vector3();
+      const to = new PIXI3D.Vector3();
       return rays.map((ray) => {
         const closestHit = this._getClosestIntersection({
-          raycaster: this._segmentRaycaster,
-          setRay: (raycaster, threeCamera, threeGroup) => {
-            threeGroup.localToWorld(
-              from.set(ray.from[0], ray.from[1], ray.from[2])
+          getRay: () => {
+            from.set(
+              ray.from[0] * inverseWorldScale,
+              -ray.from[1] * inverseWorldScale,
+              ray.from[2] * inverseWorldScale
             );
-            threeGroup.localToWorld(to.set(ray.to[0], ray.to[1], ray.to[2]));
+            to.set(
+              ray.to[0] * inverseWorldScale,
+              -ray.to[1] * inverseWorldScale,
+              ray.to[2] * inverseWorldScale
+            );
             const length = from.distanceTo(to);
-            raycaster.set(from, to.sub(from).divideScalar(length || 1));
-            raycaster.near = 0;
-            raycaster.far = length;
+            this._tempRay.origin.copyFrom(from);
+            this._tempRay.direction
+              .copyFrom(to)
+              .subtract(from)
+              .divideScalar(length || 1);
+            return { ray: this._tempRay, maxDistance: length };
           },
           isRuntimeObjectIgnored: (runtimeObject) =>
             isRuntimeObjectIgnored(runtimeObject, ray),
@@ -4755,18 +5114,15 @@ namespace gdjs {
     }
 
     private _getObject3D(
-      initialThreeObject: THREE.Object3D
+      initialNode: PIXI3D.Container3D
     ): gdjs.RuntimeObject | null {
       const editedInstanceContainer = this.getEditedInstanceContainer();
       if (!editedInstanceContainer) return null;
 
-      // Walk back up the object hierarchy to find the runtime object.
-      // We sadly need to do that because the intersection can be found on a Mesh or other
-      // child Three.js object, instead of the one exposed by the gdjs.RuntimeObject.
-      let threeObject: ThreeObjectWithRuntimeObject | null = initialThreeObject;
-      while (threeObject) {
+      let node: Container3DWithRuntimeObject | null = initialNode;
+      while (node) {
         const runtimeObject: gdjs.RuntimeObject | null =
-          threeObject.gdjsRuntimeObject || null;
+          node.gdjsRuntimeObject || null;
         if (runtimeObject) {
           let rootRuntimeObject = runtimeObject;
           while (
@@ -4780,7 +5136,7 @@ namespace gdjs {
           }
           return rootRuntimeObject;
         }
-        threeObject = threeObject.parent || null;
+        node = node.parent || null;
       }
       return null;
     }
@@ -5560,10 +5916,14 @@ namespace gdjs {
 
   class EditorGrid {
     editor: gdjs.InGameEditor;
-    gridHelper: THREE.GridHelper;
+    gridMesh: PIXI3D.Mesh3D;
+    gridGeometry: PIXI3D.Geometry3D;
+    gridMaterial: PIXI3D.FlatMaterial;
     isVisible = true;
     normal: 'Z' | 'Y' | 'X' = 'Z';
-    position = new THREE.Vector3();
+    position = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+    )() as PIXI3D.Vector3;
     divisionsCount = 10;
     editorMode: '3d-editor' | '2d-editor' = '2d-editor';
 
@@ -5578,11 +5938,29 @@ namespace gdjs {
     gridAlpha: float = 1;
     isSnappingEnabledByDefault = false;
     gridType: 'rectangular' | 'isometric' = 'rectangular';
-    threeScene: THREE.Scene | null = null;
+    parentContainer3D: PIXI3D.Container3D | null = null;
 
     constructor(editor: gdjs.InGameEditor) {
       this.editor = editor;
-      this.gridHelper = new THREE.GridHelper();
+      this.gridGeometry = new PIXI3D.Geometry3D({
+        positions: new Float32Array([0, 0, 0, 1, 0, 0]),
+        topology: 'line-list',
+      });
+      this.gridMaterial = new PIXI3D.FlatMaterial({
+        baseColor: 0xffffff,
+        alpha: 1,
+        alphaMode: 'blend',
+        fog: false,
+        doubleSided: true,
+      });
+      this.gridMaterial.state.depthMask = false;
+      this.gridMesh = new PIXI3D.Mesh3D({
+        geometry: this.gridGeometry,
+        material: this.gridMaterial,
+        castShadow: false,
+        receiveShadow: false,
+      });
+      tagEditorHelper(this.gridMesh);
     }
 
     setSettings(instancesEditorSettings: InstancesEditorSettings): void {
@@ -5606,7 +5984,7 @@ namespace gdjs {
     }
 
     setDivisionsCount(divisionsCount: integer): void {
-      // Make sure the there is a line at the center.
+      // Make sure there is a line at the center.
       divisionsCount = Math.ceil(divisionsCount / 2) * 2;
       if (this.divisionsCount === divisionsCount) {
         return;
@@ -5616,29 +5994,47 @@ namespace gdjs {
     }
 
     private rebuildGrid(): void {
-      this.gridHelper.removeFromParent();
-      this.gridHelper.dispose();
-      this.gridHelper = new THREE.GridHelper(
-        this.divisionsCount,
-        this.divisionsCount,
-        this.gridColor,
-        this.gridColor
-      );
-      this.gridHelper.material.transparent = true;
-      this.gridHelper.material.opacity = this.gridAlpha;
-      this.gridHelper.material.fog = false;
-      if (this.editorMode === '2d-editor') {
-        this.gridHelper.material.depthTest = false;
-        this.gridHelper.renderOrder = Number.MAX_SAFE_INTEGER;
-      } else {
-        this.gridHelper.material.depthTest = true;
-        this.gridHelper.renderOrder = 0;
+      const n = Math.max(2, this.divisionsCount);
+      const half = n / 2;
+      const positions = new Float32Array((n + 1) * 4 * 3);
+      let idx = 0;
+      for (let i = 0; i <= n; i++) {
+        const k = -half + i;
+        // Line along X
+        positions[idx++] = -half;
+        positions[idx++] = 0;
+        positions[idx++] = k;
+        positions[idx++] = half;
+        positions[idx++] = 0;
+        positions[idx++] = k;
+        // Line along Z
+        positions[idx++] = k;
+        positions[idx++] = 0;
+        positions[idx++] = -half;
+        positions[idx++] = k;
+        positions[idx++] = 0;
+        positions[idx++] = half;
       }
-      this.gridHelper.rotation.order = 'ZYX';
+      this.gridMesh.removeFromParent();
+      this.gridGeometry.destroy();
+      this.gridGeometry = new PIXI3D.Geometry3D({
+        positions,
+        topology: 'line-list',
+      });
+      this.gridMaterial.baseColor = this.gridColor;
+      this.gridMaterial.alpha = this.gridAlpha;
+      this.gridMaterial.state.depthTest = this.editorMode !== '2d-editor';
+      this.gridMesh = new PIXI3D.Mesh3D({
+        geometry: this.gridGeometry,
+        material: this.gridMaterial,
+        castShadow: false,
+        receiveShadow: false,
+      });
+      tagEditorHelper(this.gridMesh);
       this.updateVisibility();
       this.updateLocation();
-      if (this.threeScene) {
-        this.threeScene.add(this.gridHelper);
+      if (this.parentContainer3D) {
+        this.parentContainer3D.addChild(this.gridMesh);
       }
     }
 
@@ -5646,36 +6042,25 @@ namespace gdjs {
       const { gridWidth, gridHeight, gridDepth } = this;
       const { x, y, z } = this.position;
       if (this.normal === 'X') {
-        this.gridHelper.rotation.set(0, 0, Math.PI / 2);
-        this.gridHelper.scale.set(gridWidth, 1, gridDepth || 0);
-        this.gridHelper.position.set(
-          x,
-          this.getSnappedY(y),
-          this.getSnappedZ(z)
-        );
+        gdjs.Pixi3DTools.setNodeRotationZYX(this.gridMesh, 0, 0, Math.PI / 2);
+        this.gridMesh.scale.set(gridWidth, 1, gridDepth || 0);
+        this.gridMesh.position.set(x, this.getSnappedY(y), this.getSnappedZ(z));
       } else if (this.normal === 'Y') {
-        this.gridHelper.rotation.set(0, 0, 0);
-        this.gridHelper.scale.set(gridHeight, 1, gridDepth || 0);
-        this.gridHelper.position.set(
-          this.getSnappedX(x),
-          y,
-          this.getSnappedZ(z)
-        );
+        gdjs.Pixi3DTools.setNodeRotationZYX(this.gridMesh, 0, 0, 0);
+        this.gridMesh.scale.set(gridHeight, 1, gridDepth || 0);
+        this.gridMesh.position.set(this.getSnappedX(x), y, this.getSnappedZ(z));
       } else {
-        this.gridHelper.rotation.set(Math.PI / 2, 0, 0);
-        this.gridHelper.scale.set(gridWidth, 1, gridHeight);
-        this.gridHelper.position.set(
-          this.getSnappedX(x),
-          this.getSnappedY(y),
-          z
-        );
+        gdjs.Pixi3DTools.setNodeRotationZYX(this.gridMesh, Math.PI / 2, 0, 0);
+        this.gridMesh.scale.set(gridWidth, 1, gridHeight);
+        this.gridMesh.position.set(this.getSnappedX(x), this.getSnappedY(y), z);
       }
     }
 
-    setTreeScene(threeScene: THREE.Scene): void {
-      this.threeScene = threeScene;
-      this.gridHelper.removeFromParent();
-      threeScene.add(this.gridHelper);
+    setParentContainer3D(container3D: PIXI3D.Container3D): void {
+      this.parentContainer3D = container3D;
+      if (this.gridMesh.parent !== container3D) {
+        container3D.addChild(this.gridMesh);
+      }
     }
 
     setVisible(isVisible: boolean): void {
@@ -5684,18 +6069,11 @@ namespace gdjs {
     }
 
     private updateVisibility(): void {
-      this.gridHelper.visible = this.isVisible && !this.isForcefullyHidden;
+      this.gridMesh.visible = this.isVisible && !this.isForcefullyHidden;
     }
 
     setNormal(normal: 'X' | 'Y' | 'Z') {
       this.normal = normal;
-      if (this.normal === 'X') {
-        this.gridHelper.rotation.set(0, 0, Math.PI / 2);
-      } else if (this.normal === 'Y') {
-        this.gridHelper.rotation.set(0, 0, 0);
-      } else {
-        this.gridHelper.rotation.set(Math.PI / 2, 0, 0);
-      }
       this.updateLocation();
     }
 
@@ -6506,7 +6884,9 @@ namespace gdjs {
 
   class OrbitCameraControl implements CameraControl {
     private _editorCamera: EditorCamera;
-    target: THREE.Vector3 = new THREE.Vector3();
+    target: PIXI3D.Vector3 = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+    )() as PIXI3D.Vector3;
     rotationAngle: float = 0;
     elevationAngle: float = 90;
     distance: float = 800;
@@ -6768,12 +7148,15 @@ namespace gdjs {
 
   class FreeCameraControl implements CameraControl {
     private _editorCamera: EditorCamera;
-    position: THREE.Vector3 = new THREE.Vector3();
+    position: PIXI3D.Vector3 = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+    )() as PIXI3D.Vector3;
     rotationAngle: float = 0;
     elevationAngle: float = 30;
     private _isEnabled: boolean = true;
-    private _euler: THREE.Euler = new THREE.Euler(0, 0, 0, 'ZYX');
-    private _rotationMatrix: THREE.Matrix4 = new THREE.Matrix4();
+    private _rotationMatrix: PIXI3D.Matrix4 = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Matrix4 : class {}
+    )() as PIXI3D.Matrix4;
 
     private _lastCursorX: float = 0;
     private _lastCursorY: float = 0;
@@ -6814,7 +7197,7 @@ namespace gdjs {
       if (this._isEnabled) {
         const { right, up, forward } = this.getCameraVectors();
 
-        const moveCameraByVector = (vector: THREE.Vector3, scale: number) => {
+        const moveCameraByVector = (vector: PIXI3D.Vector3, scale: number) => {
           this.position.x += vector.x * scale;
           this.position.y += vector.y * scale;
           this.position.z += vector.z * scale;
@@ -6986,7 +7369,7 @@ namespace gdjs {
     moveForward(distanceDelta: number) {
       const { forward } = this.getCameraVectors();
 
-      const moveCameraByVector = (vector: THREE.Vector3, scale: number) => {
+      const moveCameraByVector = (vector: PIXI3D.Vector3, scale: number) => {
         this.position.x += vector.x * scale;
         this.position.y += vector.y * scale;
         this.position.z += vector.z * scale;
@@ -7007,33 +7390,26 @@ namespace gdjs {
     }
 
     private getCameraVectors() {
-      this._euler.x = gdjs.toRad(90 - this.elevationAngle);
-      this._euler.z = gdjs.toRad(this.rotationAngle);
-      this._rotationMatrix.makeRotationFromEuler(this._euler);
-
-      // threeCamera.matrixWorld is a 4x4. In Three.js, the columns correspond to:
-      //   [ right.x,   up.x,    forwardNeg.x,  pos.x
-      //     right.y,   up.y,    forwardNeg.y,  pos.y
-      //     right.z,   up.z,    forwardNeg.z,  pos.z
-      //     0,         0,       0,             1     ]
-      //
-      // By default, a Three.js camera looks down the -Z axis, so the "forward" axis
-      // in the matrix is actually the negative Z column. We'll call it "forward" below.
+      gdjs.Pixi3DTools.makeRotationMatrixFromEulerZYX(
+        gdjs.toRad(90 - this.elevationAngle),
+        0,
+        gdjs.toRad(this.rotationAngle),
+        this._rotationMatrix
+      );
       const elements = this._rotationMatrix.elements;
 
       // Local right axis in world space:
-      const right = new THREE.Vector3(elements[0], elements[1], elements[2]);
+      const right = new PIXI3D.Vector3(elements[0], elements[1], elements[2]);
       // Local forward axis in world space (note we take the negative of that column).
-      const forward = new THREE.Vector3(
+      const forward = new PIXI3D.Vector3(
         elements[8],
         elements[9],
         -elements[10]
       );
 
       // Local up axis in world space: orthogonal to both right and forward.
-      const up = new THREE.Vector3().crossVectors(forward, right);
+      const up = new PIXI3D.Vector3().copyFrom(forward).cross(right);
 
-      // Normalize them, just in case (they should generally be unit vectors).
       right.normalize();
       up.normalize();
       forward.normalize();
@@ -7374,38 +7750,24 @@ namespace gdjs {
     }
   };
 
-  const temporaryVector3 = new THREE.Vector3();
+  const temporaryVector3 = new (
+    typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+  )() as PIXI3D.Vector3;
 
-  // The material is shared by all the markers, and stays invisible until the
-  // icon texture is loaded.
-  let hiddenInstanceMarkerMaterial: THREE.SpriteMaterial | null = null;
+  // Shared texture & material for hidden-instance markers.
+  let hiddenInstanceMarkerTexture: PIXI.Texture | null = null;
+  let hiddenInstanceMarkerMaterial: PIXI3D.FlatMaterial | null = null;
   let hiddenInstanceMarkerTextureLoadStarted = false;
 
   const getOrLoadHiddenInstanceMarkerMaterial = (
     game: RuntimeGame
-  ): THREE.SpriteMaterial => {
+  ): PIXI3D.FlatMaterial => {
     if (!hiddenInstanceMarkerMaterial) {
-      hiddenInstanceMarkerMaterial = new THREE.SpriteMaterial({
-        // The marker has a size in the world, based on the size of the object
-        // (see `_updateHiddenInstanceMarkers`): like the object, it gets
-        // smaller when far away and bigger when close.
-        sizeAttenuation: true,
-        // The marker is depth-tested: an object between the camera and the
-        // hidden instance occludes its marker (the marker is moved towards the
-        // camera, out of the instance itself, so the instance can't occlude
-        // its own marker - see `_updateHiddenInstanceMarkers`). Writing the
-        // depth also protects the marker from the plane showing the 2D
-        // objects, which is rendered afterwards (with
-        // `renderOrder = Number.MAX_SAFE_INTEGER`).
-        depthTest: true,
-        depthWrite: true,
-        // Discard the fully transparent pixels of the marker, so they don't
-        // write the depth (which would punch an invisible rectangle in the
-        // plane showing the 2D objects, rendered afterwards).
-        alphaTest: 0.1,
-        transparent: true,
-        // Nothing to show until the icon texture is loaded.
-        visible: false,
+      hiddenInstanceMarkerMaterial = new PIXI3D.FlatMaterial({
+        alphaMode: 'mask',
+        alphaCutoff: 0.1,
+        doubleSided: true,
+        fog: false,
       });
     }
     if (!hiddenInstanceMarkerTextureLoadStarted) {
@@ -7416,10 +7778,6 @@ namespace gdjs {
         const image = new Image();
         image.crossOrigin = 'anonymous';
         image.onload = () => {
-          if (!hiddenInstanceMarkerMaterial) return;
-
-          // Rasterize the SVG at a fixed resolution (its intrinsic size is
-          // small), so the texture stays crisp at the biggest marker sizes.
           const size = 128;
           const canvas = document.createElement('canvas');
           canvas.width = size;
@@ -7428,9 +7786,14 @@ namespace gdjs {
           if (!context) return;
           context.drawImage(image, 0, 0, size, size);
 
-          hiddenInstanceMarkerMaterial.map = new THREE.CanvasTexture(canvas);
-          hiddenInstanceMarkerMaterial.visible = true;
-          hiddenInstanceMarkerMaterial.needsUpdate = true;
+          hiddenInstanceMarkerTexture = PIXI.Texture.from(canvas);
+          if (hiddenInstanceMarkerMaterial) {
+            hiddenInstanceMarkerMaterial.textures.baseColor =
+              hiddenInstanceMarkerTexture;
+          }
+          // Make existing markers visible once texture has uploaded.
+          hiddenInstanceMarkerLoadCallbacks.forEach((cb) => cb());
+          hiddenInstanceMarkerLoadCallbacks.length = 0;
         };
         image.src = url;
       }
@@ -7438,81 +7801,80 @@ namespace gdjs {
     return hiddenInstanceMarkerMaterial;
   };
 
-  const makeHiddenInstanceMarker = (game: RuntimeGame): THREE.Sprite => {
-    const marker = new THREE.Sprite(
-      getOrLoadHiddenInstanceMarkerMaterial(game)
-    );
-    // Never picked by the editor raycasts (used to select objects).
-    marker.raycast = () => {};
+  const hiddenInstanceMarkerLoadCallbacks: Array<() => void> = [];
+
+  const makeHiddenInstanceMarker = (game: RuntimeGame): PIXI3D.Sprite3D => {
+    const material = getOrLoadHiddenInstanceMarkerMaterial(game);
+    const marker = new PIXI3D.Sprite3D({
+      material,
+      billboardMode: 'spherical',
+      alphaMode: 'mask',
+      alphaCutoff: 0.1,
+      pixelSize: 1 / 128,
+      castShadow: false,
+      receiveShadow: false,
+    });
+    if (!hiddenInstanceMarkerTexture) {
+      marker.visible = false;
+      hiddenInstanceMarkerLoadCallbacks.push(() => {
+        if (!marker.destroyed) {
+          marker.visible = true;
+        }
+      });
+    }
+    tagEditorHelper(marker);
     return marker;
   };
 
   interface ObjectSelectionBoxHelper {
     update(): void;
     setVisible(visible: boolean): void;
-    setLayer(layer: number): void;
-    setColor(color: THREE.ColorRepresentation): void;
+    setColor(color: PIXI.ColorSource): void;
   }
   class ObjectSelectionBoxHelper3D implements ObjectSelectionBoxHelper {
     editor: gdjs.InGameEditor;
     object: gdjs.RuntimeObject;
-    dummyObject3DForObject2D: THREE.Object3D | null = null;
-    boxHelper: THREE.BoxHelper;
-    container: THREE.Group;
+    boxHelper: BoxWireframeHelper3D;
     isVisible: boolean = false;
+    private _tempBox: PIXI3D.Box = new (
+      typeof PIXI3D !== 'undefined' ? PIXI3D.Box : class {}
+    )() as PIXI3D.Box;
 
     constructor(editor: gdjs.InGameEditor, object: gdjs.RuntimeObject) {
       this.editor = editor;
       this.object = object;
-
-      let threeObject = object.get3DRendererObject();
-      if (!threeObject) {
-        threeObject = new THREE.Group();
-        threeObject.add(
-          new THREE.Mesh(
-            new THREE.BoxGeometry(1, 1, 1),
-            new THREE.MeshBasicMaterial()
-          )
-        );
-        this.dummyObject3DForObject2D = threeObject;
-      }
-      // Use a group to invert the Y-axis as the GDevelop Y axis is inverted
-      // compared to Three.js. This is somehow necessary because the position
-      // of the BoxHelper is always (0, 0, 0) and the geometry is hard to manipulate.
-      this.container = new THREE.Group();
-      this.container.rotation.order = 'ZYX';
-      this.boxHelper = new THREE.BoxHelper(threeObject, '#f2a63c');
-      this.boxHelper.rotation.order = 'ZYX';
-      this.boxHelper.material.depthTest = false;
-      this.boxHelper.material.fog = false;
-      this.container.add(this.boxHelper);
+      this.boxHelper = new BoxWireframeHelper3D('#f2a63c', false);
     }
 
     update(): void {
       const worldScale = this.object
         .getRuntimeScene()
         .getRenderer3DWorldScale();
-      if (this.dummyObject3DForObject2D) {
-        const aabb: AABB3D = {
-          min: [0, 0, 0],
-          max: [0, 0, 0],
-        };
+      const obj3D = this.object.get3DRendererObject();
+      if (!obj3D) {
+        const aabb: AABB3D = { min: [0, 0, 0], max: [0, 0, 0] };
         getInstanceAABB(this.object, aabb);
-        this.dummyObject3DForObject2D.position.set(
-          (aabb.min[0] + aabb.max[0]) / 2,
-          -(aabb.min[1] + aabb.max[1]) / 2,
-          0
+        this.boxHelper.setFromMinMax(
+          aabb.min[0] - 1,
+          aabb.min[1] - 1,
+          -0.01,
+          aabb.max[0] + 1,
+          aabb.max[1] + 1,
+          0.01
         );
-        this.dummyObject3DForObject2D.scale.set(
-          aabb.max[0] - aabb.min[0] + 2,
-          aabb.max[1] - aabb.min[1] + 2,
-          0
-        );
-        this.container.scale.set(1, -1, 1);
       } else {
-        this.container.scale.set(worldScale, -worldScale, worldScale);
+        gdjs.Pixi3DTools.computeWorldBoundingBox(obj3D, this._tempBox, true);
+        if (!this._tempBox.isEmpty()) {
+          this.boxHelper.setFromMinMax(
+            this._tempBox.min.x * worldScale,
+            -this._tempBox.max.y * worldScale,
+            this._tempBox.min.z * worldScale,
+            this._tempBox.max.x * worldScale,
+            -this._tempBox.min.y * worldScale,
+            this._tempBox.max.z * worldScale
+          );
+        }
       }
-      this.boxHelper.update();
     }
 
     setVisible(visible: boolean): void {
@@ -7527,21 +7889,18 @@ namespace gdjs {
         const objectLayer = this.editor.getEditorLayer(this.object.getLayer());
         if (!objectLayer) return;
 
-        const threeGroup = objectLayer.getRenderer().getThreeGroup();
-        if (!threeGroup) return;
-        threeGroup.add(this.container);
+        const world3DContainer = objectLayer
+          .getRenderer()
+          .get3DRendererObject();
+        if (!world3DContainer) return;
+        world3DContainer.addChild(this.boxHelper);
       } else {
-        this.container.removeFromParent();
+        this.boxHelper.dispose();
       }
     }
 
-    setLayer(layer: number): void {
-      this.boxHelper.layers.set(layer);
-    }
-
-    setColor(color: THREE.ColorRepresentation): void {
-      this.boxHelper.material.color.set(color);
-      this.boxHelper.material.needsUpdate = true;
+    setColor(color: PIXI.ColorSource): void {
+      this.boxHelper.setColor(color);
     }
   }
 
@@ -7560,24 +7919,19 @@ namespace gdjs {
         0x6868e8,
         0.8
       );
+      tagEditorHelper(this.area);
     }
 
     update(): void {
-      // Is it usefull?
-      const worldScale = this.object
-        .getRuntimeScene()
-        .getRenderer3DWorldScale();
-      this.area.scale.set(worldScale, -worldScale, worldScale);
-
       const aabb: AABB3D = {
         min: [0, 0, 0],
         max: [0, 0, 0],
       };
       getInstanceAABB(this.object, aabb);
-      let minX = aabb.min[0];
-      let minY = aabb.min[1];
-      let maxX = aabb.max[0];
-      let maxY = aabb.max[1];
+      const minX = aabb.min[0];
+      const minY = aabb.min[1];
+      const maxX = aabb.max[0];
+      const maxY = aabb.max[1];
       this.area.position.x = (minX + maxX) / 2;
       this.area.position.y = (minY + maxY) / 2;
       this.area.scale.x = maxX - minX;
@@ -7596,21 +7950,17 @@ namespace gdjs {
         const topVisibleLayer = this.editor.getTopVisibleLayer();
         if (!topVisibleLayer) return;
 
-        const threeGroup = topVisibleLayer.getRenderer().getThreeGroup();
-        if (!threeGroup) return;
-        threeGroup.add(this.area);
+        const world3DContainer = topVisibleLayer
+          .getRenderer()
+          .get3DRendererObject();
+        if (!world3DContainer) return;
+        world3DContainer.addChild(this.area);
       } else {
         this.area.removeFromParent();
       }
     }
 
-    setLayer(layer: number): void {
-      for (const child of this.area.children) {
-        child.layers.set(layer);
-      }
-    }
-
-    setColor(color: THREE.ColorRepresentation): void {
+    setColor(color: PIXI.ColorSource): void {
       this.area.setStrokeColor(color);
       this.area.setFillColor(color);
     }
@@ -7641,8 +7991,19 @@ namespace gdjs {
   class SelectionControls3D implements SelectionControls {
     private editor: InGameEditor;
     object: gdjs.RuntimeObject | null = null;
-    dummyThreeObject: THREE.Object3D = new THREE.Object3D();
-    threeTransformControls: THREE_ADDONS.TransformControls | null = null;
+    dummyTransform: DummyTransform3D = {
+      position: new (
+        typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+      )() as PIXI3D.Vector3,
+      quaternion: new (
+        typeof PIXI3D !== 'undefined' ? PIXI3D.Quaternion : class {}
+      )() as PIXI3D.Quaternion,
+      eulerZYX: [0, 0, 0],
+      scale: new (
+        typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
+      )(1, 1, 1) as PIXI3D.Vector3,
+    };
+    transformGizmo: TransformGizmo3D | null = null;
     private _transformControlsMode: 'translate' | 'rotate' | 'scale' =
       'translate';
     private _isShown = false;
@@ -7714,43 +8075,31 @@ namespace gdjs {
 
     setTransformControlsMode(mode: 'translate' | 'rotate' | 'scale'): void {
       this._transformControlsMode = mode;
-      if (!this._isShown || !this.threeTransformControls) {
+      if (!this._isShown || !this.transformGizmo) {
         return;
       }
-      this.threeTransformControls.mode = mode;
+      this.transformGizmo.mode = mode;
 
       const lastEditableSelectedObject = this.editor.getLastSelectedObject({
         ignoreIf: (object) =>
           this.editor.isInstanceLocked(object) ||
           this.editor.isInstanceSealed(object),
       });
-      if (!lastEditableSelectedObject) {
-        return;
-      }
-      const threeObject = lastEditableSelectedObject.get3DRendererObject();
-      if (!threeObject) {
-        return;
-      }
-      this.dummyThreeObject.rotation.copy(threeObject.rotation);
-      if (this._transformControlsMode === 'rotate') {
-        this.dummyThreeObject.rotation.y = -this.dummyThreeObject.rotation.y;
-        this.dummyThreeObject.rotation.z = -this.dummyThreeObject.rotation.z;
+      if (lastEditableSelectedObject) {
+        this._updateDummyLocation(
+          this.dummyTransform,
+          lastEditableSelectedObject
+        );
+        this.transformGizmo.syncTransform();
       }
     }
 
     isHovered(): boolean {
-      return (
-        !!this.threeTransformControls && !!this.threeTransformControls.axis
-      );
+      return !!this.transformGizmo && !!this.transformGizmo.axis;
     }
 
     forceUpdate(): void {
-      // Don't recreate the selection controls while they are being dragged: the
-      // editor can send updated instances at the very moment a drag starts (for
-      // example, a property field committing its value when it loses focus
-      // because the user clicked on the gizmo), and recreating the controls
-      // would cancel the drag.
-      if (this.threeTransformControls && this.threeTransformControls.dragging) {
+      if (this.transformGizmo && this.transformGizmo.dragging) {
         return;
       }
       if (this._isShown) {
@@ -7765,8 +8114,8 @@ namespace gdjs {
         !this.editor.isLeftMouseButtonCaptured() &&
         isControlOrCmdPressed(inputManager) &&
         (!this.isShown() ||
-          !this.threeTransformControls ||
-          !this.threeTransformControls.dragging)
+          !this.transformGizmo ||
+          !this.transformGizmo.dragging)
       );
     }
 
@@ -7821,90 +8170,58 @@ namespace gdjs {
           const runtimeLayerRender = cameraLayer
             ? cameraLayer.getRenderer()
             : null;
-          const threeCamera = runtimeLayerRender
-            ? runtimeLayerRender.getThreeCamera()
+          const camera3D = runtimeLayerRender
+            ? runtimeLayerRender.getCamera3D()
             : null;
-          const threeScene = runtimeLayerRender
-            ? runtimeLayerRender.getThreeScene()
+          const view3D = runtimeLayerRender
+            ? runtimeLayerRender.getView3D()
             : null;
-          if (threeCamera && threeScene) {
-            // Create and attach the transform controls. It is attached to a dummy object
-            // to avoid the controls to directly move the runtime object (we handle this
-            // manually).
-            const threeTransformControls = new THREE_ADDONS.TransformControls(
-              threeCamera,
+          if (camera3D && view3D) {
+            const worldScale = currentScene.getRenderer3DWorldScale();
+            const inverseWorldScale =
+              currentScene.getRenderer3DInverseWorldScale();
+            const transformGizmo = new TransformGizmo3D(
+              camera3D,
               this.editor.getRuntimeGame().getRenderer().getCanvas() ||
-                undefined
+                undefined,
+              worldScale,
+              inverseWorldScale
             );
-            patchAxesOnTransformControlsGizmos(threeTransformControls);
-            patchColorsOnTransformControlsGizmos(threeTransformControls);
-            patchNegativeAxisHandlesOnTransformControlsGizmos(
-              threeTransformControls
-            );
-            patchAxisGuideLinesOnTransformControlsGizmos(
-              threeTransformControls
-            );
+            transformGizmo.mode = this._transformControlsMode;
 
-            threeTransformControls.getHelper().rotation.order = 'ZYX';
-            const currentScene = this.editor.getCurrentScene();
-            const worldScale = currentScene
-              ? currentScene.getRenderer3DWorldScale()
-              : 1;
-            threeTransformControls
-              .getHelper()
-              .scale.set(worldScale, -worldScale, worldScale);
-            threeTransformControls.mode = this._transformControlsMode;
-            threeTransformControls
-              .getHelper()
-              .traverse((obj: TransformControlsHelperObject) => {
-                // To be detected correctly by OutlinePass.
-                obj.isTransformControls = true;
-              });
-
-            // The dummy object is an invisible object that is the one moved by the transform
-            // controls.
             this._updateDummyLocation(
-              this.dummyThreeObject,
-              lastEditableSelectedObject,
-              threeTransformControls
+              this.dummyTransform,
+              lastEditableSelectedObject
             );
-            threeScene.add(this.dummyThreeObject);
+            transformGizmo.attach(this.dummyTransform);
+            view3D.root.addChild(transformGizmo.getHelper());
 
-            threeTransformControls.attach(this.dummyThreeObject);
-            threeScene.add(threeTransformControls.getHelper());
-
-            // Keep track of the movement so the editor can apply it to the selection.
             let initialObjectX = 0;
             let initialObjectY = 0;
             let initialObjectZ = 0;
             let initialObjectWidth = 0;
             let initialObjectHeight = 0;
             let initialObjectDepth = 0;
-            const initialDummyPosition = new THREE.Vector3();
-            const initialDummyRotation = new THREE.Euler();
-            const initialDummyQuaternion = new THREE.Quaternion();
-            const invertedInitialDummyQuaternion = new THREE.Quaternion();
+            const initialDummyPosition = new PIXI3D.Vector3();
+            const initialDummyQuaternion = new PIXI3D.Quaternion();
+            const invertedInitialDummyQuaternion = new PIXI3D.Quaternion();
             const selectionRotation: SelectionRotation = {
-              quaternion: new THREE.Quaternion(),
+              quaternion: new PIXI3D.Quaternion(),
               pivot: [0, 0, 0],
             };
-            const initialDummyScale = new THREE.Vector3();
-            const scaleDragWorldPosition = new THREE.Vector3();
-            const scaleDragWorldQuaternion = new THREE.Quaternion();
-            const scaleDragWorldScale = new THREE.Vector3();
-            const scaleDragLocalStart = new THREE.Vector3();
-            const scaleDragLocalEnd = new THREE.Vector3();
-            threeTransformControls.addEventListener('change', (e) => {
-              if (!threeTransformControls.dragging) {
+            const initialDummyScale = new PIXI3D.Vector3(1, 1, 1);
+            const scaleDragWorldQuaternion = new PIXI3D.Quaternion();
+            const scaleDragLocalStart = new PIXI3D.Vector3();
+            const scaleDragLocalEnd = new PIXI3D.Vector3();
+            transformGizmo.addEventListener('change', () => {
+              if (!transformGizmo.dragging) {
                 this._selectionControlsMovementTotalDelta = null;
 
                 this._updateDummyLocation(
-                  this.dummyThreeObject,
-                  lastEditableSelectedObject,
-                  threeTransformControls
+                  this.dummyTransform,
+                  lastEditableSelectedObject
                 );
-                // Reset the initial position to the current position, so that
-                // it's ready to be dragged again.
+                transformGizmo.syncTransform();
                 initialObjectX = lastEditableSelectedObject.getX();
                 initialObjectY = lastEditableSelectedObject.getY();
                 initialObjectZ = is3D(lastEditableSelectedObject)
@@ -7915,10 +8232,9 @@ namespace gdjs {
                 initialObjectDepth = is3D(lastEditableSelectedObject)
                   ? lastEditableSelectedObject.getDepth()
                   : 0;
-                initialDummyPosition.copy(this.dummyThreeObject.position);
-                initialDummyRotation.copy(this.dummyThreeObject.rotation);
-                initialDummyQuaternion.copy(this.dummyThreeObject.quaternion);
-                initialDummyScale.copy(this.dummyThreeObject.scale);
+                initialDummyPosition.copyFrom(this.dummyTransform.position);
+                initialDummyQuaternion.copyFrom(this.dummyTransform.quaternion);
+                initialDummyScale.copyFrom(this.dummyTransform.scale);
                 return;
               }
 
@@ -7926,21 +8242,18 @@ namespace gdjs {
               const isRotating = this._transformControlsMode === 'rotate';
               let translationX = isRotating
                 ? 0
-                : this.dummyThreeObject.position.x - initialDummyPosition.x;
+                : this.dummyTransform.position.x - initialDummyPosition.x;
               let translationY = isRotating
                 ? 0
-                : this.dummyThreeObject.position.y - initialDummyPosition.y;
+                : this.dummyTransform.position.y - initialDummyPosition.y;
               let translationZ = isRotating
                 ? 0
-                : this.dummyThreeObject.position.z - initialDummyPosition.z;
+                : this.dummyTransform.position.z - initialDummyPosition.z;
               if (
                 this._transformControlsMode === 'translate' &&
-                threeTransformControls.axis
+                transformGizmo.axis
               ) {
-                if (threeTransformControls.axis === 'XYZ') {
-                  // We need to override the translation vector because
-                  // `threeTransformControls` don't know that the selection
-                  // must be excluded when looking for the cursor position.
+                if (transformGizmo.axis === 'XYZ') {
                   let isIntersectionFound = false;
                   let intersectionX: float = 0;
                   let intersectionY: float = 0;
@@ -7970,9 +8283,9 @@ namespace gdjs {
                     translationZ = 0;
                   }
                 }
-                const isMovingOnX = threeTransformControls.axis.includes('X');
-                const isMovingOnY = threeTransformControls.axis.includes('Y');
-                const isMovingOnZ = threeTransformControls.axis.includes('Z');
+                const isMovingOnX = transformGizmo.axis.includes('X');
+                const isMovingOnY = transformGizmo.axis.includes('Y');
+                const isMovingOnZ = transformGizmo.axis.includes('Z');
                 if (editorGrid.isSnappingEnabled(inputManager)) {
                   if (isMovingOnX) {
                     translationX =
@@ -7991,60 +8304,45 @@ namespace gdjs {
                   }
                 }
               }
-              // 0.2 = 20% of the movement speed (Three.js transform controls scaling is too fast)
               const scaleDamping =
-                threeTransformControls.axis &&
-                threeTransformControls.axis.length === 1
+                transformGizmo.axis && transformGizmo.axis.length === 1
                   ? 1
                   : 0.2;
               let scaleX =
                 1 +
-                (this.dummyThreeObject.scale.x / initialDummyScale.x - 1) *
+                (this.dummyTransform.scale.x / initialDummyScale.x - 1) *
                   scaleDamping;
               let scaleY =
                 1 +
-                (this.dummyThreeObject.scale.y / initialDummyScale.y - 1) *
+                (this.dummyTransform.scale.y / initialDummyScale.y - 1) *
                   scaleDamping;
               let scaleZ =
                 1 +
-                (this.dummyThreeObject.scale.z / initialDummyScale.z - 1) *
+                (this.dummyTransform.scale.z / initialDummyScale.z - 1) *
                   scaleDamping;
               if (
                 this._transformControlsMode === 'scale' &&
-                threeTransformControls.axis &&
+                transformGizmo.axis &&
                 editorGrid.isSnappingEnabled(inputManager)
               ) {
-                // Three.js computes the scale as a ratio of the pointer distances
-                // to the gizmo, which barely changes the size of small objects.
-                // Use the pointer movement in the object local axes instead.
-                // The pointer positions are in the Three.js world, so they are
-                // converted back to scene units with the world scale.
-                const { pointStart, pointEnd } =
-                  threeTransformControls as TransformControlsWithDragPoints;
-                this.dummyThreeObject.matrixWorld.decompose(
-                  scaleDragWorldPosition,
-                  scaleDragWorldQuaternion,
-                  scaleDragWorldScale
-                );
-                scaleDragWorldQuaternion.invert();
+                const { pointStart, pointEnd } = transformGizmo;
+                scaleDragWorldQuaternion
+                  .copyFrom(transformGizmo.getHelper().quaternion)
+                  .inverse();
                 scaleDragLocalStart
-                  .copy(pointStart)
+                  .copyFrom(pointStart)
                   .applyQuaternion(scaleDragWorldQuaternion)
                   .multiplyScalar(worldScale);
                 scaleDragLocalEnd
-                  .copy(pointEnd)
+                  .copyFrom(pointEnd)
                   .applyQuaternion(scaleDragWorldQuaternion)
                   .multiplyScalar(worldScale);
-                // Moving away from the gizmo center enlarges the object,
-                // whichever side of the axis the handle is on.
                 const getSizeDelta = (start: float, end: float) =>
                   (end - start) * (start < 0 ? -1 : 1);
                 const uniformSizeDelta =
-                  (pointEnd.length() - pointStart.length()) * worldScale;
-                const isUniform = threeTransformControls.axis === 'XYZ';
+                  (pointEnd.magnitude() - pointStart.magnitude()) * worldScale;
+                const isUniform = transformGizmo.axis === 'XYZ';
 
-                // The scale gizmo is anchored on the object origin, so snap the
-                // opposite edge on the grid (like the 2D editor resize handles).
                 const getSnappedScaleX = () =>
                   getScaleSnappedOnGrid(
                     initialObjectX,
@@ -8085,8 +8383,6 @@ namespace gdjs {
                     (z) => editorGrid.getSnappedZ(z)
                   );
                 if (isUniform) {
-                  // Uniform scaling: like the 2D proportional resize, snap the
-                  // biggest side and apply the same ratio to the others.
                   const uniformScale =
                     initialObjectWidth >= initialObjectHeight &&
                     initialObjectWidth >= initialObjectDepth
@@ -8098,13 +8394,13 @@ namespace gdjs {
                   scaleY = uniformScale;
                   scaleZ = uniformScale;
                 } else {
-                  if (threeTransformControls.axis.includes('X')) {
+                  if (transformGizmo.axis.includes('X')) {
                     scaleX = getSnappedScaleX();
                   }
-                  if (threeTransformControls.axis.includes('Y')) {
+                  if (transformGizmo.axis.includes('Y')) {
                     scaleY = getSnappedScaleY();
                   }
-                  if (threeTransformControls.axis.includes('Z')) {
+                  if (transformGizmo.axis.includes('Z')) {
                     scaleZ = getSnappedScaleZ();
                   }
                 }
@@ -8112,30 +8408,19 @@ namespace gdjs {
               let rotation: SelectionRotation | null = null;
               if (
                 isRotating &&
-                !this.dummyThreeObject.quaternion.equals(initialDummyQuaternion)
+                !this.dummyTransform.quaternion.equals(initialDummyQuaternion)
               ) {
-                // The dummy rotation is the object rotation with the Y and Z
-                // angles negated (see _updateDummyLocation), which is the
-                // object rotation mirrored on the X axis. The rotation done by
-                // the gizmo on the dummy is mirrored back the same way: the
-                // axis is mirrored and the angle is negated.
                 const { quaternion, pivot } = selectionRotation;
-                quaternion
-                  .copy(this.dummyThreeObject.quaternion)
-                  .multiply(
-                    invertedInitialDummyQuaternion
-                      .copy(initialDummyQuaternion)
-                      .invert()
-                  );
-                quaternion.set(
-                  quaternion.x,
-                  -quaternion.y,
-                  -quaternion.z,
-                  quaternion.w
+                invertedInitialDummyQuaternion
+                  .copyFrom(initialDummyQuaternion)
+                  .inverse();
+                this.dummyTransform.quaternion.multiply(
+                  invertedInitialDummyQuaternion,
+                  quaternion
                 );
-                pivot[0] = this.dummyThreeObject.position.x;
-                pivot[1] = this.dummyThreeObject.position.y;
-                pivot[2] = this.dummyThreeObject.position.z;
+                pivot[0] = this.dummyTransform.position.x;
+                pivot[1] = this.dummyTransform.position.y;
+                pivot[2] = this.dummyTransform.position.z;
                 rotation = selectionRotation;
               }
               this._selectionControlsMovementTotalDelta = {
@@ -8150,13 +8435,15 @@ namespace gdjs {
 
               this._hasActuallyMoved =
                 this._hasActuallyMoved ||
-                !this.dummyThreeObject.position.equals(initialDummyPosition) ||
-                !this.dummyThreeObject.rotation.equals(initialDummyRotation) ||
-                !this.dummyThreeObject.scale.equals(initialDummyScale);
+                !this.dummyTransform.position.equals(initialDummyPosition) ||
+                !this.dummyTransform.quaternion.equals(
+                  initialDummyQuaternion
+                ) ||
+                !this.dummyTransform.scale.equals(initialDummyScale);
             });
 
             this.object = lastEditableSelectedObject;
-            this.threeTransformControls = threeTransformControls;
+            this.transformGizmo = transformGizmo;
             this._isShown = true;
           }
         }
@@ -8165,18 +8452,16 @@ namespace gdjs {
       if (
         lastEditableSelectedObject &&
         this._isShown &&
-        this.threeTransformControls &&
+        this.transformGizmo &&
         !this.editor._draggedNewObject &&
         !this._draggedSelectedObject
       ) {
-        if (
-          this._transformControlsMode === 'rotate' &&
-          !this.threeTransformControls.dragging
-        ) {
-          this._updateDummyRotationPivot(
-            this.dummyThreeObject,
+        if (!this.transformGizmo.dragging) {
+          this._updateDummyLocation(
+            this.dummyTransform,
             lastEditableSelectedObject
           );
+          this.transformGizmo.syncTransform();
         }
 
         // Update the rotation snap.
@@ -8187,19 +8472,18 @@ namespace gdjs {
           ? gdjs.toRad(ROTATION_SNAP_DEGREES)
           : null;
 
-        this.threeTransformControls.setRotationSnap(rotationSnap);
+        this.transformGizmo.setRotationSnap(rotationSnap);
 
         // Update the grid.
         const editorGrid = this.editor.getEditorGrid();
-        const axis = this.threeTransformControls.axis;
+        const axis = this.transformGizmo.axis;
         if (axis) {
-          const isMovingOnX = axis ? axis.includes('X') : false;
-          const isMovingOnY = axis ? axis.includes('Y') : false;
-          const isMovingOnZ = axis ? axis.includes('Z') : false;
+          const isMovingOnX = axis.includes('X');
+          const isMovingOnY = axis.includes('Y');
+          const isMovingOnZ = axis.includes('Z');
           let gridNormal: 'X' | 'Y' | 'Z' = 'Z';
           if (isMovingOnZ) {
             if (!isMovingOnX && !isMovingOnY) {
-              // Choose the plan that faces the camera.
               const cameraRotation = Math.abs(
                 gdjs.evtTools.common.angleDifference(
                   this.editor._getEditorCamera().getRotationAngle(),
@@ -8229,11 +8513,11 @@ namespace gdjs {
         const cameraLayer = this.editor._getCameraLayer(
           lastEditableSelectedObject.getLayer()
         );
-        const threeScene = cameraLayer
-          ? cameraLayer.getRenderer().getThreeScene()
+        const world3DContainer = cameraLayer
+          ? cameraLayer.getRenderer().get3DRendererObject()
           : null;
-        if (threeScene) {
-          editorGrid.setTreeScene(threeScene);
+        if (world3DContainer) {
+          editorGrid.setParentContainer3D(world3DContainer);
         }
         editorGrid.setVisible(
           this._transformControlsMode === 'translate' ||
@@ -8243,17 +8527,12 @@ namespace gdjs {
     }
 
     remove(): void {
-      if (!this._isShown || !this.threeTransformControls) {
+      if (!this._isShown || !this.transformGizmo) {
         return;
       }
-      this.threeTransformControls.detach();
-      this.threeTransformControls.getHelper().removeFromParent();
-      // Detaching is not enough: the controls keep their pointer event listeners
-      // on the canvas until disposed. Without this, every removed controls would
-      // keep handling (and raycasting on) all the pointer events, making the
-      // editor slower and slower and interfering with the new controls.
-      this.threeTransformControls.dispose();
-      this.dummyThreeObject.removeFromParent();
+      this.transformGizmo.detach();
+      this.transformGizmo.dispose();
+      this.transformGizmo = null;
       this.editor.getEditorGrid().setVisible(false);
       this._isShown = false;
     }
@@ -8263,27 +8542,33 @@ namespace gdjs {
     }
 
     private _updateDummyLocation(
-      dummyThreeObject: THREE.Object3D,
-      lastEditableSelectedObject: gdjs.RuntimeObject,
-      threeTransformControls: THREE_ADDONS.TransformControls
+      dummyTransform: DummyTransform3D,
+      lastEditableSelectedObject: gdjs.RuntimeObject
     ) {
-      const threeObject = lastEditableSelectedObject.get3DRendererObject();
-      if (!threeObject) return;
-      dummyThreeObject.position.copy(threeObject.position);
-      dummyThreeObject.rotation.copy(threeObject.rotation);
-      dummyThreeObject.scale.copy(threeObject.scale);
+      const obj3D = lastEditableSelectedObject.get3DRendererObject();
+      if (!obj3D) return;
+      const rx = is3D(lastEditableSelectedObject)
+        ? gdjs.toRad(lastEditableSelectedObject.getRotationX())
+        : 0;
+      const ry = is3D(lastEditableSelectedObject)
+        ? gdjs.toRad(lastEditableSelectedObject.getRotationY())
+        : 0;
+      const rz = gdjs.toRad(lastEditableSelectedObject.getAngle());
+      dummyTransform.eulerZYX = [rx, ry, rz];
+      gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+        dummyTransform.quaternion,
+        rx,
+        ry,
+        rz
+      );
+      dummyTransform.scale.copyFrom(obj3D.scale);
       if (this._transformControlsMode === 'rotate') {
-        // This is only done for the rotate mode because it messes with the
-        // orientation of the scale mode.
-        dummyThreeObject.rotation.y = -dummyThreeObject.rotation.y;
-        dummyThreeObject.rotation.z = -dummyThreeObject.rotation.z;
-
         this._updateDummyRotationPivot(
-          dummyThreeObject,
+          dummyTransform,
           lastEditableSelectedObject
         );
       } else {
-        dummyThreeObject.position.set(
+        dummyTransform.position.set(
           lastEditableSelectedObject.getX(),
           lastEditableSelectedObject.getY(),
           is3D(lastEditableSelectedObject)
@@ -8293,23 +8578,19 @@ namespace gdjs {
       }
     }
 
-    /**
-     * The whole selection rotates around its center (like in the 2D editor),
-     * so the rotation gizmo is shown there.
-     */
     private _updateDummyRotationPivot(
-      dummyThreeObject: THREE.Object3D,
+      dummyTransform: DummyTransform3D,
       lastEditableSelectedObject: gdjs.RuntimeObject
     ) {
       const rotationPivot = this._getSelectionRotationPivot();
       if (rotationPivot) {
-        dummyThreeObject.position.set(
+        dummyTransform.position.set(
           rotationPivot[0],
           rotationPivot[1],
           rotationPivot[2]
         );
       } else {
-        dummyThreeObject.position.set(
+        dummyTransform.position.set(
           lastEditableSelectedObject.getCenterXInScene(),
           lastEditableSelectedObject.getCenterYInScene(),
           is3D(lastEditableSelectedObject)
@@ -8439,11 +8720,11 @@ namespace gdjs {
         const cameraLayer = this.editor._getCameraLayer(
           this._draggedSelectedObject.getLayer()
         );
-        const threeScene = cameraLayer
-          ? cameraLayer.getRenderer().getThreeScene()
+        const world3DContainer = cameraLayer
+          ? cameraLayer.getRenderer().get3DRendererObject()
           : null;
-        if (threeScene) {
-          editorGrid.setTreeScene(threeScene);
+        if (world3DContainer) {
+          editorGrid.setParentContainer3D(world3DContainer);
         }
         editorGrid.setVisible(true);
         if (editorGrid.isSnappingEnabled(inputManager)) {
@@ -8533,13 +8814,13 @@ namespace gdjs {
       const runtimeLayerRender = topVisibleLayer
         ? topVisibleLayer.getRenderer()
         : null;
-      const threeCamera = runtimeLayerRender
-        ? runtimeLayerRender.getThreeCamera()
+      const camera3D = runtimeLayerRender
+        ? runtimeLayerRender.getCamera3D()
         : null;
-      const threeScene = runtimeLayerRender
-        ? runtimeLayerRender.getThreeScene()
+      const world3DContainer = runtimeLayerRender
+        ? runtimeLayerRender.get3DRendererObject()
         : null;
-      if (!threeCamera || !threeScene) {
+      if (!camera3D || !world3DContainer) {
         return;
       }
 
@@ -8550,7 +8831,7 @@ namespace gdjs {
         this.remove();
         return;
       }
-      threeScene.add(this.selectionHandle);
+      world3DContainer.addChild(this.selectionHandle);
       this._isShown = true;
 
       this.handleArrowKeys();
@@ -8637,10 +8918,10 @@ namespace gdjs {
       const runtimeLayerRender = topVisibleLayer
         ? topVisibleLayer.getRenderer()
         : null;
-      const threeScene = runtimeLayerRender
-        ? runtimeLayerRender.getThreeScene()
+      const world3DContainer = runtimeLayerRender
+        ? runtimeLayerRender.get3DRendererObject()
         : null;
-      if (!threeScene) {
+      if (!world3DContainer) {
         return;
       }
 
@@ -8651,7 +8932,7 @@ namespace gdjs {
       if (cameraCenter) {
         editorGrid.setPosition(cameraCenter[0], cameraCenter[1], 0);
       }
-      editorGrid.setTreeScene(threeScene);
+      editorGrid.setParentContainer3D(world3DContainer);
       editorGrid.setVisible(true);
       const zoomFactor = this.editor.getZoomFactor();
       editorGrid.setDivisionsCount(
@@ -8728,9 +9009,10 @@ namespace gdjs {
     return false;
   };
 
-  class SelectionHandle2D extends THREE.Object3D {
+  class SelectionHandle2D extends PIXI3D.Container3D {
     buttons: Array<gdjs.InGameEditor.ThreeSquare> = [];
     rotationButton: ThreeCircle;
+    _isGdjsEditorHelper = true;
 
     state: 'idle' | 'resizing' | 'panning' | 'rotating' = 'idle';
     draggedButtonLocation: ButtonLocation | null = null;
@@ -8754,25 +9036,27 @@ namespace gdjs {
           1
         );
         this.buttons[buttonLocation] = button;
-        this.add(button);
+        this.addChild(button);
       }
       this.rotationButton = new ThreeCircle(0xffffff, 1, 0x6868e8, 1);
-      this.add(this.rotationButton);
+      this.addChild(this.rotationButton);
+      tagEditorHelper(this);
     }
 
     private update(
       aabb: AABB3D,
-      threeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
+      camera3D: PIXI3D.Camera3D,
+      layer: gdjs.RuntimeLayer,
       canvasHeight: float
     ) {
       const selectionStyle = checkHasTouchScreen()
         ? selectionStyleForTouch
         : selectionStyleForMouse;
 
-      let minX = aabb.min[0];
-      let minY = aabb.min[1];
-      let maxX = aabb.max[0];
-      let maxY = aabb.max[1];
+      const minX = aabb.min[0];
+      const minY = aabb.min[1];
+      const maxX = aabb.max[0];
+      const maxY = aabb.max[1];
       const centerX = (minX + maxX) / 2;
       const centerY = (minY + maxY) / 2;
 
@@ -8797,31 +9081,43 @@ namespace gdjs {
       this.rotationButton.position.x = centerX;
       this.rotationButton.position.y = minY;
 
+      const inverseWorldScale = layer
+        .getRuntimeScene()
+        .getRenderer3DInverseWorldScale();
+      const aspect = layer.getWidth() / Math.max(1, layer.getHeight());
       let cameraFactor: float;
-      const cameraForward = new THREE.Vector3(0, 0, -1);
-      const cameraToObject = new THREE.Vector3();
-      if (threeCamera instanceof THREE.PerspectiveCamera) {
-        cameraForward.applyQuaternion(threeCamera.quaternion);
+      const cameraForward = new PIXI3D.Vector3(0, 0, -1);
+      const cameraToObject = new PIXI3D.Vector3();
+      if (camera3D.mode !== 'orthographic') {
+        cameraForward.applyQuaternion(camera3D.quaternion);
         cameraFactor =
-          (196 * Math.tan((threeCamera.fov * Math.PI) / 360)) /
-          (threeCamera.zoom * canvasHeight);
+          (196 * Math.tan((camera3D.fov * Math.PI) / 360)) /
+          ((camera3D.zoom || 1) * canvasHeight);
       } else {
         cameraFactor =
-          (threeCamera.top - threeCamera.bottom) / threeCamera.zoom;
+          (2 * camera3D.orthographicSize) /
+          Math.max(0.01, aspect) /
+          (camera3D.zoom || 1);
       }
+      const camRx = -gdjs.toRad(layer.getCameraRotationX());
+      const camRy = gdjs.toRad(layer.getCameraRotationY());
+      const camRz = gdjs.toRad(layer.getCameraRotation());
       for (const buttonLocation of buttonLocations) {
         const button = this.buttons[buttonLocation];
 
         let factor = cameraFactor;
-        if (threeCamera instanceof THREE.PerspectiveCamera) {
-          button.getWorldPosition(cameraToObject).sub(threeCamera.position);
+        if (camera3D.mode !== 'orthographic') {
+          cameraToObject
+            .set(
+              button.position.x * inverseWorldScale,
+              -button.position.y * inverseWorldScale,
+              0
+            )
+            .subtract(camera3D.position);
           factor = cameraFactor * cameraToObject.dot(cameraForward);
         }
 
-        button.rotation.order = threeCamera.rotation.order;
-        button.rotation.x = -threeCamera.rotation.x;
-        button.rotation.y = threeCamera.rotation.y;
-        button.rotation.z = -threeCamera.rotation.z;
+        gdjs.Pixi3DTools.setNodeRotationZYX(button, camRx, camRy, camRz);
 
         const isCorner =
           (buttonLocation & (ButtonLocation.Left | ButtonLocation.Right)) > 0 &&
@@ -8852,15 +9148,18 @@ namespace gdjs {
         const button = this.rotationButton;
 
         let factor = cameraFactor;
-        if (threeCamera instanceof THREE.PerspectiveCamera) {
-          button.getWorldPosition(cameraToObject).sub(threeCamera.position);
+        if (camera3D.mode !== 'orthographic') {
+          cameraToObject
+            .set(
+              button.position.x * inverseWorldScale,
+              -button.position.y * inverseWorldScale,
+              0
+            )
+            .subtract(camera3D.position);
           factor = cameraFactor * cameraToObject.dot(cameraForward);
         }
 
-        button.rotation.order = threeCamera.rotation.order;
-        button.rotation.x = -threeCamera.rotation.x;
-        button.rotation.y = threeCamera.rotation.y;
-        button.rotation.z = -threeCamera.rotation.z;
+        gdjs.Pixi3DTools.setNodeRotationZYX(button, camRx, camRy, camRz);
 
         const size = selectionStyle.smallButtonSize;
         const scale = size * factor;
@@ -8884,9 +9183,9 @@ namespace gdjs {
         return;
       }
       const runtimeLayerRender = topVisibleLayer.getRenderer();
-      const threeCamera = runtimeLayerRender.getThreeCamera();
-      const threeScene = runtimeLayerRender.getThreeScene();
-      if (!threeCamera || !threeScene) {
+      const camera3D = runtimeLayerRender.getCamera3D();
+      const world3DContainer = runtimeLayerRender.get3DRendererObject();
+      if (!camera3D || !world3DContainer) {
         return;
       }
       {
@@ -8894,7 +9193,8 @@ namespace gdjs {
         if (selectionAABB) {
           this.update(
             selectionAABB,
-            threeCamera,
+            camera3D,
+            topVisibleLayer,
             editor.getRuntimeGame().getGameResolutionHeight()
           );
         }
@@ -9294,7 +9594,8 @@ namespace gdjs {
         }
         this.update(
           selectionAABB,
-          threeCamera,
+          camera3D,
+          topVisibleLayer,
           editor.getRuntimeGame().getGameResolutionHeight()
         );
       }
@@ -9325,29 +9626,24 @@ namespace gdjs {
   }
 
   export namespace InGameEditor {
-    export class ThreeSquare extends THREE.Object3D {
-      private contourLine: THREE.LineSegments<
-        THREE.BufferGeometry,
-        THREE.LineBasicMaterial
-      > | null = null;
-      private fillMesh: THREE.Mesh<
-        THREE.PlaneGeometry,
-        THREE.MeshBasicMaterial,
-        THREE.Object3DEventMap
-      > | null = null;
+    export class ThreeSquare extends PIXI3D.Container3D {
+      private contourLine: PIXI3D.Mesh3D | null = null;
+      private contourMaterial: PIXI3D.FlatMaterial | null = null;
+      private fillMesh: PIXI3D.Mesh3D | null = null;
+      private fillMaterial: PIXI3D.FlatMaterial | null = null;
 
       constructor(
-        fillColor: THREE.ColorRepresentation | null,
+        fillColor: PIXI.ColorSource | null,
         fillOpacity: number,
-        strokeColor: THREE.ColorRepresentation | null,
+        strokeColor: PIXI.ColorSource | null,
         strokeOpacity: number
       ) {
         super();
 
-        if (fillColor) {
+        if (fillColor !== null && fillColor !== undefined) {
           this.fillMesh = this.getOrCreateFillMesh(fillColor, fillOpacity);
         }
-        if (strokeColor) {
+        if (strokeColor !== null && strokeColor !== undefined) {
           this.contourLine = this.getOrCreateCountourLine(
             strokeColor,
             strokeOpacity
@@ -9356,155 +9652,174 @@ namespace gdjs {
       }
 
       private getOrCreateFillMesh(
-        fillColor: THREE.ColorRepresentation | null = null,
+        fillColor: PIXI.ColorSource | null = null,
         fillOpacity: float = 0
-      ): THREE.Mesh<
-        THREE.PlaneGeometry,
-        THREE.MeshBasicMaterial,
-        THREE.Object3DEventMap
-      > {
+      ): PIXI3D.Mesh3D {
         if (this.fillMesh) {
           return this.fillMesh;
         }
-        const fillMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(),
-          new THREE.MeshBasicMaterial({
-            color: fillColor || new THREE.Color(1, 1, 1),
-            opacity: fillOpacity,
-            toneMapped: false,
-            depthTest: false,
-            transparent: true,
-          })
-        );
-        fillMesh.renderOrder = Number.MAX_SAFE_INTEGER;
-        this.add(fillMesh);
+        const material = new PIXI3D.FlatMaterial({
+          baseColor:
+            fillColor !== null && fillColor !== undefined
+              ? fillColor
+              : 0xffffff,
+          alpha: fillOpacity,
+          alphaMode: 'blend',
+          fog: false,
+          doubleSided: true,
+        });
+        material.state.depthTest = false;
+        material.state.depthMask = false;
+        this.fillMaterial = material;
+        const fillMesh = new PIXI3D.Mesh3D({
+          geometry: new PIXI3D.PlaneGeometry({ width: 1, height: 1 }),
+          material,
+          castShadow: false,
+          receiveShadow: false,
+        });
+        this.addChild(fillMesh);
         return fillMesh;
       }
 
       private getOrCreateCountourLine(
-        strokeColor: THREE.ColorRepresentation | null = null,
+        strokeColor: PIXI.ColorSource | null = null,
         strokeOpacity: float = 0
-      ): THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial> {
+      ): PIXI3D.Mesh3D {
         if (this.contourLine) {
           return this.contourLine;
         }
         const indices = new Uint16Array([0, 1, 1, 2, 2, 3, 3, 0]);
         const positions = new Float32Array([
-          -0.5,
-          -0.5,
-          0, //
-          0.5,
-          -0.5,
-          0, //
-          0.5,
-          0.5,
-          0, //
-          -0.5,
-          0.5,
-          0, //
+          -0.5, -0.5, 0,
+          0.5, -0.5, 0,
+          0.5, 0.5, 0,
+          -0.5, 0.5, 0,
         ]);
 
-        const geometry = new THREE.BufferGeometry();
-        geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-        geometry.setAttribute(
-          'position',
-          new THREE.BufferAttribute(positions, 3)
-        );
+        const geometry = new PIXI3D.Geometry3D({
+          positions,
+          indices,
+          topology: 'line-list',
+        });
+        const material = new PIXI3D.FlatMaterial({
+          baseColor:
+            strokeColor !== null && strokeColor !== undefined
+              ? strokeColor
+              : 0xffffff,
+          alpha: strokeOpacity,
+          alphaMode: 'blend',
+          fog: false,
+          doubleSided: true,
+        });
+        material.state.depthTest = false;
+        material.state.depthMask = false;
+        this.contourMaterial = material;
 
-        const contourLine = new THREE.LineSegments<
-          THREE.BufferGeometry,
-          THREE.LineBasicMaterial
-        >(
+        const contourLine = new PIXI3D.Mesh3D({
           geometry,
-          new THREE.LineBasicMaterial({
-            color: strokeColor || new THREE.Color(1, 1, 1),
-            opacity: strokeOpacity,
-            toneMapped: false,
-            depthTest: false,
-            transparent: true,
-          })
-        );
-
-        contourLine.renderOrder = Number.MAX_SAFE_INTEGER;
-        this.add(contourLine);
+          material,
+          castShadow: false,
+          receiveShadow: false,
+        });
+        this.addChild(contourLine);
         return contourLine;
       }
 
-      setStrokeColor(strokeColor: THREE.ColorRepresentation | null): void {
-        if (!strokeColor) {
+      setStrokeColor(strokeColor: PIXI.ColorSource | null): void {
+        if (!strokeColor && strokeColor !== 0) {
           if (this.contourLine) {
-            this.contourLine.material.dispose();
+            this.contourLine.geometry.destroy();
+            if (this.contourMaterial) this.contourMaterial.destroy();
             this.contourLine.removeFromParent();
             this.contourLine = null;
+            this.contourMaterial = null;
           }
           return;
         }
-        const contourLine = this.getOrCreateCountourLine();
-        contourLine.material.color = new THREE.Color(strokeColor);
-        contourLine.material.needsUpdate = true;
+        this.getOrCreateCountourLine();
+        if (this.contourMaterial) {
+          this.contourMaterial.baseColor = strokeColor;
+        }
       }
 
       setStrokeOpacity(strokeOpacity: float): void {
-        const contourLine = this.getOrCreateCountourLine();
-        contourLine.material.opacity = strokeOpacity;
-        contourLine.material.needsUpdate = true;
+        this.getOrCreateCountourLine();
+        if (this.contourMaterial) {
+          this.contourMaterial.alpha = strokeOpacity;
+        }
       }
 
-      setFillColor(fillColor: THREE.ColorRepresentation | null): void {
-        if (!fillColor) {
+      setFillColor(fillColor: PIXI.ColorSource | null): void {
+        if (!fillColor && fillColor !== 0) {
           if (this.fillMesh) {
-            this.fillMesh.material.dispose();
+            this.fillMesh.geometry.destroy();
+            if (this.fillMaterial) this.fillMaterial.destroy();
             this.fillMesh.removeFromParent();
             this.fillMesh = null;
+            this.fillMaterial = null;
           }
           return;
         }
-        const fillMesh = this.getOrCreateFillMesh();
-        fillMesh.material.color = new THREE.Color(fillColor);
-        fillMesh.material.needsUpdate = true;
+        this.getOrCreateFillMesh();
+        if (this.fillMaterial) {
+          this.fillMaterial.baseColor = fillColor;
+        }
       }
 
       setFillOpacity(fillOpacity: float): void {
-        const fillMesh = this.getOrCreateFillMesh();
-        fillMesh.material.opacity = fillOpacity;
-        fillMesh.material.needsUpdate = true;
+        this.getOrCreateFillMesh();
+        if (this.fillMaterial) {
+          this.fillMaterial.alpha = fillOpacity;
+        }
       }
     }
   }
 
-  class ThreeCircle extends THREE.Object3D {
+  class ThreeCircle extends PIXI3D.Container3D {
     constructor(
-      fillColor: THREE.ColorRepresentation | null,
+      fillColor: PIXI.ColorSource | null,
       fillOpacity: number,
-      strokeColor: THREE.ColorRepresentation | null,
+      strokeColor: PIXI.ColorSource | null,
       strokeOpacity: number
     ) {
       super();
 
       const segmentCount = 16;
-      if (fillColor) {
-        const fillMesh = new THREE.Mesh(
-          new THREE.CircleGeometry(0.5, segmentCount),
-          new THREE.MeshBasicMaterial({
-            color: fillColor,
-            opacity: fillOpacity,
-            toneMapped: false,
-            depthTest: false,
-            transparent: true,
-          })
-        );
-        fillMesh.renderOrder = Number.MAX_SAFE_INTEGER;
-        this.add(fillMesh);
+      if (fillColor !== null && fillColor !== undefined) {
+        const positions = new Float32Array((segmentCount + 1) * 3);
+        const indices = new Uint16Array(segmentCount * 3);
+        for (let i = 0; i < segmentCount; i++) {
+          const angle = (2 * Math.PI * i) / segmentCount;
+          positions[(i + 1) * 3] = 0.5 * Math.cos(angle);
+          positions[(i + 1) * 3 + 1] = 0.5 * Math.sin(angle);
+          indices[i * 3] = 0;
+          indices[i * 3 + 1] = i + 1;
+          indices[i * 3 + 2] = i + 1 < segmentCount ? i + 2 : 1;
+        }
+        const material = new PIXI3D.FlatMaterial({
+          baseColor: fillColor,
+          alpha: fillOpacity,
+          alphaMode: 'blend',
+          fog: false,
+          doubleSided: true,
+        });
+        material.state.depthTest = false;
+        material.state.depthMask = false;
+        const fillMesh = new PIXI3D.Mesh3D({
+          geometry: new PIXI3D.Geometry3D({ positions, indices }),
+          material,
+          castShadow: false,
+          receiveShadow: false,
+        });
+        this.addChild(fillMesh);
       }
-      if (strokeColor) {
+      if (strokeColor !== null && strokeColor !== undefined) {
         const indices = new Uint16Array(segmentCount * 2);
         const positions = new Float32Array(segmentCount * 3);
 
         indices[0] = 0;
         for (let index = 1; index < segmentCount; index++) {
-          // Previous segment end
           indices[index * 2 - 1] = index;
-          // Current segment start
           indices[index * 2] = index;
         }
         indices[indices.length - 1] = 0;
@@ -9515,29 +9830,27 @@ namespace gdjs {
           positions[index * 3 + 1] = 0.5 * Math.sin(angle);
         }
 
-        const geometry = new THREE.BufferGeometry();
-        geometry.setIndex(new THREE.BufferAttribute(indices, 1));
-        geometry.setAttribute(
-          'position',
-          new THREE.BufferAttribute(positions, 3)
-        );
-
-        const contourLine = new THREE.LineSegments<
-          THREE.BufferGeometry,
-          THREE.LineBasicMaterial
-        >(
+        const geometry = new PIXI3D.Geometry3D({
+          positions,
+          indices,
+          topology: 'line-list',
+        });
+        const material = new PIXI3D.FlatMaterial({
+          baseColor: strokeColor,
+          alpha: strokeOpacity,
+          alphaMode: 'blend',
+          fog: false,
+          doubleSided: true,
+        });
+        material.state.depthTest = false;
+        material.state.depthMask = false;
+        const contourLine = new PIXI3D.Mesh3D({
           geometry,
-          new THREE.LineBasicMaterial({
-            color: strokeColor,
-            opacity: strokeOpacity,
-            toneMapped: false,
-            depthTest: false,
-            transparent: true,
-          })
-        );
-
-        contourLine.renderOrder = Number.MAX_SAFE_INTEGER;
-        this.add(contourLine);
+          material,
+          castShadow: false,
+          receiveShadow: false,
+        });
+        this.addChild(contourLine);
       }
     }
   }
@@ -9595,34 +9908,34 @@ namespace gdjs {
   gdjs.registerObject(gdjs.inGameEditorUnknownObjectType, UnknownRuntimeObject);
 
   class UnknownRuntimeObjectRenderer extends gdjs.RuntimeObject3DRenderer {
-    private _threeObject: THREE.Mesh;
+    private _mesh3D: PIXI3D.Mesh3D;
 
     constructor(
       runtimeObject: UnknownRuntimeObject,
       instanceContainer: gdjs.RuntimeInstanceContainer
     ) {
-      const cube = new THREE.Mesh(
-        new THREE.BoxGeometry(),
-        runtimeObject
+      const cube = new PIXI3D.Mesh3D({
+        geometry: new PIXI3D.CubeGeometry({ width: 1, height: 1, depth: 1 }),
+        material: runtimeObject
           .getInstanceContainer()
           .getGame()
           .getImageManager()
-          .getThreeMaterial('', {
+          .getMaterial3D('', {
             useTransparentTexture: false,
             forceBasicMaterial: true,
             vertexColors: false,
-          })
-      );
+          }),
+      });
       super(runtimeObject, instanceContainer, cube);
-      this._threeObject = cube;
+      this._mesh3D = cube;
       this.updateSize();
       this.updatePosition();
       this.updateRotation();
     }
 
     onDestroyed(): void {
-      this._threeObject.removeFromParent();
-      this._threeObject.geometry.dispose();
+      this._mesh3D.removeFromParent();
+      this._mesh3D.geometry.destroy();
     }
   }
 }

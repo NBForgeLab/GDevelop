@@ -323,7 +323,6 @@ namespace gdjs {
         sceneNames,
         isWebGLSupported: runtimeGame.getRenderer().isWebGLSupported(),
         hasPixiRenderer: !!runtimeGame.getRenderer().getPIXIRenderer(),
-        hasThreeRenderer: !!runtimeGame.getRenderer().getThreeRenderer(),
         resourcesTotalCount:
           runtimeGame.getGameData().resources.resources.length,
         antialiasingMode: runtimeGame.getAntialiasingMode(),
@@ -1077,9 +1076,10 @@ namespace gdjs {
             isInGameEdition: this._runtimegame.isInGameEdition(),
             sceneName: currentScene ? currentScene.getName() : null,
             gameFrameLoadId: getGameFrameLoadId(),
-            // Unknown (null) until the renderers are initialized.
+            // Unknown (null) until the renderer is initialized.
             is3DRenderingAvailable: gameRenderer.getPIXIRenderer()
-              ? !!gameRenderer.getThreeRenderer()
+              ? typeof PIXI3D !== 'undefined' &&
+                gameRenderer.getPIXIRenderer()?.type === PIXI.RendererType.WEBGL
               : null,
           },
         })
@@ -1145,19 +1145,22 @@ namespace gdjs {
           if (ArrayBuffer.isView(value)) {
             return '[' + value.constructor.name + ' removed from the debugger]';
           }
-          // Three.js objects have a `toJSON` (already applied to `value`) exporting all their buffers.
+          // @pixi/3d objects contain GPU handles, scene graphs, and large buffers.
           const originalValue =
             this && typeof this === 'object'
               ? (this as Record<string, unknown>)[key]
               : undefined;
           if (
+            typeof PIXI3D !== 'undefined' &&
             originalValue &&
             typeof originalValue === 'object' &&
-            (('isObject3D' in originalValue && originalValue.isObject3D) ||
-              ('isBufferGeometry' in originalValue &&
-                originalValue.isBufferGeometry))
+            (originalValue instanceof PIXI3D.Container3D ||
+              originalValue instanceof PIXI3D.Geometry3D ||
+              originalValue instanceof PIXI3D.View3D ||
+              originalValue instanceof PIXI3D.BaseMaterial3D ||
+              originalValue instanceof PIXI3D.Scene3DSource)
           ) {
-            return '[Three.js object removed from the debugger]';
+            return '[Pixi3D object removed from the debugger]';
           }
           return value;
         },

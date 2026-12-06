@@ -46,11 +46,11 @@ namespace gdjs {
      * rotation in the `ZYX` order around the center of rotation, and the
      * position of the object.
      *
-     * The renderer composes the same transformation for its THREE group
-     * (`gdjs.CustomRuntimeObject3DRenderer._updateThreeGroup`), which is what
+     * The renderer composes the same transformation for its 3D container
+     * (`gdjs.CustomRuntimeObject3DRenderer._updateContainer3D`), which is what
      * the game shows: a test compares the two on every kind of object.
      */
-    private _localTransformation3D = new THREE.Matrix4();
+    private _localTransformation3D = new PIXI3D.Matrix4();
     private _computedTransformation3DRevision: integer = 0;
     /**
      * What the inverse transformation is made of: where the local (0;0;0)
@@ -58,16 +58,16 @@ namespace gdjs {
      * with the sign of its flips. They are read far more often than they
      * change, so they are kept from one read to the next.
      */
-    private _inverseTransformationPosition = new THREE.Vector3();
-    private _inverseTransformationRotation = new THREE.Quaternion();
-    private _inverseTransformationScale = new THREE.Vector3(1, 1, 1);
+    private _inverseTransformationPosition = new PIXI3D.Vector3();
+    private _inverseTransformationRotation = new PIXI3D.Quaternion();
+    private _inverseTransformationScale = new PIXI3D.Vector3(1, 1, 1);
     private _computedInverseTransformation3DRevision: integer = 0;
-    private static _temporaryVector = new THREE.Vector3();
-    private static _temporaryScale = new THREE.Vector3();
-    private static _temporaryEuler = new THREE.Euler(0, 0, 0, 'ZYX');
-    private static _temporaryQuaternion = new THREE.Quaternion();
-    private static _temporaryConversionVector = new THREE.Vector3();
-    private static _temporaryTurnQuaternion = new THREE.Quaternion();
+    private static _temporaryVector = new PIXI3D.Vector3();
+    private static _temporaryScale = new PIXI3D.Vector3();
+    private static _temporaryQuaternion = new PIXI3D.Quaternion();
+    private static _temporaryConversionVector = new PIXI3D.Vector3();
+    private static _temporaryTurnQuaternion = new PIXI3D.Quaternion();
+    private static _temporaryEulerZYX: [float, float, float] = [0, 0, 0];
 
     private _hasEstimatedVelocity = false;
     private _estimatedVelocityX: float = 0;
@@ -260,21 +260,12 @@ namespace gdjs {
       this.getRenderer().updateRotation();
     }
 
-    /** The orientation of the object, as the `ZYX` Euler angles it is made of. */
-    private _getRotation(): THREE.Euler {
-      return gdjs.CustomRuntimeObject3D._temporaryEuler.set(
-        gdjs.toRad(this._rotationX),
-        gdjs.toRad(this._rotationY),
-        gdjs.toRad(this.angle)
-      );
-    }
-
     /**
      * The transformation of the object, recomputed from what it is made of
      * when any of them changed (see
      * {@link gdjs.CustomRuntimeObject.invalidateTransformation}).
      */
-    getLocalTransformation3D(): THREE.Matrix4 {
+    getLocalTransformation3D(): PIXI3D.Matrix4 {
       if (
         this._computedTransformation3DRevision !== this._transformationRevision
       ) {
@@ -291,7 +282,12 @@ namespace gdjs {
       const pivotY = this.getUnscaledCenterY() * scaleY;
       const pivotZ = this.getUnscaledCenterZ() * scaleZ;
 
-      const rotation = this._getRotation();
+      const quaternion = gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+        gdjs.CustomRuntimeObject3D._temporaryQuaternion,
+        gdjs.toRad(this._rotationX),
+        gdjs.toRad(this._rotationY),
+        gdjs.toRad(this.angle)
+      );
       // The object turns around its center of rotation, which the position
       // of the transformation puts back where it was.
       const position = gdjs.CustomRuntimeObject3D._temporaryVector
@@ -300,14 +296,14 @@ namespace gdjs {
           this.isFlippedY() ? pivotY : -pivotY,
           this.isFlippedZ() ? pivotZ : -pivotZ
         )
-        .applyEuler(rotation);
+        .applyQuaternion(quaternion);
       position.x += this.getX() + pivotX;
       position.y += this.getY() + pivotY;
       position.z += this.getZ() + pivotZ;
 
       this._localTransformation3D.compose(
         position,
-        gdjs.CustomRuntimeObject3D._temporaryQuaternion.setFromEuler(rotation),
+        quaternion,
         gdjs.CustomRuntimeObject3D._temporaryScale.set(
           this.isFlippedX() ? -scaleX : scaleX,
           this.isFlippedY() ? -scaleY : scaleY,
@@ -327,8 +323,8 @@ namespace gdjs {
       x: float,
       y: float,
       z: float,
-      destination: THREE.Vector3
-    ): THREE.Vector3 {
+      destination: PIXI3D.Vector3
+    ): PIXI3D.Vector3 {
       return destination
         .set(x, y, z)
         .applyMatrix4(this.getLocalTransformation3D());
@@ -336,18 +332,13 @@ namespace gdjs {
 
     /**
      * The other way round of {@link _applyTransformation3D}.
-     *
-     * A scale of 0 collapses the object on an axis: every point of the space
-     * containing it has the same place inside it on that axis, so 0 answers
-     * for all of them - the closest point the object can reach. Nothing is
-     * ever divided by zero.
      */
     private _applyInverseTransformation3D(
       x: float,
       y: float,
       z: float,
-      destination: THREE.Vector3
-    ): THREE.Vector3 {
+      destination: PIXI3D.Vector3
+    ): PIXI3D.Vector3 {
       if (
         this._computedInverseTransformation3DRevision !==
         this._transformationRevision
@@ -368,18 +359,17 @@ namespace gdjs {
     }
 
     /**
-     * What {@link _applyInverseTransformation3D} undoes. The position is read
-     * from the transformation itself and the rotation from the same angles it
-     * was built with, so the two ways can never be built from different
-     * values.
+     * What {@link _applyInverseTransformation3D} undoes.
      */
     private _updateInverseTransformation3D(): void {
-      this._inverseTransformationPosition.setFromMatrixPosition(
-        this.getLocalTransformation3D()
-      );
-      this._inverseTransformationRotation
-        .setFromEuler(this._getRotation())
-        .conjugate();
+      const m = this.getLocalTransformation3D().elements;
+      this._inverseTransformationPosition.set(m[12], m[13], m[14]);
+      gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+        this._inverseTransformationRotation,
+        gdjs.toRad(this._rotationX),
+        gdjs.toRad(this._rotationY),
+        gdjs.toRad(this.angle)
+      ).conjugate();
       this._inverseTransformationScale.set(
         this.isFlippedX() ? -this.getScaleX() : this.getScaleX(),
         this.isFlippedY() ? -this.getScaleY() : this.getScaleY(),
@@ -456,8 +446,8 @@ namespace gdjs {
       x: float,
       y: float,
       z: float,
-      destination: THREE.Vector3
-    ): THREE.Vector3 {
+      destination: PIXI3D.Vector3
+    ): PIXI3D.Vector3 {
       return destination
         .set(x, y, z)
         .transformDirection(this.getLocalTransformation3D());
@@ -472,8 +462,8 @@ namespace gdjs {
       x: float,
       y: float,
       z: float,
-      destination: THREE.Vector3
-    ): THREE.Vector3 {
+      destination: PIXI3D.Vector3
+    ): PIXI3D.Vector3 {
       if (
         this._computedInverseTransformation3DRevision !==
         this._transformationRevision
@@ -616,26 +606,27 @@ namespace gdjs {
       axisZ: float,
       deltaAngle: float
     ): void {
-      const rotation =
-        gdjs.CustomRuntimeObject3D._temporaryQuaternion.setFromEuler(
-          this._getRotation()
-        );
+      const rotation = gdjs.Pixi3DTools.setQuaternionFromEulerZYX(
+        gdjs.CustomRuntimeObject3D._temporaryQuaternion,
+        gdjs.toRad(this._rotationX),
+        gdjs.toRad(this._rotationY),
+        gdjs.toRad(this.angle)
+      );
       // The axis is one of the scene: the turn is applied to the orientation
       // of the object, not composed with it in its own space.
-      rotation.premultiply(
+      const turnQuat =
         gdjs.CustomRuntimeObject3D._temporaryTurnQuaternion.setFromAxisAngle(
           gdjs.CustomRuntimeObject3D._temporaryVector.set(axisX, axisY, axisZ),
           gdjs.toRad(deltaAngle)
-        )
-      );
-      const turnedRotation =
-        gdjs.CustomRuntimeObject3D._temporaryEuler.setFromQuaternion(
-          rotation,
-          'ZYX'
         );
-      this._rotationX = gdjs.toDegrees(turnedRotation.x);
-      this._rotationY = gdjs.toDegrees(turnedRotation.y);
-      this.setAngle(gdjs.toDegrees(turnedRotation.z));
+      turnQuat.multiply(rotation, rotation);
+      const turnedRotation = gdjs.Pixi3DTools.getEulerZYXFromQuaternion(
+        rotation,
+        gdjs.CustomRuntimeObject3D._temporaryEulerZYX
+      );
+      this._rotationX = gdjs.toDegrees(turnedRotation[0]);
+      this._rotationY = gdjs.toDegrees(turnedRotation[1]);
+      this.setAngle(gdjs.toDegrees(turnedRotation[2]));
       this.invalidateTransformation();
       this.getRenderer().updateRotation();
     }

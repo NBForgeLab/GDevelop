@@ -14,8 +14,8 @@ namespace gdjs {
     obstaclesManager: NavMeshObstaclesManager;
     debugDrawerUtils: RecastNav.DebugDrawerUtils | null = null;
     enabled = false;
-    meshes: Array<THREE.Mesh> = [];
-    material: THREE.MeshStandardMaterial | null = null;
+    meshes: Array<PIXI3D.Mesh3D> = [];
+    material: PIXI3D.Material3D | null = null;
     isRegisteredFor2D = false;
 
     constructor(obstaclesManager: NavMeshObstaclesManager) {
@@ -130,7 +130,7 @@ namespace gdjs {
     removeFor3D() {
       for (const mesh of this.meshes) {
         mesh.removeFromParent();
-        mesh.geometry.dispose();
+        mesh.destroy({ geometry: true, material: false });
       }
       this.meshes.length = 0;
     }
@@ -173,10 +173,8 @@ namespace gdjs {
       for (const primitive of primitives) {
         switch (primitive.type) {
           case 'tris':
-            const geometry = new THREE.BufferGeometry();
             const positions = new Float32Array(primitive.vertices.length * 3);
-            const colors = new Float32Array(primitive.vertices.length * 3);
-            const color = new THREE.Color();
+            const colors = new Float32Array(primitive.vertices.length * 4);
 
             for (let i = 0; i < primitive.vertices.length; i++) {
               const [x, y, z] = primitive.vertices[i];
@@ -198,36 +196,40 @@ namespace gdjs {
               const [x0, , z0] = primitive.vertices[i];
               const [x1, , z1] = primitive.vertices[i + 1];
               const [x2, , z2] = primitive.vertices[i + 2];
-              color.setHex(
+              const colorHex =
                 tileDebugDrawingColors[
                   this.obstaclesManager.getTileDebugDrawing(
                     (x0 + x1 + x2) / 3,
                     (z0 + z1 + z2) / 3
                   )
-                ]
-              );
+                ];
+              const r = PIXI3D.srgbToLinear(((colorHex >> 16) & 0xff) / 255);
+              const g = PIXI3D.srgbToLinear(((colorHex >> 8) & 0xff) / 255);
+              const b = PIXI3D.srgbToLinear((colorHex & 0xff) / 255);
               for (let vertexIndex = i; vertexIndex < i + 3; vertexIndex++) {
-                color.toArray(colors, vertexIndex * 3);
+                colors[vertexIndex * 4 + 0] = r;
+                colors[vertexIndex * 4 + 1] = g;
+                colors[vertexIndex * 4 + 2] = b;
+                colors[vertexIndex * 4 + 3] = 1;
               }
             }
 
-            geometry.setAttribute(
-              'position',
-              new THREE.BufferAttribute(positions, 3)
-            );
-            geometry.setAttribute(
-              'color',
-              new THREE.BufferAttribute(colors, 3)
-            );
+            const geometry = new PIXI3D.Geometry3D({
+              positions,
+              colors,
+            });
 
             if (!this.material) {
-              this.material = new THREE.MeshStandardMaterial({
+              this.material = new PIXI3D.Material3D({
                 vertexColors: true,
               });
             }
-            const mesh = new THREE.Mesh(geometry, this.material);
+            const mesh = new PIXI3D.Mesh3D({
+              geometry,
+              material: this.material,
+            });
             this.meshes.push(mesh);
-            rendererObject.add(mesh);
+            rendererObject.addChild(mesh);
             break;
         }
       }

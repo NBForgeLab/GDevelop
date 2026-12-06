@@ -72,8 +72,6 @@ namespace gdjs {
     private _estimatedVelocityY: float = 0;
     private _estimatedVelocityZ: float = 0;
 
-    private static _temporaryVector = new THREE.Vector3();
-
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
       objectData: gdjs.Object3DData,
@@ -297,14 +295,17 @@ namespace gdjs {
      * @param deltaAngle the rotation angle
      */
     turnAroundX(deltaAngle: float): void {
-      const axisX = gdjs.RuntimeObject3D._temporaryVector;
-      axisX.set(1, 0, 0);
-
-      const mesh = this.getRenderer().get3DRendererObject();
-      mesh.rotateOnWorldAxis(axisX, gdjs.toRad(deltaAngle));
-      this._rotationX = gdjs.toDegrees(mesh.rotation.x);
-      this._rotationY = gdjs.toDegrees(mesh.rotation.y);
-      this.setAngle(gdjs.toDegrees(mesh.rotation.z));
+      const node = this.getRenderer().get3DRendererObject();
+      const euler = gdjs.Pixi3DTools.rotateNodeAroundAxisZYX(
+        node,
+        1,
+        0,
+        0,
+        gdjs.toRad(deltaAngle)
+      );
+      this._rotationX = gdjs.toDegrees(euler[0]);
+      this._rotationY = gdjs.toDegrees(euler[1]);
+      this.setAngle(gdjs.toDegrees(euler[2]));
     }
 
     /**
@@ -312,14 +313,17 @@ namespace gdjs {
      * @param deltaAngle the rotation angle
      */
     turnAroundY(deltaAngle: float): void {
-      const axisY = gdjs.RuntimeObject3D._temporaryVector;
-      axisY.set(0, 1, 0);
-
-      const mesh = this.getRenderer().get3DRendererObject();
-      mesh.rotateOnWorldAxis(axisY, gdjs.toRad(deltaAngle));
-      this._rotationX = gdjs.toDegrees(mesh.rotation.x);
-      this._rotationY = gdjs.toDegrees(mesh.rotation.y);
-      this.setAngle(gdjs.toDegrees(mesh.rotation.z));
+      const node = this.getRenderer().get3DRendererObject();
+      const euler = gdjs.Pixi3DTools.rotateNodeAroundAxisZYX(
+        node,
+        0,
+        1,
+        0,
+        gdjs.toRad(deltaAngle)
+      );
+      this._rotationX = gdjs.toDegrees(euler[0]);
+      this._rotationY = gdjs.toDegrees(euler[1]);
+      this.setAngle(gdjs.toDegrees(euler[2]));
     }
 
     /**
@@ -327,14 +331,17 @@ namespace gdjs {
      * @param deltaAngle the rotation angle
      */
     turnAroundZ(deltaAngle: float): void {
-      const axisZ = gdjs.RuntimeObject3D._temporaryVector;
-      axisZ.set(0, 0, 1);
-
-      const mesh = this.getRenderer().get3DRendererObject();
-      mesh.rotateOnWorldAxis(axisZ, gdjs.toRad(deltaAngle));
-      this._rotationX = gdjs.toDegrees(mesh.rotation.x);
-      this._rotationY = gdjs.toDegrees(mesh.rotation.y);
-      this.setAngle(gdjs.toDegrees(mesh.rotation.z));
+      const node = this.getRenderer().get3DRendererObject();
+      const euler = gdjs.Pixi3DTools.rotateNodeAroundAxisZYX(
+        node,
+        0,
+        0,
+        1,
+        gdjs.toRad(deltaAngle)
+      );
+      this._rotationX = gdjs.toDegrees(euler[0]);
+      this._rotationY = gdjs.toDegrees(euler[1]);
+      this.setAngle(gdjs.toDegrees(euler[2]));
     }
 
     getForwardX(): float {

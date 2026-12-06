@@ -23,7 +23,7 @@ namespace gdjs {
 
     getRendererObject(): PIXI.Container | null;
 
-    get3DRendererObject(): THREE.Object3D | null;
+    get3DRendererObject(): PIXI3D.Container3D | null;
   }
 
   // Register the class to let the engine use it.

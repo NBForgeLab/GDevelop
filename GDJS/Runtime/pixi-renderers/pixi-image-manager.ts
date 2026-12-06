@@ -24,16 +24,6 @@ namespace gdjs {
     }
   };
 
-  const applyThreeTextureSettings = (
-    threeTexture: THREE.Texture,
-    resourceData: ResourceData | null
-  ) => {
-    if (resourceData && !resourceData.smoothed) {
-      threeTexture.magFilter = THREE.NearestFilter;
-      threeTexture.minFilter = THREE.NearestFilter;
-    }
-  };
-
   const resourceKinds: Array<ResourceKind> = ['image', 'video'];
 
   // Image and video resources are accessed via texture.source.resource in PixiJS v8.
@@ -55,14 +45,12 @@ namespace gdjs {
     private _loadedTextures = new gdjs.ResourceCache<PIXI.Texture>();
 
     /**
-     * Map associating a resource name to the loaded Three.js texture.
+     * Map associating a resource name to the loaded 3D repeating PixiJS texture.
      */
-    private _loadedThreeTextures: Hashtable<
-      THREE.Texture<HTMLImageElement | HTMLCanvasElement>
-    >;
-    private _loadedThreeMaterials = new ThreeMaterialCache();
-    private _loadedThreeCubeTextures = new Map<string, THREE.CubeTexture>();
-    private _loadedThreeCubeTextureKeysByResourceName = new ArrayMap<
+    private _loadedRepeating3DTextures = new Map<string, PIXI.Texture>();
+    private _loaded3DMaterials = new Material3DCache();
+    private _loadedCubeTextures = new Map<string, PIXI.CubeTexture>();
+    private _loadedCubeTextureKeysByResourceName = new ArrayMap<
       string,
       string
     >();
@@ -119,7 +107,6 @@ namespace gdjs {
         source: invalidSource,
         label: 'res/invalid_texture.png',
       });
-      this._loadedThreeTextures = new Hashtable();
     }
 
     getResourceKinds(): ResourceKind[] {
@@ -244,42 +231,40 @@ namespace gdjs {
     }
 
     /**
-     * Return the three.js texture associated to the specified resource name.
-     * Returns a placeholder texture if not found.
-     * @param resourceName The name of the resource
-     * @returns The requested texture, or a placeholder if not found.
+     * Return the PixiJS texture configured for 3D use (supporting repeat wrapping
+     * without mutating 2D sprite texture settings).
      */
-    getThreeTexture(
-      resourceName: string
-    ): THREE.Texture<HTMLImageElement | HTMLCanvasElement> {
-      const loadedThreeTexture = this._loadedThreeTextures.get(resourceName);
-      if (loadedThreeTexture) {
-        return loadedThreeTexture;
+    get3DTexture(resourceName: string, repeat: boolean = false): PIXI.Texture {
+      const baseTexture = this.getPIXITexture(resourceName);
+      if (!repeat) {
+        return baseTexture;
       }
-      const image = this._getImageSource(resourceName);
-
-      const threeTexture = new THREE.Texture(image);
-      threeTexture.magFilter = THREE.LinearFilter;
-      threeTexture.minFilter = THREE.LinearFilter;
-      threeTexture.wrapS = THREE.RepeatWrapping;
-      threeTexture.wrapT = THREE.RepeatWrapping;
-      threeTexture.colorSpace = THREE.SRGBColorSpace;
-      threeTexture.needsUpdate = true;
-
+      const existing = this._loadedRepeating3DTextures.get(resourceName);
+      if (existing && !existing.destroyed) {
+        return existing;
+      }
       const resource = this._getImageResource(resourceName);
-
-      applyThreeTextureSettings(threeTexture, resource);
-      this._loadedThreeTextures.put(resourceName, threeTexture);
-
-      return threeTexture;
+      const image = this._getImageSource(resourceName);
+      const scaleMode =
+        resource && !resource.smoothed ? 'nearest' : 'linear';
+      const repeatingSource = new PIXI.ImageSource({
+        resource: image,
+        addressMode: 'repeat',
+        autoGenerateMipmaps: true,
+        scaleMode,
+        label: `${resourceName}:repeat`,
+      });
+      const repeatingTexture = new PIXI.Texture({
+        source: repeatingSource,
+        label: `${resourceName}:repeat`,
+      });
+      this._loadedRepeating3DTextures.set(resourceName, repeatingTexture);
+      return repeatingTexture;
     }
 
     private _getImageSource(
       resourceName: string
     ): HTMLImageElement | HTMLCanvasElement {
-      // Texture is not loaded, load it now from the PixiJS texture.
-      // TODO (3D) - optimization: don't load the PixiJS Texture if not used by PixiJS.
-      // TODO (3D) - optimization: Ideally we could even share the same WebGL texture.
       const pixiTexture = this.getPIXITexture(resourceName);
       const pixiRenderer = this._resourceLoader._runtimeGame
         .getRenderer()
@@ -299,123 +284,104 @@ namespace gdjs {
     }
 
     /**
-     * Return the three.js texture associated to the specified resource name.
-     * Returns a placeholder texture if not found.
-     * @param xPositiveResourceName The name of the resource
-     * @returns The requested cube texture, or a placeholder if not found.
+     * Return a `PIXI.CubeTexture` for 3D skybox / environment lighting.
      */
-    getThreeCubeTexture(
-      xPositiveResourceName: string,
-      xNegativeResourceName: string,
-      yPositiveResourceName: string,
-      yNegativeResourceName: string,
-      zPositiveResourceName: string,
-      zNegativeResourceName: string
-    ): THREE.CubeTexture {
+    getCubeTexture(
+      rightResourceName: string,
+      leftResourceName: string,
+      topResourceName: string,
+      bottomResourceName: string,
+      frontResourceName: string,
+      backResourceName: string
+    ): PIXI.CubeTexture {
       const key =
-        xPositiveResourceName +
+        rightResourceName +
         '|' +
-        xNegativeResourceName +
+        leftResourceName +
         '|' +
-        yPositiveResourceName +
+        topResourceName +
         '|' +
-        yNegativeResourceName +
+        bottomResourceName +
         '|' +
-        zPositiveResourceName +
+        frontResourceName +
         '|' +
-        zNegativeResourceName;
-      const loadedThreeTexture = this._loadedThreeCubeTextures.get(key);
-      if (loadedThreeTexture) {
-        return loadedThreeTexture;
+        backResourceName;
+      const loadedCubeTexture = this._loadedCubeTextures.get(key);
+      if (loadedCubeTexture && !loadedCubeTexture.destroyed) {
+        return loadedCubeTexture;
       }
 
-      const cubeTexture = new THREE.CubeTexture();
-      // Faces on X axis need to be swapped.
-      cubeTexture.images[0] = this._getImageSource(xNegativeResourceName);
-      cubeTexture.images[1] = this._getImageSource(xPositiveResourceName);
-      // Faces on Y keep the same order.
-      cubeTexture.images[2] = this._getImageSource(yPositiveResourceName);
-      cubeTexture.images[3] = this._getImageSource(yNegativeResourceName);
-      // Faces on Z keep the same order.
-      cubeTexture.images[4] = this._getImageSource(zPositiveResourceName);
-      cubeTexture.images[5] = this._getImageSource(zNegativeResourceName);
-      // The images also need to be mirrored horizontally by users.
+      const right = this._getImageSource(rightResourceName);
+      const left = this._getImageSource(leftResourceName);
+      const top = this._getImageSource(topResourceName);
+      const bottom = this._getImageSource(bottomResourceName);
+      const front = this._getImageSource(frontResourceName);
+      const back = this._getImageSource(backResourceName);
 
-      cubeTexture.magFilter = THREE.LinearFilter;
-      cubeTexture.minFilter = THREE.LinearFilter;
-      cubeTexture.colorSpace = THREE.SRGBColorSpace;
-      cubeTexture.needsUpdate = true;
+      const resource = this._getImageResource(rightResourceName);
+      const cubeTexture = PIXI.CubeTexture.from({
+        faces: { right, left, top, bottom, front, back },
+        scaleMode: resource && !resource.smoothed ? 'nearest' : 'linear',
+      });
 
-      const resource = this._getImageResource(xPositiveResourceName);
-      applyThreeTextureSettings(cubeTexture, resource);
-      this._loadedThreeCubeTextures.set(key, cubeTexture);
-      this._loadedThreeCubeTextureKeysByResourceName.add(
-        xPositiveResourceName,
-        key
-      );
-      this._loadedThreeCubeTextureKeysByResourceName.add(
-        xNegativeResourceName,
-        key
-      );
-      this._loadedThreeCubeTextureKeysByResourceName.add(
-        yPositiveResourceName,
-        key
-      );
-      this._loadedThreeCubeTextureKeysByResourceName.add(
-        yNegativeResourceName,
-        key
-      );
-      this._loadedThreeCubeTextureKeysByResourceName.add(
-        zPositiveResourceName,
-        key
-      );
-      this._loadedThreeCubeTextureKeysByResourceName.add(
-        zNegativeResourceName,
-        key
-      );
+      this._loadedCubeTextures.set(key, cubeTexture);
+      this._loadedCubeTextureKeysByResourceName.add(rightResourceName, key);
+      this._loadedCubeTextureKeysByResourceName.add(leftResourceName, key);
+      this._loadedCubeTextureKeysByResourceName.add(topResourceName, key);
+      this._loadedCubeTextureKeysByResourceName.add(bottomResourceName, key);
+      this._loadedCubeTextureKeysByResourceName.add(frontResourceName, key);
+      this._loadedCubeTextureKeysByResourceName.add(backResourceName, key);
 
       return cubeTexture;
     }
 
     /**
-     * Return the three.js material associated to the specified resource name.
-     * @param resourceName The name of the resource
-     * @param options
-     * @returns The requested material.
+     * Return a `@pixi/3d` material associated to the specified resource name.
      */
-    getThreeMaterial(
+    getMaterial3D(
       resourceName: string,
       options: {
         useTransparentTexture: boolean;
         forceBasicMaterial: boolean;
-        vertexColors: boolean;
+        vertexColors?: boolean;
+        repeat?: boolean;
       }
-    ): THREE.Material {
-      const loadedThreeMaterial = this._loadedThreeMaterials.get(
+    ): PIXI3D.BaseMaterial3D {
+      const normalizedOptions = {
+        useTransparentTexture: !!options.useTransparentTexture,
+        forceBasicMaterial: !!options.forceBasicMaterial,
+        vertexColors: !!options.vertexColors,
+        repeat: !!options.repeat,
+      };
+      const loadedMaterial = this._loaded3DMaterials.get(
         resourceName,
-        options
+        normalizedOptions
       );
-      if (loadedThreeMaterial) return loadedThreeMaterial;
+      if (loadedMaterial) return loadedMaterial;
 
-      const material = options.forceBasicMaterial
-        ? new THREE.MeshBasicMaterial({
-            map: this.getThreeTexture(resourceName),
-            side: options.useTransparentTexture
-              ? THREE.DoubleSide
-              : THREE.FrontSide,
-            transparent: options.useTransparentTexture,
-            vertexColors: options.vertexColors,
+      const baseColorTexture = this.get3DTexture(
+        resourceName,
+        normalizedOptions.repeat
+      );
+      const alphaMode = normalizedOptions.useTransparentTexture
+        ? 'blend'
+        : 'opaque';
+      const doubleSided = normalizedOptions.useTransparentTexture;
+      const material = normalizedOptions.forceBasicMaterial
+        ? new PIXI3D.FlatMaterial({
+            baseColorTexture,
+            alphaMode,
+            doubleSided,
+            vertexColors: normalizedOptions.vertexColors,
           })
-        : new THREE.MeshStandardMaterial({
-            map: this.getThreeTexture(resourceName),
-            side: options.useTransparentTexture
-              ? THREE.DoubleSide
-              : THREE.FrontSide,
-            transparent: options.useTransparentTexture,
-            metalness: 0,
-            vertexColors: options.vertexColors,
+        : new PIXI3D.Material3D({
+            baseColorTexture,
+            alphaMode,
+            doubleSided,
+            metallic: 0,
+            vertexColors: normalizedOptions.vertexColors,
           });
-      this._loadedThreeMaterials.set(resourceName, options, material);
+      this._loaded3DMaterials.set(resourceName, normalizedOptions, material);
       return material;
     }
 
@@ -637,19 +603,21 @@ namespace gdjs {
     dispose(): void {
       this._loadedTextures.clear();
 
-      const threeTextures: Array<THREE.Texture<HTMLImageElement>> = [];
-      this._loadedThreeTextures.values(threeTextures);
-      this._loadedThreeTextures.clear();
-      for (const threeTexture of threeTextures) {
-        threeTexture.dispose();
+      for (const tex of this._loadedRepeating3DTextures.values()) {
+        if (!tex.destroyed) {
+          tex.destroy(true);
+        }
       }
-      for (const cubeTexture of this._loadedThreeCubeTextures.values()) {
-        cubeTexture.dispose();
+      this._loadedRepeating3DTextures.clear();
+      for (const cubeTexture of this._loadedCubeTextures.values()) {
+        if (!cubeTexture.destroyed) {
+          cubeTexture.destroy(true);
+        }
       }
-      this._loadedThreeCubeTextures.clear();
-      this._loadedThreeCubeTextureKeysByResourceName.clear();
+      this._loadedCubeTextures.clear();
+      this._loadedCubeTextureKeysByResourceName.clear();
 
-      this._loadedThreeMaterials.disposeAll();
+      this._loaded3DMaterials.disposeAll();
 
       for (const pixiTexture of this._diskTextures.values()) {
         if (pixiTexture.destroyed) {
@@ -687,24 +655,26 @@ namespace gdjs {
         this._loadedTextures.delete(resourceData);
       }
 
-      const threeTexture = this._loadedThreeTextures.get(resourceName);
-      if (threeTexture) {
-        threeTexture.dispose();
-        this._loadedThreeTextures.remove(resourceName);
+      const repeatTex = this._loadedRepeating3DTextures.get(resourceName);
+      if (repeatTex) {
+        if (!repeatTex.destroyed) {
+          repeatTex.destroy(true);
+        }
+        this._loadedRepeating3DTextures.delete(resourceName);
       }
 
-      this._loadedThreeMaterials.dispose(resourceName);
+      this._loaded3DMaterials.dispose(resourceName);
 
       const cubeTextureKeys =
-        this._loadedThreeCubeTextureKeysByResourceName.getValuesFor(
-          resourceName
-        );
+        this._loadedCubeTextureKeysByResourceName.getValuesFor(resourceName);
       if (cubeTextureKeys) {
         for (const cubeTextureKey of cubeTextureKeys) {
-          const cubeTexture = this._loadedThreeCubeTextures.get(cubeTextureKey);
+          const cubeTexture = this._loadedCubeTextures.get(cubeTextureKey);
           if (cubeTexture) {
-            cubeTexture.dispose();
-            this._loadedThreeCubeTextures.delete(cubeTextureKey);
+            if (!cubeTexture.destroyed) {
+              cubeTexture.destroy(true);
+            }
+            this._loadedCubeTextures.delete(cubeTextureKey);
           }
         }
       }
@@ -736,74 +706,59 @@ namespace gdjs {
     }
   }
 
-  class ThreeMaterialCache {
-    private _flaggedMaterials = new Map<string, THREE.Material>();
+  class Material3DCache {
+    private _flaggedMaterials = new Map<string, PIXI3D.BaseMaterial3D>();
     private _materialFlaggedKeys = new ArrayMap<string, string>();
 
-    /**
-     * Return the three.js material associated to the specified resource name
-     * and options.
-     * @param resourceName The name of the resource
-     * @param options
-     * @returns The requested material.
-     */
     get(
       resourceName: string,
       {
         useTransparentTexture,
         forceBasicMaterial,
         vertexColors,
+        repeat,
       }: {
         useTransparentTexture: boolean;
         forceBasicMaterial: boolean;
         vertexColors: boolean;
+        repeat: boolean;
       }
-    ): THREE.Material | null {
+    ): PIXI3D.BaseMaterial3D | null {
       const flaggedKey = `${resourceName}|${useTransparentTexture ? 1 : 0}|${
         forceBasicMaterial ? 1 : 0
-      }|${vertexColors ? 1 : 0}`;
+      }|${vertexColors ? 1 : 0}|${repeat ? 1 : 0}`;
       return this._flaggedMaterials.get(flaggedKey) || null;
     }
 
-    /**
-     * Set the three.js material associated to the specified resource name
-     * and options.
-     * @param resourceName The name of the resource
-     * @param options
-     * @param material The material to add to the cache
-     */
     set(
       resourceName: string,
       {
         useTransparentTexture,
         forceBasicMaterial,
         vertexColors,
+        repeat,
       }: {
         useTransparentTexture: boolean;
         forceBasicMaterial: boolean;
         vertexColors: boolean;
+        repeat: boolean;
       },
-      material: THREE.Material
+      material: PIXI3D.BaseMaterial3D
     ): void {
       const cacheKey = `${resourceName}|${useTransparentTexture ? 1 : 0}|${
         forceBasicMaterial ? 1 : 0
-      }|${vertexColors ? 1 : 0}`;
+      }|${vertexColors ? 1 : 0}|${repeat ? 1 : 0}`;
       this._flaggedMaterials.set(cacheKey, material);
       this._materialFlaggedKeys.add(resourceName, cacheKey);
     }
 
-    /**
-     * Delete and dispose all the three.js material associated to the specified
-     * resource name.
-     * @param resourceName The name of the resource
-     */
     dispose(resourceName: string): void {
       const flaggedKeys = this._materialFlaggedKeys.getValuesFor(resourceName);
       if (flaggedKeys) {
         for (const flaggedKey of flaggedKeys) {
-          const threeMaterial = this._flaggedMaterials.get(flaggedKey);
-          if (threeMaterial) {
-            threeMaterial.dispose();
+          const material = this._flaggedMaterials.get(flaggedKey);
+          if (material) {
+            material.destroy();
           }
           this._flaggedMaterials.delete(flaggedKey);
         }
@@ -811,12 +766,9 @@ namespace gdjs {
       this._materialFlaggedKeys.deleteValuesFor(resourceName);
     }
 
-    /**
-     * Delete and dispose all the three.js material in the cache.
-     */
     disposeAll(): void {
       for (const material of this._flaggedMaterials.values()) {
-        material.dispose();
+        material.destroy();
       }
       this._flaggedMaterials.clear();
       this._materialFlaggedKeys.clear();

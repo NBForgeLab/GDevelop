@@ -7,6 +7,12 @@ namespace gdjs {
     r: number;
     t: string;
   }
+  const getView3D = (target: EffectsTarget): PIXI3D.View3D | null => {
+    if (target instanceof gdjs.Layer) {
+      return target.getRenderer().getView3D();
+    }
+    return null;
+  };
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::HemisphereLight',
     new (class implements gdjs.PixiFiltersTools.FilterCreator {
@@ -14,19 +20,28 @@ namespace gdjs {
         target: EffectsTarget,
         effectData: EffectData
       ): gdjs.PixiFiltersTools.Filter {
-        if (typeof THREE === 'undefined') {
+        if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
         return new (class implements gdjs.PixiFiltersTools.Filter {
           _top: string = 'Z+';
           _elevation: float = 90;
           _rotation: float = 0;
+          _skyColor: number = 0xffffff;
+          _groundColor: number = 0x7f7f7f;
+          _intensity: number = 0.5;
+          _up = { x: 0, y: 1, z: 0 };
 
           _isEnabled: boolean = false;
-          _light: THREE.HemisphereLight;
+          _environment: PIXI3D.Hemisphere;
 
           constructor() {
-            this._light = new THREE.HemisphereLight();
+            this._environment = {
+              skyColor: this._skyColor,
+              groundColor: this._groundColor,
+              up: this._up,
+              intensity: this._intensity,
+            };
             this.updateRotation();
           }
 
@@ -44,29 +59,30 @@ namespace gdjs {
             }
           }
           applyEffect(target: EffectsTarget): boolean {
-            const scene = target.get3DRendererObject() as
-              THREE.Scene | null | undefined;
-            if (!scene) {
+            const view3D = getView3D(target);
+            if (!view3D) {
               return false;
             }
-            scene.add(this._light);
+            view3D.environment = this._environment;
             this._isEnabled = true;
             return true;
           }
           removeEffect(target: EffectsTarget): boolean {
-            const scene = target.get3DRendererObject() as
-              THREE.Scene | null | undefined;
-            if (!scene) {
+            const view3D = getView3D(target);
+            if (!view3D) {
               return false;
             }
-            scene.remove(this._light);
+            if (view3D.environment === this._environment) {
+              view3D.environment = null;
+            }
             this._isEnabled = false;
             return true;
           }
           updatePreRender(target: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'intensity') {
-              this._light.intensity = value * Math.PI;
+              this._intensity = value;
+              this._environment.intensity = value;
             } else if (parameterName === 'elevation') {
               this._elevation = value;
               this.updateRotation();
@@ -77,7 +93,7 @@ namespace gdjs {
           }
           getDoubleParameter(parameterName: string): number {
             if (parameterName === 'intensity') {
-              return this._light.intensity / Math.PI;
+              return this._intensity;
             } else if (parameterName === 'elevation') {
               return this._elevation;
             } else if (parameterName === 'rotation') {
@@ -87,14 +103,12 @@ namespace gdjs {
           }
           updateStringParameter(parameterName: string, value: string): void {
             if (parameterName === 'skyColor') {
-              this._light.color = new THREE.Color(
-                gdjs.rgbOrHexStringToNumber(value)
-              );
+              this._skyColor = gdjs.rgbOrHexStringToNumber(value);
+              this._environment.skyColor = this._skyColor;
             }
             if (parameterName === 'groundColor') {
-              this._light.groundColor = new THREE.Color(
-                gdjs.rgbOrHexStringToNumber(value)
-              );
+              this._groundColor = gdjs.rgbOrHexStringToNumber(value);
+              this._environment.groundColor = this._groundColor;
             }
             if (parameterName === 'top') {
               this._top = value;
@@ -103,48 +117,50 @@ namespace gdjs {
           }
           updateColorParameter(parameterName: string, value: number): void {
             if (parameterName === 'skyColor') {
-              this._light.color.setHex(value);
+              this._skyColor = value;
+              this._environment.skyColor = value;
             }
             if (parameterName === 'groundColor') {
-              this._light.groundColor.setHex(value);
+              this._groundColor = value;
+              this._environment.groundColor = value;
             }
           }
           getColorParameter(parameterName: string): number {
             if (parameterName === 'skyColor') {
-              return this._light.color.getHex();
+              return this._skyColor;
             }
             if (parameterName === 'groundColor') {
-              return this._light.groundColor.getHex();
+              return this._groundColor;
             }
             return 0;
           }
           updateBooleanParameter(parameterName: string, value: boolean): void {}
           updateRotation() {
             if (this._top === 'Y-') {
-              // `rotation` at 0° becomes a light from Z+.
-              this._light.position.set(
+              // In @pixi/3d world coordinates, Y+ corresponds to GDevelop Y-.
+              this._up.x =
                 Math.cos(gdjs.toRad(-this._rotation + 90)) *
-                  Math.cos(gdjs.toRad(this._elevation)),
-                -Math.sin(gdjs.toRad(this._elevation)),
+                Math.cos(gdjs.toRad(this._elevation));
+              this._up.y = Math.sin(gdjs.toRad(this._elevation));
+              this._up.z =
                 Math.sin(gdjs.toRad(-this._rotation + 90)) *
-                  Math.cos(gdjs.toRad(this._elevation))
-              );
+                Math.cos(gdjs.toRad(this._elevation));
             } else {
               // `rotation` at 0° is a light from the right of the screen.
-              this._light.position.set(
+              this._up.x =
                 Math.cos(gdjs.toRad(this._rotation)) *
-                  Math.cos(gdjs.toRad(this._elevation)),
-                Math.sin(gdjs.toRad(this._rotation)) *
-                  Math.cos(gdjs.toRad(this._elevation)),
-                Math.sin(gdjs.toRad(this._elevation))
-              );
+                Math.cos(gdjs.toRad(this._elevation));
+              this._up.y =
+                -Math.sin(gdjs.toRad(this._rotation)) *
+                Math.cos(gdjs.toRad(this._elevation));
+              this._up.z = Math.sin(gdjs.toRad(this._elevation));
             }
           }
           getNetworkSyncData(): HemisphereLightFilterNetworkSyncData {
             return {
-              i: this._light.intensity,
-              sc: this._light.color.getHex(),
-              gc: this._light.groundColor.getHex(),
+              i: this._intensity,
+              sc: this._skyColor,
+              gc: this._groundColor,
               e: this._elevation,
               r: this._rotation,
               t: this._top,
@@ -153,9 +169,12 @@ namespace gdjs {
           updateFromNetworkSyncData(
             syncData: HemisphereLightFilterNetworkSyncData
           ): void {
-            this._light.intensity = syncData.i;
-            this._light.color.setHex(syncData.sc);
-            this._light.groundColor.setHex(syncData.gc);
+            this._intensity = syncData.i;
+            this._environment.intensity = syncData.i;
+            this._skyColor = syncData.sc;
+            this._environment.skyColor = syncData.sc;
+            this._groundColor = syncData.gc;
+            this._environment.groundColor = syncData.gc;
             this._elevation = syncData.e;
             this._rotation = syncData.r;
             this._top = syncData.t;

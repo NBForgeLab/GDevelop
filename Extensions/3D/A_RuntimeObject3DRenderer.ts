@@ -1,39 +1,37 @@
 namespace gdjs {
-  export interface ThreeObject3DWithRuntimeObject extends THREE.Object3D {
+  export interface Container3DWithRuntimeObject extends PIXI3D.Container3D {
     gdjsRuntimeObject?: gdjs.RuntimeObject;
   }
 
   /** @category Renderers */
   export abstract class RuntimeObject3DRenderer {
     protected _object: gdjs.RuntimeObject3D;
-    private _threeObject3D: THREE.Object3D;
+    private _container3D: PIXI3D.Container3D;
     private _basis: Basis | null = null;
-    private static matrix4: THREE.Matrix4 | null = null;
+    private static matrix4: PIXI3D.Matrix4 | null = null;
 
     constructor(
       runtimeObject: gdjs.RuntimeObject3D,
       instanceContainer: gdjs.RuntimeInstanceContainer,
-      threeObject3D: THREE.Object3D
+      container3D: PIXI3D.Container3D
     ) {
       this._object = runtimeObject;
-      this._threeObject3D = threeObject3D;
-      this._threeObject3D.rotation.order = 'ZYX';
-      (
-        this._threeObject3D as ThreeObject3DWithRuntimeObject
-      ).gdjsRuntimeObject = runtimeObject;
+      this._container3D = container3D;
+      (this._container3D as Container3DWithRuntimeObject).gdjsRuntimeObject =
+        runtimeObject;
 
       instanceContainer
         .getLayer('')
         .getRenderer()
-        .add3DRendererObject(this._threeObject3D);
+        .add3DRendererObject(this._container3D);
     }
 
-    get3DRendererObject() {
-      return this._threeObject3D;
+    get3DRendererObject(): PIXI3D.Container3D {
+      return this._container3D;
     }
 
     updatePosition() {
-      this._threeObject3D.position.set(
+      this._container3D.position.set(
         this._object.getX() + this._object.getWidth() / 2,
         this._object.getY() + this._object.getHeight() / 2,
         this._object.getZ() + this._object.getDepth() / 2
@@ -41,7 +39,8 @@ namespace gdjs {
     }
 
     updateRotation() {
-      this._threeObject3D.rotation.set(
+      gdjs.Pixi3DTools.setNodeRotationZYX(
+        this._container3D,
         gdjs.toRad(this._object.getRotationX()),
         gdjs.toRad(this._object.getRotationY()),
         gdjs.toRad(this._object.angle)
@@ -51,7 +50,7 @@ namespace gdjs {
 
     updateSize() {
       const object = this._object;
-      this._threeObject3D.scale.set(
+      this._container3D.scale.set(
         object.isFlippedX() ? -object.getWidth() : object.getWidth(),
         object.isFlippedY() ? -object.getHeight() : object.getHeight(),
         object.isFlippedZ() ? -object.getDepth() : object.getDepth()
@@ -60,7 +59,7 @@ namespace gdjs {
     }
 
     updateVisibility() {
-      this._threeObject3D.visible = !this._object.isHidden();
+      this._container3D.visible = !this._object.isHidden();
     }
 
     invalidateRotation(): void {
@@ -113,12 +112,16 @@ namespace gdjs {
         return this._basis;
       }
 
-      let rotationMatrix = gdjs.RuntimeObject3DRenderer.matrix4;
-      if (!rotationMatrix) {
-        rotationMatrix = new THREE.Matrix4();
-        gdjs.RuntimeObject3DRenderer.matrix4 = rotationMatrix;
+      if (!gdjs.RuntimeObject3DRenderer.matrix4) {
+        gdjs.RuntimeObject3DRenderer.matrix4 = new PIXI3D.Matrix4();
       }
-      rotationMatrix.makeRotationFromEuler(this._threeObject3D.rotation);
+      const matrix4 = gdjs.RuntimeObject3DRenderer.matrix4;
+      const rotationMatrix = gdjs.Pixi3DTools.makeRotationMatrixFromEulerZYX(
+        gdjs.toRad(this._object.getRotationX()),
+        gdjs.toRad(this._object.getRotationY()),
+        gdjs.toRad(this._object.angle),
+        matrix4
+      );
       const elements = rotationMatrix.elements;
 
       this._basis.forwardX = elements[0];
@@ -133,6 +136,7 @@ namespace gdjs {
       this._basis.upY = elements[9];
       this._basis.upZ = elements[10];
 
+      this._basis.isDirty = false;
       return this._basis;
     }
   }

@@ -9,22 +9,22 @@ declare interface PixiResourcesLoader {
   reloadResource(project: gd.Project, resourceName: string): Promise<void>;
   loadTextures(project: gd.Project, resourceNames: string[]): Promise<void>;
   getPIXITexture(project: gd.Project, resourceName: string): PIXI.Texture;
-  getThreeTexture(
+  get3DTexture(
     project: gd.Project,
     resourceName: string
-  ): Promise<THREE.Texture>;
-  getThreeMaterial(
+  ): Promise<PIXI.Texture>;
+  get3DMaterial(
     project: gd.Project,
     resourceName: string,
     options: {
       useTransparentTexture: boolean;
       forceBasicMaterial: boolean;
     }
-  ): Promise<THREE.Material>;
+  ): Promise<PIXI3D.BaseMaterial3D>;
   get3DModel(
     project: gd.Project,
     resourceName: string
-  ): Promise<THREE_ADDONS.GLTF>;
+  ): Promise<PIXI3D.Scene3DSource>;
   createSpine(
     project: gd.Project,
     resourceName: string
@@ -137,21 +137,21 @@ declare class RenderedInstance<
 
 /**
  * Rendered3DInstance is the base class used for creating 3D renderers of instances,
- * which display on the scene editor, using Three.js, the instance of an object (see InstancesEditor).
+ * which display on the scene editor, using @pixi/3d, the instance of an object (see InstancesEditor).
  * It can also display 2D artifacts on Pixi 2D plane (3D object shadow projected on the plane for instance).
  */
 declare class Rendered3DInstance<
-  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
-  TThreeObject extends THREE.Object3D = THREE.Object3D,
+  TPixiObject extends PIXI.Container = PIXI.Container,
+  T3DObject extends PIXI3D.Container3D = PIXI3D.Container3D,
 > {
   _project: gd.Project;
   _instance: gd.InitialInstance;
   _associatedObjectConfiguration: gd.ObjectConfiguration;
   _pixiContainer: PIXI.Container;
-  _threeGroup: THREE.Group | null;
+  _container3D: PIXI3D.Container3D | null;
   _pixiResourcesLoader: PixiResourcesLoader;
   _pixiObject: TPixiObject | null;
-  _threeObject: TThreeObject | null;
+  _object3D: T3DObject | null;
   _getPropertyOverridings: (() => Map<string, string>) | null;
   wasUsed: boolean;
 
@@ -163,7 +163,7 @@ declare class Rendered3DInstance<
     instance: gd.InitialInstance,
     associatedObjectConfiguration: gd.ObjectConfiguration,
     pixiContainer: PIXI.Container,
-    threeGroup: THREE.Group | null,
+    container3D: PIXI3D.Container3D | null,
     pixiResourcesLoader: PixiResourcesLoader,
     getPropertyOverridings?: (() => Map<string, string>) | null
   );
@@ -193,9 +193,9 @@ declare class Rendered3DInstance<
    */
   update(): void;
 
-  getPixiObject(): PIXI.DisplayObject | null;
+  getPixiObject(): PIXI.Container | null;
 
-  getThreeObject(): THREE.Object3D | null;
+  get3DObject(): PIXI3D.Container3D | null;
 
   getInstance(): gd.InitialInstance;
 
@@ -294,22 +294,21 @@ declare type InstanceRendererConstructor<
 
 declare type Instance3DRendererConstructor<
   TPixiObject extends PIXI.Container = PIXI.Container,
-  TThreeObject extends THREE.Object3D = THREE.Object3D,
+  T3DObject extends PIXI3D.Container3D = PIXI3D.Container3D,
 > = new (
   project: gd.Project,
   instance: gd.InitialInstance,
   associatedObjectConfiguration: gd.ObjectConfiguration,
   pixiContainer: PIXI.Container,
-  threeGroup: THREE.Group | null,
+  container3D: PIXI3D.Container3D | null,
   pixiResourcesLoader: PixiResourcesLoader,
   getPropertyOverridings?: (() => Map<string, string>) | null
-) => Rendered3DInstance<TPixiObject, TThreeObject>;
+) => Rendered3DInstance<TPixiObject, T3DObject>;
 
 declare type ObjectsRenderingService = {
   gd: GDNamespace;
   PIXI: typeof PIXI;
-  THREE: typeof THREE;
-  THREE_ADDONS: { SkeletonUtils: typeof THREE_ADDONS.SkeletonUtils };
+  PIXI3D: typeof PIXI3D;
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;
   registerInstanceRenderer: <
@@ -320,10 +319,10 @@ declare type ObjectsRenderingService = {
   ) => void;
   registerInstance3DRenderer: <
     TPixiObject extends PIXI.Container = PIXI.Container,
-    TThreeObject extends THREE.Object3D = THREE.Object3D,
+    T3DObject extends PIXI3D.Container3D = PIXI3D.Container3D,
   >(
     objectType: string,
-    renderer: Instance3DRendererConstructor<TPixiObject, TThreeObject>
+    renderer: Instance3DRendererConstructor<TPixiObject, T3DObject>
   ) => void;
   requireModule: {
     (

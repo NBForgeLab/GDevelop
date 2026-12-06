@@ -889,9 +889,9 @@ namespace gdjs {
     }
 
     /**
-     * @return The internal object for a 3D rendering (THREE.Object3D...)
+     * @return The internal object for a 3D rendering (`PIXI3D.Container3D`...)
      */
-    get3DRendererObject(): THREE.Object3D | null | undefined {
+    get3DRendererObject(): PIXI3D.Container3D | null | undefined {
       return undefined;
     }
 

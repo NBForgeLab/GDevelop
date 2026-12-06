@@ -53,7 +53,9 @@ namespace gdjs {
     }
 
     onSceneUnloaded() {
-      // TODO (3D): call the method with the same name on RuntimeLayers so they can dispose?
+      for (const runtimeLayer of this._runtimeScene._orderedLayers) {
+        runtimeLayer.getRenderer().onSceneUnloaded();
+      }
     }
 
     /**
@@ -78,6 +80,14 @@ namespace gdjs {
 
       this._layerRenderingMetrics.rendered2DLayersCount = 0;
       this._layerRenderingMetrics.rendered3DLayersCount = 0;
+
+      for (const runtimeLayer of this._runtimeScene._orderedLayers) {
+        const layerRenderer = runtimeLayer.getRenderer();
+        layerRenderer.updatePreRender();
+        if (runtimeLayer.isVisible() && layerRenderer.hasActive3DRendering()) {
+          this._layerRenderingMetrics.rendered3DLayersCount++;
+        }
+      }
 
       // Render lights in render textures first.
       for (const runtimeLayer of this._runtimeScene._orderedLayers) {
@@ -114,7 +124,10 @@ namespace gdjs {
      * drawing anything.
      */
     updateWithoutDrawing() {
-      // Three.js rendering is replaced in Sub-Project 2 (@pixi/3d).
+      for (const runtimeLayer of this._runtimeScene._orderedLayers) {
+        const layerRenderer = runtimeLayer.getRenderer();
+        layerRenderer.updatePreRender();
+      }
     }
 
     renderForVR() {

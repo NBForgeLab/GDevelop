@@ -11,31 +11,20 @@ namespace gdjs {
         target: EffectsTarget,
         effectData: EffectData
       ): gdjs.PixiFiltersTools.Filter {
-        if (typeof THREE === 'undefined') {
+        if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
         return new (class implements gdjs.PixiFiltersTools.Filter {
-          shaderPass: THREE_ADDONS.LowResolutionBloomPass;
+          pass: PIXI3D.BloomEffect;
           _isEnabled: boolean;
 
           constructor() {
-            this.shaderPass = new THREE_ADDONS.LowResolutionBloomPass(
-              new THREE.Vector2(256, 256),
-              0.5,
-              0.4,
-              0.85
-            );
-            // The bloom is added on the rendered layer, but it must not make
-            // the transparent parts of the layer opaque (the layers rendered
-            // before this one must remain visible).
-            const blendMaterial = this.shaderPass.blendMaterial;
-            blendMaterial.blending = THREE.CustomBlending;
-            blendMaterial.blendEquation = THREE.AddEquation;
-            blendMaterial.blendSrc = THREE.OneFactor;
-            blendMaterial.blendDst = THREE.OneFactor;
-            blendMaterial.blendEquationAlpha = THREE.AddEquation;
-            blendMaterial.blendSrcAlpha = THREE.ZeroFactor;
-            blendMaterial.blendDstAlpha = THREE.OneFactor;
+            this.pass = new PIXI3D.BloomEffect({
+              intensity: 0.5,
+              radius: 0.4,
+              threshold: 0.85,
+              resolution: 0.5,
+            });
             this._isEnabled = false;
           }
 
@@ -58,7 +47,7 @@ namespace gdjs {
             }
             target
               .getRenderer()
-              .addPostProcessingPass(this.shaderPass, effectData.name);
+              .addPostProcessingPass(this.pass, effectData.name);
             this._isEnabled = true;
             return true;
           }
@@ -66,31 +55,31 @@ namespace gdjs {
             if (!(target instanceof gdjs.Layer)) {
               return false;
             }
-            target.getRenderer().removePostProcessingPass(this.shaderPass);
+            target.getRenderer().removePostProcessingPass(this.pass);
             this._isEnabled = false;
             return true;
           }
           updatePreRender(target: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'strength') {
-              this.shaderPass.strength = value;
+              this.pass.intensity = value;
             }
             if (parameterName === 'radius') {
-              this.shaderPass.radius = value;
+              this.pass.radius = value;
             }
             if (parameterName === 'threshold') {
-              this.shaderPass.threshold = value;
+              this.pass.threshold = value;
             }
           }
           getDoubleParameter(parameterName: string): number {
             if (parameterName === 'strength') {
-              return this.shaderPass.strength;
+              return this.pass.intensity;
             }
             if (parameterName === 'radius') {
-              return this.shaderPass.radius;
+              return this.pass.radius;
             }
             if (parameterName === 'threshold') {
-              return this.shaderPass.threshold;
+              return this.pass.threshold;
             }
             return 0;
           }
@@ -102,15 +91,15 @@ namespace gdjs {
           updateBooleanParameter(parameterName: string, value: boolean): void {}
           getNetworkSyncData(): BloomFilterNetworkSyncData {
             return {
-              s: this.shaderPass.strength,
-              r: this.shaderPass.radius,
-              t: this.shaderPass.threshold,
+              s: this.pass.intensity,
+              r: this.pass.radius,
+              t: this.pass.threshold,
             };
           }
           updateFromNetworkSyncData(data: BloomFilterNetworkSyncData) {
-            this.shaderPass.strength = data.s;
-            this.shaderPass.radius = data.r;
-            this.shaderPass.threshold = data.t;
+            this.pass.intensity = data.s;
+            this.pass.radius = data.r;
+            this.pass.threshold = data.t;
           }
         })();
       }

@@ -3,7 +3,7 @@ namespace gdjs {
     _threeAnimationFrameTextureManager: ThreeAnimationFrameTextureManager;
   }
   /**
-   * The renderer for a {@link gdjs.CustomRuntimeObject3D} using Three.js.
+   * The renderer for a {@link gdjs.CustomRuntimeObject3D} using `@pixi/3d`.
    * @category Renderers > Custom Object 3D
    */
   export class CustomRuntimeObject3DRenderer
@@ -12,9 +12,10 @@ namespace gdjs {
     _object: gdjs.CustomRuntimeObject3D;
     _instanceContainer: gdjs.CustomRuntimeObjectInstanceContainer;
     _isContainerDirty: boolean = true;
-    _threeGroup: THREE.Group;
+    _container3D: PIXI3D.Container3D;
     private _basis: Basis | null = null;
-    private static matrix4: THREE.Matrix4 | null = null;
+    private static matrix4: PIXI3D.Matrix4 | null = null;
+    private static tempPosition: PIXI3D.Vector3 | null = null;
 
     constructor(
       object: gdjs.CustomRuntimeObject3D,
@@ -24,19 +25,19 @@ namespace gdjs {
       this._object = object;
       this._instanceContainer = instanceContainer;
 
-      this._threeGroup = new THREE.Group();
-      this._threeGroup.rotation.order = 'ZYX';
-      (this._threeGroup as ThreeObject3DWithRuntimeObject).gdjsRuntimeObject =
-        object;
+      this._container3D = new PIXI3D.Container3D();
+      (
+        this._container3D as Container3DWithRuntimeObject
+      ).gdjsRuntimeObject = object;
 
       const layer = parent.getLayer('');
       if (layer) {
-        layer.getRenderer().add3DRendererObject(this._threeGroup);
+        layer.getRenderer().add3DRendererObject(this._container3D);
       }
     }
 
-    get3DRendererObject(): THREE.Object3D {
-      return this._threeGroup;
+    get3DRendererObject(): PIXI3D.Container3D {
+      return this._container3D;
     }
 
     getRendererObject() {
@@ -49,11 +50,11 @@ namespace gdjs {
     ) {
       this._object = object;
       this._isContainerDirty = true;
-      this._threeGroup.clear();
+      this._container3D.removeChildren();
     }
 
     _updateThreeGroup() {
-      const threeObject3D = this.get3DRendererObject();
+      const container3D = this.get3DRendererObject();
 
       const scaleX = this._object.getScaleX();
       const scaleY = this._object.getScaleY();
@@ -62,29 +63,34 @@ namespace gdjs {
       const pivotY = this._object.getUnscaledCenterY() * scaleY;
       const pivotZ = this._object.getUnscaledCenterZ() * scaleZ;
 
-      threeObject3D.rotation.set(
-        gdjs.toRad(this._object.getRotationX()),
-        gdjs.toRad(this._object.getRotationY()),
-        gdjs.toRad(this._object.angle)
-      );
+      const rx = gdjs.toRad(this._object.getRotationX());
+      const ry = gdjs.toRad(this._object.getRotationY());
+      const rz = gdjs.toRad(this._object.angle);
+      gdjs.Pixi3DTools.setNodeRotationZYX(container3D, rx, ry, rz);
 
-      threeObject3D.position.set(
-        this._object.isFlippedX() ? pivotX : -pivotX,
-        this._object.isFlippedY() ? pivotY : -pivotY,
-        this._object.isFlippedZ() ? pivotZ : -pivotZ
-      );
-      threeObject3D.position.applyEuler(threeObject3D.rotation);
-      threeObject3D.position.x += this._object.getX() + pivotX;
-      threeObject3D.position.y += this._object.getY() + pivotY;
-      threeObject3D.position.z += this._object.getZ() + pivotZ;
+      if (!gdjs.CustomRuntimeObject3DRenderer.tempPosition) {
+        gdjs.CustomRuntimeObject3DRenderer.tempPosition = new PIXI3D.Vector3();
+      }
+      const pos = gdjs.CustomRuntimeObject3DRenderer.tempPosition;
+      pos
+        .set(
+          this._object.isFlippedX() ? pivotX : -pivotX,
+          this._object.isFlippedY() ? pivotY : -pivotY,
+          this._object.isFlippedZ() ? pivotZ : -pivotZ
+        )
+        .applyQuaternion(container3D.quaternion);
+      pos.x += this._object.getX() + pivotX;
+      pos.y += this._object.getY() + pivotY;
+      pos.z += this._object.getZ() + pivotZ;
+      container3D.position.copyFrom(pos);
 
-      threeObject3D.scale.set(
+      container3D.scale.set(
         this._object.isFlippedX() ? -scaleX : scaleX,
         this._object.isFlippedY() ? -scaleY : scaleY,
         this._object.isFlippedZ() ? -scaleZ : scaleZ
       );
 
-      threeObject3D.visible = !this._object.hidden;
+      container3D.visible = !this._object.hidden;
 
       this._isContainerDirty = false;
     }
@@ -130,14 +136,14 @@ namespace gdjs {
     }
 
     updateVisibility(): void {
-      this._threeGroup.visible = !this._object.hidden;
+      this._container3D.visible = !this._object.hidden;
     }
 
     updateOpacity(): void {
       // Opacity is not handled by 3D custom objects.
     }
 
-    setLayerIndex(layer: gdjs.RuntimeLayer, index: float): void {
+    setLayerIndex(_layer: gdjs.RuntimeLayer, _index: float): void {
       // Layers are not handled for 3D custom objects.
     }
 
@@ -185,20 +191,16 @@ namespace gdjs {
         return this._basis;
       }
 
-      const threeObject3D = this.get3DRendererObject();
-      // Make sure the rotation is up to date.
-      threeObject3D.rotation.set(
+      if (!gdjs.CustomRuntimeObject3DRenderer.matrix4) {
+        gdjs.CustomRuntimeObject3DRenderer.matrix4 = new PIXI3D.Matrix4();
+      }
+      const matrix4 = gdjs.CustomRuntimeObject3DRenderer.matrix4;
+      const rotationMatrix = gdjs.Pixi3DTools.makeRotationMatrixFromEulerZYX(
         gdjs.toRad(this._object.getRotationX()),
         gdjs.toRad(this._object.getRotationY()),
-        gdjs.toRad(this._object.angle)
+        gdjs.toRad(this._object.angle),
+        matrix4
       );
-
-      let rotationMatrix = gdjs.CustomRuntimeObject3DRenderer.matrix4;
-      if (!rotationMatrix) {
-        rotationMatrix = new THREE.Matrix4();
-        gdjs.CustomRuntimeObject3DRenderer.matrix4 = rotationMatrix;
-      }
-      rotationMatrix.makeRotationFromEuler(threeObject3D.rotation);
       const elements = rotationMatrix.elements;
 
       this._basis.forwardX = elements[0];
@@ -213,6 +215,7 @@ namespace gdjs {
       this._basis.upY = elements[9];
       this._basis.upZ = elements[10];
 
+      this._basis.isDirty = false;
       return this._basis;
     }
 
@@ -227,7 +230,9 @@ namespace gdjs {
     }
   }
 
-  class ThreeAnimationFrameTextureManager implements gdjs.AnimationFrameTextureManager<THREE.Material> {
+  class ThreeAnimationFrameTextureManager
+    implements gdjs.AnimationFrameTextureManager<PIXI3D.BaseMaterial3D>
+  {
     private _imageManager: gdjs.PixiImageManager;
 
     constructor(imageManager: gdjs.PixiImageManager) {
@@ -235,25 +240,21 @@ namespace gdjs {
     }
 
     getAnimationFrameTexture(imageName: string) {
-      return this._imageManager.getThreeMaterial(imageName, {
+      return this._imageManager.getMaterial3D(imageName, {
         useTransparentTexture: true,
         forceBasicMaterial: true,
         vertexColors: false,
       });
     }
 
-    getAnimationFrameWidth(material: THREE.Material) {
-      const map = (
-        material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial
-      ).map as THREE.Texture<HTMLImageElement>;
-      return map ? map.image.width : 0;
+    getAnimationFrameWidth(material: PIXI3D.BaseMaterial3D) {
+      const map = material.textures.baseColor;
+      return map ? map.width : 0;
     }
 
-    getAnimationFrameHeight(material: THREE.Material) {
-      const map = (
-        material as THREE.MeshBasicMaterial | THREE.MeshStandardMaterial
-      ).map as THREE.Texture<HTMLImageElement>;
-      return map ? map.image.height : 0;
+    getAnimationFrameHeight(material: PIXI3D.BaseMaterial3D) {
+      const map = material.textures.baseColor;
+      return map ? map.height : 0;
     }
   }
 

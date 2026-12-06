@@ -7,263 +7,26 @@ namespace gdjs {
   const logger = new gdjs.Logger('Model3DManager');
 
   const resourceKinds: Array<ResourceKind> = ['model3D'];
+  const GLB_MAGIC = 0x46546c67;
 
-  /**
-   * FNV-1a hash of some bytes, as a hexadecimal string. 32-bit words are
-   * hashed at once: about 3 GB/s, so even the largest embedded textures cost
-   * a few milliseconds.
-   */
-  const hashBytes = (buffer: ArrayBuffer): string => {
-    const words = new Uint32Array(buffer, 0, buffer.byteLength >>> 2);
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < words.length; i++) {
-      hash ^= words[i];
-      hash = Math.imul(hash, 0x01000193);
-    }
-    const bytes = new Uint8Array(buffer, words.length << 2);
-    for (let i = 0; i < bytes.length; i++) {
-      hash ^= bytes[i];
-      hash = Math.imul(hash, 0x01000193);
-    }
-    return (hash >>> 0).toString(16);
-  };
-
-  const forEachMaterial = (
-    scene: THREE.Object3D,
-    callback: (material: THREE.Material, mesh: THREE.Mesh) => void
-  ) => {
-    scene.traverse((object) => {
-      const mesh = object as THREE.Mesh;
-      if (!mesh.material) return;
-      const materials = Array.isArray(mesh.material)
-        ? mesh.material
-        : [mesh.material];
-      materials.forEach((material) => callback(material, mesh));
-    });
-  };
-
-  const forEachTexture = (
-    material: THREE.Material,
-    callback: (texture: THREE.Texture) => void
-  ) => {
-    // Concrete material classes can expose texture properties beyond the base type.
-    const properties = material as unknown as Record<string, unknown>;
-    for (const key in material) {
-      const value = properties[key];
-      if (value && (value as Partial<THREE.Texture>).isTexture) {
-        callback(value as THREE.Texture);
-      }
-    }
-  };
-
-  type SharedTextureEntry = {
-    key: string;
-    texture: Promise<THREE.Texture>;
-    source?: THREE.Source<unknown>;
+  const isGlbBuffer = (data: ArrayBuffer): boolean => {
+    if (data.byteLength < 12) return false;
+    return new DataView(data).getUint32(0, true) === GLB_MAGIC;
   };
 
   /**
-   * Cache reusable textures and manage the lifetime of model textures.
-   * Clone cached textures before assigning them to materials. Register each
-   * model's textures with retain, then release them when that model unloads.
-   */
-  class SharedTextureCache {
-    private _textures = new Map<string, SharedTextureEntry>();
-    private _sources = new Map<
-      THREE.Source<unknown>,
-      { entries: Set<SharedTextureEntry>; users: Set<string> }
-    >();
-    private _retainedTextures = new Set<THREE.Texture>();
-
-    /**
-     * Return the cached loading promise, or undefined if the key is absent.
-     * Clone the resulting texture before modifying it or using it in a material.
-     */
-    get(key: string): Promise<THREE.Texture> | undefined {
-      const entry = this._textures.get(key);
-      return entry && entry.texture;
-    }
-
-    /**
-     * Cache a loading promise under an unused key identifying an image and its
-     * sampler settings. Call get first to reuse an existing entry.
-     * The returned promise preserves the loading result or error; null results
-     * and rejected promises are removed from the cache.
-     */
-    set(key: string, texture: Promise<THREE.Texture>): Promise<THREE.Texture> {
-      const entry: SharedTextureEntry = {
-        key,
-        texture: texture.then(
-          (texture) => {
-            // GLTFLoader returns null when an image cannot be decoded, despite
-            // its TypeScript declaration. Do not cache failed image loads.
-            if (!texture) {
-              this._removeEntry(key, entry);
-              return texture;
-            }
-            entry.source = texture.source;
-            let source = this._sources.get(texture.source);
-            if (!source) {
-              source = { entries: new Set(), users: new Set() };
-              this._sources.set(texture.source, source);
-            }
-            // GLTFLoader can also share a Source between different samplers
-            // within one model. Keep all of their cache entries together.
-            source.entries.add(entry);
-            return texture;
-          },
-          (error) => {
-            this._removeEntry(key, entry);
-            throw error;
-          }
-        ),
-      };
-      this._textures.set(key, entry);
-      return entry.texture;
-    }
-
-    private _removeEntry(key: string, entry: SharedTextureEntry): void {
-      if (this._textures.get(key) !== entry) return;
-      this._textures.delete(key);
-      if (entry.source) {
-        const source = this._sources.get(entry.source);
-        if (source) {
-          source.entries.delete(entry);
-          if (source.entries.size === 0) this._sources.delete(entry.source);
-        }
-      }
-    }
-
-    /**
-     * Register a texture as used by the named model. Call for every texture in
-     * the model's materials after loading it. Repeated registration of the same
-     * texture and model has no additional effect.
-     */
-    retain(texture: THREE.Texture, resourceName: string): void {
-      this._retainedTextures.add(texture);
-      // UV transforms and channel overrides clone the Texture but keep its Source.
-      const source = this._sources.get(texture.source);
-      if (source) source.users.add(resourceName);
-    }
-
-    /**
-     * Dispose a retained texture when its model unloads. Pass the resource name
-     * used for retain and release all of that model's textures together.
-     * Cached images remain available while another retained model uses them.
-     * Releasing the same texture again has no effect.
-     */
-    release(texture: THREE.Texture, resourceName: string): void {
-      if (!this._retainedTextures.delete(texture)) return;
-      // Three.js reference-counts shared GPU allocations, so disposing this
-      // texture leaves allocations used by other model textures intact.
-      texture.dispose();
-      const source = this._sources.get(texture.source);
-      if (!source) return;
-      source.users.delete(resourceName);
-      if (source.users.size > 0) return;
-      source.entries.forEach((entry) => this._removeEntry(entry.key, entry));
-    }
-
-    /** Dispose all retained textures and clear the cache when the game ends. */
-    dispose(): void {
-      this._retainedTextures.forEach((texture) => texture.dispose());
-      this._retainedTextures.clear();
-      this._textures.clear();
-      this._sources.clear();
-    }
-  }
-
-  /**
-   * Load embedded GLB textures through a shared cache. Register one plugin per
-   * GLTFLoader parser, reusing the same cache across models.
-   */
-  class SharedTexturesGLTFPlugin implements THREE_ADDONS.GLTFLoaderPlugin {
-    name = 'GDEVELOP_shared_textures';
-    private _parser: THREE_ADDONS.GLTFParser;
-    private _textures: SharedTextureCache;
-
-    constructor(parser: THREE_ADDONS.GLTFParser, textures: SharedTextureCache) {
-      this._parser = parser;
-      this._textures = textures;
-    }
-
-    /**
-     * Load the indexed texture with independently mutable settings.
-     * Return null to let GLTFLoader handle textures unsupported by this plugin.
-     * The returned promise resolves to null if the image cannot be decoded.
-     */
-    loadTexture(textureIndex: number): Promise<THREE.Texture> | null {
-      const json = this._parser.json;
-      const textureDef = json.textures[textureIndex];
-      // Textures from extensions (Basis, WebP...) or from external files keep
-      // the default loading.
-      if (textureDef.source === undefined) return null;
-      const sourceDef = json.images[textureDef.source];
-      if (sourceDef.bufferView === undefined) return null;
-
-      return this._parser
-        .getDependency('bufferView', sourceDef.bufferView)
-        .then((buffer: ArrayBuffer) => {
-          const sampler = json.samplers
-            ? json.samplers[textureDef.sampler] || null
-            : null;
-          const key =
-            hashBytes(buffer) +
-            ':' +
-            buffer.byteLength +
-            ':' +
-            JSON.stringify(sampler);
-          return (
-            this._textures.get(key) ||
-            this._textures.set(
-              key,
-              this._parser.loadTextureImage(
-                textureIndex,
-                textureDef.source,
-                this._parser.textureLoader
-              )
-            )
-          ).then((texture) => {
-            if (!texture) return texture;
-            // assignTexture changes colorSpace and may apply UV transforms.
-            // Never expose the cached template to those per-material changes.
-            // Cloning preserves the Source, allowing Three.js to share GPU
-            // allocations when the texture settings match.
-            const modelTexture = texture.clone();
-            this._parser.associations.set(modelTexture, {
-              textures: textureIndex,
-            });
-            return modelTexture;
-          });
-        });
-    }
-  }
-
-  /**
-   * A loaded glTF model, or the synthetic fallback model (which has no glTF parser).
-   */
-  export type LoadedGLTFModel = Omit<THREE_ADDONS.GLTF, 'parser'> & {
-    parser: THREE_ADDONS.GLTFParser | null;
-  };
-
-  /**
-   * Load, access, and unload the game's registered model3D resources.
-   * Call loadResource to download a GLB, then processResource to make it
-   * available through getModel.
+   * Load, access, and unload the game's registered model3D resources using `@pixi/3d`.
+   * Call `loadResource` to download a GLB/GLTF, then `processResource` to make it
+   * available through `getModel`.
    * @category Resources > 3D Models
    */
   export class Model3DManager implements gdjs.ResourceManager {
-    // Associate resource names with loaded Three.js models.
-    private _loadedThreeModels = new gdjs.ResourceCache<THREE_ADDONS.GLTF>();
+    private _loadedModels = new gdjs.ResourceCache<PIXI3D.Scene3DSource>();
+    private _loadedSources = new Set<PIXI3D.Scene3DSource>();
     private _downloadedArrayBuffers = new gdjs.ResourceCache<ArrayBuffer>();
-    private _sharedTextures = new SharedTextureCache();
 
     _resourceLoader: gdjs.ResourceLoader;
-
-    _loader: THREE_ADDONS.GLTFLoader | null = null;
-    _dracoLoader: THREE_ADDONS.DRACOLoader | null = null;
-
-    _invalidModel: LoadedGLTFModel | undefined;
+    _invalidModel: PIXI3D.Scene3DSource | undefined;
 
     /**
      * @param resourceLoader The resources loader of the game.
@@ -271,42 +34,43 @@ namespace gdjs {
     constructor(resourceLoader: gdjs.ResourceLoader) {
       this._resourceLoader = resourceLoader;
 
-      if (typeof THREE !== 'undefined') {
-        this._loader = new THREE_ADDONS.GLTFLoader();
-
-        this._dracoLoader = new THREE_ADDONS.DRACOLoader();
-        // The Draco decoder files are shipped with the game engine files.
+      if (typeof PIXI3D !== 'undefined') {
         const runtimeFilesBaseUrl =
           resourceLoader.getRuntimeGame().getAdditionalOptions()
             .runtimeFilesBaseUrl || './';
-        this._dracoLoader.setDecoderPath(
-          runtimeFilesBaseUrl + 'pixi-renderers/draco/gltf/'
-        );
-        this._loader.setDRACOLoader(this._dracoLoader);
-        this._loader.register(
-          (parser) => new SharedTexturesGLTFPlugin(parser, this._sharedTextures)
-        );
+        const dracoBaseUrl = runtimeFilesBaseUrl + 'pixi-renderers/draco/gltf/';
+        PIXI3D.setDracoDecoderPath({
+          jsUrl: gdjs.Pixi3DTools.resolveAbsoluteUrl(
+            dracoBaseUrl + 'draco_wasm_wrapper.js'
+          ),
+          wasmUrl: gdjs.Pixi3DTools.resolveAbsoluteUrl(
+            dracoBaseUrl + 'draco_decoder.wasm'
+          ),
+        });
 
-        /**
-         * The invalid model is a box with magenta (#ff00ff) faces, to be
-         * easily spotted if rendered on screen.
-         */
-        const group = new THREE.Group();
-        group.add(
-          new THREE.Mesh(
-            new THREE.BoxGeometry(1, 1, 1),
-            new THREE.MeshBasicMaterial({ color: '#ff00ff' })
-          )
+        // The invalid model is a unit box with magenta (#ff00ff) faces.
+        const fallbackSource = new PIXI3D.Scene3DSource({
+          defaultScene: 0,
+          scenes: [{ children: [0] }],
+          nodes: [
+            {
+              label: 'InvalidModel',
+              children: [],
+              geometry: 0,
+              materials: [0],
+            },
+          ],
+        });
+        fallbackSource.geometries.push([
+          new PIXI3D.CubeGeometry({ width: 1, height: 1, depth: 1 }),
+        ]);
+        fallbackSource.materials.push(
+          new PIXI3D.FlatMaterial({
+            baseColor: 0xff00ff,
+            doubleSided: true,
+          })
         );
-        this._invalidModel = {
-          scene: group,
-          animations: [],
-          cameras: [],
-          scenes: [],
-          asset: {},
-          userData: {},
-          parser: null,
-        };
+        this._invalidModel = fallbackSource;
       }
     }
 
@@ -318,12 +82,11 @@ namespace gdjs {
       const resource = this._resourceLoader.getResource(resourceName);
       if (!resource) {
         logger.warn(
-          'Unable to find texture for resource "' + resourceName + '".'
+          'Unable to find 3D model for resource "' + resourceName + '".'
         );
         return;
       }
-      const loader = this._loader;
-      if (!loader) {
+      if (typeof PIXI3D === 'undefined') {
         return;
       }
       const data = this._downloadedArrayBuffers.get(resource);
@@ -332,16 +95,56 @@ namespace gdjs {
       }
       this._downloadedArrayBuffers.delete(resource);
       try {
-        const gltf: THREE_ADDONS.GLTF = await loader.parseAsync(data, '');
-        forEachMaterial(gltf.scene, (material) =>
-          forEachTexture(material, (texture) =>
-            this._sharedTextures.retain(texture, resource.name)
-          )
+        const url = this._resourceLoader.getFullUrl(resource.file);
+        const basePath = url.substring(0, url.lastIndexOf('/') + 1);
+        let json: any;
+        let buffers: ArrayBuffer[] = [];
+
+        if (isGlbBuffer(data)) {
+          const parsedGlb = PIXI3D.glbToGltf(data);
+          json = parsedGlb.json;
+          buffers = parsedGlb.buffers;
+        } else {
+          json = JSON.parse(new TextDecoder().decode(data));
+          if (Array.isArray(json.buffers)) {
+            buffers = await Promise.all(
+              json.buffers.map(async (buf: { uri?: string }) => {
+                if (!buf.uri) return new ArrayBuffer(0);
+                const resolved = buf.uri.startsWith('data:')
+                  ? buf.uri
+                  : basePath + buf.uri;
+                const resp = await fetch(resolved, {
+                  credentials: this._resourceLoader.checkIfCredentialsRequired(
+                    resolved
+                  )
+                    ? 'include'
+                    : 'omit',
+                });
+                return resp.ok ? resp.arrayBuffer() : new ArrayBuffer(0);
+              })
+            );
+          }
+        }
+
+        const declaredCount = json.buffers ? json.buffers.length : 0;
+        for (let i = buffers.length; i < declaredCount; i++) {
+          buffers.push(new ArrayBuffer(0));
+        }
+
+        await PIXI3D.normalizeMeshopt(json, buffers);
+        const images = await PIXI3D.loadImages(
+          json,
+          basePath,
+          buffers,
+          PIXI.Assets.loader
         );
-        this._loadedThreeModels.set(resource, gltf);
+        const source = await PIXI3D.parseGltf(json, buffers, images.textures);
+        source._imageUrls.push(...images.urls);
+        this._loadedModels.set(resource, source);
+        this._loadedSources.add(source);
       } catch (error) {
         logger.error(
-          "Can't fetch the 3D model file " + resource.file + ', error: ' + error
+          "Can't parse the 3D model file " + resource.file + ', error: ' + error
         );
       }
     }
@@ -350,15 +153,14 @@ namespace gdjs {
       const resource = this._resourceLoader.getResource(resourceName);
       if (!resource) {
         logger.warn(
-          'Unable to find texture for resource "' + resourceName + '".'
+          'Unable to find 3D model for resource "' + resourceName + '".'
         );
         return;
       }
-      const loader = this._loader;
-      if (!loader) {
+      if (typeof PIXI3D === 'undefined') {
         return;
       }
-      if (this._loadedThreeModels.get(resource)) {
+      if (this._loadedModels.get(resource)) {
         return;
       }
       const url = this._resourceLoader.getFullUrl(resource.file);
@@ -382,78 +184,64 @@ namespace gdjs {
     }
 
     /**
-     * Return the loaded 3D model or the placeholder model for a missing resource.
-     *
-     * Caller should not modify the object but clone it.
-     *
-     * @param resourceName The name of the model resource.
-     * @returns undefined if no model is available because Three.js was not loaded.
+     * Return the loaded `Scene3DSource` or the placeholder model for a missing resource.
      */
-    getModel(resourceName: string): LoadedGLTFModel | undefined {
+    getModel(resourceName: string): PIXI3D.Scene3DSource | undefined {
       return (
-        this._loadedThreeModels.getFromName(resourceName) ?? this._invalidModel
+        this._loadedModels.getFromName(resourceName) ?? this._invalidModel
       );
     }
 
     /**
-     * Get a model for callers that require Three.js to have been loaded.
+     * Get a model for callers that require `@pixi/3d` to have been loaded.
      * @internal
      */
-    getRequiredModel(resourceName: string): LoadedGLTFModel {
+    getRequiredModel(resourceName: string): PIXI3D.Scene3DSource {
       const model = this.getModel(resourceName);
       if (!model) {
         throw new Error(
           'Cannot get 3D model "' +
             resourceName +
-            '" because Three.js is not loaded.'
+            '" because @pixi/3d is not loaded.'
         );
       }
       return model;
     }
 
     /**
-     * To be called when the game is disposed.
-     * Clear the models, resources loaded and destroy 3D models loaders in this manager.
+     * Clear the models and downloaded buffers in this manager.
      */
     dispose(): void {
-      this._loadedThreeModels.clear();
-      this._downloadedArrayBuffers.clear();
-      this._sharedTextures.dispose();
-      this._loader = null;
-      if (this._dracoLoader) {
-        // Release the web workers used to decode the compressed 3D models.
-        this._dracoLoader.dispose();
-        this._dracoLoader = null;
+      for (const source of this._loadedSources) {
+        this._destroySource(source);
       }
+      this._loadedSources.clear();
+      this._loadedModels.clear();
+      this._downloadedArrayBuffers.clear();
 
       if (this._invalidModel) {
-        this._invalidModel.cameras = [];
-        this._invalidModel.animations = [];
-        this._invalidModel.scenes = [];
-        this._invalidModel.userData = {};
-        this._invalidModel.asset = {};
-        this._invalidModel.scene.clear();
+        this._invalidModel.destroy();
+        this._invalidModel = undefined;
       }
     }
 
+    private _destroySource(source: PIXI3D.Scene3DSource): void {
+      if (source.destroyed) return;
+      for (const material of source.materials) {
+        material?.destroy();
+      }
+      if (source._imageUrls.length > 0) {
+        PIXI.Assets.unload(source._imageUrls).catch(() => {});
+      }
+      source.destroy();
+    }
+
     unloadResource(resourceData: ResourceData): void {
-      const loadedThreeModel = this._loadedThreeModels.getFromName(
-        resourceData.name
-      );
-      if (loadedThreeModel) {
-        // Instances only clone the model, so its geometries, materials and
-        // textures can be released from the GPU with it.
-        forEachMaterial(loadedThreeModel.scene, (material, mesh) => {
-          forEachTexture(material, (texture) =>
-            this._sharedTextures.release(texture, resourceData.name)
-          );
-          material.dispose();
-          mesh.geometry.dispose();
-          const skinnedMesh = mesh as THREE.SkinnedMesh;
-          if (skinnedMesh.skeleton) skinnedMesh.skeleton.dispose();
-        });
-        loadedThreeModel.scene.clear();
-        this._loadedThreeModels.delete(resourceData);
+      const loadedModel = this._loadedModels.getFromName(resourceData.name);
+      if (loadedModel) {
+        this._loadedSources.delete(loadedModel);
+        this._destroySource(loadedModel);
+        this._loadedModels.delete(resourceData);
       }
 
       const downloadedArrayBuffer = this._downloadedArrayBuffers.getFromName(

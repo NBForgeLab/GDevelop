@@ -240,7 +240,7 @@ namespace gdjs {
     }
 
     get3DRendererObject() {
-      return this._renderer.getThreeScene();
+      return this._renderer.get3DRendererObject();
     }
 
     getRenderingType(): RuntimeLayerRenderingType {

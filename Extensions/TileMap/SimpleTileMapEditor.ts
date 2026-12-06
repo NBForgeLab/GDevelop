@@ -291,9 +291,11 @@ namespace gdjs {
         const topVisibleLayer = this.inGameEditor.getTopVisibleLayer();
         if (!topVisibleLayer) return;
 
-        const threeGroup = topVisibleLayer.getRenderer().getThreeGroup();
-        if (!threeGroup) return;
-        threeGroup.add(this.cursor);
+        const world3DContainer = topVisibleLayer
+          .getRenderer()
+          .get3DRendererObject();
+        if (!world3DContainer) return;
+        world3DContainer.addChild(this.cursor);
       } else {
         this.cursor.removeFromParent();
       }

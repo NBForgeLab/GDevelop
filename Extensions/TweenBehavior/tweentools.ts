@@ -34,9 +34,9 @@ namespace gdjs {
         ) {
           return null;
         }
-        const threeCamera = layer.getRenderer().getThreeCamera();
-        return threeCamera && 'fov' in threeCamera
-          ? threeCamera.fov
+        const camera3D = layer.getRenderer().getCamera3D();
+        return camera3D && camera3D.mode === 'perspective'
+          ? camera3D.fov
           : assumedFovIn2D;
       };
       const getTweenLayerCameraZSetter = (layer: gdjs.RuntimeLayer) => {
