@@ -14,7 +14,12 @@ const createExternalPixiPlugin = (pixiExpr) => ({
   name: 'external-pixi-plugin',
   setup(build) {
     build.onResolve({ filter: /^(pixi\.js(\/.*)?|@pixi\/.*)$/ }, (args) => {
-      if (args.path === '@pixi/tilemap' || args.path.startsWith('@pixi/tilemap/')) {
+      if (
+        args.path === '@pixi/tilemap' ||
+        args.path.startsWith('@pixi/tilemap/') ||
+        args.path === '@pixi/3d' ||
+        args.path.startsWith('@pixi/3d/')
+      ) {
         return null;
       }
       return {
@@ -49,6 +54,33 @@ async function buildPixiCore() {
     target: 'es2020',
     footer: {
       js: 'if (typeof globalThis !== "undefined") { globalThis.PIXI = PIXI; }',
+    },
+    outfile,
+  });
+  console.log('✅ Built', path.relative(repoRoot, outfile));
+}
+
+async function buildPixi3DBundle() {
+  const outfile = path.join(repoRoot, 'GDJS', 'Runtime', 'pixi-renderers', 'pixi-3d.js');
+  await esbuild.build({
+    stdin: {
+      contents: `
+        export * from '@pixi/3d';
+        export * from '@pixi/3d/extras';
+        import '@pixi/3d/webgl';
+      `,
+      resolveDir: gdjsRoot,
+      loader: 'js',
+    },
+    bundle: true,
+    minify: true,
+    format: 'iife',
+    globalName: 'PIXI3D',
+    platform: 'browser',
+    target: 'es2020',
+    plugins: [createExternalPixiPlugin('globalThis.PIXI')],
+    footer: {
+      js: 'if (typeof globalThis !== "undefined") { globalThis.PIXI3D = PIXI3D; }',
     },
     outfile,
   });
@@ -190,6 +222,7 @@ declare global {
 
 async function main() {
   await buildPixiCore();
+  await buildPixi3DBundle();
   await copyPixiFilters();
   await buildSpineBundle();
   await buildTilemapBundle();

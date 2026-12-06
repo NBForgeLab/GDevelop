@@ -1339,26 +1339,26 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     InsertUnique(includesFiles, "debugger-client/minimal-debugger-client.js");
   }
 
-  if (pixiInThreeRenderers || isInGameEdition) {
-    InsertUnique(includesFiles, "pixi-renderers/three.js");
-    InsertUnique(includesFiles, "pixi-renderers/ThreeAddons.js");
-    // The Draco decoder files are not included with a script tag: they are
-    // fetched by the DRACOLoader (of ThreeAddons.js) when a 3D model
-    // compressed with Draco must be read.
-    InsertUnique(resourcesFiles,
-                 "pixi-renderers/draco/gltf/draco_decoder.wasm");
-    InsertUnique(resourcesFiles,
-                 "pixi-renderers/draco/gltf/draco_wasm_wrapper.js");
-    // Extensions in JS may use it.
-    InsertUnique(includesFiles, "Extensions/3D/Scene3DTools.js");
-    InsertUnique(includesFiles, "Extensions/3D/A_RuntimeObject3D.js");
-    InsertUnique(includesFiles, "Extensions/3D/A_RuntimeObject3DRenderer.js");
-    InsertUnique(includesFiles, "Extensions/3D/CustomRuntimeObject3D.js");
-    InsertUnique(includesFiles,
-                 "Extensions/3D/CustomRuntimeObject3DRenderer.js");
-  }
   if (pixiRenderers || isInGameEdition) {
     InsertUnique(includesFiles, "pixi-renderers/pixi.js");
+    if (pixiInThreeRenderers || isInGameEdition) {
+      InsertUnique(includesFiles, "pixi-renderers/pixi-3d.js");
+      InsertUnique(includesFiles, "pixi-renderers/pixi-3d-tools.js");
+      // The Draco decoder files are not included with a script tag: they are
+      // fetched by `@pixi/3d` when a 3D model compressed with Draco must be
+      // read.
+      InsertUnique(resourcesFiles,
+                   "pixi-renderers/draco/gltf/draco_decoder.wasm");
+      InsertUnique(resourcesFiles,
+                   "pixi-renderers/draco/gltf/draco_wasm_wrapper.js");
+      // Extensions in JS may use it.
+      InsertUnique(includesFiles, "Extensions/3D/Scene3DTools.js");
+      InsertUnique(includesFiles, "Extensions/3D/A_RuntimeObject3D.js");
+      InsertUnique(includesFiles, "Extensions/3D/A_RuntimeObject3DRenderer.js");
+      InsertUnique(includesFiles, "Extensions/3D/CustomRuntimeObject3D.js");
+      InsertUnique(includesFiles,
+                   "Extensions/3D/CustomRuntimeObject3DRenderer.js");
+    }
     InsertUnique(includesFiles, "pixi-renderers/pixi-filters-tools.js");
     InsertUnique(includesFiles, "pixi-renderers/runtimegame-pixi-renderer.js");
     InsertUnique(includesFiles, "pixi-renderers/runtimescene-pixi-renderer.js");
@@ -1380,6 +1380,19 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     InsertUnique(
         includesFiles,
         "fontfaceobserver-font-manager/fontfaceobserver-font-manager.js");
+  } else if (pixiInThreeRenderers) {
+    InsertUnique(includesFiles, "pixi-renderers/pixi-3d.js");
+    InsertUnique(includesFiles, "pixi-renderers/pixi-3d-tools.js");
+    InsertUnique(resourcesFiles,
+                 "pixi-renderers/draco/gltf/draco_decoder.wasm");
+    InsertUnique(resourcesFiles,
+                 "pixi-renderers/draco/gltf/draco_wasm_wrapper.js");
+    InsertUnique(includesFiles, "Extensions/3D/Scene3DTools.js");
+    InsertUnique(includesFiles, "Extensions/3D/A_RuntimeObject3D.js");
+    InsertUnique(includesFiles, "Extensions/3D/A_RuntimeObject3DRenderer.js");
+    InsertUnique(includesFiles, "Extensions/3D/CustomRuntimeObject3D.js");
+    InsertUnique(includesFiles,
+                 "Extensions/3D/CustomRuntimeObject3DRenderer.js");
   }
   if (isInGameEdition) {
     // `InGameEditor` uses the `is3D` function.
