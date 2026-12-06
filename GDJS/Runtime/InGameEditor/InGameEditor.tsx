@@ -579,6 +579,7 @@ namespace gdjs {
       if (!picked) return;
 
       this.axis = picked;
+      this._emitChange();
       this.dragging = true;
       this._refreshHighlight();
       this._dragStartDummyPos.copyFrom(this._target.position);
@@ -8213,44 +8214,49 @@ namespace gdjs {
             const scaleDragWorldQuaternion = new PIXI3D.Quaternion();
             const scaleDragLocalStart = new PIXI3D.Vector3();
             const scaleDragLocalEnd = new PIXI3D.Vector3();
+            const syncInitialTransform = () => {
+              this._updateDummyLocation(
+                this.dummyTransform,
+                lastEditableSelectedObject
+              );
+              transformGizmo.syncTransform();
+              initialObjectX = lastEditableSelectedObject.getX();
+              initialObjectY = lastEditableSelectedObject.getY();
+              initialObjectZ = is3D(lastEditableSelectedObject)
+                ? lastEditableSelectedObject.getZ()
+                : 0;
+              initialObjectWidth = lastEditableSelectedObject.getWidth();
+              initialObjectHeight = lastEditableSelectedObject.getHeight();
+              initialObjectDepth = is3D(lastEditableSelectedObject)
+                ? lastEditableSelectedObject.getDepth()
+                : 0;
+              initialDummyPosition.copyFrom(this.dummyTransform.position);
+              initialDummyQuaternion.copyFrom(this.dummyTransform.quaternion);
+              initialDummyScale.copyFrom(this.dummyTransform.scale);
+            };
+            syncInitialTransform();
             transformGizmo.addEventListener('change', () => {
               if (!transformGizmo.dragging) {
                 this._selectionControlsMovementTotalDelta = null;
-
-                this._updateDummyLocation(
-                  this.dummyTransform,
-                  lastEditableSelectedObject
-                );
-                transformGizmo.syncTransform();
-                initialObjectX = lastEditableSelectedObject.getX();
-                initialObjectY = lastEditableSelectedObject.getY();
-                initialObjectZ = is3D(lastEditableSelectedObject)
-                  ? lastEditableSelectedObject.getZ()
-                  : 0;
-                initialObjectWidth = lastEditableSelectedObject.getWidth();
-                initialObjectHeight = lastEditableSelectedObject.getHeight();
-                initialObjectDepth = is3D(lastEditableSelectedObject)
-                  ? lastEditableSelectedObject.getDepth()
-                  : 0;
-                initialDummyPosition.copyFrom(this.dummyTransform.position);
-                initialDummyQuaternion.copyFrom(this.dummyTransform.quaternion);
-                initialDummyScale.copyFrom(this.dummyTransform.scale);
+                syncInitialTransform();
                 return;
               }
 
               const editorGrid = this.editor.getEditorGrid();
+              const isTranslating = this._transformControlsMode === 'translate';
               const isRotating = this._transformControlsMode === 'rotate';
-              let translationX = isRotating
-                ? 0
-                : this.dummyTransform.position.x - initialDummyPosition.x;
-              let translationY = isRotating
-                ? 0
-                : this.dummyTransform.position.y - initialDummyPosition.y;
-              let translationZ = isRotating
-                ? 0
-                : this.dummyTransform.position.z - initialDummyPosition.z;
+              const isScaling = this._transformControlsMode === 'scale';
+              let translationX = isTranslating
+                ? this.dummyTransform.position.x - initialDummyPosition.x
+                : 0;
+              let translationY = isTranslating
+                ? this.dummyTransform.position.y - initialDummyPosition.y
+                : 0;
+              let translationZ = isTranslating
+                ? this.dummyTransform.position.z - initialDummyPosition.z
+                : 0;
               if (
-                this._transformControlsMode === 'translate' &&
+                isTranslating &&
                 transformGizmo.axis
               ) {
                 if (transformGizmo.axis === 'XYZ') {
@@ -8309,19 +8315,25 @@ namespace gdjs {
                   ? 1
                   : 0.2;
               let scaleX =
-                1 +
-                (this.dummyTransform.scale.x / initialDummyScale.x - 1) *
-                  scaleDamping;
+                isScaling && initialDummyScale.x !== 0
+                  ? 1 +
+                    (this.dummyTransform.scale.x / initialDummyScale.x - 1) *
+                      scaleDamping
+                  : 1;
               let scaleY =
-                1 +
-                (this.dummyTransform.scale.y / initialDummyScale.y - 1) *
-                  scaleDamping;
+                isScaling && initialDummyScale.y !== 0
+                  ? 1 +
+                    (this.dummyTransform.scale.y / initialDummyScale.y - 1) *
+                      scaleDamping
+                  : 1;
               let scaleZ =
-                1 +
-                (this.dummyTransform.scale.z / initialDummyScale.z - 1) *
-                  scaleDamping;
+                isScaling && initialDummyScale.z !== 0
+                  ? 1 +
+                    (this.dummyTransform.scale.z / initialDummyScale.z - 1) *
+                      scaleDamping
+                  : 1;
               if (
-                this._transformControlsMode === 'scale' &&
+                isScaling &&
                 transformGizmo.axis &&
                 editorGrid.isSnappingEnabled(inputManager)
               ) {
