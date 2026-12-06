@@ -11,11 +11,8 @@ import {
   mergeBasicProfilingCounters,
   resetBasicProfilingCounters,
   increasePixiRenderingTime,
-  increase3DRenderingTime,
   increasePixiUiRenderingTime,
 } from './BasicProfilingCounters';
-
-type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
 
 export type InstanceMeasurer = {
   getInstanceAABB: (
@@ -72,10 +69,7 @@ export default class InstancesRenderer {
   };
 
   /**
-   * This container contains all the layers.
-   * Layers are rendered one by one.
-   * But, as only the last rendered container is used for interactions,
-   * all layers are included in the last render call with an opacity of 0.
+   * This container holds all layer containers (`layerContainer`) in scene z-order.
    */
   pixiContainer: PIXI.Container;
 
@@ -159,15 +153,8 @@ export default class InstancesRenderer {
     this._showObjectInstancesIn3D = showObjectInstancesIn3D;
     this.layersRenderers = {};
 
-    // This container is only used for user interactions.
-    // Its content is not actually displayed.
-    // TODO (3D) Check that it doesn't make the rendering slower.
-    // TODO (3D) Should this container be used for the 2d editor
-    //           instead of rendering layer one by one?
-    // TODO (3D) Should this container be used instead of 3D rendering
-    //           when the scene is zoomed out?
     this.pixiContainer = new PIXI.Container();
-    this.pixiContainer.alpha = 0;
+    this.pixiContainer.sortableChildren = true;
 
     this.temporaryRectangle = new Rectangle();
     // TODO extract this to a class to have type checking (maybe rethink it)
@@ -231,8 +218,7 @@ export default class InstancesRenderer {
   render(
     pixiRenderer: PIXI.Renderer,
     viewPosition: ViewPosition,
-    uiPixiContainer: PIXI.Container,
-    backgroundPixiContainer: PIXI.Container
+    stagePixiContainer: PIXI.Container
   ) {
     resetBasicProfilingCounters(this._basicProfilingCounters);
 
@@ -245,15 +231,6 @@ export default class InstancesRenderer {
           layout.getBackgroundColorBlue()
         )
       : 0x888888;
-
-    // Render the background color.
-    pixiRenderer.background.color = backgroundColor;
-    pixiRenderer.background.alpha = 1;
-    pixiRenderer.render({
-      container: backgroundPixiContainer,
-      clear: true,
-      clearColor: backgroundColor,
-    });
 
     for (let i = 0; i < this.layersContainer.getLayersCount(); i++) {
       const layer = this.layersContainer.getLayerAt(i);
@@ -280,7 +257,7 @@ export default class InstancesRenderer {
           pixiRenderer: pixiRenderer,
           showObjectInstancesIn3D: this._showObjectInstancesIn3D,
         });
-        this.pixiContainer.addChild(layerRenderer.getPixiContainer());
+        this.pixiContainer.addChild(layerRenderer.getLayerContainer());
       }
 
       // /!\ Objects representing layers can be deleted at any moment and replaced
@@ -289,7 +266,7 @@ export default class InstancesRenderer {
       // a valid layer object that can be used.
       layerRenderer.layer = layer;
       layerRenderer.wasUsed = true;
-      layerRenderer.getPixiContainer().zOrder = i;
+      layerRenderer.getLayerContainer().zIndex = i;
       layerRenderer.render();
       mergeBasicProfilingCounters(
         this._basicProfilingCounters,
@@ -315,40 +292,30 @@ export default class InstancesRenderer {
           this._basicProfilingCounters,
           performance.now() - startPixiTime
         );
-
-        const start3DTime = performance.now();
-        pixiRenderer.render({ container: view3D, clear: false });
-        increase3DRenderingTime(
-          this._basicProfilingCounters,
-          performance.now() - start3DTime
-        );
+        view3D.visible = true;
+        // 2D content is rendered onto the 3D plane inside View3D; keep this
+        // container visible with alpha = 0 so PixiJS pointer hit-testing stays active.
+        layerContainer.alpha = 0;
       } else {
-        const time = performance.now();
-        pixiRenderer.render({ container: layerContainer, clear: false });
-        increasePixiRenderingTime(
-          this._basicProfilingCounters,
-          performance.now() - time
-        );
+        if (view3D) {
+          view3D.visible = false;
+        }
+        layerContainer.alpha = 1;
       }
     }
-    this._updatePixiObjectsZOrder();
     this._cleanUnusedLayerRenderers();
 
-    const time = performance.now();
-    pixiRenderer.render({ container: uiPixiContainer, clear: false });
+    pixiRenderer.background.color = backgroundColor;
+    pixiRenderer.background.alpha = 1;
+    const startRenderTime = performance.now();
+    pixiRenderer.render({
+      container: stagePixiContainer,
+      clear: true,
+      clearColor: backgroundColor,
+    });
     increasePixiUiRenderingTime(
       this._basicProfilingCounters,
-      performance.now() - time
-    );
-  }
-
-  _updatePixiObjectsZOrder() {
-    this.pixiContainer.children.sort(
-      (a: ZOrderedDisplayObject, b: ZOrderedDisplayObject) => {
-        a.zOrder = a.zOrder || 0;
-        b.zOrder = b.zOrder || 0;
-        return a.zOrder - b.zOrder;
-      }
+      performance.now() - startRenderTime
     );
   }
 

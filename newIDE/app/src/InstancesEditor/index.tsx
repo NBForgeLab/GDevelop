@@ -21,7 +21,6 @@ import WindowBorder from './WindowBorder';
 import WindowMask from './WindowMask';
 import * as PIXI from 'pixi.js';
 import FpsLimiter from './FpsLimiter';
-import { startPIXITicker, stopPIXITicker } from '../Utils/PIXITicker';
 import StatusBar from './StatusBar';
 import ProfilerBar from './ProfilerBar';
 import CanvasCursor from './CanvasCursor';
@@ -197,6 +196,8 @@ export default class InstancesEditor extends Component<Props, State> {
   windowMask!: WindowMask;
   statusBar!: StatusBar;
   profilerBar!: ProfilerBar;
+  stagePixiContainer!: PIXI.Container;
+  instancesPixiContainer!: PIXI.Container;
   uiPixiContainer!: PIXI.Container;
   backgroundPixiContainer!: PIXI.Container;
   backgroundArea!: PIXI.Container;
@@ -380,8 +381,11 @@ export default class InstancesEditor extends Component<Props, State> {
       }
     });
 
-    this.uiPixiContainer = new PIXI.Container();
+    this.stagePixiContainer = new PIXI.Container();
     this.backgroundPixiContainer = new PIXI.Container();
+    this.instancesPixiContainer = new PIXI.Container();
+    this.uiPixiContainer = new PIXI.Container();
+    this.stagePixiContainer.addChild(this.backgroundPixiContainer);
 
     this.backgroundArea = new PIXI.Container();
     this.backgroundArea.hitArea = new PIXI.Rectangle(
@@ -440,7 +444,9 @@ export default class InstancesEditor extends Component<Props, State> {
       )
     );
     this.backgroundArea.addEventListener('panend', (event) => this._onPanEnd());
-    this.uiPixiContainer.addChild(this.backgroundArea);
+    this.stagePixiContainer.addChild(this.backgroundArea);
+    this.stagePixiContainer.addChild(this.instancesPixiContainer);
+    this.stagePixiContainer.addChild(this.uiPixiContainer);
 
     const areaRectangle = this._getAreaRectangle();
     this.viewPosition = new ViewPosition({
@@ -527,7 +533,7 @@ export default class InstancesEditor extends Component<Props, State> {
       );
     }
     if (this.instancesRenderer) {
-      this.uiPixiContainer.removeChild(
+      this.instancesPixiContainer.removeChild(
         this.instancesRenderer.getPixiContainer()
       );
       this.instancesRenderer.delete();
@@ -643,7 +649,9 @@ export default class InstancesEditor extends Component<Props, State> {
     this.profilerBar = new ProfilerBar();
 
     this.uiPixiContainer.addChild(this.selectionRectangle.getPixiObject());
-    this.uiPixiContainer.addChild(this.instancesRenderer.getPixiContainer());
+    this.instancesPixiContainer.addChild(
+      this.instancesRenderer.getPixiContainer()
+    );
     this.uiPixiContainer.addChild(this.windowBorder.getPixiObject());
     this.uiPixiContainer.addChild(this.windowMask.getPixiObject());
     this.uiPixiContainer.addChild(this.selectedInstances.getPixiContainer());
@@ -716,12 +724,20 @@ export default class InstancesEditor extends Component<Props, State> {
       this.longTouchHandler.unmount();
     }
     if (this.nextFrame) cancelAnimationFrame(this.nextFrame);
-    stopPIXITicker();
+    if (this.instancesRenderer) {
+      this.instancesRenderer.delete();
+    }
     if (this.uiPixiContainer) {
       this.uiPixiContainer.destroy();
     }
+    if (this.instancesPixiContainer) {
+      this.instancesPixiContainer.destroy();
+    }
     if (this.backgroundPixiContainer) {
       this.backgroundPixiContainer.destroy();
+    }
+    if (this.stagePixiContainer) {
+      this.stagePixiContainer.destroy();
     }
     if (this.pixiRenderer) {
       this.pixiRenderer.destroy();
@@ -1871,8 +1887,7 @@ export default class InstancesEditor extends Component<Props, State> {
         this.instancesRenderer.render(
           this.pixiRenderer,
           this.viewPosition,
-          this.uiPixiContainer,
-          this.backgroundPixiContainer
+          this.stagePixiContainer
         );
       }
 
@@ -1905,8 +1920,6 @@ export default class InstancesEditor extends Component<Props, State> {
     if (this.instancesRenderer) {
       this.instancesRenderer.getPixiContainer().eventMode = 'none';
     }
-
-    stopPIXITicker();
   };
 
   resumeSceneRendering = (reason: string) => {
@@ -1925,8 +1938,6 @@ export default class InstancesEditor extends Component<Props, State> {
     if (this.instancesRenderer) {
       this.instancesRenderer.getPixiContainer().eventMode = 'auto';
     }
-
-    startPIXITicker();
   };
 
   getInstanceSize = (

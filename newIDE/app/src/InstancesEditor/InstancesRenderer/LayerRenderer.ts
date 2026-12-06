@@ -23,9 +23,6 @@ import {
 } from './BasicProfilingCounters';
 const gd: libGDevelop = global.gd;
 
-type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
-type ZOrderedContainer = PIXI.Container & { zOrder?: number };
-
 export default class LayerRenderer {
   project: gdProject;
   instances: gdInitialInstancesContainer;
@@ -70,7 +67,8 @@ export default class LayerRenderer {
   renderedInstances: {
     [key: number]: RenderedInstance | Rendered3DInstance;
   } = {};
-  pixiContainer: ZOrderedContainer;
+  layerContainer: PIXI.Container;
+  pixiContainer: PIXI.Container;
 
   /** Functor used to render an instance */
   instancesRenderer: gdInitialInstanceJSFunctor;
@@ -185,7 +183,10 @@ export default class LayerRenderer {
     this.viewTopLeft = [0, 0];
     this.viewBottomRight = [0, 0];
 
+    this.layerContainer = new PIXI.Container();
     this.pixiContainer = new PIXI.Container();
+    this.pixiContainer.sortableChildren = true;
+    this.layerContainer.addChild(this.pixiContainer);
 
     this._showObjectInstancesIn3D = showObjectInstancesIn3D;
 
@@ -204,13 +205,13 @@ export default class LayerRenderer {
         this.getOrCreateRendererOfInstance(instance);
       if (!renderedInstance) return;
 
-      const pixiObject: ZOrderedDisplayObject | null =
+      const pixiObject: PIXI.Container | null =
         renderedInstance.getPixiObject();
       if (pixiObject) {
         if (renderedInstance.isRenderedIn3D()) {
-          pixiObject.zOrder = instance.getZ() + renderedInstance.getDepth();
+          pixiObject.zIndex = instance.getZ() + renderedInstance.getDepth();
         } else {
-          pixiObject.zOrder = instance.getZOrder();
+          pixiObject.zIndex = instance.getZOrder();
         }
       }
 
@@ -242,9 +243,9 @@ export default class LayerRenderer {
           const object3D = renderedInstance.get3DObject();
           if (object3D) {
             object3D.visible = isVisible;
-          }
-          if (this._container3D && object3D) {
-            this._container3D.addChild(object3D);
+            if (this._container3D && object3D.parent !== this._container3D) {
+              this._container3D.addChild(object3D);
+            }
           }
         }
       } catch (error) {
@@ -271,7 +272,11 @@ export default class LayerRenderer {
     }
   }
 
-  getPixiContainer(): ZOrderedContainer {
+  getLayerContainer(): PIXI.Container {
+    return this.layerContainer;
+  }
+
+  getPixiContainer(): PIXI.Container {
     return this.pixiContainer;
   }
 
@@ -637,7 +642,6 @@ export default class LayerRenderer {
       this.instancesRenderer,
       this.layer.getName()
     );
-    this._updatePixiObjectsZOrder();
     this._updateVisibility();
     this._destroyUnusedInstanceRenderers();
   }
@@ -675,7 +679,10 @@ export default class LayerRenderer {
         intensity: 1 / Math.PI,
       },
     });
+    // Keep 2D instance picking working over the full-screen View3D.
+    view3D.eventMode = 'none';
     this._view3D = view3D;
+    this.layerContainer.addChildAt(view3D, 0);
 
     // Mirror Y axis to match 2D PixiJS coordinates (Y down). Keep `_container3D`
     // at unit scale under `_scene3DContainer` alongside the 2D-in-3D plane mesh.
@@ -778,28 +785,22 @@ export default class LayerRenderer {
     }
 
     const wasVisible = this.pixiContainer.visible;
+    const prevAlpha = this.pixiContainer.alpha;
     this.pixiContainer.visible = true;
+    this.pixiContainer.alpha = 1;
     pixiRenderer.render({
       container: this.pixiContainer,
       target: this._renderTexture,
       clear: true,
       clearColor: [0, 0, 0, 0],
     });
+    this.pixiContainer.alpha = prevAlpha;
     this.pixiContainer.visible = wasVisible;
-  }
-
-  _updatePixiObjectsZOrder() {
-    this.pixiContainer.children.sort(
-      (a: ZOrderedDisplayObject, b: ZOrderedDisplayObject) => {
-        a.zOrder = a.zOrder || 0;
-        b.zOrder = b.zOrder || 0;
-        return a.zOrder - b.zOrder;
-      }
-    );
   }
 
   _updateVisibility() {
     const isVisible = this.layer.getVisibility();
+    this.layerContainer.visible = isVisible;
     this.pixiContainer.visible = isVisible;
     if (this._view3D) {
       this._view3D.visible = isVisible;
@@ -897,6 +898,8 @@ export default class LayerRenderer {
       this._container3D = null;
     }
     this.pixiContainer.destroy();
+    this.layerContainer.removeFromParent();
+    this.layerContainer.destroy();
 
     // Destroy the object iterating on instances
     this.instancesRenderer.delete();

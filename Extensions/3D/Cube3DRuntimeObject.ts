@@ -593,6 +593,11 @@ namespace gdjs {
       this._isReceivingShadow = value;
       this._renderer.updateShadowReceiving();
     }
+
+    override onDestroyed(): void {
+      super.onDestroyed();
+      this._renderer.destroy();
+    }
   }
 
   /** @category Objects > 3D Box */

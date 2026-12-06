@@ -1278,4 +1278,199 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     layer.removeEffect('BloomFx');
     expect(view3D.passes.length).to.be(1);
   });
+
+  it('shares static Geometry3D across untinted non-repeating Cube3D faces and isolates dynamic/owned geometries safely', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-white',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'SharedBox',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 60,
+          height: 60,
+          depth: 60,
+          enableTextureTransparency: false,
+          facesOrientation: 'Y',
+          frontFaceResourceName: 'tex-white',
+          backFaceResourceName: 'tex-white',
+          leftFaceResourceName: 'tex-white',
+          rightFaceResourceName: 'tex-white',
+          topFaceResourceName: 'tex-white',
+          bottomFaceResourceName: 'tex-white',
+          frontFaceVisible: true,
+          backFaceVisible: true,
+          leftFaceVisible: true,
+          rightFaceVisible: true,
+          topFaceVisible: true,
+          bottomFaceVisible: true,
+          frontFaceResourceRepeat: false,
+          backFaceResourceRepeat: false,
+          leftFaceResourceRepeat: false,
+          rightFaceResourceRepeat: false,
+          topFaceResourceRepeat: false,
+          bottomFaceResourceRepeat: false,
+          tint: '255;255;255',
+          isCastingShadow: false,
+          isReceivingShadow: false,
+          materialType: 'Basic',
+        },
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      {
+        name: 'SharedBox',
+        persistentUuid: 'shared-box-1',
+        x: 120,
+        y: 85,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 60,
+        height: 60,
+        depth: 60,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      {
+        name: 'SharedBox',
+        persistentUuid: 'shared-box-2',
+        x: 260,
+        y: 85,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 2,
+        customSize: true,
+        width: 60,
+        height: 60,
+        depth: 60,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { scene } = await createRenderedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+    const boxes = /** @type {Array<gdjs.Cube3DRuntimeObject>} */ (
+      scene.getInstancesOf('SharedBox')
+    );
+    expect(boxes.length).to.be(2);
+    const box1 = boxes[0];
+    const box2 = boxes[1];
+
+    const meshes1 = /** @type {Array<PIXI3D.Mesh3D>} */ (
+      box1.get3DRendererObject().children
+    );
+    const meshes2 = /** @type {Array<PIXI3D.Mesh3D>} */ (
+      box2.get3DRendererObject().children
+    );
+    expect(meshes1.length).to.be(6);
+    expect(meshes2.length).to.be(6);
+
+    // Untinted, non-repeating faces share static geometries across cubes.
+    const sharedCwGeometries = meshes1.map((mesh, idx) => {
+      expect(mesh.geometry.dynamic).to.be(false);
+      expect(mesh.geometry).to.be(meshes2[idx].geometry);
+      return mesh.geometry;
+    });
+
+    // Flipping box1 switches to CCW shared static geometries without mutating box2.
+    box1.flipX(true);
+    for (let i = 0; i < 6; i++) {
+      expect(meshes1[i].geometry.dynamic).to.be(false);
+      expect(meshes1[i].geometry).to.not.be(sharedCwGeometries[i]);
+      expect(meshes2[i].geometry).to.be(sharedCwGeometries[i]);
+      expect(Array.from(meshes1[i].geometry.indices)).to.eql([
+        0, 2, 1, 2, 3, 1,
+      ]);
+      expect(Array.from(meshes2[i].geometry.indices)).to.eql([
+        0, 1, 2, 2, 1, 3,
+      ]);
+    }
+
+    // Flipping box2 too shares the same CCW static geometries.
+    box2.flipX(true);
+    for (let i = 0; i < 6; i++) {
+      expect(meshes2[i].geometry).to.be(meshes1[i].geometry);
+    }
+
+    // Tinting box1 allocates owned dynamic geometries, then returning to white restores sharing and destroys them.
+    box1.setColor('255;0;0');
+    const ownedTintedGeometries = meshes1.map((mesh, idx) => {
+      expect(mesh.geometry.dynamic).to.be(true);
+      expect(mesh.geometry).to.not.be(meshes2[idx].geometry);
+      return mesh.geometry;
+    });
+
+    box1.setColor('255;255;255');
+    for (let i = 0; i < 6; i++) {
+      expect(ownedTintedGeometries[i].buffers).to.be(null);
+      expect(meshes1[i].geometry.dynamic).to.be(false);
+      expect(meshes1[i].geometry).to.be(meshes2[i].geometry);
+    }
+
+    // Re-tint box1 and delete both boxes: owned dynamic geometries are destroyed, shared static geometries remain valid.
+    box1.setColor('0;255;0');
+    const dynamicToDestroy = meshes1.map((mesh) => mesh.geometry);
+    const sharedBeforeDelete = meshes2.map((mesh) => mesh.geometry);
+
+    box1.deleteFromScene();
+    scene.renderAndStep(1000 / 60);
+
+    for (let i = 0; i < 6; i++) {
+      expect(dynamicToDestroy[i].buffers).to.be(null);
+      expect(sharedBeforeDelete[i].buffers).to.not.be(null);
+    }
+
+    // Second cube can still render with its shared static geometry intact.
+    scene.renderAndStep(1000 / 60);
+    expect(meshes2[0].geometry.buffers).to.not.be(null);
+  });
 });

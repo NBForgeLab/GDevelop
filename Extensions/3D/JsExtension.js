@@ -2948,6 +2948,130 @@ module.exports = {
     };
 
     /**
+     * @param {number} meshIndex
+     * @param {boolean} shouldOrientateFacesTowardsY
+     * @param {boolean} shouldBackFaceBeUpThroughXAxisRotation
+     * @returns {Float32Array}
+     */
+    const computeNonRepeatingFaceUvs = (
+      meshIndex,
+      shouldOrientateFacesTowardsY,
+      shouldBackFaceBeUpThroughXAxisRotation
+    ) => {
+      const uvs = new Float32Array(8);
+      for (let indexOnFace = 0; indexOnFace < 4; indexOnFace++) {
+        let x = 0;
+        let y = 0;
+        if (meshIndex === 0) {
+          [x, y] = shouldOrientateFacesTowardsY
+            ? noRepeatTextureVertexIndexToUvMapping[indexOnFace]
+            : noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
+                indexOnFace
+              ];
+        } else if (meshIndex === 1) {
+          if (shouldOrientateFacesTowardsY) {
+            [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+          } else {
+            [x, y] =
+              noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
+                indexOnFace
+              ];
+            x = 1 - x;
+            y = 1 - y;
+          }
+        } else if (meshIndex === 3) {
+          [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+          if (!shouldOrientateFacesTowardsY) {
+            x = 1 - x;
+            y = 1 - y;
+          }
+        } else if (meshIndex === 5) {
+          [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+          if (shouldBackFaceBeUpThroughXAxisRotation) {
+            x = 1 - x;
+            y = 1 - y;
+          }
+        } else {
+          [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+        }
+        uvs[indexOnFace * 2] = x;
+        uvs[indexOnFace * 2 + 1] = y;
+      }
+      return uvs;
+    };
+
+    /** @type {Map<string, PIXI3D.Geometry3D>} */
+    const sharedStaticFaceGeometries = new Map();
+
+    /**
+     * @param {number} meshIndex
+     * @param {boolean} shouldOrientateFacesTowardsY
+     * @param {boolean} shouldBackFaceBeUpThroughXAxisRotation
+     * @param {boolean} isInvertedWinding
+     * @returns {PIXI3D.Geometry3D}
+     */
+    const getSharedStaticFaceGeometry = (
+      meshIndex,
+      shouldOrientateFacesTowardsY,
+      shouldBackFaceBeUpThroughXAxisRotation,
+      isInvertedWinding
+    ) => {
+      const orientationVariant =
+        meshIndex === 0 || meshIndex === 1 || meshIndex === 3
+          ? shouldOrientateFacesTowardsY
+            ? 'Y'
+            : 'Z'
+          : meshIndex === 5
+          ? shouldBackFaceBeUpThroughXAxisRotation
+            ? 'X'
+            : 'Y'
+          : 'default';
+      const key = `${meshIndex}|${orientationVariant}|${
+        isInvertedWinding ? 'ccw' : 'cw'
+      }`;
+      const cached = sharedStaticFaceGeometries.get(key);
+      if (cached && cached.buffers !== null) {
+        return cached;
+      }
+      const spec = CUBE_FACE_SPECS[meshIndex];
+      const geometry = new PIXI3D.Geometry3D({
+        positions: new Float32Array(spec.positions),
+        normals: new Float32Array(spec.normals),
+        uvs: computeNonRepeatingFaceUvs(
+          meshIndex,
+          shouldOrientateFacesTowardsY,
+          shouldBackFaceBeUpThroughXAxisRotation
+        ),
+        colors: new Float32Array(16).fill(1),
+        indices: new Uint16Array(
+          isInvertedWinding ? CCW_QUAD_INDICES : CW_QUAD_INDICES
+        ),
+        dynamic: false,
+      });
+      sharedStaticFaceGeometries.set(key, geometry);
+      return geometry;
+    };
+
+    /**
+     * @param {number} meshIndex
+     * @param {boolean} isInvertedWinding
+     * @returns {PIXI3D.Geometry3D}
+     */
+    const createDynamicFaceGeometry = (meshIndex, isInvertedWinding) => {
+      const spec = CUBE_FACE_SPECS[meshIndex];
+      return new PIXI3D.Geometry3D({
+        positions: new Float32Array(spec.positions),
+        normals: new Float32Array(spec.normals),
+        uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
+        colors: new Float32Array(16).fill(1),
+        indices: new Uint16Array(
+          isInvertedWinding ? CCW_QUAD_INDICES : CW_QUAD_INDICES
+        ),
+        dynamic: true,
+      });
+    };
+
+    /**
      * @param {gd.ObjectConfiguration} objectConfiguration
      * @returns {string | null}
      */
@@ -3268,6 +3392,11 @@ module.exports = {
       _tint = '';
       /** @type {PIXI3D.Mesh3D[]} */
       _faceMeshes = [];
+      /** @type {Array<PIXI3D.Geometry3D | null>} */
+      _ownedFaceGeometries = [null, null, null, null, null, null];
+      /** @type {[number, number, number]} */
+      _normalizedTint = [1, 1, 1];
+      _isTinted = false;
       _isInvertedWinding = false;
 
       /**
@@ -3298,15 +3427,13 @@ module.exports = {
         this._pixiContainer.addChild(this._pixiObject);
 
         const cubeContainer = new PIXI3D.Container3D();
-        this._faceMeshes = CUBE_FACE_SPECS.map((spec) => {
-          const geometry = new PIXI3D.Geometry3D({
-            positions: new Float32Array(spec.positions),
-            normals: new Float32Array(spec.normals),
-            uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
-            colors: new Float32Array(16).fill(1),
-            indices: new Uint16Array(CW_QUAD_INDICES),
-            dynamic: true,
-          });
+        this._faceMeshes = CUBE_FACE_SPECS.map((_spec, index) => {
+          const geometry = getSharedStaticFaceGeometry(
+            index,
+            true,
+            false,
+            false
+          );
           const mesh = new PIXI3D.Mesh3D({
             geometry,
             material: getTransparentMaterial(),
@@ -3329,9 +3456,18 @@ module.exports = {
         if (this._object3D) {
           this._object3D.destroy({
             children: true,
-            geometry: true,
+            geometry: false,
             material: false,
           });
+        }
+        for (let i = 0; i < this._ownedFaceGeometries.length; i++) {
+          const owned = this._ownedFaceGeometries[i];
+          if (owned) {
+            if (owned.buffers !== null) {
+              owned.destroy(true);
+            }
+            this._ownedFaceGeometries[i] = null;
+          }
         }
       }
 
@@ -3374,25 +3510,105 @@ module.exports = {
         this._updateTextureUvMapping();
       }
 
-      _updateTint() {
-        const normalizedTint = objectsRenderingService
-          .hexNumberToRGBArray(
-            objectsRenderingService.rgbOrHexToHexNumber(this._tint)
-          )
-          .map((component) => PIXI3D.srgbToLinear(component / 255));
+      /**
+       * @param {number} meshIndex
+       * @returns {boolean}
+       */
+      _needsDynamicGeometry(meshIndex) {
+        return (
+          this._isTinted ||
+          !!this._shouldRepeatTextureOnFace[materialIndexToFaceIndex[meshIndex]]
+        );
+      }
 
-        for (const faceMesh of this._faceMeshes) {
-          const colorAttr = faceMesh.geometry.attributes.aColor;
-          if (!colorAttr) continue;
-          const data = /** @type {Float32Array} */ (colorAttr.buffer.data);
-          for (let i = 0; i < 4; i++) {
-            const offset = i * 4;
-            data[offset] = normalizedTint[0];
-            data[offset + 1] = normalizedTint[1];
-            data[offset + 2] = normalizedTint[2];
-            data[offset + 3] = 1;
+      /**
+       * @param {PIXI3D.Geometry3D} geometry
+       * @param {[number, number, number]} normalizedTint
+       */
+      _writeGeometryColor(geometry, normalizedTint) {
+        const colorAttr = geometry.attributes.aColor;
+        if (!colorAttr) return;
+        const data = /** @type {Float32Array} */ (colorAttr.buffer.data);
+        for (let i = 0; i < 4; i++) {
+          const offset = i * 4;
+          data[offset] = normalizedTint[0];
+          data[offset + 1] = normalizedTint[1];
+          data[offset + 2] = normalizedTint[2];
+          data[offset + 3] = 1;
+        }
+        colorAttr.buffer.update();
+      }
+
+      /**
+       * @param {number} meshIndex
+       * @returns {{ geometry: PIXI3D.Geometry3D, isDynamic: boolean, switchedToDynamic: boolean }}
+       */
+      _ensureFaceGeometry(meshIndex) {
+        const faceMesh = this._faceMeshes[meshIndex];
+        if (!this._needsDynamicGeometry(meshIndex)) {
+          const staticGeometry = getSharedStaticFaceGeometry(
+            meshIndex,
+            this._facesOrientation === 'Y',
+            this._backFaceUpThroughWhichAxisRotation === 'X',
+            this._isInvertedWinding
+          );
+          if (faceMesh.geometry !== staticGeometry) {
+            faceMesh.geometry = staticGeometry;
           }
-          colorAttr.buffer.update();
+          const previousOwned = this._ownedFaceGeometries[meshIndex];
+          if (previousOwned) {
+            if (previousOwned.buffers !== null) {
+              previousOwned.destroy(true);
+            }
+            this._ownedFaceGeometries[meshIndex] = null;
+          }
+          return {
+            geometry: staticGeometry,
+            isDynamic: false,
+            switchedToDynamic: false,
+          };
+        }
+
+        let owned = this._ownedFaceGeometries[meshIndex];
+        let switchedToDynamic = false;
+        if (!owned || owned.buffers === null) {
+          owned = createDynamicFaceGeometry(meshIndex, this._isInvertedWinding);
+          this._writeGeometryColor(owned, this._normalizedTint);
+          this._ownedFaceGeometries[meshIndex] = owned;
+          faceMesh.geometry = owned;
+          switchedToDynamic = true;
+        } else if (faceMesh.geometry !== owned) {
+          faceMesh.geometry = owned;
+        }
+        return { geometry: owned, isDynamic: true, switchedToDynamic };
+      }
+
+      _updateTint() {
+        const rgb = objectsRenderingService.hexNumberToRGBArray(
+          objectsRenderingService.rgbOrHexToHexNumber(this._tint)
+        );
+        this._isTinted = rgb[0] !== 255 || rgb[1] !== 255 || rgb[2] !== 255;
+        /** @type {[number, number, number]} */
+        const normalizedTint = [
+          PIXI3D.srgbToLinear(rgb[0] / 255),
+          PIXI3D.srgbToLinear(rgb[1] / 255),
+          PIXI3D.srgbToLinear(rgb[2] / 255),
+        ];
+        this._normalizedTint = normalizedTint;
+
+        let anySwitchedToDynamic = false;
+        for (let meshIndex = 0; meshIndex < 6; meshIndex++) {
+          const { geometry, isDynamic, switchedToDynamic } =
+            this._ensureFaceGeometry(meshIndex);
+          if (isDynamic) {
+            this._writeGeometryColor(geometry, normalizedTint);
+            if (switchedToDynamic) {
+              anySwitchedToDynamic = true;
+            }
+          }
+        }
+        if (anySwitchedToDynamic) {
+          this._updateTextureUvMapping();
         }
       }
 
@@ -3557,9 +3773,14 @@ module.exports = {
           const targetIndices = shouldInvertWinding
             ? CCW_QUAD_INDICES
             : CW_QUAD_INDICES;
-          for (const faceMesh of this._faceMeshes) {
-            faceMesh.geometry.indexBuffer.data.set(targetIndices);
-            faceMesh.geometry.indexBuffer.update();
+          for (let meshIndex = 0; meshIndex < 6; meshIndex++) {
+            const owned = this._ownedFaceGeometries[meshIndex];
+            if (owned) {
+              owned.indexBuffer.data.set(targetIndices);
+              owned.indexBuffer.update();
+            } else {
+              this._ensureFaceGeometry(meshIndex);
+            }
           }
         }
 
@@ -3578,20 +3799,26 @@ module.exports = {
         const objectScale = this._object3D.scale;
 
         for (let materialIndex = 0; materialIndex < 6; materialIndex++) {
-          const faceMesh = this._faceMeshes[materialIndex];
-          const textureSize = getMaterialTextureSize(faceMesh.material);
-          if (!textureSize) {
+          const { geometry, isDynamic } =
+            this._ensureFaceGeometry(materialIndex);
+          if (!isDynamic) {
             continue;
           }
 
+          const faceMesh = this._faceMeshes[materialIndex];
           const shouldRepeatTexture =
             this._shouldRepeatTextureOnFace[
               materialIndexToFaceIndex[materialIndex]
             ];
+          const textureSize = shouldRepeatTexture
+            ? getMaterialTextureSize(faceMesh.material)
+            : { width: 1, height: 1 };
+          if (!textureSize) {
+            continue;
+          }
+
           const pos = CUBE_FACE_SPECS[materialIndex].positions;
-          const uvData = /** @type {Float32Array | null} */ (
-            faceMesh.geometry.uvs
-          );
+          const uvData = /** @type {Float32Array | null} */ (geometry.uvs);
           if (!uvData) {
             continue;
           }
@@ -3721,7 +3948,7 @@ module.exports = {
             uvData[indexOnFace * 2] = x;
             uvData[indexOnFace * 2 + 1] = y;
           }
-          const uvAttr = faceMesh.geometry.attributes.aUV;
+          const uvAttr = geometry.attributes.aUV;
           if (uvAttr) {
             uvAttr.buffer.update();
           }
