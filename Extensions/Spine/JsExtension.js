@@ -54,9 +54,7 @@ module.exports = {
       .addDefaultBehavior('OpacityCapability::OpacityBehavior')
       .addDefaultBehavior('AnimatableCapability::AnimatableBehavior')
       .setIncludeFile('Extensions/Spine/spineruntimeobject.js')
-      .addIncludeFile('Extensions/Spine/spine-pixi-v7/A_spine-pixi-v7-pre.js')
-      .addIncludeFile('Extensions/Spine/spine-pixi-v7/B_spine-pixi-v7.js')
-      .addIncludeFile('Extensions/Spine/spine-pixi-v7/C_spine-pixi-v7-post.js')
+      .addIncludeFile('Extensions/Spine/spine-pixi-v8/spine-pixi-v8.js')
       .addIncludeFile('Extensions/Spine/spineruntimeobject-pixi-renderer.js')
       .addIncludeFile('Extensions/Spine/managers/pixi-spine-atlas-manager.js')
       .addIncludeFile('Extensions/Spine/managers/pixi-spine-manager.js')
@@ -362,10 +360,10 @@ module.exports = {
         if (this._skinName !== skinName && this._spine) {
           this._skinName = skinName;
           try {
-            this._spine.skeleton.setSkinByName(
+            this._spine.skeleton.setSkin(
               skinName || RenderedSpineInstance.getDefaultSkinName()
             );
-            this._spine.skeleton.setSlotsToSetupPose();
+            this._spine.skeleton.setupPoseSlots();
             this._spine.update(0);
           } catch (skinError) {
             console.warn('Unable to set skin "' + skinName + '":', skinError);
@@ -400,7 +398,7 @@ module.exports = {
 
         const spine = this._spine;
         if (spine) {
-          const localBounds = spine.getLocalBounds(undefined, true);
+          const localBounds = spine.getLocalBounds();
           this._initialWidth = localBounds.width * scale;
           this._initialHeight = localBounds.height * scale;
         } else {
@@ -413,7 +411,7 @@ module.exports = {
         if (spine) {
           spine.width = width;
           spine.height = height;
-          const localBounds = spine.getLocalBounds(undefined, true);
+          const localBounds = spine.getLocalBounds();
 
           this._spineOriginOffsetX = localBounds.x * spine.scale.x;
           this._spineOriginOffsetY = localBounds.y * spine.scale.y;
@@ -531,8 +529,8 @@ module.exports = {
             const skinName = object.getSkinName();
             if (skinName) {
               try {
-                spineInstance.skeleton.setSkinByName(skinName);
-                spineInstance.skeleton.setSlotsToSetupPose();
+                spineInstance.skeleton.setSkin(skinName);
+                spineInstance.skeleton.setupPoseSlots();
               } catch (skinError) {
                 console.warn(
                   'Unable to set skin "' + skinName + '":',

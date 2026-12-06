@@ -57,7 +57,7 @@ namespace gdjs {
       getColorParameter(filter: PIXI.Filter, parameterName: string): number {
         const outlineFilter = filter as unknown as PIXI.filters.OutlineFilter;
         if (parameterName === 'color') {
-          return outlineFilter.color;
+          return PIXI.Color.shared.setValue(outlineFilter.color).toNumber();
         }
         return 0;
       }
@@ -71,7 +71,7 @@ namespace gdjs {
         return {
           t: outlineFilter.thickness,
           p: outlineFilter.padding,
-          c: outlineFilter.color,
+          c: PIXI.Color.shared.setValue(outlineFilter.color).toNumber(),
         };
       }
       updateFromNetworkSyncData(

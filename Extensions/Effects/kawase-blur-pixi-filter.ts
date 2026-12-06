@@ -1,12 +1,4 @@
 namespace gdjs {
-  // The effect stores pixelizeX and pixelizeY in indexed slots on the Point.
-  interface KawaseBlurFilterWithIndexedPixelSize
-    extends
-      PIXI.Filter,
-      Pick<PIXI.filters.KawaseBlurFilter, 'blur' | 'quality'> {
-    readonly pixelSize: PIXI.Point & { 0: number; 1: number };
-  }
-
   interface KawaseBlurFilterNetworkSyncData {
     px: number;
     py: number;
@@ -20,8 +12,11 @@ namespace gdjs {
         // Clamp the texture coordinates, so that the blur never reads the empty
         // area that PixiJS can leave around what is rendered (which would show
         // up as a seam on the right and bottom edges).
-        const clamp = true;
-        const kawaseBlurFilter = new PIXI.filters.KawaseBlurFilter(4, 3, clamp);
+        const kawaseBlurFilter = new PIXI.filters.KawaseBlurFilter({
+          strength: 4,
+          quality: 3,
+          clamp: true,
+        });
         return kawaseBlurFilter;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
@@ -30,27 +25,29 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
+        const kawaseBlurFilter =
+          filter as unknown as PIXI.filters.KawaseBlurFilter;
         if (parameterName === 'pixelizeX') {
-          kawaseBlurFilter.pixelSize[0] = value;
+          kawaseBlurFilter.pixelSizeX = value;
         } else if (parameterName === 'pixelizeY') {
-          kawaseBlurFilter.pixelSize[1] = value;
+          kawaseBlurFilter.pixelSizeY = value;
         } else if (parameterName === 'blur') {
-          kawaseBlurFilter.blur = value;
+          kawaseBlurFilter.strength = value;
         } else if (parameterName === 'quality') {
           kawaseBlurFilter.quality = value;
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
+        const kawaseBlurFilter =
+          filter as unknown as PIXI.filters.KawaseBlurFilter;
         if (parameterName === 'pixelizeX') {
-          return kawaseBlurFilter.pixelSize[0];
+          return kawaseBlurFilter.pixelSizeX;
         }
         if (parameterName === 'pixelizeY') {
-          return kawaseBlurFilter.pixelSize[1];
+          return kawaseBlurFilter.pixelSizeY;
         }
         if (parameterName === 'blur') {
-          return kawaseBlurFilter.blur;
+          return kawaseBlurFilter.strength;
         }
         if (parameterName === 'quality') {
           return kawaseBlurFilter.quality;
@@ -76,11 +73,12 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): KawaseBlurFilterNetworkSyncData {
-        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
+        const kawaseBlurFilter =
+          filter as unknown as PIXI.filters.KawaseBlurFilter;
         return {
-          px: kawaseBlurFilter.pixelSize[0],
-          py: kawaseBlurFilter.pixelSize[1],
-          b: kawaseBlurFilter.blur,
+          px: kawaseBlurFilter.pixelSizeX,
+          py: kawaseBlurFilter.pixelSizeY,
+          b: kawaseBlurFilter.strength,
           q: kawaseBlurFilter.quality,
         };
       }
@@ -88,10 +86,11 @@ namespace gdjs {
         filter: PIXI.Filter,
         data: KawaseBlurFilterNetworkSyncData
       ) {
-        const kawaseBlurFilter = filter as KawaseBlurFilterWithIndexedPixelSize;
-        kawaseBlurFilter.pixelSize[0] = data.px;
-        kawaseBlurFilter.pixelSize[1] = data.py;
-        kawaseBlurFilter.blur = data.b;
+        const kawaseBlurFilter =
+          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        kawaseBlurFilter.pixelSizeX = data.px;
+        kawaseBlurFilter.pixelSizeY = data.py;
+        kawaseBlurFilter.strength = data.b;
         kawaseBlurFilter.quality = data.q;
       }
     })()

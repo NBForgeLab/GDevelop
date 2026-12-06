@@ -1,8 +1,4 @@
 namespace gdjs {
-  interface CachedDisplayObjectContainer extends PIXI.Container {
-    _initCachedDisplayObject: (renderer: PIXI.Renderer) => void;
-  }
-
   class PanelSpriteRuntimeObjectPixiRenderer {
     _object: gdjs.PanelSpriteRuntimeObject;
     /**
@@ -44,28 +40,27 @@ namespace gdjs {
       // But to be safe and preserve the invariant that "these objects own their own
       // textures", we create a new texture for each sprite.
       this._centerSprite = new StretchedSprite(
-        new PIXI.Texture(texture.baseTexture)
+        new PIXI.Texture({ source: texture.source })
       );
       this._borderSprites = [
         // Right
-        new StretchedSprite(new PIXI.Texture(texture.baseTexture)),
+        new StretchedSprite(new PIXI.Texture({ source: texture.source })),
         // Top-Right
-        new PIXI.Sprite(new PIXI.Texture(texture.baseTexture)),
+        new PIXI.Sprite(new PIXI.Texture({ source: texture.source })),
         // Top
-        new StretchedSprite(new PIXI.Texture(texture.baseTexture)),
+        new StretchedSprite(new PIXI.Texture({ source: texture.source })),
         // Top-Left
-        new PIXI.Sprite(new PIXI.Texture(texture.baseTexture)),
+        new PIXI.Sprite(new PIXI.Texture({ source: texture.source })),
         // Left
-        new StretchedSprite(new PIXI.Texture(texture.baseTexture)),
+        new StretchedSprite(new PIXI.Texture({ source: texture.source })),
         // Bottom-Left
-        new PIXI.Sprite(new PIXI.Texture(texture.baseTexture)),
+        new PIXI.Sprite(new PIXI.Texture({ source: texture.source })),
         // Bottom
-        new StretchedSprite(new PIXI.Texture(texture.baseTexture)),
+        new StretchedSprite(new PIXI.Texture({ source: texture.source })),
         // Bottom-Right
-        new PIXI.Sprite(new PIXI.Texture(texture.baseTexture)),
+        new PIXI.Sprite(new PIXI.Texture({ source: texture.source })),
       ];
 
-      this._keepCachedBitmapScaleMode();
       this.setTexture(textureName, instanceContainer);
       this._spritesContainer.removeChildren();
       this._spritesContainer.addChild(this._centerSprite);
@@ -83,46 +78,25 @@ namespace gdjs {
       return this._wrapperContainer;
     }
 
-    /**
-     * PixiJS always builds the `cacheAsBitmap` texture with the default scale
-     * mode (LINEAR) and gives no option to change it, which would blur panel
-     * sprites using a non smoothed image. The cached sprite is only created
-     * lazily, during a render, so the scale mode is applied by hooking into its
-     * creation: this keeps the cache pixel perfect even on the very first frame
-     * it's displayed.
-     */
-    private _keepCachedBitmapScaleMode(): void {
-      const spritesContainer = this
-        ._spritesContainer as CachedDisplayObjectContainer;
-      const initCachedDisplayObject = spritesContainer._initCachedDisplayObject;
-      spritesContainer._initCachedDisplayObject = (renderer: PIXI.Renderer) => {
-        initCachedDisplayObject.call(spritesContainer, renderer);
-        const cachedSprite = spritesContainer._cacheData
-          ? spritesContainer._cacheData.sprite
-          : null;
-        if (cachedSprite) {
-          cachedSprite.texture.baseTexture.scaleMode =
-            this._centerSprite.texture.baseTexture.scaleMode;
-        }
-      };
-    }
-
     ensureUpToDate() {
       if (this._spritesContainer.visible && this._wasRendered) {
-        // Cache the rendered sprites as a bitmap to speed up rendering when
-        // lots of panel sprites are on the scene, but only when the object is
-        // fully opaque and didn't change since the last frame.
-        // Because of a PixiJS v7 bug, `cacheAsBitmap` bakes the inherited
-        // `worldAlpha` into the cached texture, which is then multiplied again
-        // by the wrapper's alpha (see updateOpacity). A semi-transparent panel
-        // sprite would then render about twice as transparent as it should
-        // (and inconsistently with Sprite and Tiled Sprite). When there is any
-        // transparency, render the sprites directly so the opacity is applied
-        // exactly once, on the wrapper.
-        // See https://github.com/pixijs/pixijs/issues/10757
-        const isFullyOpaque = this._spritesContainer.worldAlpha >= 1;
-        this._spritesContainer.cacheAsBitmap =
-          isFullyOpaque && !this._wasUpdatedSinceLastFrame;
+        let isFullyOpaque = true;
+        let node: PIXI.Container | null = this._spritesContainer;
+        while (node) {
+          if (node.alpha < 1) {
+            isFullyOpaque = false;
+            break;
+          }
+          node = node.parent;
+        }
+        const shouldCache = isFullyOpaque && !this._wasUpdatedSinceLastFrame;
+        if (shouldCache && !this._spritesContainer.isCachedAsTexture) {
+          this._spritesContainer.cacheAsTexture({
+            scaleMode: this._centerSprite.texture.source.scaleMode,
+          });
+        } else if (!shouldCache && this._spritesContainer.isCachedAsTexture) {
+          this._spritesContainer.cacheAsTexture(false);
+        }
       }
       this._wasUpdatedSinceLastFrame = false;
       this._wasRendered = true;
@@ -219,7 +193,9 @@ namespace gdjs {
 
       this._wasRendered = true;
       this._wasUpdatedSinceLastFrame = true;
-      this._spritesContainer.cacheAsBitmap = false;
+      if (this._spritesContainer.isCachedAsTexture) {
+        this._spritesContainer.cacheAsTexture(false);
+      }
 
       const leftBorder = leftMargin;
       const topBorder = topMargin;
@@ -267,12 +243,12 @@ namespace gdjs {
       instanceContainer: gdjs.RuntimeInstanceContainer
     ): void {
       const obj = this._object;
-      const texture = instanceContainer
+      const textureSource = instanceContainer
         .getGame()
         .getImageManager()
-        .getPIXITexture(textureName).baseTexture;
-      this._textureWidth = texture.width;
-      this._textureHeight = texture.height;
+        .getPIXITexture(textureName).source;
+      this._textureWidth = textureSource.width;
+      this._textureHeight = textureSource.height;
 
       function makeInsideTexture(rect: PIXI.Rectangle): PIXI.Rectangle {
         if (rect.width < 0) {
@@ -287,123 +263,125 @@ namespace gdjs {
         if (rect.y < 0) {
           rect.y = 0;
         }
-        if (rect.x > texture.width) {
-          rect.x = texture.width;
+        if (rect.x > textureSource.width) {
+          rect.x = textureSource.width;
         }
-        if (rect.y > texture.height) {
-          rect.y = texture.height;
+        if (rect.y > textureSource.height) {
+          rect.y = textureSource.height;
         }
-        if (rect.x + rect.width > texture.width) {
-          rect.width = texture.width - rect.x;
+        if (rect.x + rect.width > textureSource.width) {
+          rect.width = textureSource.width - rect.x;
         }
-        if (rect.y + rect.height > texture.height) {
-          rect.height = texture.height - rect.y;
+        if (rect.y + rect.height > textureSource.height) {
+          rect.height = textureSource.height - rect.y;
         }
         return rect;
       }
       this._centerSprite.texture.destroy(false);
-      this._centerSprite.texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._centerSprite.texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
             obj._lBorder,
             obj._tBorder,
-            texture.width - obj._lBorder - obj._rBorder,
-            texture.height - obj._tBorder - obj._bBorder
+            textureSource.width - obj._lBorder - obj._rBorder,
+            textureSource.height - obj._tBorder - obj._bBorder
           )
-        )
-      );
+        ),
+      });
 
       //Top, Bottom, Right, Left borders:
       this._borderSprites[0].texture.destroy(false);
-      this._borderSprites[0].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[0].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
-            texture.width - obj._rBorder,
+            textureSource.width - obj._rBorder,
             obj._tBorder,
             obj._rBorder,
-            texture.height - obj._tBorder - obj._bBorder
+            textureSource.height - obj._tBorder - obj._bBorder
           )
-        )
-      );
+        ),
+      });
       this._borderSprites[2].texture.destroy(false);
-      this._borderSprites[2].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[2].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
             obj._lBorder,
             0,
-            texture.width - obj._lBorder - obj._rBorder,
+            textureSource.width - obj._lBorder - obj._rBorder,
             obj._tBorder
           )
-        )
-      );
+        ),
+      });
       this._borderSprites[4].texture.destroy(false);
-      this._borderSprites[4].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[4].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
             0,
             obj._tBorder,
             obj._lBorder,
-            texture.height - obj._tBorder - obj._bBorder
+            textureSource.height - obj._tBorder - obj._bBorder
           )
-        )
-      );
+        ),
+      });
       this._borderSprites[6].texture.destroy(false);
-      this._borderSprites[6].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[6].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
             obj._lBorder,
-            texture.height - obj._bBorder,
-            texture.width - obj._lBorder - obj._rBorder,
+            textureSource.height - obj._bBorder,
+            textureSource.width - obj._lBorder - obj._rBorder,
             obj._bBorder
           )
-        )
-      );
+        ),
+      });
       this._borderSprites[1].texture.destroy(false);
-      this._borderSprites[1].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[1].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
-            texture.width - obj._rBorder,
+            textureSource.width - obj._rBorder,
             0,
             obj._rBorder,
             obj._tBorder
           )
-        )
-      );
+        ),
+      });
       this._borderSprites[3].texture.destroy(false);
-      this._borderSprites[3].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(new PIXI.Rectangle(0, 0, obj._lBorder, obj._tBorder))
-      );
+      this._borderSprites[3].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
+          new PIXI.Rectangle(0, 0, obj._lBorder, obj._tBorder)
+        ),
+      });
       this._borderSprites[5].texture.destroy(false);
-      this._borderSprites[5].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[5].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
             0,
-            texture.height - obj._bBorder,
+            textureSource.height - obj._bBorder,
             obj._lBorder,
             obj._bBorder
           )
-        )
-      );
+        ),
+      });
       this._borderSprites[7].texture.destroy(false);
-      this._borderSprites[7].texture = new PIXI.Texture(
-        texture,
-        makeInsideTexture(
+      this._borderSprites[7].texture = new PIXI.Texture({
+        source: textureSource,
+        frame: makeInsideTexture(
           new PIXI.Rectangle(
-            texture.width - obj._rBorder,
-            texture.height - obj._bBorder,
+            textureSource.width - obj._rBorder,
+            textureSource.height - obj._bBorder,
             obj._rBorder,
             obj._bBorder
           )
-        )
-      );
+        ),
+      });
       this._updateLocalPositions();
       this.updatePosition();
       this._wrapperContainer.pivot.x = this._object._width / 2;
@@ -433,7 +411,9 @@ namespace gdjs {
         this._borderSprites[borderCounter].tint = tint;
       }
       this._wasUpdatedSinceLastFrame = true;
-      this._spritesContainer.cacheAsBitmap = false;
+      if (this._spritesContainer.isCachedAsTexture) {
+        this._spritesContainer.cacheAsTexture(false);
+      }
     }
 
     getColor() {

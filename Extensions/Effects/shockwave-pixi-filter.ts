@@ -18,7 +18,9 @@ namespace gdjs {
     'Shockwave',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        const shockwaveFilter = new PIXI.filters.ShockwaveFilter([0.5, 0.5]);
+        const shockwaveFilter = new PIXI.filters.ShockwaveFilter({
+          center: { x: 0.5, y: 0.5 },
+        });
         return shockwaveFilter;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {
@@ -28,9 +30,12 @@ namespace gdjs {
         if (shockwaveFilter.speed !== 0) {
           shockwaveFilter.time += target.getElapsedTime() / 1000;
         }
-        const center = shockwaveFilter.center as number[];
-        center[0] = Math.round(shockwaveFilter._centerX * target.getWidth());
-        center[1] = Math.round(shockwaveFilter._centerY * target.getHeight());
+        shockwaveFilter.center.x = Math.round(
+          shockwaveFilter._centerX * target.getWidth()
+        );
+        shockwaveFilter.center.y = Math.round(
+          shockwaveFilter._centerY * target.getHeight()
+        );
       }
       updateDoubleParameter(
         filter: PIXI.Filter,

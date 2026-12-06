@@ -63,8 +63,7 @@ namespace gdjs {
       // (as width and height will change).
       if (
         !this._textureWasValid &&
-        this._pixiObject.texture &&
-        this._pixiObject.texture.valid
+        gdjs.PixiImageManager.isTextureValid(this._pixiObject.texture)
       ) {
         this.updatePosition();
         this._textureWasValid = true;
@@ -136,21 +135,14 @@ namespace gdjs {
      * @returns The video element, if any.
      */
     _getHTMLVideoElementSource(): HTMLVideoElement | null {
-      if (
-        !this._pixiObject.texture ||
-        !this._pixiObject.texture.baseTexture.resource
-      ) {
+      if (!this._pixiObject.texture) {
         return null;
       }
-      const resource = this._pixiObject.texture.baseTexture.resource;
-      if (!('source' in resource)) {
+      const resource = this._pixiObject.texture.source.resource;
+      if (!(resource instanceof HTMLVideoElement)) {
         return null;
       }
-      const source = resource.source;
-      if (!(source instanceof HTMLVideoElement)) {
-        return null;
-      }
-      return source;
+      return resource;
     }
 
     /**

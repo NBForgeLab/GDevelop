@@ -22,9 +22,12 @@ namespace gdjs {
         const zoomBlurFilter =
           filter as unknown as PIXI.filters.ZoomBlurFilter &
             ZoomBlurFilterExtra;
-        const center = zoomBlurFilter.center as [number, number];
-        center[0] = Math.round(zoomBlurFilter._centerX * target.getWidth());
-        center[1] = Math.round(zoomBlurFilter._centerY * target.getHeight());
+        zoomBlurFilter.center.x = Math.round(
+          zoomBlurFilter._centerX * target.getWidth()
+        );
+        zoomBlurFilter.center.y = Math.round(
+          zoomBlurFilter._centerY * target.getHeight()
+        );
       }
       updateDoubleParameter(
         filter: PIXI.Filter,

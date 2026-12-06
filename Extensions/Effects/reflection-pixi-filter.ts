@@ -60,22 +60,22 @@ namespace gdjs {
           reflectionFilter.boundary = value;
         }
         if (parameterName === 'amplitudeStart') {
-          reflectionFilter.amplitude[0] = value;
+          reflectionFilter.amplitudeStart = value;
         }
         if (parameterName === 'amplitudeEnding') {
-          reflectionFilter.amplitude[1] = value;
+          reflectionFilter.amplitudeEnd = value;
         }
         if (parameterName === 'waveLengthStart') {
-          reflectionFilter.waveLength[0] = value;
+          reflectionFilter.wavelengthStart = value;
         }
         if (parameterName === 'waveLengthEnding') {
-          reflectionFilter.waveLength[1] = value;
+          reflectionFilter.wavelengthEnd = value;
         }
         if (parameterName === 'alphaStart') {
-          reflectionFilter.alpha[0] = value;
+          reflectionFilter.alphaStart = value;
         }
         if (parameterName === 'alphaEnding') {
-          reflectionFilter.alpha[1] = value;
+          reflectionFilter.alphaEnd = value;
         }
         if (parameterName === 'animationSpeed') {
           reflectionFilter.animationSpeed = value;
@@ -89,22 +89,22 @@ namespace gdjs {
           return reflectionFilter.boundary;
         }
         if (parameterName === 'amplitudeStart') {
-          return reflectionFilter.amplitude[0];
+          return reflectionFilter.amplitudeStart;
         }
         if (parameterName === 'amplitudeEnding') {
-          return reflectionFilter.amplitude[1];
+          return reflectionFilter.amplitudeEnd;
         }
         if (parameterName === 'waveLengthStart') {
-          return reflectionFilter.waveLength[0];
+          return reflectionFilter.wavelengthStart;
         }
         if (parameterName === 'waveLengthEnding') {
-          return reflectionFilter.waveLength[1];
+          return reflectionFilter.wavelengthEnd;
         }
         if (parameterName === 'alphaStart') {
-          return reflectionFilter.alpha[0];
+          return reflectionFilter.alphaStart;
         }
         if (parameterName === 'alphaEnding') {
-          return reflectionFilter.alpha[1];
+          return reflectionFilter.alphaEnd;
         }
         if (parameterName === 'animationSpeed') {
           return reflectionFilter.animationSpeed;
@@ -142,12 +142,12 @@ namespace gdjs {
             ReflectionFilterExtra;
         return {
           b: reflectionFilter.boundary,
-          ams: reflectionFilter.amplitude[0],
-          ame: reflectionFilter.amplitude[1],
-          wls: reflectionFilter.waveLength[0],
-          wle: reflectionFilter.waveLength[1],
-          als: reflectionFilter.alpha[0],
-          ale: reflectionFilter.alpha[1],
+          ams: reflectionFilter.amplitudeStart,
+          ame: reflectionFilter.amplitudeEnd,
+          wls: reflectionFilter.wavelengthStart,
+          wle: reflectionFilter.wavelengthEnd,
+          als: reflectionFilter.alphaStart,
+          ale: reflectionFilter.alphaEnd,
           as: reflectionFilter.animationSpeed,
           m: reflectionFilter.mirror,
         };
@@ -160,12 +160,12 @@ namespace gdjs {
           filter as unknown as PIXI.filters.ReflectionFilter &
             ReflectionFilterExtra;
         reflectionFilter.boundary = data.b;
-        reflectionFilter.amplitude[0] = data.ams;
-        reflectionFilter.amplitude[1] = data.ame;
-        reflectionFilter.waveLength[0] = data.wls;
-        reflectionFilter.waveLength[1] = data.wle;
-        reflectionFilter.alpha[0] = data.als;
-        reflectionFilter.alpha[1] = data.ale;
+        reflectionFilter.amplitudeStart = data.ams;
+        reflectionFilter.amplitudeEnd = data.ame;
+        reflectionFilter.wavelengthStart = data.wls;
+        reflectionFilter.wavelengthEnd = data.wle;
+        reflectionFilter.alphaStart = data.als;
+        reflectionFilter.alphaEnd = data.ale;
         reflectionFilter.animationSpeed = data.as;
         reflectionFilter.mirror = data.m;
       }

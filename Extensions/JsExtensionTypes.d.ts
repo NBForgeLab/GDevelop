@@ -305,27 +305,6 @@ declare type Instance3DRendererConstructor<
   getPropertyOverridings?: (() => Map<string, string>) | null
 ) => Rendered3DInstance<TPixiObject, TThreeObject>;
 
-declare type MultiStyleTextEditorStyle = Partial<
-  Omit<PIXI.ITextStyle, 'align'>
-> & {
-  align?: string;
-  tagStyle?: string;
-  valign?: string | number;
-  debug?: boolean;
-};
-
-declare type MultiStyleTextEditorInstance = PIXI.Text & {
-  textStyles: { [key: string]: MultiStyleTextEditorStyle };
-  _style: PIXI.TextStyle;
-  dirty: boolean;
-  updateText: (respectDirty?: boolean) => void;
-};
-
-declare type MultiStyleTextEditorConstructor = new (
-  text: string,
-  styles: { [key: string]: MultiStyleTextEditorStyle }
-) => MultiStyleTextEditorInstance;
-
 declare type ObjectsRenderingService = {
   gd: GDNamespace;
   PIXI: typeof PIXI;
@@ -347,10 +326,6 @@ declare type ObjectsRenderingService = {
     renderer: Instance3DRendererConstructor<TPixiObject, TThreeObject>
   ) => void;
   requireModule: {
-    (
-      dirname: string,
-      moduleName: 'pixi-multistyle-text/dist/pixi-multistyle-text.umd'
-    ): MultiStyleTextEditorConstructor;
     (
       dirname: string,
       moduleName: 'pixi-tilemap/dist/pixi-tilemap.umd'

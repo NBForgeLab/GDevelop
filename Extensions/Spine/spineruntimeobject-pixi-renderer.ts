@@ -9,9 +9,6 @@ namespace gdjs {
     !!attachment &&
     attachment instanceof spine.PointAttachment;
 
-  /** `renderMeshes` is private in the Spine typings, but it must be wrapped. */
-  type SpineWithRenderMeshes = { renderMeshes: () => void };
-
   /**
    * @category Renderers > Spine
    */
@@ -19,7 +16,6 @@ namespace gdjs {
     private _object: gdjs.SpineRuntimeObject;
     private _rendererObject: spine.Spine | PIXI.Sprite;
     private _isAnimationComplete = true;
-    private _areMeshesOutdated = true;
     private _areScaledLocalBoundsOutdated = true;
     private _scaledLocalBounds = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -57,32 +53,12 @@ namespace gdjs {
      * extra calls a no-op until the pose changes.
      */
     private _cacheMeshesUntilPoseChanges(spineObject: spine.Spine): void {
-      const spineObjectWithRenderMeshes =
-        spineObject as unknown as SpineWithRenderMeshes;
-      const renderMeshes = spineObjectWithRenderMeshes.renderMeshes;
-
-      if (typeof renderMeshes !== 'function') {
-        throw new Error(
-          'Spine.renderMeshes is missing: the mesh caching of SpineRuntimeObjectPixiRenderer must be updated for this version of the Spine runtime.'
-        );
-      }
-
-      spineObjectWithRenderMeshes.renderMeshes = () => {
-        if (!this._areMeshesOutdated) {
-          return;
-        }
-
-        this._areMeshesOutdated = false;
-        renderMeshes.call(spineObject);
-      };
-
       const previousAfterUpdateWorldTransforms =
         spineObject.afterUpdateWorldTransforms;
 
       spineObject.afterUpdateWorldTransforms = (object) => {
         previousAfterUpdateWorldTransforms(object);
 
-        this._areMeshesOutdated = true;
         this._areScaledLocalBoundsOutdated = true;
       };
     }
@@ -116,10 +92,7 @@ namespace gdjs {
       if (this._areScaledLocalBoundsOutdated) {
         this._areScaledLocalBoundsOutdated = false;
 
-        const localBounds = this._rendererObject.getLocalBounds(
-          undefined,
-          true
-        );
+        const localBounds = this._rendererObject.getLocalBounds();
         const scaleX = this._rendererObject.scale.x;
         const scaleY = this._rendererObject.scale.y;
         const scaledLocalBounds = this._scaledLocalBounds;
@@ -298,7 +271,7 @@ namespace gdjs {
         );
 
       const worldPoint = attachment.computeWorldPosition(
-        slot.bone,
+        slot.bone.appliedPose,
         new spine.Vector2()
       );
       const transformed = new PIXI.Matrix()
@@ -332,11 +305,11 @@ namespace gdjs {
       if (isWorld) {
         return (
           gdjs.toDegrees(this._rendererObject.rotation) +
-          attachment.computeWorldRotation(slot.bone)
+          attachment.computeWorldRotation(slot.bone.appliedPose)
         );
       }
 
-      return slot.bone.rotation;
+      return slot.bone.appliedPose.rotation;
     }
 
     getPointAttachmentScale(
@@ -361,14 +334,14 @@ namespace gdjs {
           this._rendererObject
         );
 
-      let scaleX = slot.bone.scaleX;
-      let scaleY = slot.bone.scaleY;
+      let scaleX = slot.bone.appliedPose.scaleX;
+      let scaleY = slot.bone.appliedPose.scaleY;
 
       if (isWorld) {
         let parent = slot.bone.parent;
         while (parent) {
-          scaleX *= parent.scaleX;
-          scaleY *= parent.scaleY;
+          scaleX *= parent.appliedPose.scaleX;
+          scaleY *= parent.appliedPose.scaleY;
           parent = parent.parent;
         }
 
@@ -391,8 +364,8 @@ namespace gdjs {
         );
         return;
       }
-      skeleton.setSkinByName(skinName);
-      skeleton.setSlotsToSetupPose();
+      skeleton.setSkin(skin);
+      skeleton.setupPoseSlots();
       this._rendererObject.update(0);
     }
 
@@ -405,7 +378,9 @@ namespace gdjs {
 
     getAvailableSkins(): string[] {
       if (!isSpine(this._rendererObject)) return [];
-      return this._rendererObject.skeleton.data.skins.map((s) => s.name);
+      return this._rendererObject.skeleton.data.skins.map(
+        (s: spine.Skin) => s.name
+      );
     }
 
     private constructRendererObject(): spine.Spine | PIXI.Sprite {
@@ -462,7 +437,7 @@ namespace gdjs {
           `Unable to find ${slotName} slot name for ${attachmentName} point attachment.`
         );
       }
-      const attachment = renderObject.skeleton.getAttachmentByName(
+      const attachment = renderObject.skeleton.getAttachment(
         slotName,
         attachmentName
       );

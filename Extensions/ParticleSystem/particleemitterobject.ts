@@ -1046,7 +1046,7 @@ namespace gdjs {
     }
 
     isEmitting(): boolean {
-      return this._renderer.emitter.emit;
+      return this._renderer.isEmitting();
     }
 
     noMoreParticles(): boolean {

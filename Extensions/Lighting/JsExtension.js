@@ -334,13 +334,10 @@ module.exports = {
 
         if (radiusGraphicsDirty) {
           const radiusBorderWidth = 2;
-          this._radiusGraphics.clear();
-          this._radiusGraphics.lineStyle(radiusBorderWidth, color, 0.8);
-          this._radiusGraphics.drawCircle(
-            0,
-            0,
-            Math.max(1, this._radius - radiusBorderWidth)
-          );
+          this._radiusGraphics
+            .clear()
+            .circle(0, 0, Math.max(1, this._radius - radiusBorderWidth))
+            .stroke({ width: radiusBorderWidth, color, alpha: 0.8 });
         }
       }
 

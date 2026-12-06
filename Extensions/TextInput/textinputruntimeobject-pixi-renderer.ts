@@ -468,7 +468,6 @@ namespace gdjs {
       const fontSize = this._object.getFontSize();
       if (this._pixiText.style.fontSize !== fontSize) {
         this._pixiText.style.fontSize = fontSize;
-        this._pixiText.dirty = true;
       }
 
       // Position the object.
@@ -489,15 +488,15 @@ namespace gdjs {
       const textOffsetX = borderWidth + paddingX;
       // textOffsetY does not include the paddingY because browsers display the text, even if it is supposed to be cut off by vertical padding.
       const textOffsetY = borderWidth;
-      this._pixiTextMask.clear();
-      this._pixiTextMask.beginFill(0xdddddd, 1);
-      this._pixiTextMask.drawRect(
-        textOffsetX,
-        textOffsetY,
-        width - 2 * textOffsetX,
-        height - 2 * textOffsetY
-      );
-      this._pixiTextMask.endFill();
+      this._pixiTextMask
+        .clear()
+        .rect(
+          textOffsetX,
+          textOffsetY,
+          width - 2 * textOffsetX,
+          height - 2 * textOffsetY
+        )
+        .fill({ color: 0xdddddd, alpha: 1 });
 
       const isTextArea = this._object.getInputType() === 'text area';
       const textAlign = this._object.getTextAlign()
@@ -523,19 +522,21 @@ namespace gdjs {
       const borderColor = this._object.getBorderColor();
       const borderOpacity = this._object.getBorderOpacity();
 
-      this._pixiGraphics.clear();
-      this._pixiGraphics.lineStyle(
-        borderWidth,
-        gdjs.rgbOrHexStringToNumber(borderColor),
-        borderOpacity / 255,
-        0
-      );
-      this._pixiGraphics.beginFill(
-        gdjs.rgbOrHexStringToNumber(fillColor),
-        fillOpacity / 255
-      );
-      this._pixiGraphics.drawRect(0, 0, width, height);
-      this._pixiGraphics.endFill();
+      this._pixiGraphics
+        .clear()
+        .rect(0, 0, width, height)
+        .fill({
+          color: gdjs.rgbOrHexStringToNumber(fillColor),
+          alpha: fillOpacity / 255,
+        });
+      if (borderWidth > 0) {
+        this._pixiGraphics.stroke({
+          width: borderWidth,
+          color: gdjs.rgbOrHexStringToNumber(borderColor),
+          alpha: borderOpacity / 255,
+          alignment: 1,
+        });
+      }
     }
 
     updateString() {
@@ -562,7 +563,6 @@ namespace gdjs {
       if (this._finalTextColor !== finalTextColor) {
         this._finalTextColor = finalTextColor;
         this._pixiText.style.fill = finalTextColor;
-        this._pixiText.dirty = true;
       }
     }
 
@@ -576,7 +576,6 @@ namespace gdjs {
         fontManager.getFontFamily(this._object.getFontResourceName()) +
         '"';
       this._pixiText.style.fontFamily = fontName;
-      this._pixiText.dirty = true;
     }
 
     updateOpacity() {

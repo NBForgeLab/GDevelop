@@ -82,10 +82,9 @@ namespace gdjs {
                       ];
                     if (color !== fillColor) {
                       if (fillColor !== -1) {
-                        rendererObject.endFill();
+                        rendererObject.fill({ color: fillColor, alpha: 0.5 });
                       }
                       fillColor = color;
-                      rendererObject.beginFill(color, 0.5);
                     }
 
                     const positions: Array<float> = [];
@@ -116,14 +115,14 @@ namespace gdjs {
                         workingPoint
                       )
                     );
-                    rendererObject.drawPolygon(positions);
+                    rendererObject.poly(positions);
                   }
                 }
                 break;
             }
           }
           if (fillColor !== -1) {
-            rendererObject.endFill();
+            rendererObject.fill({ color: fillColor, alpha: 0.5 });
           }
         });
     }

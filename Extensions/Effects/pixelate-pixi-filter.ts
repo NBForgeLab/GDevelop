@@ -1,8 +1,4 @@
 namespace gdjs {
-  interface PixelateFilterExtra {
-    /** It's only set to a number. */
-    size: number;
-  }
   interface PixelateFilterNetworkSyncData {
     s: number;
   }
@@ -21,19 +17,15 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const pixelateFilter =
-          filter as unknown as PIXI.filters.PixelateFilter &
-            PixelateFilterExtra;
+        const pixelateFilter = filter as unknown as PIXI.filters.PixelateFilter;
         if (parameterName === 'size') {
           pixelateFilter.size = value;
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const pixelateFilter =
-          filter as unknown as PIXI.filters.PixelateFilter &
-            PixelateFilterExtra;
+        const pixelateFilter = filter as unknown as PIXI.filters.PixelateFilter;
         if (parameterName === 'size') {
-          return pixelateFilter.size;
+          return pixelateFilter.sizeX;
         }
         return 0;
       }
@@ -56,18 +48,14 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): PixelateFilterNetworkSyncData {
-        const pixelateFilter =
-          filter as unknown as PIXI.filters.PixelateFilter &
-            PixelateFilterExtra;
-        return { s: pixelateFilter.size };
+        const pixelateFilter = filter as unknown as PIXI.filters.PixelateFilter;
+        return { s: pixelateFilter.sizeX };
       }
       updateFromNetworkSyncData(
         filter: PIXI.Filter,
         data: PixelateFilterNetworkSyncData
       ) {
-        const pixelateFilter =
-          filter as unknown as PIXI.filters.PixelateFilter &
-            PixelateFilterExtra;
+        const pixelateFilter = filter as unknown as PIXI.filters.PixelateFilter;
         pixelateFilter.size = data.s;
       }
     })()

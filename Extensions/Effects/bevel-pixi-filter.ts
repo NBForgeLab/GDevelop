@@ -90,10 +90,12 @@ namespace gdjs {
       getColorParameter(filter: PIXI.Filter, parameterName: string): number {
         const bevelFilter = filter as unknown as PIXI.filters.BevelFilter;
         if (parameterName === 'lightColor') {
-          return bevelFilter.lightColor;
+          return PIXI.Color.shared.setValue(bevelFilter.lightColor).toNumber();
         }
         if (parameterName === 'shadowColor') {
-          return bevelFilter.shadowColor;
+          return PIXI.Color.shared
+            .setValue(bevelFilter.shadowColor)
+            .toNumber();
         }
         return 0;
       }
@@ -111,8 +113,8 @@ namespace gdjs {
           d: bevelFilter.distance,
           la: bevelFilter.lightAlpha,
           sa: bevelFilter.shadowAlpha,
-          lc: bevelFilter.lightColor,
-          sc: bevelFilter.shadowColor,
+          lc: PIXI.Color.shared.setValue(bevelFilter.lightColor).toNumber(),
+          sc: PIXI.Color.shared.setValue(bevelFilter.shadowColor).toNumber(),
         };
       }
       updateFromNetworkSyncData(

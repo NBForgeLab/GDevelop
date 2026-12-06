@@ -16,7 +16,9 @@ namespace gdjs {
     _defaultVertexBuffer: Float32Array;
     _vertexBuffer: Float32Array;
     _indexBuffer: Uint16Array;
-    _light: PIXI.Mesh<PIXI.Shader> | null = null;
+    _pixiVertexBuffer: PIXI.Buffer | null = null;
+    _pixiIndexBuffer: PIXI.Buffer | null = null;
+    _light: PIXI.Mesh<PIXI.Geometry, PIXI.Shader> | null = null;
     _isPreview: boolean;
     _debugMode: boolean = false;
     _debugLight: PIXI.Container | null = null;
@@ -368,7 +370,10 @@ namespace gdjs {
       return point;
     }
 
-    getRendererObject(): PIXI.Mesh | null | PIXI.Container {
+    getRendererObject():
+      | PIXI.Mesh<PIXI.Geometry, PIXI.Shader>
+      | null
+      | PIXI.Container {
       if (this._debugLight) {
         return this._debugLight;
       }
@@ -397,16 +402,17 @@ namespace gdjs {
           this._color[2] = this._object._color[2];
           const radiusBorderWidth = 2;
           this._debugGraphics.clear();
-          this._debugGraphics.lineStyle(
-            radiusBorderWidth,
-            gdjs.rgbToHexNumber(this._color[0], this._color[1], this._color[2]),
-            0.8
-          );
-          this._debugGraphics.drawCircle(
-            0,
-            0,
-            Math.max(1, this._radius - radiusBorderWidth)
-          );
+          this._debugGraphics
+            .circle(0, 0, Math.max(1, this._radius - radiusBorderWidth))
+            .stroke({
+              width: radiusBorderWidth,
+              color: gdjs.rgbToHexNumber(
+                this._color[0],
+                this._color[1],
+                this._color[2]
+              ),
+              alpha: 0.8,
+            });
         }
         return;
       }
@@ -423,7 +429,7 @@ namespace gdjs {
       if (this._object.getInstanceContainer().getGame().isInGameEdition()) {
         return;
       }
-      if (!PIXI.utils.isWebGLSupported()) {
+      if (!PIXI.isWebGLSupported()) {
         logger.warn(
           'This device does not support webgl, which is required for Lighting Extension.'
         );
@@ -434,50 +440,70 @@ namespace gdjs {
         this._texture === null
           ? LightRuntimeObjectPixiRenderer.defaultFragmentShader
           : LightRuntimeObjectPixiRenderer.texturedFragmentShader;
-      const shaderUniforms: {
-        center: Float32Array;
-        radius: number;
-        color: [number, number, number];
-        angle: number;
-        uSampler?: PIXI.Texture;
-      } = {
-        center: this._center,
-        radius: this._radius,
-        color: this._color,
-        angle: gdjs.toRad(this._object.getAngle()),
+      const lightUniforms = {
+        center: { value: this._center, type: 'vec2<f32>' as const },
+        radius: { value: this._radius, type: 'f32' as const },
+        color: {
+          value: new Float32Array(this._color),
+          type: 'vec3<f32>' as const,
+        },
+        angle: {
+          value: gdjs.toRad(this._object.getAngle()),
+          type: 'f32' as const,
+        },
       };
-      if (this._texture) {
-        shaderUniforms.uSampler = this._texture;
-      }
-      const shader = PIXI.Shader.from(
-        LightRuntimeObjectPixiRenderer.defaultVertexShader,
-        fragmentShader,
-        shaderUniforms
-      );
-      const geometry = new PIXI.Geometry();
-      geometry
-        .addAttribute('aVertexPosition', this._vertexBuffer, 2)
-        .addIndex(this._indexBuffer);
+      const shader = PIXI.Shader.from({
+        gl: {
+          vertex: LightRuntimeObjectPixiRenderer.defaultVertexShader,
+          fragment: fragmentShader,
+          name: this._texture ? 'gdjs-light-textured' : 'gdjs-light',
+        },
+        resources: this._texture
+          ? {
+              lightUniforms,
+              uTexture: this._texture.source,
+            }
+          : {
+              lightUniforms,
+            },
+      });
+      this._pixiVertexBuffer = new PIXI.Buffer({
+        data: this._vertexBuffer,
+        usage: PIXI.BufferUsage.VERTEX | PIXI.BufferUsage.COPY_DST,
+      });
+      this._pixiIndexBuffer = new PIXI.Buffer({
+        data: this._indexBuffer,
+        usage: PIXI.BufferUsage.INDEX | PIXI.BufferUsage.COPY_DST,
+      });
+      const geometry = new PIXI.Geometry({
+        attributes: {
+          aPosition: {
+            buffer: this._pixiVertexBuffer,
+            format: 'float32x2',
+          },
+        },
+        indexBuffer: this._pixiIndexBuffer,
+      });
       if (!this._light) {
-        this._light = new PIXI.Mesh(geometry, shader);
-        this._light.blendMode = PIXI.BLEND_MODES.ADD;
+        this._light = new PIXI.Mesh({ geometry, shader });
+        this._light.blendMode = 'add';
       } else {
         this._light.shader = shader;
-        (this._light as { geometry: PIXI.Geometry }).geometry = geometry;
+        this._light.geometry = geometry;
       }
       this._meshLightVerticesVersion = -1;
     }
 
     updateRadius(): void {
-      if (!this._light) {
+      if (!this._light || !this._light.shader) {
         return;
       }
       this._radius = this._object.getRadius();
-      this._light.shader.uniforms.radius = this._radius;
+      this._light.shader.resources.lightUniforms.uniforms.radius = this._radius;
     }
 
     updateColor(): void {
-      if (!this._light) {
+      if (!this._light || !this._light.shader) {
         return;
       }
       const objectColor = this._object._color;
@@ -486,7 +512,11 @@ namespace gdjs {
         objectColor[1] / 255,
         objectColor[2] / 255,
       ];
-      this._light.shader.uniforms.color = this._color;
+      const uniformColor = this._light.shader.resources.lightUniforms.uniforms
+        .color as Float32Array;
+      uniformColor[0] = this._color[0];
+      uniformColor[1] = this._color[1];
+      uniformColor[2] = this._color[2];
     }
 
     updateTexture(): void {
@@ -537,7 +567,6 @@ namespace gdjs {
           corners
         );
         debugGraphics.clear();
-        debugGraphics.lineStyle(1, 16711680, 1);
         for (let i = 0; i < 8; i += 2) {
           const next = (i + 2) % 8;
           debugGraphics
@@ -545,6 +574,7 @@ namespace gdjs {
             .lineTo(corners[i], corners[i + 1])
             .lineTo(corners[next], corners[next + 1]);
         }
+        debugGraphics.stroke({ width: 1, color: 16711680, alpha: 1 });
         return;
       }
       const vertices = new Array(2 * computedVertices.length + 2);
@@ -562,13 +592,13 @@ namespace gdjs {
         const lastX = i + 2 >= verticesCount ? 2 : i + 2;
         const lastY = i + 3 >= verticesCount ? 3 : i + 3;
         debugGraphics
-          .lineStyle(1, lineColor, 1)
           .lineTo(vertices[i], vertices[i + 1])
           .lineTo(vertices[lastX], vertices[lastY])
           .moveTo(vertices[0], vertices[1])
           .lineTo(vertices[i], vertices[i + 1])
           .moveTo(vertices[0], vertices[1])
-          .lineTo(vertices[lastX], vertices[lastY]);
+          .lineTo(vertices[lastX], vertices[lastY])
+          .stroke({ width: 1, color: lineColor, alpha: 1 });
       }
     }
 
@@ -597,13 +627,19 @@ namespace gdjs {
     }
 
     _updateBuffers() {
-      if (!this._light) {
+      if (
+        !this._light ||
+        !this._light.shader ||
+        !this._pixiVertexBuffer ||
+        !this._pixiIndexBuffer
+      ) {
         return;
       }
       this._center[0] = this._object.x;
       this._center[1] = this._object.y;
       const angleRad = gdjs.toRad(this._object.getAngle());
-      this._light.shader.uniforms.angle = angleRad;
+      const lightUniforms = this._light.shader.resources.lightUniforms.uniforms;
+      lightUniforms.angle = angleRad;
       const vertices = this._computeLightVertices();
 
       // Fallback to simple quad when there are no obstacles around: the
@@ -612,17 +648,14 @@ namespace gdjs {
       // over-sizing the mesh.
       if (vertices.length === 0) {
         this._computeRotatedSquareVertices(angleRad, this._defaultVertexBuffer);
-        this._light.shader.uniforms.center = this._center;
-        this._light.geometry
-          .getBuffer('aVertexPosition')
-          .update(this._defaultVertexBuffer);
-        this._light.geometry
-          .getIndex()
-          .update(LightRuntimeObjectPixiRenderer._defaultIndexBuffer);
+        lightUniforms.center = this._center;
+        this._pixiVertexBuffer.data = this._defaultVertexBuffer;
+        this._pixiIndexBuffer.data =
+          LightRuntimeObjectPixiRenderer._defaultIndexBuffer;
         this._meshLightVerticesVersion = -1;
         return;
       }
-      this._light.shader.uniforms.center = this._center;
+      lightUniforms.center = this._center;
       if (this._meshLightVerticesVersion === this._lightVerticesVersion) {
         return;
       }
@@ -673,15 +706,11 @@ namespace gdjs {
         }
       }
       if (vertexBufferSubArray && indexBufferSubArray) {
-        this._light.geometry
-          .getBuffer('aVertexPosition')
-          .update(vertexBufferSubArray);
-        this._light.geometry.getIndex().update(indexBufferSubArray);
+        this._pixiVertexBuffer.data = vertexBufferSubArray;
+        this._pixiIndexBuffer.data = indexBufferSubArray;
       } else {
-        this._light.geometry
-          .getBuffer('aVertexPosition')
-          .update(this._vertexBuffer);
-        this._light.geometry.getIndex().update(this._indexBuffer);
+        this._pixiVertexBuffer.data = this._vertexBuffer;
+        this._pixiIndexBuffer.data = this._indexBuffer;
       }
     }
 
@@ -1173,22 +1202,24 @@ namespace gdjs {
     static _defaultIndexBuffer = new Uint16Array([0, 1, 2, 0, 2, 3]);
     static defaultVertexShader = `
   precision highp float;
-  attribute vec2 aVertexPosition;
+  in vec2 aPosition;
 
-  uniform mat3 translationMatrix;
-  uniform mat3 projectionMatrix;
-  varying vec2 vPos;
+  uniform mat3 uProjectionMatrix;
+  uniform mat3 uWorldTransformMatrix;
+  uniform mat3 uTransformMatrix;
+  out vec2 vPos;
 
   void main() {
-      vPos = aVertexPosition;
-      gl_Position = vec4((projectionMatrix * translationMatrix * vec3(aVertexPosition, 1.0)).xy, 0.0, 1.0);
+      vPos = aPosition;
+      gl_Position = vec4(((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix) * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
   }`;
     static defaultFragmentShader = `
   precision highp float;
   uniform vec2 center;
   uniform float radius;
   uniform vec3 color;
-  varying vec2 vPos;
+  in vec2 vPos;
+  out vec4 finalColor;
 
   void main() {
       float l = length(vPos - center);
@@ -1203,7 +1234,7 @@ namespace gdjs {
       // entirely, so only the true circle is considered "inside".
       if (l >= radius) discard;
       float intensity = clamp((radius - l)*(radius - l)/(radius*radius), 0.0, 1.0);
-      gl_FragColor = vec4(color*intensity, 1.0);
+      finalColor = vec4(color*intensity, 1.0);
   }`;
     static texturedFragmentShader = `
   precision highp float;
@@ -1211,8 +1242,9 @@ namespace gdjs {
   uniform float radius;
   uniform vec3 color;
   uniform float angle;
-  uniform sampler2D uSampler;
-  varying vec2 vPos;
+  uniform sampler2D uTexture;
+  in vec2 vPos;
+  out vec4 finalColor;
 
   void main() {
     vec2 relativePos = vPos - center;
@@ -1231,7 +1263,7 @@ namespace gdjs {
     // discarded, some GPUs (Apple Metal) choose a wrong mipmap level for
     // the others, which shows as dotted lines in the very thin triangles
     // of the light mesh.
-    vec4 texColor = texture2D(uSampler, texCoord);
+    vec4 texColor = texture(uTexture, texCoord);
 
     // See the comment in defaultFragmentShader above: discard (rather than
     // just writing a transparent color) any fragment outside the texture's
@@ -1244,7 +1276,7 @@ namespace gdjs {
     if (texColor.a <= 0.0) {
       discard;
     }
-    gl_FragColor = vec4(color, 1.0) * texColor;
+    finalColor = vec4(color, 1.0) * texColor;
   }`;
   }
 

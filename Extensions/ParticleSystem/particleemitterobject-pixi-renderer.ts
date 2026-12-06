@@ -4,73 +4,64 @@ Copyright (c) 2010-2016 Florian Rival (Florian.Rival@gmail.com)
 This project is released under the MIT License.
 */
 namespace gdjs {
-  interface MutablePropertyNode<V> {
-    time: number;
-    value: V;
-    next?: MutablePropertyNode<V>;
+  interface SimulatedParticle {
+    particle: PIXI.Particle;
+    vx: number;
+    vy: number;
+    age: number;
+    maxLife: number;
+    rotSpeed: number;
   }
-
-  interface MutablePropertyList<V> {
-    first: MutablePropertyNode<V>;
-  }
-
-  interface RotationBehavior extends PIXI.particles.IEmitterBehavior {
-    minStart: number;
-    maxStart: number;
-    minSpeed: number;
-    maxSpeed: number;
-  }
-
-  interface MoveAccelerationBehavior extends PIXI.particles.IEmitterBehavior {
-    accel: PIXI.IPointData;
-    minStart: number;
-    maxStart: number;
-    rotate: boolean;
-  }
-
-  interface SpawnShapeBehavior extends PIXI.particles.IEmitterBehavior {
-    shape: { radius: number };
-  }
-
-  interface ColorBehavior extends PIXI.particles.IEmitterBehavior {
-    list: MutablePropertyList<Partial<PIXI.particles.Color>>;
-  }
-
-  interface ValueListBehavior extends PIXI.particles.IEmitterBehavior {
-    list: MutablePropertyList<number>;
-  }
-
-  interface BlendModeBehavior extends PIXI.particles.IEmitterBehavior {
-    value: string;
-  }
-
-  interface TextureSingleBehavior extends PIXI.particles.IEmitterBehavior {
-    texture: PIXI.Texture;
-  }
-
-  const setBoundsValues = (
-    list: MutablePropertyList<number>,
-    startValue: float,
-    endValue: float
-  ) => {
-    const first = list.first;
-    first.value = startValue;
-    first.next = first.next || {
-      time: 1,
-      value: 0,
-    };
-    first.next.value = endValue;
-  };
 
   /**
    * @category Renderers > Particle Emitter
    */
   export class ParticleEmitterObjectPixiRenderer {
     renderer: PIXI.Container;
-    emitter: PIXI.particles.Emitter;
+    private _particleContainer: PIXI.ParticleContainer;
     started: boolean = false;
     helperGraphics: PIXI.Graphics | null = null;
     runtimeObject: gdjs.ParticleEmitterObject;
+
+    private _activeParticles: SimulatedParticle[] = [];
+    private _particlePool: PIXI.Particle[] = [];
+    private _particleTexture: PIXI.Texture;
+
+    private _spawnX: number = 0;
+    private _spawnY: number = 0;
+    private _zoneRadius: number = 0;
+    private _minStartAngle: number = 0;
+    private _maxStartAngle: number = 0;
+    private _minSpeed: number = 0;
+    private _maxSpeed: number = 0;
+    private _accelX: number = 0;
+    private _accelY: number = 0;
+    private _minRotSpeed: number = 0;
+    private _maxRotSpeed: number = 0;
+    private _rotateToVelocity: boolean = false;
+
+    private _minLifetime: number = 0;
+    private _maxLifetime: number = 0;
+    private _alphaStart: number = 1;
+    private _alphaEnd: number = 1;
+    private _scaleStart: number = 1;
+    private _scaleEnd: number = 1;
+    private _r1: number = 255;
+    private _g1: number = 255;
+    private _b1: number = 255;
+    private _r2: number = 255;
+    private _g2: number = 255;
+    private _b2: number = 255;
+
+    private _maxParticles: number = 0;
+    private _frequency: number = 1;
+    private _particlesPerWave: number = 1;
+    private _emitterLifetime: number = -1;
+    private _emitterLife: number = -1;
+    private _spawnTimer: number = 0;
+    private _emit: boolean = false;
+
+    private static readonly frequencyMinimumValue = 0.0001;
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
@@ -113,151 +104,54 @@ namespace gdjs {
           );
         }
       }
+      this._particleTexture = particleTexture;
 
-      const configuration = {
-        ease: undefined,
-        emit: undefined,
-        lifetime: {
-          min: objectData.particleLifeTimeMin,
-          max: objectData.particleLifeTimeMax,
-        },
-        // A negative flow is "infinite flow" (all particles burst)
-        frequency:
-          objectData.flow < 0
-            ? ParticleEmitterObjectPixiRenderer.frequencyMinimumValue
-            : 1.0 / objectData.flow,
-        spawnChance: 1,
-        particlesPerWave: objectData.flow < 0 ? objectData.maxParticleNb : 1,
-        maxParticles: objectData.maxParticleNb,
-        // Lifetime can be computed from the tank (the number of particles available)
-        // and the flow (number of particles emitted per seconds)
-        emitterLifetime: ParticleEmitterObjectPixiRenderer.computeLifetime(
-          objectData.flow,
-          objectData.tank
-        ),
-        pos: { x: 0, y: 0 },
-        addAtBack: false,
-        behaviors: [
-          {
-            type: 'alpha',
-            config: {
-              alpha: {
-                isStepped: false,
-                list: [
-                  { time: 0, value: objectData.particleAlpha1 / 255.0 },
-                  { time: 1, value: objectData.particleAlpha2 / 255.0 },
-                ],
-              },
-            },
-          },
-          {
-            type: 'moveAcceleration',
-            config: {
-              accel: {
-                x: objectData.particleGravityX,
-                y: objectData.particleGravityY,
-              },
-              minStart: objectData.emitterForceMin,
-              maxStart: objectData.emitterForceMax,
-              // See _updateRotateFlagFromSpeed
-              rotate:
-                objectData.particleAngle1 === 0 &&
-                objectData.particleAngle2 === 0 &&
-                (objectData.particleGravityX !== 0 ||
-                  objectData.particleGravityY !== 0 ||
-                  objectData.emitterForceMin < 0 ||
-                  objectData.emitterForceMax < 0),
-            },
-          },
-          {
-            type: 'scale',
-            config: {
-              scale: {
-                isStepped: false,
-                list: [
-                  {
-                    time: 0,
-                    value:
-                      (objectData.particleSize1 / 100) *
-                      (1 + objectData.particleSizeRandomness1 / 100),
-                  },
-                  {
-                    time: 1,
-                    value:
-                      (objectData.particleSize2 / 100) *
-                      (1 + objectData.particleSizeRandomness2 / 100),
-                  },
-                ],
-              },
-            },
-          },
-          {
-            type: 'color',
-            config: {
-              color: {
-                isStepped: false,
-                list: [
-                  {
-                    time: 0,
-                    value: gdjs.rgbToHex(
-                      ...gdjs.rgbOrHexToRGBColor(objectData.particleColor1)
-                    ),
-                  },
-                  {
-                    time: 1,
-                    value: gdjs.rgbToHex(
-                      ...gdjs.rgbOrHexToRGBColor(objectData.particleColor2)
-                    ),
-                  },
-                ],
-              },
-            },
-          },
-          {
-            type: 'rotation',
-            config: {
-              accel: 0,
-              // Angle of the spray cone
-              minStart: -objectData.emitterAngleB / 2.0,
-              maxStart: objectData.emitterAngleB / 2.0,
-              // Rotation speed of the particles
-              maxSpeed: objectData.particleAngle2,
-              minSpeed: objectData.particleAngle1,
-            },
-          },
-          {
-            type: 'blendMode',
-            config: {
-              blendMode: objectData.additive ? 'ADD' : 'NORMAL',
-            },
-          },
-          {
-            type: 'textureSingle',
-            config: {
-              texture: particleTexture,
-            },
-          },
-          {
-            type: 'spawnShape',
-            config: {
-              type: 'torus',
-              data: {
-                affectRotation: false,
-                innerRadius: 0,
-                radius: objectData.zoneRadius,
-                x: 0,
-                y: 0,
-              },
-            },
-          },
-        ],
-      };
+      this._minLifetime = objectData.particleLifeTimeMin;
+      this._maxLifetime = objectData.particleLifeTimeMax;
+      this._maxParticles = objectData.maxParticleNb;
+      this.setFlow(objectData.flow, objectData.tank);
+
+      this._alphaStart = objectData.particleAlpha1 / 255.0;
+      this._alphaEnd = objectData.particleAlpha2 / 255.0;
+      this._accelX = objectData.particleGravityX;
+      this._accelY = objectData.particleGravityY;
+      this._minSpeed = objectData.emitterForceMin;
+      this._maxSpeed = objectData.emitterForceMax;
+      this._scaleStart =
+        (objectData.particleSize1 / 100) *
+        (1 + objectData.particleSizeRandomness1 / 100);
+      this._scaleEnd =
+        (objectData.particleSize2 / 100) *
+        (1 + objectData.particleSizeRandomness2 / 100);
+
+      this.setColor(
+        gdjs.rgbOrHexStringToNumber(objectData.particleColor1),
+        gdjs.rgbOrHexStringToNumber(objectData.particleColor2)
+      );
+
+      this._minStartAngle = gdjs.toRad(-objectData.emitterAngleB / 2.0);
+      this._maxStartAngle = gdjs.toRad(objectData.emitterAngleB / 2.0);
+      this._minRotSpeed = gdjs.toRad(objectData.particleAngle1);
+      this._maxRotSpeed = gdjs.toRad(objectData.particleAngle2);
+      this._zoneRadius = objectData.zoneRadius;
+      this._updateRotateFlagFromSpeed();
 
       this.renderer = new PIXI.Container();
-      // The embedded particle emitter is supposed to be the last minor version
-      // of the version 5 of the particle emitter object
-      // See source https://github.com/pixijs/particle-emitter/blob/v5.0.8/src/Emitter.ts
-      this.emitter = new PIXI.particles.Emitter(this.renderer, configuration);
+      this._particleContainer = new PIXI.ParticleContainer({
+        texture: particleTexture,
+        dynamicProperties: {
+          position: true,
+          rotation: true,
+          vertex: true,
+          uvs: false,
+          color: true,
+        },
+      });
+      this._particleContainer.blendMode = objectData.additive
+        ? 'add'
+        : 'normal';
+      this.renderer.addChild(this._particleContainer);
+
       this.start();
       const layer = instanceContainer.getLayer(runtimeObject.getLayer());
       if (layer) {
@@ -271,16 +165,177 @@ namespace gdjs {
       return this.renderer;
     }
 
+    private _updateParticleVisuals(
+      state: SimulatedParticle,
+      progress: number
+    ): void {
+      const clampedT = progress < 0 ? 0 : progress > 1 ? 1 : progress;
+      const scale =
+        this._scaleStart + (this._scaleEnd - this._scaleStart) * clampedT;
+      const alpha =
+        this._alphaStart + (this._alphaEnd - this._alphaStart) * clampedT;
+      const r = Math.round(this._r1 + (this._r2 - this._r1) * clampedT);
+      const g = Math.round(this._g1 + (this._g2 - this._g1) * clampedT);
+      const b = Math.round(this._b1 + (this._b2 - this._b1) * clampedT);
+
+      const p = state.particle;
+      p.scaleX = scale;
+      p.scaleY = scale;
+      p.alpha = alpha;
+      p.tint = (r << 16) | (g << 8) | b;
+    }
+
+    private _spawnParticle(initialAge: number): void {
+      if (this._activeParticles.length >= this._maxParticles) {
+        return;
+      }
+
+      const maxLife =
+        this._minLifetime +
+        Math.random() * (this._maxLifetime - this._minLifetime);
+      if (maxLife <= 0 || initialAge >= maxLife) {
+        return;
+      }
+
+      const angle =
+        this._minStartAngle +
+        Math.random() * (this._maxStartAngle - this._minStartAngle);
+      const speed =
+        this._minSpeed + Math.random() * (this._maxSpeed - this._minSpeed);
+      let vx = Math.cos(angle) * speed;
+      let vy = Math.sin(angle) * speed;
+
+      let x = this._spawnX;
+      let y = this._spawnY;
+      if (this._zoneRadius > 0) {
+        const spawnAngle = Math.random() * Math.PI * 2;
+        const radius = Math.sqrt(Math.random()) * this._zoneRadius;
+        x += Math.cos(spawnAngle) * radius;
+        y += Math.sin(spawnAngle) * radius;
+      }
+
+      const rotSpeed =
+        this._minRotSpeed +
+        Math.random() * (this._maxRotSpeed - this._minRotSpeed);
+
+      if (initialAge > 0) {
+        vx += this._accelX * initialAge;
+        vy += this._accelY * initialAge;
+        x += vx * initialAge - 0.5 * this._accelX * initialAge * initialAge;
+        y += vy * initialAge - 0.5 * this._accelY * initialAge * initialAge;
+      }
+
+      const rotation = this._rotateToVelocity
+        ? speed !== 0 || this._accelX !== 0 || this._accelY !== 0
+          ? Math.atan2(vy, vx)
+          : angle
+        : angle + rotSpeed * initialAge;
+
+      let particle = this._particlePool.pop();
+      if (particle) {
+        particle.texture = this._particleTexture;
+        particle.x = x;
+        particle.y = y;
+        particle.rotation = rotation;
+      } else {
+        particle = new PIXI.Particle({
+          texture: this._particleTexture,
+          x,
+          y,
+          anchorX: 0.5,
+          anchorY: 0.5,
+          rotation,
+        });
+      }
+
+      const state: SimulatedParticle = {
+        particle,
+        vx,
+        vy,
+        age: initialAge,
+        maxLife,
+        rotSpeed,
+      };
+      this._updateParticleVisuals(state, initialAge / maxLife);
+      this._activeParticles.push(state);
+      this._particleContainer.particleChildren.push(particle);
+    }
+
     update(delta: float): void {
       if (
         !this.runtimeObject.getInstanceContainer().getGame().isInGameEdition()
       ) {
-        const wasEmitting = this.emitter.emit;
-        this.emitter.update(delta);
-        if (!this.started && wasEmitting) {
-          this.started = true;
+        let childrenChanged = false;
+
+        // Advance active particles first and compact dead ones back to the pool.
+        let writeIndex = 0;
+        const activeCount = this._activeParticles.length;
+        for (let i = 0; i < activeCount; i++) {
+          const state = this._activeParticles[i];
+          state.age += delta;
+          if (state.age >= state.maxLife) {
+            this._particlePool.push(state.particle);
+            childrenChanged = true;
+            continue;
+          }
+
+          state.vx += this._accelX * delta;
+          state.vy += this._accelY * delta;
+          state.particle.x += state.vx * delta;
+          state.particle.y += state.vy * delta;
+          if (this._rotateToVelocity) {
+            state.particle.rotation = Math.atan2(state.vy, state.vx);
+          } else if (state.rotSpeed !== 0) {
+            state.particle.rotation += state.rotSpeed * delta;
+          }
+
+          this._updateParticleVisuals(state, state.age / state.maxLife);
+          this._activeParticles[writeIndex] = state;
+          this._particleContainer.particleChildren[writeIndex] =
+            state.particle;
+          writeIndex++;
+        }
+        if (writeIndex !== activeCount) {
+          this._activeParticles.length = writeIndex;
+          this._particleContainer.particleChildren.length = writeIndex;
+          childrenChanged = true;
+        }
+
+        // Emit new particles.
+        if (this._emit) {
+          if (!this.started) {
+            this.started = true;
+          }
+
+          if (this._emitterLifetime >= 0) {
+            this._emitterLife -= delta;
+            if (this._emitterLife <= 0) {
+              this.stop();
+              this._emitterLife = this._emitterLifetime;
+            }
+          }
+
+          if (this._emit && Number.isFinite(this._frequency) && this._frequency > 0) {
+            this._spawnTimer -= delta;
+            const prevCount = this._activeParticles.length;
+            while (this._emit && this._spawnTimer <= 0) {
+              const initialAge = Math.max(0, -this._spawnTimer);
+              for (let i = 0; i < this._particlesPerWave; i++) {
+                this._spawnParticle(initialAge);
+              }
+              this._spawnTimer += this._frequency;
+            }
+            if (this._activeParticles.length !== prevCount) {
+              childrenChanged = true;
+            }
+          }
+        }
+
+        if (childrenChanged) {
+          this._particleContainer.update();
         }
       }
+
       if (this.helperGraphics) {
         this.helperGraphics.clear();
         this.helperGraphics.position.x = this.runtimeObject.getX();
@@ -294,193 +349,125 @@ namespace gdjs {
         const line2Angle = emitterAngle + sprayConeAngle / 2;
         const length = 64;
 
-        this.helperGraphics.beginFill(0, 0);
-        this.helperGraphics.lineStyle(
-          3,
-          this.runtimeObject.getParticleColorEnd(),
-          1
-        );
-        this.helperGraphics.moveTo(0, 0);
-        this.helperGraphics.lineTo(
-          Math.cos(line1Angle) * length,
-          Math.sin(line1Angle) * length
-        );
-        this.helperGraphics.moveTo(0, 0);
-        this.helperGraphics.lineTo(
-          Math.cos(line2Angle) * length,
-          Math.sin(line2Angle) * length
-        );
-        this.helperGraphics.endFill();
+        this.helperGraphics
+          .moveTo(0, 0)
+          .lineTo(
+            Math.cos(line1Angle) * length,
+            Math.sin(line1Angle) * length
+          )
+          .moveTo(0, 0)
+          .lineTo(
+            Math.cos(line2Angle) * length,
+            Math.sin(line2Angle) * length
+          )
+          .stroke({
+            width: 3,
+            color: this.runtimeObject.getParticleColorEnd(),
+            alpha: 1,
+          });
 
-        this.helperGraphics.lineStyle(0, 0x000000, 1);
-        this.helperGraphics.beginFill(
-          this.runtimeObject.getParticleColorStart()
-        );
-        this.helperGraphics.drawCircle(0, 0, 8);
-        this.helperGraphics.endFill();
+        this.helperGraphics
+          .circle(0, 0, 8)
+          .fill({ color: this.runtimeObject.getParticleColorStart() });
       }
     }
 
     setPosition(x: number, y: number): void {
-      this.emitter.spawnPos.x = x;
-      this.emitter.spawnPos.y = y;
+      this._spawnX = x;
+      this._spawnY = y;
     }
 
     setAngle(angle1: float, angle2: float): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'rotation'
-      ) as RotationBehavior | null;
-      if (!behavior) return;
-      behavior.minStart = gdjs.toRad(angle1);
-      behavior.maxStart = gdjs.toRad(angle2);
+      this._minStartAngle = gdjs.toRad(angle1);
+      this._maxStartAngle = gdjs.toRad(angle2);
     }
 
     setForce(min: float, max: float): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'moveAcceleration'
-      ) as MoveAccelerationBehavior | null;
-      if (!behavior) return;
-      // If max force is zero, PIXI seems to not be able to compute correctly
-      // the angle of the emitter, resulting in it staying at 0° or 180°.
-      // See https://github.com/4ian/GDevelop/issues/4312.
-      behavior.maxStart = max || 0.000001;
-      behavior.minStart = min;
+      this._minSpeed = min;
+      this._maxSpeed = max;
+      this._updateRotateFlagFromSpeed();
     }
 
     setZoneRadius(radius: float): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'spawnShape'
-      ) as SpawnShapeBehavior | null;
-      if (!behavior) return;
-      behavior.shape.radius = radius;
+      this._zoneRadius = radius;
     }
 
     setLifeTime(min: float, max: float): void {
-      this.emitter.minLifetime = min;
-      this.emitter.maxLifetime = max;
+      this._minLifetime = min;
+      this._maxLifetime = max;
     }
 
     setGravity(x: float, y: float): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'moveAcceleration'
-      ) as MoveAccelerationBehavior | null;
-      if (!behavior) return;
-      behavior.accel.x = x;
-      behavior.accel.y = y;
+      this._accelX = x;
+      this._accelY = y;
       this._updateRotateFlagFromSpeed();
     }
 
     /**
-     * When rotate from `moveAcceleration` is `true` the rotation is set
-     * according to the speed direction. This is overriding the particle
-     * rotation calculated by from `rotation`.
+     * When `_rotateToVelocity` is `true` the rotation is set according to the
+     * velocity direction instead of fixed spin speed.
      */
     private _updateRotateFlagFromSpeed() {
-      const rotation = this.emitter.getBehavior(
-        'rotation'
-      ) as RotationBehavior | null;
-      const moveAcceleration = this.emitter.getBehavior(
-        'moveAcceleration'
-      ) as MoveAccelerationBehavior | null;
-      if (!rotation || !moveAcceleration) return;
-      moveAcceleration.rotate =
-        rotation.minSpeed === 0 &&
-        rotation.maxSpeed === 0 &&
-        // This part is to avoid to do `atan` every frame when the object
-        // direction doesn't change.
-        (moveAcceleration.accel.x !== 0 ||
-          moveAcceleration.accel.y !== 0 ||
-          // Negative speeds need a 180° rotation.
-          moveAcceleration.minStart < 0 ||
-          moveAcceleration.maxStart < 0);
+      this._rotateToVelocity =
+        this._minRotSpeed === 0 &&
+        this._maxRotSpeed === 0 &&
+        (this._accelX !== 0 ||
+          this._accelY !== 0 ||
+          this._minSpeed < 0 ||
+          this._maxSpeed < 0);
     }
 
     setColor(color1: number, color2: number): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'color'
-      ) as ColorBehavior | null;
-      if (!behavior) return;
-      const first = behavior.list.first;
-
-      {
-        const [r, g, b] = gdjs.hexNumberToRGBArray(color1);
-        first.value.r = r;
-        first.value.g = g;
-        first.value.b = b;
-      }
-
-      first.next = first.next || {
-        time: 1,
-        value: {},
-      };
-      {
-        const [r, g, b] = gdjs.hexNumberToRGBArray(color2);
-        first.next.value.r = r;
-        first.next.value.g = g;
-        first.next.value.b = b;
-      }
+      [this._r1, this._g1, this._b1] = gdjs.hexNumberToRGBArray(color1);
+      [this._r2, this._g2, this._b2] = gdjs.hexNumberToRGBArray(color2);
     }
 
     setSize(size1: float, size2: float): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'scale'
-      ) as ValueListBehavior | null;
-      if (!behavior) return;
-      setBoundsValues(behavior.list, size1 / 100.0, size2 / 100.0);
+      this._scaleStart = size1 / 100.0;
+      this._scaleEnd = size2 / 100.0;
     }
 
     setParticleRotationSpeed(min: float, max: float): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'rotation'
-      ) as RotationBehavior | null;
-      if (!behavior) return;
-      behavior.minSpeed = gdjs.toRad(min);
-      behavior.maxSpeed = gdjs.toRad(max);
+      this._minRotSpeed = gdjs.toRad(min);
+      this._maxRotSpeed = gdjs.toRad(max);
       this._updateRotateFlagFromSpeed();
     }
 
     setMaxParticlesCount(count: float): void {
-      this.emitter.maxParticles = count;
+      this._maxParticles = count;
     }
 
     setAdditiveRendering(enabled: boolean): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'blendMode'
-      ) as BlendModeBehavior | null;
-      if (!behavior) return;
-      behavior.value = enabled ? 'ADD' : 'NORMAL';
+      this._particleContainer.blendMode = enabled ? 'add' : 'normal';
     }
 
     setAlpha(alpha1: number, alpha2: number): void {
-      // Access private members of the behavior to apply changes right away.
-      const behavior = this.emitter.getBehavior(
-        'alpha'
-      ) as ValueListBehavior | null;
-      if (!behavior) return;
-      setBoundsValues(behavior.list, alpha1 / 255.0, alpha2 / 255.0);
+      this._alphaStart = alpha1 / 255.0;
+      this._alphaEnd = alpha2 / 255.0;
     }
 
     setFlow(flow: number, tank: number): void {
-      this.emitter.frequency =
-        flow < 0
-          ? ParticleEmitterObjectPixiRenderer.frequencyMinimumValue
-          : 1.0 / flow;
-      this.emitter.emitterLifetime =
-        ParticleEmitterObjectPixiRenderer.computeLifetime(flow, tank);
+      if (flow < 0) {
+        this._frequency =
+          ParticleEmitterObjectPixiRenderer.frequencyMinimumValue;
+        this._particlesPerWave = this._maxParticles;
+      } else if (flow === 0) {
+        this._frequency = Infinity;
+        this._particlesPerWave = 0;
+      } else {
+        this._frequency = 1.0 / flow;
+        this._particlesPerWave = 1;
+      }
+      this._emitterLifetime = ParticleEmitterObjectPixiRenderer.computeLifetime(
+        flow,
+        tank
+      );
     }
 
     resetEmission(flow: number, tank: number): void {
       this.setFlow(flow, tank);
-      const wasEmitting = this.emitter.emit;
-      // The only way to recompute emitter lifetime is to start the emitter.
+      const wasEmitting = this._emit;
+      // Recompute emitter lifetime as starting the emitter does.
       this.start();
       if (!wasEmitting) this.stop();
     }
@@ -497,7 +484,10 @@ namespace gdjs {
         .getGame()
         .getImageManager()
         .getPIXITexture(texture);
-      return pixiTexture.valid && pixiTexture !== invalidPixiTexture;
+      return (
+        gdjs.PixiImageManager.isTextureValid(pixiTexture) &&
+        pixiTexture !== invalidPixiTexture
+      );
     }
 
     setTextureName(
@@ -512,38 +502,56 @@ namespace gdjs {
         .getGame()
         .getImageManager()
         .getPIXITexture(texture);
-      if (pixiTexture.valid && pixiTexture !== invalidPixiTexture) {
-        // Access private members of the behavior to apply changes right away.
-        const behavior = this.emitter.getBehavior(
-          'textureSingle'
-        ) as TextureSingleBehavior | null;
-        if (!behavior) return;
-        behavior.texture = pixiTexture;
+      if (
+        gdjs.PixiImageManager.isTextureValid(pixiTexture) &&
+        pixiTexture !== invalidPixiTexture
+      ) {
+        this._particleTexture = pixiTexture;
+        this._particleContainer.texture = pixiTexture;
+        for (let i = 0; i < this._activeParticles.length; i++) {
+          this._activeParticles[i].particle.texture = pixiTexture;
+        }
+        this._particleContainer.update();
       }
     }
 
     getParticleCount(): integer {
-      return this.emitter.particleCount;
+      return this._activeParticles.length;
     }
 
     stop(): void {
-      this.emitter.emit = false;
+      this._emit = false;
     }
 
     start(): void {
-      this.emitter.emit = true;
+      this._emit = true;
+      this._emitterLife = this._emitterLifetime;
+      this._spawnTimer = 0;
     }
 
     recreate(): void {
-      this.emitter.cleanup();
+      for (let i = 0; i < this._activeParticles.length; i++) {
+        this._particlePool.push(this._activeParticles[i].particle);
+      }
+      this._activeParticles.length = 0;
+      this._particleContainer.particleChildren.length = 0;
+      this._particleContainer.update();
+      this._spawnTimer = 0;
     }
 
     destroy(): void {
-      this.emitter.destroy();
+      this._activeParticles.length = 0;
+      this._particlePool.length = 0;
+      this._particleContainer.particleChildren.length = 0;
+      this.renderer.destroy({ children: true });
     }
 
     hasStarted(): boolean {
       return this.started;
+    }
+
+    isEmitting(): boolean {
+      return this._emit;
     }
 
     /**
@@ -551,23 +559,16 @@ namespace gdjs {
      * Returns false if there is no limit.
      */
     _mayHaveEndedEmission(): boolean {
-      const emitterRecord: object = this.emitter;
-      const emitterLife =
-        '_emitterLife' in emitterRecord &&
-        typeof emitterRecord._emitterLife === 'number'
-          ? emitterRecord._emitterLife
-          : undefined;
       return (
         // No end can be reached if there is no flow.
-        this.emitter.frequency >
+        this._frequency >
           ParticleEmitterObjectPixiRenderer.frequencyMinimumValue &&
         // No end can be reached when there is no limit.
-        this.emitter.emitterLifetime >= 0 &&
-        // Pixi stops the emission at the end.
-        !this.emitter.emit &&
-        // Pixi reset `_emitterLife` to `emitterLifetime` at the end of emission
-        // so there is no way to know if it is the end or the start.
-        emitterLife === this.emitter.emitterLifetime
+        this._emitterLifetime >= 0 &&
+        // Emission stops at the end.
+        !this._emit &&
+        // Reset `_emitterLife` to `_emitterLifetime` at the end of emission.
+        this._emitterLife === this._emitterLifetime
       );
     }
 
@@ -576,8 +577,6 @@ namespace gdjs {
       else if (flow < 0) return 0.001;
       else return (tank + 0.1) / flow;
     }
-
-    private static readonly frequencyMinimumValue = 0.0001;
 
     setHelperVisible(visible: boolean) {
       if (visible && !this.helperGraphics) {

@@ -62,6 +62,14 @@ namespace gdjs {
     export const getPixiBlendMode = (blendMode: number): PIXI.BLEND_MODES =>
       blendModes[blendMode] || 'normal';
 
+    /**
+     * Map a PixiJS v8 string blend mode back to GDevelop's numeric blend mode.
+     */
+    export const getBlendModeIndex = (blendMode: PIXI.BLEND_MODES): number => {
+      const index = blendModes.indexOf(blendMode);
+      return index === -1 ? 0 : index;
+    };
+
     const _filterCreators: {
       [filterName: string]: FilterCreator;
     } = {};

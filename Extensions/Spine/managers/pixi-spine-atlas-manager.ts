@@ -7,10 +7,10 @@ namespace gdjs {
   const atlasKinds: ResourceKind[] = ['atlas'];
 
   /**
-   * SpineAtlasManager loads `.atlas` files via the official `@esotericsoftware/spine-pixi-v7`
+   * SpineAtlasManager loads `.atlas` files via the official `@esotericsoftware/spine-pixi-v8`
    * Pixi atlas loader, sharing texture pages with the engine's ImageManager.
    *
-   * The loader is auto-registered by the `spine-pixi-v7` IIFE bundle. We simply prepare
+   * The loader is auto-registered by the `spine-pixi-v8` IIFE bundle. We simply prepare
    * the asset metadata (`data.images`) so that PIXI.Assets binds atlas pages to the
    * already-loaded base textures instead of fetching them again.
    *
@@ -47,7 +47,7 @@ namespace gdjs {
     }
 
     async processResource(_resourceName: string): Promise<void> {
-      // The spine-pixi-v7 atlas loader parses the resource itself.
+      // The spine-pixi-v8 atlas loader parses the resource itself.
     }
 
     async loadResource(resourceName: string): Promise<void> {
@@ -94,18 +94,16 @@ namespace gdjs {
       }
 
       const images = embeddedResourcesNames.reduce<{
-        [key: string]: PIXI.BaseTexture;
+        [key: string]: PIXI.TextureSource;
       }>((imagesMap, embeddedResourceName) => {
         const mappedResourceName = game.resolveEmbeddedResource(
           resource.name,
           embeddedResourceName
         );
-        // The v7 atlas loader expects BaseTexture instances when sharing pages
+        // The v8 atlas loader expects TextureSource instances when sharing pages
         // with already-loaded textures.
         imagesMap[embeddedResourceName] =
-          this._imageManager.getOrLoadPIXITexture(
-            mappedResourceName
-          ).baseTexture;
+          this._imageManager.getOrLoadPIXITexture(mappedResourceName).source;
         return imagesMap;
       }, {});
 

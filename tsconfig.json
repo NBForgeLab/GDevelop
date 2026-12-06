@@ -20,6 +20,9 @@
     "paths": {
       "mini-signals": [
         "GDJS/node_modules/resource-loader/typings/mini-signals.d.ts"
+      ],
+      "@esotericsoftware/spine-core": [
+        "GDJS/node_modules/@esotericsoftware/spine-canvas/node_modules/@esotericsoftware/spine-core"
       ]
     },
     "baseUrl": "./",

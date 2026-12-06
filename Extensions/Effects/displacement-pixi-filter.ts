@@ -12,11 +12,11 @@ namespace gdjs {
           .getGame()
           .getImageManager()
           .getPIXITexture(effectData.stringParameters.displacementMapTexture);
-        displacementMapTexture.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
+        displacementMapTexture.source.addressMode = 'repeat';
         const displacementSprite = new PIXI.Sprite(displacementMapTexture);
-        const displacementFilter = new PIXI.DisplacementFilter(
-          displacementSprite
-        );
+        const displacementFilter = new PIXI.DisplacementFilter({
+          sprite: displacementSprite,
+        });
         return displacementFilter;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}

@@ -32,24 +32,12 @@ namespace gdjs {
     }
 
     private _isVisibleInHierarchy(): boolean {
-      let node: PIXI.DisplayObject | null = this._text;
+      let node: PIXI.Container | null = this._text;
       while (node) {
         if (!node.visible) return false;
         node = node.parent;
       }
       return true;
-    }
-
-    private _isTextDirty(): boolean {
-      return (
-        this._text.dirty || this._text.localStyleID !== this._text.style.styleID
-      );
-    }
-
-    private _syncTextIfNeeded(): void {
-      if (this._isTextDirty()) {
-        this._text.updateText(true);
-      }
     }
 
     private _requestPositionUpdate(): void {
@@ -68,7 +56,6 @@ namespace gdjs {
       if (!this._isVisibleInHierarchy()) {
         return;
       }
-      this._syncTextIfNeeded();
       if (this._isPositionDirty) {
         this._applyPosition();
       }
@@ -83,65 +70,76 @@ namespace gdjs {
       style.fontSize = this._object._characterSize;
       style.fontFamily = fontName;
       if (this._object._useGradient) {
-        style.fill = this._getGradientHex();
+        const colors = this._getGradientHex();
+        const colorStops = colors.map((color, index) => ({
+          offset: colors.length > 1 ? index / (colors.length - 1) : 0,
+          color,
+        }));
+        style.fill = new PIXI.FillGradient({
+          type: 'linear',
+          start: { x: 0, y: 0 },
+          end:
+            this._object._gradientType === 'LINEAR_VERTICAL'
+              ? { x: 0, y: 1 }
+              : { x: 1, y: 0 },
+          colorStops,
+          textureSpace: 'local',
+        });
       } else {
         style.fill = this._getColorHex();
-      }
-      if (this._object._gradientType === 'LINEAR_VERTICAL') {
-        style.fillGradientType = PIXI.TEXT_GRADIENT.LINEAR_VERTICAL;
-      } else {
-        style.fillGradientType = PIXI.TEXT_GRADIENT.LINEAR_HORIZONTAL;
       }
       style.align = this._object._textAlign as PIXI.TextStyleAlign;
       style.wordWrap = this._object._wrapping;
       style.wordWrapWidth = this._object._wrappingWidth;
       style.breakWords = true;
-      style.stroke = gdjs.rgbToHexNumber(
-        this._object._outlineColor[0],
-        this._object._outlineColor[1],
-        this._object._outlineColor[2]
-      );
-      style.strokeThickness = this._object._isOutlineEnabled
+      const strokeThickness = this._object._isOutlineEnabled
         ? this._object._outlineThickness
         : 0;
-      style.dropShadow = this._object._shadow;
-      style.dropShadowColor = gdjs.rgbToHexNumber(
-        this._object._shadowColor[0],
-        this._object._shadowColor[1],
-        this._object._shadowColor[2]
-      );
-      style.dropShadowAlpha = this._object._shadowOpacity / 255;
-      style.dropShadowBlur = this._object._shadowBlur;
-      style.dropShadowAngle = gdjs.toRad(this._object._shadowAngle);
-      style.dropShadowDistance = this._object._shadowDistance;
-      const extraPaddingForShadow = style.dropShadow
-        ? style.dropShadowDistance + style.dropShadowBlur
+      style.stroke =
+        strokeThickness > 0
+          ? {
+              color: gdjs.rgbToHexNumber(
+                this._object._outlineColor[0],
+                this._object._outlineColor[1],
+                this._object._outlineColor[2]
+              ),
+              width: strokeThickness,
+              join: 'round',
+              // Prevent spikey outlines by adding a miter limit
+              miterLimit: 3,
+            }
+          : { width: 0 };
+      style.dropShadow = this._object._shadow
+        ? {
+            color: gdjs.rgbToHexNumber(
+              this._object._shadowColor[0],
+              this._object._shadowColor[1],
+              this._object._shadowColor[2]
+            ),
+            alpha: this._object._shadowOpacity / 255,
+            blur: this._object._shadowBlur,
+            angle: gdjs.toRad(this._object._shadowAngle),
+            distance: this._object._shadowDistance,
+          }
+        : false;
+      const extraPaddingForShadow = this._object._shadow
+        ? this._object._shadowDistance + this._object._shadowBlur
         : 0;
       style.padding = Math.ceil(this._object._padding + extraPaddingForShadow);
       style.lineHeight = this._object._lineHeight;
 
-      // Prevent spikey outlines by adding a miter limit
-      style.miterLimit = 3;
       this._requestPositionUpdate();
-
-      // Manually ask the PIXI object to re-render as we changed a style property
-      // see http://www.html5gamedevs.com/topic/16924-change-text-style-post-render/
-      this._text.dirty = true;
     }
 
     updatePosition(): void {
       this._requestPositionUpdate();
-      if (this._isTextDirty()) {
-        return;
-      }
       this._applyPosition();
     }
 
     private _applyPosition(): void {
-      const textWidth =
-        Math.abs(this._positionScaleX) * this._text.texture.orig.width;
-      const textHeight =
-        Math.abs(this._positionScaleY) * this._text.texture.orig.height;
+      const localBounds = this._text.getLocalBounds();
+      const textWidth = Math.abs(this._positionScaleX) * localBounds.width;
+      const textHeight = Math.abs(this._positionScaleY) * localBounds.height;
       if (this._object.isWrapping() && textWidth !== 0) {
         const alignmentX =
           this._object._textAlign === 'right'
@@ -188,13 +186,11 @@ namespace gdjs {
     }
 
     getWidth(): float {
-      this._syncTextIfNeeded();
-      return Math.abs(this._text.scale.x) * this._text.texture.orig.width;
+      return Math.abs(this._text.scale.x) * this._text.getLocalBounds().width;
     }
 
     getHeight(): float {
-      this._syncTextIfNeeded();
-      return Math.abs(this._text.scale.y) * this._text.texture.orig.height;
+      return Math.abs(this._text.scale.y) * this._text.getLocalBounds().height;
     }
 
     _getColorHex() {

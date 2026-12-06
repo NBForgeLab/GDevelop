@@ -1,7 +1,4 @@
 namespace gdjs {
-  interface GlowFilterExtra {
-    distance: number;
-  }
   interface GlowFilterNetworkSyncData {
     is: number;
     os: number;
@@ -12,7 +9,9 @@ namespace gdjs {
     'Glow',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        const glowFilter = new PIXI.filters.GlowFilter();
+        const glowFilter = new PIXI.filters.GlowFilter({
+          distance: effectData.doubleParameters?.distance ?? 10,
+        });
         return glowFilter;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
@@ -21,8 +20,7 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         if (parameterName === 'innerStrength') {
           glowFilter.innerStrength = value;
         } else if (parameterName === 'outerStrength') {
@@ -32,8 +30,7 @@ namespace gdjs {
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         if (parameterName === 'innerStrength') {
           return glowFilter.innerStrength;
         }
@@ -50,8 +47,7 @@ namespace gdjs {
         parameterName: string,
         value: string
       ) {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         if (parameterName === 'color') {
           glowFilter.color = gdjs.rgbOrHexStringToNumber(value);
         }
@@ -61,17 +57,15 @@ namespace gdjs {
         parameterName: string,
         value: number
       ): void {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         if (parameterName === 'color') {
           glowFilter.color = value;
         }
       }
       getColorParameter(filter: PIXI.Filter, parameterName: string): number {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         if (parameterName === 'color') {
-          return glowFilter.color;
+          return PIXI.Color.shared.setValue(glowFilter.color).toNumber();
         }
         return 0;
       }
@@ -81,21 +75,19 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): GlowFilterNetworkSyncData {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         return {
           is: glowFilter.innerStrength,
           os: glowFilter.outerStrength,
           d: glowFilter.distance,
-          c: glowFilter.color,
+          c: PIXI.Color.shared.setValue(glowFilter.color).toNumber(),
         };
       }
       updateFromNetworkSyncData(
         filter: PIXI.Filter,
         data: GlowFilterNetworkSyncData
       ): void {
-        const glowFilter = filter as unknown as PIXI.filters.GlowFilter &
-          GlowFilterExtra;
+        const glowFilter = filter as unknown as PIXI.filters.GlowFilter;
         glowFilter.innerStrength = data.is;
         glowFilter.outerStrength = data.os;
         glowFilter.distance = data.d;

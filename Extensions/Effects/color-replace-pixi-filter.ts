@@ -1,10 +1,4 @@
 namespace gdjs {
-  interface ColorReplaceFilterExtra {
-    /** It's only set to a number. */
-    originalColor: number;
-    /** It's only set to a number. */
-    newColor: number;
-  }
   interface ColorReplaceFilterNetworkSyncData {
     e: number;
     oc: number;
@@ -24,18 +18,16 @@ namespace gdjs {
         value: number
       ) {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
         if (parameterName === 'epsilon') {
-          colorReplaceFilter.epsilon = value;
+          colorReplaceFilter.tolerance = value;
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
         if (parameterName === 'epsilon') {
-          return colorReplaceFilter.epsilon;
+          return colorReplaceFilter.tolerance;
         }
         return 0;
       }
@@ -45,12 +37,11 @@ namespace gdjs {
         value: string
       ) {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
         if (parameterName === 'originalColor') {
           colorReplaceFilter.originalColor = gdjs.rgbOrHexStringToNumber(value);
         } else if (parameterName === 'newColor') {
-          colorReplaceFilter.newColor = gdjs.rgbOrHexStringToNumber(value);
+          colorReplaceFilter.targetColor = gdjs.rgbOrHexStringToNumber(value);
         }
       }
       updateColorParameter(
@@ -59,22 +50,24 @@ namespace gdjs {
         value: number
       ): void {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
         if (parameterName === 'originalColor') {
           colorReplaceFilter.originalColor = value;
         } else if (parameterName === 'newColor') {
-          colorReplaceFilter.newColor = value;
+          colorReplaceFilter.targetColor = value;
         }
       }
       getColorParameter(filter: PIXI.Filter, parameterName: string): number {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
         if (parameterName === 'originalColor') {
-          return colorReplaceFilter.originalColor;
+          return PIXI.Color.shared
+            .setValue(colorReplaceFilter.originalColor)
+            .toNumber();
         } else if (parameterName === 'newColor') {
-          return colorReplaceFilter.newColor;
+          return PIXI.Color.shared
+            .setValue(colorReplaceFilter.targetColor)
+            .toNumber();
         }
         return 0;
       }
@@ -87,12 +80,15 @@ namespace gdjs {
         filter: PIXI.Filter
       ): ColorReplaceFilterNetworkSyncData {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
         return {
-          e: colorReplaceFilter.epsilon,
-          oc: colorReplaceFilter.originalColor,
-          nc: colorReplaceFilter.newColor,
+          e: colorReplaceFilter.tolerance,
+          oc: PIXI.Color.shared
+            .setValue(colorReplaceFilter.originalColor)
+            .toNumber(),
+          nc: PIXI.Color.shared
+            .setValue(colorReplaceFilter.targetColor)
+            .toNumber(),
         };
       }
       updateFromNetworkSyncData(
@@ -100,11 +96,10 @@ namespace gdjs {
         data: ColorReplaceFilterNetworkSyncData
       ) {
         const colorReplaceFilter =
-          filter as unknown as PIXI.filters.ColorReplaceFilter &
-            ColorReplaceFilterExtra;
-        colorReplaceFilter.epsilon = data.e;
+          filter as unknown as PIXI.filters.ColorReplaceFilter;
+        colorReplaceFilter.tolerance = data.e;
         colorReplaceFilter.originalColor = data.oc;
-        colorReplaceFilter.newColor = data.nc;
+        colorReplaceFilter.targetColor = data.nc;
       }
     })()
   );

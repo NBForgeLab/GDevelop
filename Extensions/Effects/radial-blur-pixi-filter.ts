@@ -23,9 +23,12 @@ namespace gdjs {
         const radialBlurFilter =
           filter as unknown as PIXI.filters.RadialBlurFilter &
             RadialBlurFilterExtra;
-        const center = radialBlurFilter.center as number[];
-        center[0] = Math.round(radialBlurFilter._centerX * target.getWidth());
-        center[1] = Math.round(radialBlurFilter._centerY * target.getHeight());
+        radialBlurFilter.center.x = Math.round(
+          radialBlurFilter._centerX * target.getWidth()
+        );
+        radialBlurFilter.center.y = Math.round(
+          radialBlurFilter._centerY * target.getHeight()
+        );
       }
       updateDoubleParameter(
         filter: PIXI.Filter,

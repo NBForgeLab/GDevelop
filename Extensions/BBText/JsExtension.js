@@ -175,9 +175,6 @@ module.exports = {
       )
       .setIncludeFile('Extensions/BBText/bbtextruntimeobject.js')
       .addIncludeFile('Extensions/BBText/bbtextruntimeobject-pixi-renderer.js')
-      .addIncludeFile(
-        'Extensions/BBText/pixi-multistyle-text/dist/pixi-multistyle-text.umd.js'
-      )
       .setCategory('Text')
       .addDefaultBehavior('EffectCapability::EffectBehavior')
       .addDefaultBehavior('OpacityCapability::OpacityBehavior');
@@ -538,10 +535,125 @@ module.exports = {
    */
   registerInstanceRenderers: function (objectsRenderingService) {
     const RenderedInstance = objectsRenderingService.RenderedInstance;
-    const MultiStyleText = objectsRenderingService.requireModule(
-      __dirname,
-      'pixi-multistyle-text/dist/pixi-multistyle-text.umd'
-    );
+
+    /**
+     * @param {string} bbcode
+     * @returns {{ text: string; tagStyles: Record<string, any> }}
+     */
+    const parseBBCode = (bbcode) => {
+      /** @type {Record<string, any>} */
+      const tagStyles = {};
+      if (!bbcode || !bbcode.includes('[')) {
+        return { text: bbcode, tagStyles };
+      }
+      const tagRegex =
+        /\[(\/?)(b|i|color|size|font|outline|shadow|spacing)(?:=([^\]]*))?\]/gi;
+      let result = '';
+      let lastIndex = 0;
+      let tagCounter = 0;
+      /** @type {Array<{ bbTag: string; pixiTag: string }>} */
+      const openStack = [];
+      let match;
+
+      while ((match = tagRegex.exec(bbcode)) !== null) {
+        result += bbcode.slice(lastIndex, match.index);
+        lastIndex = tagRegex.lastIndex;
+        const isClosing = match[1] === '/';
+        const bbTag = match[2].toLowerCase();
+        const rawAttr = match[3] ? match[3].trim() : '';
+
+        if (isClosing) {
+          let foundIdx = -1;
+          for (let i = openStack.length - 1; i >= 0; i--) {
+            if (openStack[i].bbTag === bbTag) {
+              foundIdx = i;
+              break;
+            }
+          }
+          if (foundIdx !== -1) {
+            while (openStack.length > foundIdx) {
+              const popped = openStack.pop();
+              if (popped) result += `</${popped.pixiTag}>`;
+            }
+          }
+          continue;
+        }
+
+        let styleOverride = {};
+        if (bbTag === 'b') {
+          styleOverride = { fontWeight: 'bold' };
+        } else if (bbTag === 'i') {
+          styleOverride = { fontStyle: 'italic' };
+        } else if (bbTag === 'color' && rawAttr) {
+          const cleanColor = rawAttr.replace(/^['"]|['"]$/g, '');
+          try {
+            PIXI.Color.shared.setValue(cleanColor);
+            styleOverride = { fill: cleanColor };
+          } catch (error) {
+            console.warn('Invalid color in BBText:', cleanColor, error);
+          }
+        } else if (bbTag === 'size' && rawAttr) {
+          const parsedSize = parseFloat(rawAttr);
+          if (!isNaN(parsedSize) && isFinite(parsedSize) && parsedSize > 0) {
+            styleOverride = { fontSize: parsedSize };
+          }
+        } else if (bbTag === 'font' && rawAttr) {
+          const cleanFont = rawAttr.replace(/^['"]|['"]$/g, '');
+          if (cleanFont) {
+            styleOverride = { fontFamily: cleanFont };
+          }
+        } else if (bbTag === 'outline' && rawAttr) {
+          const parts = rawAttr.split(',').map((s) => s.trim());
+          const cleanColor = parts[0].replace(/^['"]|['"]$/g, '');
+          const width = parts[1] ? parseFloat(parts[1]) : 2;
+          try {
+            PIXI.Color.shared.setValue(cleanColor);
+            styleOverride = {
+              stroke: {
+                color: cleanColor,
+                width: !isNaN(width) && width > 0 ? width : 2,
+                join: 'round',
+              },
+            };
+          } catch (error) {
+            console.warn('Invalid outline color in BBText:', cleanColor, error);
+          }
+        } else if (bbTag === 'shadow' && rawAttr) {
+          const parts = rawAttr.split(',').map((s) => s.trim());
+          const cleanColor = parts[0].replace(/^['"]|['"]$/g, '');
+          try {
+            PIXI.Color.shared.setValue(cleanColor);
+            styleOverride = {
+              dropShadow: {
+                color: cleanColor,
+                distance: parts[1] ? parseFloat(parts[1]) || 4 : 4,
+                blur: parts[2] ? parseFloat(parts[2]) || 0 : 0,
+                alpha: 1,
+                angle: Math.PI / 4,
+              },
+            };
+          } catch (error) {
+            console.warn('Invalid shadow color in BBText:', cleanColor, error);
+          }
+        } else if (bbTag === 'spacing' && rawAttr) {
+          const spacing = parseFloat(rawAttr);
+          if (!isNaN(spacing) && isFinite(spacing)) {
+            styleOverride = { letterSpacing: spacing };
+          }
+        }
+
+        const pixiTag = `gd_bb_${tagCounter++}`;
+        tagStyles[pixiTag] = styleOverride;
+        openStack.push({ bbTag, pixiTag });
+        result += `<${pixiTag}>`;
+      }
+      result += bbcode.slice(lastIndex);
+      while (openStack.length > 0) {
+        const popped = openStack.pop();
+        if (popped) result += `</${popped.pixiTag}>`;
+      }
+      return { text: result, tagStyles };
+    };
 
     /**
      * Renderer for instances of BBText inside the IDE.
@@ -576,41 +688,18 @@ module.exports = {
           getPropertyOverridings
         );
 
-        const bbTextStyles = {
-          default: {
+        this._rawText = '';
+        this._pixiObject = new PIXI.Text({
+          text: '',
+          style: {
             // Use a default font family the time for the resource font to be loaded.
             fontFamily: 'Arial',
-            fontSize: '24px',
+            fontSize: 24,
             fill: '#cccccc',
-            tagStyle: 'bbcode',
             wordWrapWidth: 250, // This value is the default wrapping width of the runtime object.
             align: 'left',
           },
-        };
-
-        this._pixiObject = new MultiStyleText('', bbTextStyles);
-
-        // Override updateText to catch errors from invalid color values
-        // in BBCode tags (e.g. [color=blues] instead of [color=blue]).
-        // Without this, PixiJS Color.normalize throws "Unable to convert color"
-        // which propagates to _renderScene and crashes the entire editor.
-        const originalUpdateText = this._pixiObject.updateText.bind(
-          this._pixiObject
-        );
-        this._pixiObject.updateText =
-          /** @param {Parameters<typeof originalUpdateText>} args */
-          (...args) => {
-            try {
-              originalUpdateText(...args);
-            } catch (error) {
-              console.warn(
-                'Error rendering BBText (invalid color or style in BBCode):',
-                error
-              );
-              // Mark as not dirty to prevent retrying every frame.
-              this._pixiObject.dirty = false;
-            }
-          };
+        });
 
         this._pixiObject.anchor.x = 0.5;
         this._pixiObject.anchor.y = 0.5;
@@ -641,26 +730,27 @@ module.exports = {
         const propertyOverridings = this.getPropertyOverridings();
         const rawText =
           propertyOverridings && propertyOverridings.has('Text')
-            ? propertyOverridings.get('Text')
+            ? propertyOverridings.get('Text') || ''
             : object.content.text;
-        if (rawText !== this._pixiObject.text) {
-          this._pixiObject.text = rawText;
+        if (rawText !== this._rawText) {
+          this._rawText = rawText;
+          const parsed = parseBBCode(rawText);
+          this._pixiObject.style.tagStyles =
+            Object.keys(parsed.tagStyles).length > 0
+              ? parsed.tagStyles
+              : undefined;
+          this._pixiObject.text = parsed.text;
         }
 
         const color = object.content.color;
         const newColor = objectsRenderingService.rgbOrHexToHexNumber(color);
-        if (newColor !== this._pixiObject.textStyles.default.fill) {
-          this._pixiObject.textStyles.default.fill = newColor;
-          this._pixiObject.dirty = true;
+        if (newColor !== this._pixiObject.style.fill) {
+          this._pixiObject.style.fill = newColor;
         }
 
         const fontSize = object.content.fontSize;
-        const newDefaultFontsize = `${fontSize}px`;
-        if (
-          newDefaultFontsize !== this._pixiObject.textStyles.default.fontSize
-        ) {
-          this._pixiObject.textStyles.default.fontSize = `${fontSize}px`;
-          this._pixiObject.dirty = true;
+        if (fontSize !== this._pixiObject.style.fontSize) {
+          this._pixiObject.style.fontSize = fontSize;
         }
 
         const fontResourceName = object.content.fontFamily;
@@ -672,8 +762,7 @@ module.exports = {
             .loadFontFamily(this._project, fontResourceName)
             .then((fontFamily) => {
               // Once the font is loaded, we can use the given fontFamily.
-              this._pixiObject.textStyles.default.fontFamily = fontFamily;
-              this._pixiObject.dirty = true;
+              this._pixiObject.style.fontFamily = fontFamily;
             })
             .catch((err) => {
               // Ignore errors
@@ -685,22 +774,19 @@ module.exports = {
         }
 
         const wordWrap = this._instance.hasCustomSize();
-        if (wordWrap !== this._pixiObject._style.wordWrap) {
-          this._pixiObject._style.wordWrap = wordWrap;
-          this._pixiObject.dirty = true;
+        if (wordWrap !== this._pixiObject.style.wordWrap) {
+          this._pixiObject.style.wordWrap = wordWrap;
         }
         if (this._instance.hasCustomSize()) {
           const customWidth = this.getCustomWidth();
-          if (this._pixiObject._style.wordWrapWidth !== customWidth) {
-            this._pixiObject._style.wordWrapWidth = customWidth;
-            this._pixiObject.dirty = true;
+          if (this._pixiObject.style.wordWrapWidth !== customWidth) {
+            this._pixiObject.style.wordWrapWidth = customWidth;
           }
         }
 
         const align = object.content.align;
-        if (align !== this._pixiObject._style.align) {
-          this._pixiObject._style.align = align;
-          this._pixiObject.dirty = true;
+        if (align !== this._pixiObject.style.align) {
+          this._pixiObject.style.align = align;
         }
 
         if (this._instance.hasCustomSize() && this._pixiObject.width !== 0) {

@@ -107,7 +107,7 @@ namespace gdjs {
       getOrLoadTextureCache(
         getTexture: (
           textureName: string
-        ) => PIXI.BaseTexture<PIXI.Resource> | PIXI.Texture<PIXI.Resource>,
+        ) => PIXI.TextureSource | PIXI.Texture,
         atlasImageResourceName: string,
         tileMapJsonResourceName: string,
         tileSetJsonResourceName: string,
@@ -136,7 +136,7 @@ namespace gdjs {
       getOrLoadSimpleTileMapTextureCache(
         getTexture: (
           textureName: string
-        ) => PIXI.BaseTexture<PIXI.Resource> | PIXI.Texture<PIXI.Resource>,
+        ) => PIXI.TextureSource | PIXI.Texture,
         atlasImageResourceName: string,
         tileSize: number,
         columnCount: number,

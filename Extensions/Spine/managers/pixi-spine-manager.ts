@@ -18,7 +18,7 @@ namespace gdjs {
 
   /**
    * SpineManager loads Spine skeleton (`.json` / `.skel`) resources via the
-   * official `@esotericsoftware/spine-pixi-v7` asset loader. The skeleton is
+   * official `@esotericsoftware/spine-pixi-v8` asset loader. The skeleton is
    * stored in the global `PIXI.Assets` cache under a stable alias, ready to be
    * consumed by `spine.Spine.from(...)`.
    * @category Resources > Spine
@@ -49,7 +49,7 @@ namespace gdjs {
     }
 
     async processResource(_resourceName: string): Promise<void> {
-      // The spine-pixi-v7 skeleton loader parses the resource itself.
+      // The spine-pixi-v8 skeleton loader parses the resource itself.
     }
 
     async loadResource(resourceName: string): Promise<void> {
@@ -145,12 +145,20 @@ namespace gdjs {
       const aliases = this._loadedSpines.get(resourceData);
       if (aliases) {
         // Drop cached SkeletonData entries created by Spine.from for this skeleton.
-        const skeletonCache = spine.Spine.skeletonCache;
         const cachePrefix = `${aliases.skeletonAlias}-${aliases.atlasAlias}-`;
-        for (const cacheKey of Object.keys(skeletonCache)) {
-          if (cacheKey.startsWith(cachePrefix)) {
-            delete skeletonCache[cacheKey];
+        const pixiCacheInternal = PIXI.Cache as unknown as {
+          _cache?: Map<string, unknown>;
+        };
+        if (pixiCacheInternal._cache instanceof Map) {
+          for (const cacheKey of Array.from(pixiCacheInternal._cache.keys())) {
+            if (cacheKey.startsWith(cachePrefix)) {
+              PIXI.Cache.remove(cacheKey);
+            }
           }
+        }
+        const defaultScaleCacheKey = `${cachePrefix}1`;
+        if (PIXI.Cache.has(defaultScaleCacheKey)) {
+          PIXI.Cache.remove(defaultScaleCacheKey);
         }
         PIXI.Assets.unload(aliases.skeletonAlias).catch(() => {});
         this._loadedSpines.delete(resourceData);

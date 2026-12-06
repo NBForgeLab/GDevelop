@@ -1,19 +1,124 @@
 namespace gdjs {
   const logger = new gdjs.Logger('BBText renderer');
 
-  const getDefaultTextStyle = (
-    pixiObject: MultiStyleText
-  ): TextStyleExtended | null => {
-    const candidate: object = pixiObject;
-    if (
-      'textStyles' in candidate &&
-      typeof candidate.textStyles === 'object' &&
-      candidate.textStyles !== null &&
-      'default' in candidate.textStyles
-    ) {
-      return (candidate.textStyles as TextStyleSet).default;
+  const parseBBCode = (
+    bbcode: string
+  ): { text: string; tagStyles: Record<string, PIXI.TextStyleOptions> } => {
+    const tagStyles: Record<string, PIXI.TextStyleOptions> = {};
+    if (!bbcode || !bbcode.includes('[')) {
+      return { text: bbcode, tagStyles };
     }
-    return null;
+    const tagRegex =
+      /\[(\/?)(b|i|color|size|font|outline|shadow|spacing)(?:=([^\]]*))?\]/gi;
+    let result = '';
+    let lastIndex = 0;
+    let tagCounter = 0;
+    const openStack: Array<{ bbTag: string; pixiTag: string }> = [];
+    let match: RegExpExecArray | null;
+
+    while ((match = tagRegex.exec(bbcode)) !== null) {
+      result += bbcode.slice(lastIndex, match.index);
+      lastIndex = tagRegex.lastIndex;
+      const isClosing = match[1] === '/';
+      const bbTag = match[2].toLowerCase();
+      const rawAttr = match[3] ? match[3].trim() : '';
+
+      if (isClosing) {
+        let foundIdx = -1;
+        for (let i = openStack.length - 1; i >= 0; i--) {
+          if (openStack[i].bbTag === bbTag) {
+            foundIdx = i;
+            break;
+          }
+        }
+        if (foundIdx !== -1) {
+          while (openStack.length > foundIdx) {
+            const popped = openStack.pop()!;
+            result += `</${popped.pixiTag}>`;
+          }
+        }
+        continue;
+      }
+
+      let styleOverride: PIXI.TextStyleOptions = {};
+      if (bbTag === 'b') {
+        styleOverride = { fontWeight: 'bold' };
+      } else if (bbTag === 'i') {
+        styleOverride = { fontStyle: 'italic' };
+      } else if (bbTag === 'color' && rawAttr) {
+        const cleanColor = rawAttr.replace(/^['"]|['"]$/g, '');
+        try {
+          PIXI.Color.shared.setValue(cleanColor);
+          styleOverride = { fill: cleanColor };
+        } catch (error) {
+          logger.warn(
+            'Error parsing BBText color (invalid color "' +
+              cleanColor +
+              '"): ' +
+              error
+          );
+        }
+      } else if (bbTag === 'size' && rawAttr) {
+        const parsedSize = parseFloat(rawAttr);
+        if (!isNaN(parsedSize) && isFinite(parsedSize) && parsedSize > 0) {
+          styleOverride = { fontSize: parsedSize };
+        }
+      } else if (bbTag === 'font' && rawAttr) {
+        const cleanFont = rawAttr.replace(/^['"]|['"]$/g, '');
+        if (cleanFont) {
+          styleOverride = { fontFamily: cleanFont };
+        }
+      } else if (bbTag === 'outline' && rawAttr) {
+        const parts = rawAttr.split(',').map((s) => s.trim());
+        const cleanColor = parts[0].replace(/^['"]|['"]$/g, '');
+        const width = parts[1] ? parseFloat(parts[1]) : 2;
+        try {
+          PIXI.Color.shared.setValue(cleanColor);
+          styleOverride = {
+            stroke: {
+              color: cleanColor,
+              width: !isNaN(width) && width > 0 ? width : 2,
+              join: 'round',
+            },
+          };
+        } catch (error) {
+          logger.warn('Error parsing BBText outline color: ' + error);
+        }
+      } else if (bbTag === 'shadow' && rawAttr) {
+        const parts = rawAttr.split(',').map((s) => s.trim());
+        const cleanColor = parts[0].replace(/^['"]|['"]$/g, '');
+        try {
+          PIXI.Color.shared.setValue(cleanColor);
+          styleOverride = {
+            dropShadow: {
+              color: cleanColor,
+              distance: parts[1] ? parseFloat(parts[1]) || 4 : 4,
+              blur: parts[2] ? parseFloat(parts[2]) || 0 : 0,
+              alpha: 1,
+              angle: Math.PI / 4,
+            },
+          };
+        } catch (error) {
+          logger.warn('Error parsing BBText shadow color: ' + error);
+        }
+      } else if (bbTag === 'spacing' && rawAttr) {
+        const spacing = parseFloat(rawAttr);
+        if (!isNaN(spacing) && isFinite(spacing)) {
+          styleOverride = { letterSpacing: spacing };
+        }
+      }
+
+      const pixiTag = `gd_bb_${tagCounter++}`;
+      tagStyles[pixiTag] = styleOverride;
+      openStack.push({ bbTag, pixiTag });
+      result += `<${pixiTag}>`;
+    }
+    result += bbcode.slice(lastIndex);
+    while (openStack.length > 0) {
+      const popped = openStack.pop()!;
+      result += `</${popped.pixiTag}>`;
+    }
+    return { text: result, tagStyles };
   };
 
   /**
@@ -22,7 +127,7 @@ namespace gdjs {
    */
   export class BBTextRuntimeObjectPixiRenderer {
     _object: gdjs.BBTextRuntimeObject;
-    _pixiObject: MultiStyleText;
+    _pixiObject: PIXI.Text;
 
     /**
      * @param runtimeObject The object to render
@@ -34,42 +139,29 @@ namespace gdjs {
     ) {
       this._object = runtimeObject;
 
-      this._pixiObject = new MultiStyleText(runtimeObject._text, {
-        default: {
+      const parsed = parseBBCode(runtimeObject._text);
+      this._pixiObject = new PIXI.Text({
+        text: parsed.text,
+        style: {
           fontFamily: instanceContainer
             .getGame()
             .getFontManager()
             .getFontFamily(runtimeObject._fontFamily),
-          fontSize: runtimeObject._fontSize + 'px',
+          fontSize: runtimeObject._fontSize,
           fill: gdjs.rgbToHexNumber(
             runtimeObject._color[0],
             runtimeObject._color[1],
             runtimeObject._color[2]
           ),
-          tagStyle: 'bbcode',
           wordWrap: runtimeObject._wrapping,
           wordWrapWidth: runtimeObject._wrappingWidth,
           align: runtimeObject._textAlign as PIXI.TextStyleAlign | undefined,
+          tagStyles:
+            Object.keys(parsed.tagStyles).length > 0
+              ? parsed.tagStyles
+              : undefined,
         },
       });
-
-      // Override updateText to catch errors from invalid color values
-      // in BBCode tags (e.g. [color=blues] instead of [color=blue]).
-      // Without this, PixiJS Color.normalize throws and crashes the game.
-      const originalUpdateText = this._pixiObject.updateText.bind(
-        this._pixiObject
-      );
-      this._pixiObject.updateText = (...args) => {
-        try {
-          originalUpdateText(...args);
-        } catch (error) {
-          logger.warn(
-            'Error rendering BBText (invalid color or style in BBCode): ' +
-              error
-          );
-          this._pixiObject.dirty = false;
-        }
-      };
 
       instanceContainer
         .getLayer('')
@@ -89,57 +181,45 @@ namespace gdjs {
 
     updateWordWrap(): void {
       this._pixiObject.style.wordWrap = this._object._wrapping;
-      this._pixiObject.dirty = true;
       this.updatePosition();
     }
 
     updateWrappingWidth(): void {
       this._pixiObject.style.wordWrapWidth = this._object._wrappingWidth;
-      this._pixiObject.dirty = true;
       this.updatePosition();
     }
 
     updateText(): void {
-      this._pixiObject.text = this._object._text;
+      const parsed = parseBBCode(this._object._text);
+      this._pixiObject.style.tagStyles =
+        Object.keys(parsed.tagStyles).length > 0 ? parsed.tagStyles : undefined;
+      this._pixiObject.text = parsed.text;
       this.updatePosition();
     }
 
     updateColor(): void {
-      const defaultStyle = getDefaultTextStyle(this._pixiObject);
-      if (defaultStyle) {
-        defaultStyle.fill = gdjs.rgbToHexNumber(
-          this._object._color[0],
-          this._object._color[1],
-          this._object._color[2]
-        );
-      }
-      this._pixiObject.dirty = true;
+      this._pixiObject.style.fill = gdjs.rgbToHexNumber(
+        this._object._color[0],
+        this._object._color[1],
+        this._object._color[2]
+      );
     }
 
     updateAlignment(): void {
       this._pixiObject.style.align = this._object
         ._textAlign as PIXI.TextStyleAlign;
-      this._pixiObject.dirty = true;
     }
 
     updateFontFamily(): void {
-      const defaultStyle = getDefaultTextStyle(this._pixiObject);
-      if (defaultStyle) {
-        defaultStyle.fontFamily = this._object
-          .getInstanceContainer()
-          .getGame()
-          .getFontManager()
-          .getFontFamily(this._object._fontFamily);
-      }
-      this._pixiObject.dirty = true;
+      this._pixiObject.style.fontFamily = this._object
+        .getInstanceContainer()
+        .getGame()
+        .getFontManager()
+        .getFontFamily(this._object._fontFamily);
     }
 
     updateFontSize(): void {
-      const defaultStyle = getDefaultTextStyle(this._pixiObject);
-      if (defaultStyle) {
-        defaultStyle.fontSize = this._object._fontSize + 'px';
-      }
-      this._pixiObject.dirty = true;
+      this._pixiObject.style.fontSize = this._object._fontSize;
     }
 
     updatePosition(): void {

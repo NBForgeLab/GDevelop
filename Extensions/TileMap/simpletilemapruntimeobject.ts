@@ -352,7 +352,7 @@ namespace gdjs {
       );
     }
 
-    private getTexture(textureName: string): PIXI.Texture<PIXI.Resource> {
+    private getTexture(textureName: string): PIXI.Texture {
       const imageManager = this.getInstanceContainer()
         .getGame()
         .getImageManager();

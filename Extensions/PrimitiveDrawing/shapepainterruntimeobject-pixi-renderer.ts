@@ -1,51 +1,8 @@
 namespace gdjs {
-  /**
-   * Extra drawing methods added to `PIXI.Graphics.prototype` by `@pixi/graphics-extras`.
-   */
-  interface GraphicsWithExtras extends PIXI.Graphics {
-    drawFilletRect(
-      x: number,
-      y: number,
-      width: number,
-      height: number,
-      fillet: number
-    ): this;
-    drawChamferRect(
-      x: number,
-      y: number,
-      width: number,
-      height: number,
-      chamfer: number
-    ): this;
-    drawTorus(
-      x: number,
-      y: number,
-      innerRadius: number,
-      outerRadius: number,
-      startArc?: number,
-      endArc?: number
-    ): this;
-    drawRegularPolygon(
-      x: number,
-      y: number,
-      radius: number,
-      sides: number,
-      rotation?: number
-    ): this;
-    drawStar(
-      x: number,
-      y: number,
-      points: number,
-      radius: number,
-      innerRadius?: number,
-      rotation?: number
-    ): this;
-  }
-
   /** @category Renderers > Shape Painter */
   class ShapePainterRuntimeObjectPixiRenderer {
     _object: gdjs.ShapePainterRuntimeObject;
-    _graphics: GraphicsWithExtras;
+    _graphics: PIXI.Graphics;
     /**
      * Graphics positions can need updates when shapes are added,
      * this avoids to do it each time.
@@ -66,7 +23,7 @@ namespace gdjs {
 
     _placeholder: PIXI.Sprite | null = null;
 
-    private static readonly _positionForTransformation: PIXI.IPointData = {
+    private static readonly _positionForTransformation: PIXI.PointData = {
       x: 0,
       y: 0,
     };
@@ -76,7 +33,7 @@ namespace gdjs {
       instanceContainer: gdjs.RuntimeInstanceContainer
     ) {
       this._object = runtimeObject;
-      this._graphics = new PIXI.Graphics() as GraphicsWithExtras;
+      this._graphics = new PIXI.Graphics();
       instanceContainer
         .getLayer('')
         .getRenderer()
@@ -93,40 +50,40 @@ namespace gdjs {
       this.invalidateBounds();
     }
 
+    private _fillAndStroke() {
+      this._graphics.fill({
+        color: this._object._fillColor,
+        alpha: this._object._fillOpacity / 255,
+      });
+      if (this._object._outlineSize > 0 && this._object._outlineOpacity > 0) {
+        this._graphics.stroke({
+          width: this._object._outlineSize,
+          color: this._object._outlineColor,
+          alpha: this._object._outlineOpacity / 255,
+        });
+      }
+    }
+
     drawRectangle(x1: float, y1: float, x2: float, y2: float) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawRect(x1, y1, x2 - x1, y2 - y1);
-      this._graphics.endFill();
+      this._graphics.rect(x1, y1, x2 - x1, y2 - y1);
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
     drawCircle(x: float, y: float, radius: float) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawCircle(x, y, radius);
-      this._graphics.endFill();
+      this._graphics.circle(x, y, radius);
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
     drawLine(x1: float, y1: float, x2: float, y2: float, thickness: float) {
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
       if (y2 === y1) {
-        this._graphics.drawRect(x1, y1 - thickness / 2, x2 - x1, thickness);
+        this._graphics.rect(x1, y1 - thickness / 2, x2 - x1, thickness);
       } else {
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const xIncrement = Math.sin(angle) * thickness;
         const yIncrement = Math.cos(angle) * thickness;
-        this._graphics.drawPolygon(
+        this._graphics.poly([
           x1 + xIncrement,
           y1 - yIncrement,
           x1 - xIncrement,
@@ -134,33 +91,30 @@ namespace gdjs {
           x2 - xIncrement,
           y2 + yIncrement,
           x2 + xIncrement,
-          y2 - yIncrement
-        );
+          y2 - yIncrement,
+        ]);
       }
-      this._graphics.endFill();
+      this._graphics.fill({
+        color: this._object._fillColor,
+        alpha: this._object._fillOpacity / 255,
+      });
       this.invalidateBounds();
     }
 
     drawLineV2(x1: float, y1: float, x2: float, y2: float, thickness: float) {
-      this._graphics.lineStyle(
-        thickness,
-        this._object._outlineColor,
-        this._object._outlineOpacity / 255
-      );
       this._graphics.moveTo(x1, y1);
       this._graphics.lineTo(x2, y2);
-      this._graphics.endFill();
+      this._graphics.stroke({
+        width: thickness,
+        color: this._object._outlineColor,
+        alpha: this._object._outlineOpacity / 255,
+      });
       this.invalidateBounds();
     }
 
     drawEllipse(x1: float, y1: float, width: float, height: float) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawEllipse(x1, y1, width / 2, height / 2);
-      this._graphics.endFill();
+      this._graphics.ellipse(x1, y1, width / 2, height / 2);
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -171,14 +125,9 @@ namespace gdjs {
       y2: float,
       radius: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawRoundedRect(x1, y1, x2 - x1, y2 - y1, radius);
+      this._graphics.roundRect(x1, y1, x2 - x1, y2 - y1, radius);
       this._graphics.closePath();
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -189,14 +138,9 @@ namespace gdjs {
       y2: float,
       fillet: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawFilletRect(x1, y1, x2 - x1, y2 - y1, fillet);
+      this._graphics.filletRect(x1, y1, x2 - x1, y2 - y1, fillet);
       this._graphics.closePath();
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -207,14 +151,9 @@ namespace gdjs {
       y2: float,
       chamfer: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawChamferRect(x1, y1, x2 - x1, y2 - y1, chamfer);
+      this._graphics.chamferRect(x1, y1, x2 - x1, y2 - y1, chamfer);
       this._graphics.closePath();
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -226,21 +165,20 @@ namespace gdjs {
       startArc: float,
       endArc: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawTorus(
-        x1,
-        y1,
-        innerRadius,
-        outerRadius,
-        startArc ? gdjs.toRad(startArc) : 0,
-        endArc ? gdjs.toRad(endArc) : 0
-      );
-      this._graphics.closePath();
-      this._graphics.endFill();
+      const startRad = startArc ? gdjs.toRad(startArc) : 0;
+      const endRad = endArc ? gdjs.toRad(endArc) : 0;
+      if (Math.abs(endRad - startRad) >= Math.PI * 2 || endRad === startRad) {
+        this._graphics.circle(x1, y1, outerRadius);
+        if (innerRadius > 0) {
+          this._graphics.circle(x1, y1, innerRadius).cut();
+        }
+      } else {
+        this._graphics
+          .arc(x1, y1, outerRadius, startRad, endRad, false)
+          .arc(x1, y1, innerRadius, endRad, startRad, true)
+          .closePath();
+      }
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -251,12 +189,7 @@ namespace gdjs {
       radius: float,
       rotation: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawRegularPolygon(
+      this._graphics.regularPoly(
         x1,
         y1,
         radius,
@@ -264,7 +197,7 @@ namespace gdjs {
         rotation ? gdjs.toRad(rotation) : 0
       );
       this._graphics.closePath();
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -276,12 +209,7 @@ namespace gdjs {
       innerRadius: float,
       rotation: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
-      this._graphics.drawStar(
+      this._graphics.star(
         x1,
         y1,
         points,
@@ -290,7 +218,7 @@ namespace gdjs {
         rotation ? gdjs.toRad(rotation) : 0
       );
       this._graphics.closePath();
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -303,11 +231,6 @@ namespace gdjs {
       anticlockwise: boolean,
       closePath: boolean
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
       this._graphics.moveTo(
         x1 + radius * Math.cos(gdjs.toRad(startAngle)),
         y1 + radius * Math.sin(gdjs.toRad(startAngle))
@@ -323,7 +246,7 @@ namespace gdjs {
       if (closePath) {
         this._graphics.closePath();
       }
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -337,14 +260,9 @@ namespace gdjs {
       x2: float,
       y2: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
       this._graphics.moveTo(x1, y1);
       this._graphics.bezierCurveTo(cpX, cpY, cpX2, cpY2, x2, y2);
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -356,27 +274,18 @@ namespace gdjs {
       x2: float,
       y2: float
     ) {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
       this._graphics.moveTo(x1, y1);
       this._graphics.quadraticCurveTo(cpX, cpY, x2, y2);
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
     beginFillPath() {
-      this.updateOutline();
-      this._graphics.beginFill(
-        this._object._fillColor,
-        this._object._fillOpacity / 255
-      );
+      this._graphics.beginPath();
     }
 
     endFillPath() {
-      this._graphics.endFill();
+      this._fillAndStroke();
       this.invalidateBounds();
     }
 
@@ -431,11 +340,11 @@ namespace gdjs {
     }
 
     updateOutline(): void {
-      this._graphics.lineStyle(
-        this._object._outlineSize,
-        this._object._outlineColor,
-        this._object._outlineOpacity / 255
-      );
+      this._graphics.setStrokeStyle({
+        width: this._object._outlineSize,
+        color: this._object._outlineColor,
+        alpha: this._object._outlineOpacity / 255,
+      });
     }
 
     invalidateBounds() {
@@ -450,14 +359,20 @@ namespace gdjs {
       const game = this._object.getRuntimeScene().getGame();
       if (
         game.isInGameEdition() &&
-        this._graphics.geometry.graphicsData.length === 0
+        this._graphics.context.instructions.length === 0
       ) {
-        if (!this._placeholder) {
+        if (!this._placeholder && this._graphics.parent) {
           const texture = game
             .getImageManager()
             .getPIXITexture('InGameEditor-ShapePainterIcon');
           this._placeholder = new PIXI.Sprite(texture);
-          this._graphics.addChild(this._placeholder);
+          this._graphics.parent.addChild(this._placeholder);
+        }
+        if (this._placeholder) {
+          this._placeholder.position.set(
+            this._graphics.position.x,
+            this._graphics.position.y
+          );
         }
       } else if (this._placeholder) {
         this._placeholder.removeFromParent();
@@ -509,7 +424,7 @@ namespace gdjs {
     updateTransformationIfNeeded() {
       if (!this._transformationIsUpToDate) {
         this.updatePositionIfNeeded();
-        this._graphics.updateTransform();
+        this._graphics.updateLocalTransform();
       }
       this._transformationIsUpToDate = true;
     }
@@ -640,36 +555,34 @@ namespace gdjs {
     updateAntialiasing(): void {
       if (this._object.getAntialiasing() !== 'none') {
         if (!this._antialiasingFilter) {
-          this._antialiasingFilter = new PIXI.FXAAFilter();
+          this._antialiasingFilter = new PIXI.AlphaFilter({
+            alpha: 1,
+            antialias: 'on',
+          });
         }
 
         const antialiasingFilter = this._antialiasingFilter;
         antialiasingFilter.enabled = true;
-        const antialiasing = this._object.getAntialiasing().toLowerCase();
-        antialiasingFilter.multisample =
-          antialiasing === 'high'
-            ? PIXI.MSAA_QUALITY.HIGH
-            : antialiasing === 'medium'
-              ? PIXI.MSAA_QUALITY.MEDIUM
-              : PIXI.MSAA_QUALITY.LOW;
+        antialiasingFilter.antialias = 'on';
 
-        if (!this._graphics.filters) {
-          this._graphics.filters = [];
-        }
+        const currentFilters = this._graphics.filters || [];
         // Do not apply the filter if it is already present on the object.
-        if (this._graphics.filters.indexOf(antialiasingFilter) === -1) {
-          this._graphics.filters.push(antialiasingFilter);
+        if (currentFilters.indexOf(antialiasingFilter) === -1) {
+          this._graphics.filters = [...currentFilters, antialiasingFilter];
         }
       } else if (this._antialiasingFilter !== null) {
-        if (!this._graphics.filters) {
+        const currentFilters = this._graphics.filters;
+        if (!currentFilters) {
           return;
         }
-        const antialiasingFilterIndex = this._graphics.filters.indexOf(
+        const antialiasingFilterIndex = currentFilters.indexOf(
           this._antialiasingFilter
         );
 
         if (antialiasingFilterIndex !== -1) {
-          this._graphics.filters.splice(antialiasingFilterIndex, 1);
+          this._graphics.filters = currentFilters.filter(
+            (filter) => filter !== this._antialiasingFilter
+          );
         }
       }
     }

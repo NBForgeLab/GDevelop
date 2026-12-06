@@ -618,20 +618,30 @@ module.exports = {
           const videoTexture = this._getVideoTexture();
           this._pixiObject.texture = videoTexture;
 
-          if (!videoTexture.baseTexture.valid) {
-            const onError = () => {
-              videoTexture.off('error', onError);
-              if (
-                this._wasDestroyed ||
-                this._pixiObject.texture !== videoTexture
-              ) {
-                return;
-              }
+          if (
+            !videoTexture.source ||
+            videoTexture.source.destroyed ||
+            videoTexture.source.width === 0
+          ) {
+            const videoResourceElement = videoTexture.source.resource;
+            if (
+              videoResourceElement &&
+              typeof videoResourceElement.addEventListener === 'function'
+            ) {
+              const onError = () => {
+                videoResourceElement.removeEventListener('error', onError);
+                if (
+                  this._wasDestroyed ||
+                  this._pixiObject.texture !== videoTexture
+                ) {
+                  return;
+                }
 
-              this._pixiObject.texture =
-                this._pixiResourcesLoader.getInvalidPIXITexture();
-            };
-            videoTexture.on('error', onError);
+                this._pixiObject.texture =
+                  this._pixiResourcesLoader.getInvalidPIXITexture();
+              };
+              videoResourceElement.addEventListener('error', onError);
+            }
           }
         }
 

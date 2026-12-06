@@ -25,9 +25,12 @@ namespace gdjs {
           runtimeObject._bitmapFontResourceName,
           runtimeObject._textureAtlasResourceName
         );
-      this._pixiObject = new PIXI.BitmapText(runtimeObject._text, {
-        fontName: bitmapFont.font,
-        fontSize: bitmapFont.size,
+      this._pixiObject = new PIXI.BitmapText({
+        text: runtimeObject._text,
+        style: {
+          fontFamily: bitmapFont.fontFamily,
+          fontSize: bitmapFont.fontMetrics.fontSize,
+        },
       });
 
       // Set the object on the scene
@@ -51,10 +54,8 @@ namespace gdjs {
 
     onDestroy() {
       // Save the font name before destroying the PIXI object.
-      const fontName = this._pixiObject.fontName;
-      // Destroy the PIXI object first, while the font is still available in
-      // PIXI.BitmapFont.available (PIXI.BitmapText.destroy accesses font
-      // properties like distanceFieldType during cleanup).
+      const fontName = String(this._pixiObject.style.fontFamily);
+      // Destroy the PIXI object first, while the font is still installed.
       this._pixiObject.destroy();
       // Then mark the font as not used anymore (which may uninstall it if
       // no other object references it).
@@ -66,7 +67,7 @@ namespace gdjs {
     }
 
     getFontSize() {
-      return this._pixiObject.fontSize;
+      return this._pixiObject.style.fontSize;
     }
 
     updateFont(): void {
@@ -80,12 +81,12 @@ namespace gdjs {
           this._object._textureAtlasResourceName
         );
 
-      const oldFontName = this._pixiObject.fontName;
+      const oldFontName = String(this._pixiObject.style.fontFamily);
 
       // Update the font on the PIXI object first, so that if releasing the
       // old font uninstalls it, the PIXI object already references the new one.
-      this._pixiObject.fontName = bitmapFont.font;
-      this._pixiObject.fontSize = bitmapFont.size;
+      this._pixiObject.style.fontFamily = bitmapFont.fontFamily;
+      this._pixiObject.style.fontSize = bitmapFont.fontMetrics.fontSize;
 
       // Mark the old font as not used anymore.
       this._object
@@ -103,7 +104,6 @@ namespace gdjs {
         this._object._tint[1],
         this._object._tint[2]
       );
-      this._pixiObject.dirty = true;
     }
 
     /**
@@ -134,12 +134,14 @@ namespace gdjs {
 
     updateWrappingWidth(): void {
       if (this._object._wrapping) {
-        this._pixiObject.maxWidth =
-          this._object._wrappingWidth / this._object._scaleX;
-        this._pixiObject.dirty = true;
+        this._pixiObject.style.wordWrap = true;
+        this._pixiObject.style.wordWrapWidth =
+          this._object._scaleX !== 0
+            ? this._object._wrappingWidth / this._object._scaleX
+            : 0;
       } else {
-        this._pixiObject.maxWidth = 0;
-        this._pixiObject.dirty = true;
+        this._pixiObject.style.wordWrap = false;
+        this._pixiObject.style.wordWrapWidth = 0;
       }
       this.updatePosition();
     }
@@ -150,7 +152,8 @@ namespace gdjs {
     }
 
     updateAlignment(): void {
-      this._pixiObject.align = this._object._textAlign as PIXI.TextStyleAlign;
+      this._pixiObject.style.align = this._object
+        ._textAlign as PIXI.TextStyleAlign;
       this.updatePosition();
     }
 
@@ -196,11 +199,11 @@ namespace gdjs {
     }
 
     getWidth(): float {
-      return this._pixiObject.textWidth * this.getScale();
+      return this._pixiObject.getLocalBounds().width * this.getScale();
     }
 
     getHeight(): float {
-      return this._pixiObject.textHeight * this.getScale();
+      return this._pixiObject.getLocalBounds().height * this.getScale();
     }
   }
 

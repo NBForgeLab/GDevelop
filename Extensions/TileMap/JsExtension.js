@@ -2040,17 +2040,8 @@ module.exports = {
       'pako/dist/pako.min'
     );
 
-    // When on the webapp, and using webpack, the extension does not seem to
-    // be able to register itself properly. So we do it manually.
-    // (This should be done here https://github.com/pixijs/tilemap/blob/master/src/index.ts#L43-L47)
-    PIXI.extensions.add({
-      name: 'tilemap',
-      type: PIXI.ExtensionType.RendererPlugin,
-      ref: Tilemap.TileRenderer,
-    });
-
-    /** @typedef {PIXI.Container & { containsPoint?: (position: PIXI.IPointData) => boolean }} HitTestableContainer */
-    /** @typedef {PIXI.Graphics & { containsPoint?: (position: PIXI.IPointData) => boolean }} HitTestableGraphics */
+    /** @typedef {PIXI.Container & { containsPoint?: (position: PIXI.PointData) => boolean }} HitTestableContainer */
+    /** @typedef {PIXI.Graphics & { containsPoint?: (position: PIXI.PointData) => boolean }} HitTestableGraphics */
 
     /**
      * Renderer for instances of TileMap inside the IDE.
@@ -2094,7 +2085,7 @@ module.exports = {
         // the Tilemap will properly emit events when hovered/clicked.
         // By default, this is not implemented in pixi-tilemap.
         tileMapPixiObject.containsPoint =
-          /** @param {PIXI.IPointData} position */
+          /** @param {PIXI.PointData} position */
           (position) => {
             if (!this._pixiObject) {
               // Ease debugging by throwing now rather than waiting for an exception later.
@@ -2264,7 +2255,11 @@ module.exports = {
           );
         };
 
-        if (atlasTexture.valid) {
+        if (
+          atlasTexture.source &&
+          !atlasTexture.source.destroyed &&
+          atlasTexture.source.width > 0
+        ) {
           loadTileMap();
         } else {
           // Wait for the atlas image to load.
@@ -2571,7 +2566,7 @@ module.exports = {
         // the Tilemap will properly emit events when hovered/clicked.
         // By default, this is not implemented in pixi-tilemap.
         pixiObject.containsPoint =
-          /** @param {PIXI.IPointData} position */
+          /** @param {PIXI.PointData} position */
           (position) => {
             if (!this._pixiObject) {
               // Ease debugging by throwing now rather than waiting for an exception later.
@@ -2772,7 +2767,11 @@ module.exports = {
           }
         };
 
-        if (atlasTexture.valid) {
+        if (
+          atlasTexture.source &&
+          !atlasTexture.source.destroyed &&
+          atlasTexture.source.width > 0
+        ) {
           loadTileMap();
         } else {
           // Wait for the atlas image to load.
@@ -2989,7 +2988,7 @@ module.exports = {
         // the Tilemap will properly emit events when hovered/clicked.
         // By default, this is not implemented in pixi-tilemap.
         tileMapPixiObject.containsPoint =
-          /** @param {PIXI.IPointData} position */
+          /** @param {PIXI.PointData} position */
           (position) => {
             if (!this._pixiObject) {
               // Ease debugging by throwing now rather than waiting for an exception later.
