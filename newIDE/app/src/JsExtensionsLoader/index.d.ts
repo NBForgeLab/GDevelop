@@ -6,6 +6,7 @@ import type ResourcesLoader from '../ResourcesLoader';
 import type PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
 import type RenderedInstance from '../ObjectsRendering/Renderers/RenderedInstance';
 import type Rendered3DInstance from '../ObjectsRendering/Renderers/Rendered3DInstance';
+import type * as Pixi3DMath from '../ObjectsRendering/Pixi3DMath';
 
 export type TranslationFunction = (text: string) => string;
 
@@ -94,6 +95,7 @@ export interface JsExtensionObjectsRenderingService {
   gd: libGDevelop;
   PIXI: typeof PIXI;
   PIXI3D: typeof PIXI3D;
+  Pixi3DMath: typeof Pixi3DMath;
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;
 }

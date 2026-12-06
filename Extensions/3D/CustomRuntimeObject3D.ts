@@ -100,7 +100,7 @@ namespace gdjs {
     }
 
     override get3DRendererObject() {
-      // It can't be null because Three.js is always loaded
+      // It can't be null because @pixi/3d is always loaded
       // when a custom 3D object is used.
       return this.getRenderer().get3DRendererObject()!;
     }

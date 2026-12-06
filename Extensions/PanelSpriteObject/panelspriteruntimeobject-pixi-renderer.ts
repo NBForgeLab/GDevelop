@@ -444,8 +444,8 @@ namespace gdjs {
       this._centerSprite.destroy({ texture: true });
       // Destroy the containers without handling children because they are
       // already handled above.
-      this._wrapperContainer.destroy(false);
-      this._spritesContainer.destroy(false);
+      this._wrapperContainer.destroy();
+      this._spritesContainer.destroy();
     }
   }
 

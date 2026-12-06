@@ -180,7 +180,7 @@ export default class RenderedPanelSpriteInstance extends RenderedInstance<
     // Destroy the containers without handling children because they are
     // already handled above.
     this._centerSprite.destroy({ texture: true });
-    if (this._pixiObject) this._pixiObject.destroy(false);
+    if (this._pixiObject) this._pixiObject.destroy();
   }
 
   updateAngle() {

@@ -309,6 +309,19 @@ declare type ObjectsRenderingService = {
   gd: GDNamespace;
   PIXI: typeof PIXI;
   PIXI3D: typeof PIXI3D;
+  Pixi3DMath: {
+    setNodeRotationZYX: (
+      node: PIXI3D.Container3D,
+      rx: number,
+      ry: number,
+      rz: number
+    ) => void;
+    computeWorldBoundingBox: (
+      node: PIXI3D.Container3D,
+      out?: PIXI3D.Box,
+      precise?: boolean
+    ) => PIXI3D.Box;
+  };
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;
   registerInstanceRenderer: <

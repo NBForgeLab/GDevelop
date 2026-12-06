@@ -2850,7 +2850,7 @@ namespace gdjs {
             if (typeof inspectableObject.getZ === 'function') {
               // Children of a 3D custom object are placed at the Z of their
               // parent, scaled by its Z scale (see
-              // `CustomRuntimeObject3DRenderer._updateThreeGroup`).
+              // `CustomRuntimeObject3DRenderer._updateContainer3D`).
               const parentScaleZ =
                 typeof inspectableObject.getScaleZ === 'function'
                   ? inspectableObject.getScaleZ()

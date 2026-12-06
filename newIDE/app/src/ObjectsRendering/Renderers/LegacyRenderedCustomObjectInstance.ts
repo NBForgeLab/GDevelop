@@ -21,8 +21,6 @@ import { setNodeRotationZYX } from '../Pixi3DMath';
 
 const gd: libGDevelop = global.gd;
 
-type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
-
 /**
  * Renderer for gd.CustomObject (the class is not exposed to newIDE)
  */
@@ -200,7 +198,7 @@ export default class LegacyRenderedCustomObjectInstance
     }
 
     // Destroy the container.
-    if (this._pixiObject) this._pixiObject.destroy(false);
+    if (this._pixiObject) this._pixiObject.destroy();
   }
 
   /**
@@ -273,16 +271,6 @@ export default class LegacyRenderedCustomObjectInstance
       }
     }
     return 'res/unknown32.png';
-  }
-
-  _updatePixiObjectsZOrder() {
-    this._pixiContainer.children.sort(
-      (a: ZOrderedDisplayObject, b: ZOrderedDisplayObject) => {
-        a.zOrder = a.zOrder || 0;
-        b.zOrder = b.zOrder || 0;
-        return a.zOrder - b.zOrder;
-      }
-    );
   }
 
   update() {

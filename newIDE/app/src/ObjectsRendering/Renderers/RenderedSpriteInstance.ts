@@ -54,7 +54,7 @@ export default class RenderedSpriteInstance extends RenderedInstance<
   onRemovedFromScene(): void {
     super.onRemovedFromScene();
     // Keep textures because they are shared by all sprites.
-    if (this._pixiObject) this._pixiObject.destroy(false);
+    if (this._pixiObject) this._pixiObject.destroy();
     // Avoid to use _pixiObject after destroy is called.
     // It can happen when onRemovedFromScene and update cross each other.
     this._pixiObject = null;

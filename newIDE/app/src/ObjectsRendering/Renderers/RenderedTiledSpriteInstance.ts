@@ -49,7 +49,7 @@ export default class RenderedTiledSpriteInstance extends RenderedInstance<
   onRemovedFromScene(): void {
     super.onRemovedFromScene();
     // Keep textures because they are shared by all sprites.
-    if (this._pixiObject) this._pixiObject.destroy(false);
+    if (this._pixiObject) this._pixiObject.destroy();
   }
 
   /**

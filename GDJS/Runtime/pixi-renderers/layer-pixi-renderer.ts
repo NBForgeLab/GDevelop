@@ -217,11 +217,6 @@ namespace gdjs {
     private static rayDirection: PIXI3D.Vector3 | null = null;
 
     /**
-     * Pixi doesn't sort children with zIndex == 0.
-     */
-    private static readonly zeroZOrderForPixi = Math.pow(2, -24);
-
-    /**
      * @param layer The layer
      * @param runtimeInstanceContainerRenderer The scene renderer
      */
@@ -901,27 +896,12 @@ namespace gdjs {
         (angleCosValue === 0 || angleSinValue === 0) &&
         Number.isInteger(effectivePixiZoom)
       ) {
-        if (
-          this._layer
-            .getRuntimeScene()
-            .getGame()
-            .getRenderer()
-            .getPIXIRenderer() instanceof PIXI.AbstractRenderer
-        ) {
-          this._pixiContainer.position.x = Math.round(
-            this._pixiContainer.position.x
-          );
-          this._pixiContainer.position.y = Math.round(
-            this._pixiContainer.position.y
-          );
-        } else {
-          this._pixiContainer.position.x = Math.ceil(
-            this._pixiContainer.position.x
-          );
-          this._pixiContainer.position.y = Math.ceil(
-            this._pixiContainer.position.y
-          );
-        }
+        this._pixiContainer.position.x = Math.round(
+          this._pixiContainer.position.x
+        );
+        this._pixiContainer.position.y = Math.round(
+          this._pixiContainer.position.y
+        );
       }
     }
 
@@ -1123,9 +1103,9 @@ namespace gdjs {
       }
 
       const runtimeScene = this._layer.getRuntimeScene();
-      const threeWorldZ =
+      const worldZIn3D =
         worldZ * runtimeScene.getRenderer3DInverseWorldScale();
-      const distance = (threeWorldZ - origin.z) / direction.z;
+      const distance = (worldZIn3D - origin.z) / direction.z;
       const hitX = origin.x + distance * direction.x;
       const hitY = origin.y + distance * direction.y;
 
@@ -1191,7 +1171,7 @@ namespace gdjs {
      */
     addRendererObject(pixiChild: RendererObjectInterface, zOrder: float): void {
       const child = pixiChild as PIXI.Container;
-      child.zIndex = zOrder || LayerPixiRenderer.zeroZOrderForPixi;
+      child.zIndex = zOrder;
       this._pixiContainer.addChild(child);
     }
 

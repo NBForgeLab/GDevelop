@@ -20,6 +20,7 @@ import RenderedInstance from './Renderers/RenderedInstance';
 import Rendered3DInstance from './Renderers/Rendered3DInstance';
 import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
+import * as Pixi3DMath from './Pixi3DMath';
 import optionalRequire from '../Utils/OptionalRequire';
 import {
   rgbOrHexToHexNumber,
@@ -310,6 +311,7 @@ const ObjectsRenderingService = {
   gd, // Expose gd so that it can be used by renderers
   PIXI, // Expose PIXI so that it can be used by renderers
   PIXI3D, // Expose PIXI3D so that it can be used by renderers
+  Pixi3DMath, // Expose 3D math helpers so extensions do not duplicate them
   RenderedInstance, // Expose the base class for renderers so that it can be used by renderers
   Rendered3DInstance, // Expose the base class for 3D renderers so that it can be used by renderers
 };

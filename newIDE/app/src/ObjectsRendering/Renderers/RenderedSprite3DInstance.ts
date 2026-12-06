@@ -36,6 +36,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
   _shouldNotRotate: boolean = false;
   _textureWidth = 32;
   _textureHeight = 32;
+  private _lastPixiBoundsKey = '';
 
   constructor(
     project: gdProject,
@@ -90,7 +91,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
   onRemovedFromScene(): void {
     super.onRemovedFromScene();
     // Keep textures because they are shared by all sprites.
-    if (this._pixiObject) this._pixiObject.destroy(false);
+    if (this._pixiObject) this._pixiObject.destroy();
   }
 
   /**
@@ -273,16 +274,20 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     const minY = -this._originY;
     const maxX = minX + width;
     const maxY = minY + height;
+    const boundsKey = `${minX}|${minY}|${width}|${height}`;
 
-    this._pixiObject.clear();
-    this._pixiObject
-      .moveTo(minX, minY)
-      .lineTo(maxX, minY)
-      .lineTo(maxX, maxY)
-      .lineTo(minX, maxY)
-      .closePath()
-      .fill({ color: 0x999999, alpha: 0.2 })
-      .stroke({ width: 1, color: 0xffd900, alpha: 0 });
+    if (boundsKey !== this._lastPixiBoundsKey) {
+      this._lastPixiBoundsKey = boundsKey;
+      this._pixiObject.clear();
+      this._pixiObject
+        .moveTo(minX, minY)
+        .lineTo(maxX, minY)
+        .lineTo(maxX, maxY)
+        .lineTo(minX, maxY)
+        .closePath()
+        .fill({ color: 0x999999, alpha: 0.2 })
+        .stroke({ width: 1, color: 0xffd900, alpha: 0 });
+    }
 
     this._pixiObject.pivot.x = this._centerX - this._originX;
     this._pixiObject.pivot.y = this._centerY - this._originY;

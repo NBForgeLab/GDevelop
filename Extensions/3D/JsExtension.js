@@ -2801,58 +2801,15 @@ module.exports = {
     const PIXI = objectsRenderingService.PIXI;
     const PIXI3D = objectsRenderingService.PIXI3D;
 
-    const _tempQuat = new PIXI3D.Quaternion();
-    const _tempMatrix = new PIXI3D.Matrix4();
-    const _tempCorner = new PIXI3D.Vector3();
-
-    /**
-     * @param {PIXI3D.Container3D} node
-     * @param {number} rx
-     * @param {number} ry
-     * @param {number} rz
-     */
-    const setNodeRotationZYX = (node, rx, ry, rz) => {
-      const c1 = Math.cos(rx * 0.5);
-      const s1 = Math.sin(rx * 0.5);
-      const c2 = Math.cos(ry * 0.5);
-      const s2 = Math.sin(ry * 0.5);
-      const c3 = Math.cos(rz * 0.5);
-      const s3 = Math.sin(rz * 0.5);
-
-      _tempQuat.set(
-        s1 * c2 * c3 - c1 * s2 * s3,
-        c1 * s2 * c3 + s1 * c2 * s3,
-        c1 * c2 * s3 - s1 * s2 * c3,
-        c1 * c2 * c3 + s1 * s2 * s3
-      );
-      node.quaternion.copyFrom(_tempQuat);
-    };
+    const { setNodeRotationZYX, computeWorldBoundingBox } =
+      objectsRenderingService.Pixi3DMath;
 
     /**
      * @param {PIXI3D.Container3D} node
      * @returns {PIXI3D.Box}
      */
-    const computeNodeBoundingBox = (node) => {
-      const box = new PIXI3D.Box().makeEmpty();
-      node.traverse((child) => {
-        if (!(child instanceof PIXI3D.Mesh3D) || !child.geometry) {
-          return;
-        }
-        const worldMatrix = child.getGlobalTransform(_tempMatrix);
-        const positions = PIXI3D.getAttributeData(
-          child.geometry,
-          'aPosition',
-          3
-        );
-        for (let i = 0; i + 2 < positions.length; i += 3) {
-          _tempCorner
-            .set(positions[i], positions[i + 1], positions[i + 2])
-            .applyMatrix4(worldMatrix);
-          box.expandByPoint(_tempCorner);
-        }
-      });
-      return box;
-    };
+    const computeNodeBoundingBox = (node) =>
+      computeWorldBoundingBox(node, undefined, true);
 
     /** @type {Record<number, number>} */
     const materialIndexToFaceIndex = {
@@ -3398,6 +3355,8 @@ module.exports = {
       _normalizedTint = [1, 1, 1];
       _isTinted = false;
       _isInvertedWinding = false;
+      _lastPixiWidth = -1;
+      _lastPixiHeight = -1;
 
       /**
        * @param {gd.Project} project
@@ -3959,19 +3918,23 @@ module.exports = {
         const width = this.getWidth();
         const height = this.getHeight();
 
-        this._pixiObject.clear();
-        this._pixiObject
-          .poly([
-            -width / 2,
-            -height / 2,
-            width / 2,
-            -height / 2,
-            width / 2,
-            height / 2,
-            -width / 2,
-            height / 2,
-          ])
-          .fill({ color: 0x999999, alpha: 0.2 });
+        if (width !== this._lastPixiWidth || height !== this._lastPixiHeight) {
+          this._lastPixiWidth = width;
+          this._lastPixiHeight = height;
+          this._pixiObject.clear();
+          this._pixiObject
+            .poly([
+              -width / 2,
+              -height / 2,
+              width / 2,
+              -height / 2,
+              width / 2,
+              height / 2,
+              -width / 2,
+              height / 2,
+            ])
+            .fill({ color: 0x999999, alpha: 0.2 });
+        }
 
         this._pixiObject.position.x = this._instance.getX() + width / 2;
         this._pixiObject.position.y = this._instance.getY() + height / 2;

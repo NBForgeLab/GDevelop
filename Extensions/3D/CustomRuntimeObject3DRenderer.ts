@@ -1,6 +1,6 @@
 namespace gdjs {
   export interface PixiImageManager {
-    _threeAnimationFrameTextureManager: ThreeAnimationFrameTextureManager;
+    _pixi3DAnimationFrameTextureManager: Pixi3DAnimationFrameTextureManager;
   }
   /**
    * The renderer for a {@link gdjs.CustomRuntimeObject3D} using `@pixi/3d`.
@@ -53,7 +53,7 @@ namespace gdjs {
       this._container3D.removeChildren();
     }
 
-    _updateThreeGroup() {
+    _updateContainer3D() {
       const container3D = this.get3DRendererObject();
 
       const scaleX = this._object.getScaleX();
@@ -100,7 +100,7 @@ namespace gdjs {
      */
     ensureUpToDate() {
       if (this._isContainerDirty) {
-        this._updateThreeGroup();
+        this._updateContainer3D();
       }
     }
 
@@ -224,16 +224,16 @@ namespace gdjs {
 
     static getAnimationFrameTextureManager(
       imageManager: gdjs.PixiImageManager
-    ): ThreeAnimationFrameTextureManager {
-      if (!imageManager._threeAnimationFrameTextureManager) {
-        imageManager._threeAnimationFrameTextureManager =
-          new ThreeAnimationFrameTextureManager(imageManager);
+    ): Pixi3DAnimationFrameTextureManager {
+      if (!imageManager._pixi3DAnimationFrameTextureManager) {
+        imageManager._pixi3DAnimationFrameTextureManager =
+          new Pixi3DAnimationFrameTextureManager(imageManager);
       }
-      return imageManager._threeAnimationFrameTextureManager;
+      return imageManager._pixi3DAnimationFrameTextureManager;
     }
   }
 
-  class ThreeAnimationFrameTextureManager
+  class Pixi3DAnimationFrameTextureManager
     implements gdjs.AnimationFrameTextureManager<PIXI3D.BaseMaterial3D>
   {
     private _imageManager: gdjs.PixiImageManager;

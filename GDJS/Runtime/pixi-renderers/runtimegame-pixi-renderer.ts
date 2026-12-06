@@ -168,13 +168,6 @@ namespace gdjs {
         },
       });
       this._pixiRenderer = renderer;
-
-      // Deactivating accessibility support in PixiJS renderer, as we want to be in control of this.
-      // See https://github.com/pixijs/pixijs/issues/5111#issuecomment-420047824
-      const rendererWithAccessibility = renderer as PIXI.Renderer & {
-        accessibility?: { destroy?: () => void };
-      };
-      rendererWithAccessibility.accessibility?.destroy?.();
     }
 
     /**
@@ -232,11 +225,6 @@ namespace gdjs {
         gameCanvas.style.imageRendering = '-webkit-optimize-contrast';
         gameCanvas.style.imageRendering = '-webkit-crisp-edges';
         gameCanvas.style.imageRendering = 'pixelated';
-      }
-
-      // Handle pixels rounding.
-      if (this._game.getPixelsRounding()) {
-        PIXI.AbstractRenderer.defaultOptions.roundPixels = true;
       }
 
       // Handle resize: immediately adjust the game canvas (and dom element container)

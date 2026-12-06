@@ -12,6 +12,10 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
   PIXI.Graphics,
   gdObjectConfiguration
 > {
+  private _lastConeSprayAngle: number | null = null;
+  private _lastColor1: number | null = null;
+  private _lastColor2: number | null = null;
+
   constructor(
     project: gdProject,
     instance: gdInitialInstance,
@@ -28,6 +32,7 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
     );
 
     this._pixiObject = new PIXI.Graphics();
+    this._pixiObject.angle = this._instance.getAngle();
     this._pixiContainer.addChild(this._pixiObject);
     this.updateGraphics();
   }
@@ -47,6 +52,7 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
     if (!this._pixiObject) return;
     this._pixiObject.position.x = this._instance.getX();
     this._pixiObject.position.y = this._instance.getY();
+    this._pixiObject.angle = this._instance.getAngle();
     // Do not hide completely an object so it can still be manipulated
     const alphaForDisplay = Math.max(this._instance.getOpacity() / 255, 0.5);
     this._pixiObject.alpha = alphaForDisplay;
@@ -63,31 +69,42 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
       this._associatedObjectConfiguration
     );
 
+    const sprayConeAngle = particleEmitterConfiguration.getConeSprayAngle();
+    const color1 = rgbOrHexToHexNumber(
+      particleEmitterConfiguration.getParticleColor1()
+    );
+    const color2 = rgbOrHexToHexNumber(
+      particleEmitterConfiguration.getParticleColor2()
+    );
+    if (
+      this._lastConeSprayAngle === sprayConeAngle &&
+      this._lastColor1 === color1 &&
+      this._lastColor2 === color2
+    ) {
+      return;
+    }
+    this._lastConeSprayAngle = sprayConeAngle;
+    this._lastColor1 = color1;
+    this._lastColor2 = color2;
+
     this._pixiObject.clear();
 
-    const emitterAngle = (this._instance.getAngle() / 180) * 3.14159;
-    const sprayConeAngle = particleEmitterConfiguration.getConeSprayAngle();
-    const line1Angle = emitterAngle - (sprayConeAngle / 2.0 / 180.0) * 3.14159;
-    const line2Angle = emitterAngle + (sprayConeAngle / 2.0 / 180.0) * 3.14159;
+    const halfConeRad = (sprayConeAngle / 2.0 / 180.0) * Math.PI;
     const length = 64;
 
     this._pixiObject
       .moveTo(0, 0)
-      .lineTo(Math.cos(line1Angle) * length, Math.sin(line1Angle) * length)
+      .lineTo(Math.cos(-halfConeRad) * length, Math.sin(-halfConeRad) * length)
       .moveTo(0, 0)
-      .lineTo(Math.cos(line2Angle) * length, Math.sin(line2Angle) * length)
+      .lineTo(Math.cos(halfConeRad) * length, Math.sin(halfConeRad) * length)
       .stroke({
         width: 3,
-        color: rgbOrHexToHexNumber(
-          particleEmitterConfiguration.getParticleColor2()
-        ),
+        color: color2,
         alpha: 1,
       });
 
     this._pixiObject.circle(0, 0, 8).fill({
-      color: rgbOrHexToHexNumber(
-        particleEmitterConfiguration.getParticleColor1()
-      ),
+      color: color1,
     });
   }
 

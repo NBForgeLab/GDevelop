@@ -96,8 +96,6 @@ const getPropertyMappingRules = (
   ).filter((rule): rule is PropertyMappingRule => Boolean(rule));
 };
 
-type ZOrderedDisplayObject = PIXI.Container & { zOrder?: number };
-
 /**
  * Renderer for gd.CustomObject (the class is not exposed to newIDE)
  */
@@ -136,6 +134,7 @@ export default class RenderedCustomObjectInstance
 
     // Setup the PIXI object:
     this._pixiObject = new PIXI.Container();
+    this._pixiObject.sortableChildren = true;
     this._pixiContainer.addChild(this._pixiObject);
 
     if (this._container3D) {
@@ -176,13 +175,13 @@ export default class RenderedCustomObjectInstance
 
       if (!renderedInstance) return;
 
-      const pixiObject: ZOrderedDisplayObject | null =
+      const pixiObject: PIXI.Container | null =
         renderedInstance.getPixiObject();
       if (pixiObject) {
         if (renderedInstance.isRenderedIn3D()) {
-          pixiObject.zOrder = instance.getZ() + renderedInstance.getDepth();
+          pixiObject.zIndex = instance.getZ() + renderedInstance.getDepth();
         } else {
-          pixiObject.zOrder = instance.getZOrder();
+          pixiObject.zIndex = instance.getZOrder();
         }
       }
 
@@ -383,7 +382,7 @@ export default class RenderedCustomObjectInstance
     }
 
     // Destroy the container.
-    if (this._pixiObject) this._pixiObject.destroy(false);
+    if (this._pixiObject) this._pixiObject.destroy();
   }
 
   /**
@@ -451,16 +450,6 @@ export default class RenderedCustomObjectInstance
     return 'res/unknown32.png';
   }
 
-  _updatePixiObjectsZOrder() {
-    this._pixiContainer.children.sort(
-      (a: ZOrderedDisplayObject, b: ZOrderedDisplayObject) => {
-        a.zOrder = a.zOrder || 0;
-        b.zOrder = b.zOrder || 0;
-        return a.zOrder - b.zOrder;
-      }
-    );
-  }
-
   getVariant(): gdEventsBasedObjectVariant | null {
     const customObjectConfiguration = gd.asCustomObjectConfiguration(
       this._associatedObjectConfiguration
@@ -507,7 +496,6 @@ export default class RenderedCustomObjectInstance
         );
       }
     }
-    this._updatePixiObjectsZOrder();
     this._destroyUnusedInstanceRenderers();
 
     const is3D = this.isRenderedIn3D();
