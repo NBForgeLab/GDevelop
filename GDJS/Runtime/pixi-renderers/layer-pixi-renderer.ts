@@ -11,6 +11,153 @@ namespace gdjs {
     effectName: string;
   };
 
+  const FRUSTUM_EDGES: Array<[number, number]> = [
+    // near plane edges
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+    // far plane edges
+    [4, 5],
+    [5, 6],
+    [6, 7],
+    [7, 4],
+    // near<->far connections
+    [0, 4],
+    [1, 5],
+    [2, 6],
+    [3, 7],
+  ];
+
+  // Normalized Device Coordinates corners for near (-1) and far (+1) planes.
+  const NDC_CORNERS: Array<[number, number, number]> = [
+    // near
+    [-1, -1, -1],
+    [+1, -1, -1],
+    [+1, +1, -1],
+    [-1, +1, -1],
+    // far
+    [-1, -1, +1],
+    [+1, -1, +1],
+    [+1, +1, +1],
+    [-1, +1, +1],
+  ];
+
+  const sortConvexPolygon = (points: PIXI3D.Vector3[]): PIXI3D.Vector3[] => {
+    if (points.length <= 2) return points;
+    const cx = points.reduce((s, p) => s + p.x, 0) / points.length;
+    const cy = points.reduce((s, p) => s + p.y, 0) / points.length;
+    return points
+      .map((p) => ({ p, a: Math.atan2(p.y - cy, p.x - cx) }))
+      .sort((u, v) => u.a - v.a)
+      .map((u) => u.p);
+  };
+
+  const intersectSegmentWithZ0 = (
+    a: PIXI3D.Vector3,
+    b: PIXI3D.Vector3,
+    eps = 1e-9
+  ): PIXI3D.Vector3 | null => {
+    const az = a.z;
+    const bz = b.z;
+    const dz = bz - az;
+    if (Math.abs(dz) < eps) {
+      return null;
+    }
+    const t = -az / dz;
+    if (t < -eps || t > 1 + eps) {
+      return null;
+    }
+    return new PIXI3D.Vector3(
+      a.x + t * (b.x - a.x),
+      a.y + t * (b.y - a.y),
+      0
+    );
+  };
+
+  const dedupPoints = (
+    points: PIXI3D.Vector3[],
+    eps = 1e-6
+  ): PIXI3D.Vector3[] => {
+    const out: PIXI3D.Vector3[] = [];
+    for (const p of points) {
+      const exists = out.some(
+        (q) => Math.abs(p.x - q.x) < eps && Math.abs(p.y - q.y) < eps
+      );
+      if (!exists) out.push(p);
+    }
+    return out;
+  };
+
+  const computeCameraMatrices = (
+    camera: PIXI3D.Camera3D,
+    aspect: number,
+    camWorldOut: PIXI3D.Matrix4,
+    invViewProjOut: PIXI3D.Matrix4
+  ) => {
+    camera.getGlobalTransform(camWorldOut);
+    const view = new PIXI3D.Matrix4().getInverse(camWorldOut);
+    const proj = camera.computeProjection(aspect, new PIXI3D.Matrix4());
+    invViewProjOut.multiplyMatrices(proj, view);
+    invViewProjOut.getInverse(invViewProjOut);
+  };
+
+  const clipFrustumAgainstZ0 = (
+    camera: PIXI3D.Camera3D,
+    aspect: number
+  ): PIXI3D.Vector3[] => {
+    const camWorld = new PIXI3D.Matrix4();
+    const invViewProj = new PIXI3D.Matrix4();
+    computeCameraMatrices(camera, aspect, camWorld, invViewProj);
+
+    const corners = NDC_CORNERS.map(([nx, ny, nz]) =>
+      new PIXI3D.Vector3(nx, ny, nz).applyMatrix4(invViewProj)
+    );
+    const hits: PIXI3D.Vector3[] = [];
+    for (const v of corners) {
+      if (Math.abs(v.z) < 1e-9) {
+        hits.push(new PIXI3D.Vector3(v.x, v.y, 0));
+      }
+    }
+    for (const [i, j] of FRUSTUM_EDGES) {
+      const p = intersectSegmentWithZ0(corners[i], corners[j]);
+      if (p) hits.push(p);
+    }
+    const unique = dedupPoints(hits);
+    if (unique.length < 3) return [];
+    return sortConvexPolygon(unique);
+  };
+
+  const projectNDCToZ0 = (
+    camera: PIXI3D.Camera3D,
+    aspect: number,
+    nx: number,
+    ny: number
+  ): PIXI3D.Vector3 | null => {
+    const camWorld = new PIXI3D.Matrix4();
+    const invViewProj = new PIXI3D.Matrix4();
+    computeCameraMatrices(camera, aspect, camWorld, invViewProj);
+
+    const origin = new PIXI3D.Vector3();
+    const dir = new PIXI3D.Vector3();
+    if (camera.mode === 'orthographic') {
+      origin.set(nx, ny, 0).applyMatrix4(invViewProj);
+      dir.set(0, 0, -1).transformDirection(camWorld);
+    } else {
+      camWorld.extractPosition(origin);
+      const p = new PIXI3D.Vector3(nx, ny, 0.5).applyMatrix4(invViewProj);
+      dir.copyFrom(p).subtract(origin).normalize();
+    }
+
+    const dz = dir.z;
+    if (Math.abs(dz) < 1e-8) return null;
+    const t = -origin.z / dz;
+    if (t <= 0) return null;
+
+    origin.addScaledVector(dir, t).z = 0;
+    return origin;
+  };
+
   /**
    * The renderer for a gdjs.Layer using Pixi.js v8 and `@pixi/3d`.
    * @category Renderers > Layers
@@ -42,17 +189,28 @@ namespace gdjs {
     /** The render texture used when rendering a lighting layer. */
     private _renderTexture: PIXI.RenderTexture | null = null;
 
-    // Width and height are tracked when a render texture is used.
+    // Width, height and resolution are tracked when a render texture is used.
     private _oldWidth: float | null = null;
     private _oldHeight: float | null = null;
+    private _oldResolution: float | null = null;
 
     // For a 3D (or 2D+3D) layer:
     private _view3D: PIXI3D.View3D | null = null;
+    private _scene3DContainer: PIXI3D.Container3D | null = null;
     private _world3DContainer: PIXI3D.Container3D | null = null;
+    private _planeGeometry3D: PIXI3D.PlaneGeometry | null = null;
+    private _planeMaterial3D: PIXI3D.FlatMaterial | null = null;
+    private _planeMesh3D: PIXI3D.Mesh3D | null = null;
+    private _is2DRenderingPlaneShown: boolean = true;
+    private _is2DPlaneInView: boolean = true;
+    private _isUsing2DPlane: boolean = false;
     private _postProcessingPasses: PostProcessingPass[] = [];
     private _cameraRotationX: float = 0;
     private _cameraRotationY: float = 0;
     private _2DPlaneMaxDrawingDistance: float = 5000;
+    private _2DPlaneClampFreeTiltDeg: float = 0.1;
+    private _2DPlaneClampHardTiltDeg: float = 6;
+    private _2DPlaneClampRampPower: float = 1.5;
     private _basis: Basis | null = null;
     private static matrix4: PIXI3D.Matrix4 | null = null;
     private static rayOrigin: PIXI3D.Vector3 | null = null;
@@ -151,9 +309,29 @@ namespace gdjs {
         this._renderTexture.destroy(true);
         this._renderTexture = null;
       }
+      if (this._planeMesh3D) {
+        this._planeMesh3D.destroy({
+          geometry: true,
+          material: true,
+          texture: false,
+        });
+        this._planeMesh3D = null;
+        this._planeGeometry3D = null;
+        this._planeMaterial3D = null;
+      } else {
+        if (this._planeGeometry3D) {
+          this._planeGeometry3D.destroy(true);
+          this._planeGeometry3D = null;
+        }
+        if (this._planeMaterial3D) {
+          this._planeMaterial3D.destroy();
+          this._planeMaterial3D = null;
+        }
+      }
       if (this._view3D) {
         this._view3D.destroy({ children: true });
         this._view3D = null;
+        this._scene3DContainer = null;
         this._world3DContainer = null;
         this._postProcessingPasses = [];
       }
@@ -327,8 +505,10 @@ namespace gdjs {
         exposure: 1,
       });
 
+      this._scene3DContainer = new PIXI3D.Container3D();
       this._world3DContainer = new PIXI3D.Container3D();
-      this._view3D.root.addChild(this._world3DContainer);
+      this._scene3DContainer.addChild(this._world3DContainer);
+      this._view3D.root.addChild(this._scene3DContainer);
 
       // Layer order: 3D view behind 2D Pixi content on this layer.
       this._layerContainer.addChildAt(this._view3D, 0);
@@ -340,6 +520,32 @@ namespace gdjs {
         this.set2DPlaneMaxDrawingDistance(
           this._layer.getInitialCamera2DPlaneMaxDrawingDistance()
         );
+
+        const pixiRenderer = this._runtimeGameRenderer.getPIXIRenderer();
+        this._createPixiRenderTexture(pixiRenderer);
+
+        this._planeGeometry3D = new PIXI3D.PlaneGeometry({
+          width: 1,
+          height: 1,
+          flipV: false,
+        });
+        this._planeMaterial3D = new PIXI3D.FlatMaterial({
+          baseColorTexture: this._renderTexture || PIXI.Texture.EMPTY,
+          alphaMode: 'blend',
+          fog: false,
+          doubleSided: true,
+        });
+        (
+          this._planeMaterial3D as { _skipsToneCurve?: boolean }
+        )._skipsToneCurve = true;
+        this._planeMesh3D = new PIXI3D.Mesh3D({
+          geometry: this._planeGeometry3D,
+          material: this._planeMaterial3D,
+          castShadow: false,
+          receiveShadow: false,
+        });
+        this._planeMesh3D.visible = false;
+        this._scene3DContainer.addChild(this._planeMesh3D);
       }
 
       this.updateWorldScale();
@@ -356,6 +562,7 @@ namespace gdjs {
         Math.max(distance * inverseWorldScale, 0.000001),
         camera.far
       );
+      this.updatePosition();
     }
 
     getCamera3DNearPlaneDistance(): float {
@@ -374,6 +581,7 @@ namespace gdjs {
         .getRuntimeScene()
         .getRenderer3DInverseWorldScale();
       camera.far = Math.max(distance * inverseWorldScale, camera.near);
+      this.updatePosition();
     }
 
     getCamera3DFarPlaneDistance(): float {
@@ -390,6 +598,7 @@ namespace gdjs {
       if (!camera || camera.mode === 'orthographic') return;
 
       camera.fov = Math.min(Math.max(angle, 0.01), 179.99);
+      this.updatePosition();
     }
 
     getCamera3DFieldOfView(): float {
@@ -398,18 +607,165 @@ namespace gdjs {
       return camera.mode === 'orthographic' ? 0 : camera.fov;
     }
 
-    show2DRenderingPlane(_enable: boolean) {}
+    get2DPlaneMesh3D(): PIXI3D.Mesh3D | null {
+      return this._planeMesh3D;
+    }
+
+    shouldRender2DOn3DPlane(): boolean {
+      return !!(this._planeMesh3D && this.hasActive3DRendering());
+    }
+
+    show2DRenderingPlane(enable: boolean) {
+      this._is2DRenderingPlaneShown = !!enable;
+      if (!this._planeMesh3D) return;
+      this._planeMesh3D.visible =
+        this.shouldRender2DOn3DPlane() &&
+        this._is2DPlaneInView &&
+        this._is2DRenderingPlaneShown &&
+        this.has2DObjects();
+    }
 
     set2DPlaneMaxDrawingDistance(h: float) {
       this._2DPlaneMaxDrawingDistance = Math.max(0, h);
+      this.updatePosition();
     }
 
     get2DPlaneMaxDrawingDistance(): float {
       return this._2DPlaneMaxDrawingDistance;
     }
 
+    set2DPlaneClampFreeTiltDegrees(d: number) {
+      this._2DPlaneClampFreeTiltDeg = Math.max(0, d);
+      this.updatePosition();
+    }
+
+    set2DPlaneClampHardTiltDegrees(d: number) {
+      this._2DPlaneClampHardTiltDeg = Math.max(0, d);
+      this.updatePosition();
+    }
+
+    set2DPlaneClampRampPower(p: number) {
+      this._2DPlaneClampRampPower = Math.max(0.1, p);
+      this.updatePosition();
+    }
+
+    private _get2DPlaneSize(): [number, number] {
+      const camera = this.getCamera3D();
+      if (!camera) return [0, 0];
+      const layerHeight = Math.max(1, this._layer.getHeight());
+      const layerWidth = Math.max(1, this._layer.getWidth());
+      const targetAspect = layerWidth / layerHeight;
+
+      const poly = clipFrustumAgainstZ0(camera, targetAspect);
+      if (poly.length === 0) {
+        return [0, 0];
+      }
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const p of poly) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+      let boxW = Math.max(1e-8, maxX - minX);
+      let boxH = Math.max(1e-8, maxY - minY);
+
+      const boxAspect = boxW / boxH;
+      if (boxAspect < targetAspect) {
+        boxW = targetAspect * boxH;
+      } else {
+        boxH = boxW / targetAspect;
+      }
+
+      const camWorld = camera.getGlobalTransform(new PIXI3D.Matrix4());
+      const forward = new PIXI3D.Vector3(0, 0, -1).transformDirection(camWorld);
+
+      const freeCos = Math.cos(gdjs.toRad(this._2DPlaneClampFreeTiltDeg));
+      const hardCos = Math.cos(gdjs.toRad(this._2DPlaneClampHardTiltDeg));
+      const tiltCos = Math.abs(forward.z);
+
+      let w = 0;
+      if (tiltCos <= hardCos) w = 1;
+      else if (tiltCos >= freeCos) w = 0;
+      else w = (freeCos - tiltCos) / (freeCos - hardCos);
+
+      w = Math.pow(w, this._2DPlaneClampRampPower);
+
+      const BIG = 1e12;
+      const denom = Math.max(w, 1e-6);
+      const maxDrawingDistance =
+        this._2DPlaneMaxDrawingDistance *
+        this._layer.getRuntimeScene().getRenderer3DInverseWorldScale();
+      const effectiveMaxH = Math.min(BIG, maxDrawingDistance / denom);
+
+      if (effectiveMaxH < BIG) {
+        const clampedH = Math.max(1e-8, Math.min(boxH, effectiveMaxH));
+        if (clampedH !== boxH) {
+          boxH = clampedH;
+          boxW = targetAspect * boxH;
+        }
+      }
+
+      return [boxW, boxH];
+    }
+
+    private _get2DPlanePosition(boxH: number): [number, number] {
+      const camera = this.getCamera3D();
+      if (!camera) return [0, 0];
+      const aspect =
+        Math.max(1, this._layer.getWidth()) /
+        Math.max(1, this._layer.getHeight());
+
+      const bottomLeft = projectNDCToZ0(camera, aspect, -1, -1);
+      const bottomRight = projectNDCToZ0(camera, aspect, +1, -1);
+
+      let cx: number;
+      let cy: number;
+
+      if (bottomLeft && bottomRight) {
+        const mx = 0.5 * (bottomLeft.x + bottomRight.x);
+        const my = 0.5 * (bottomLeft.y + bottomRight.y);
+
+        let dx = bottomRight.x - bottomLeft.x;
+        let dy = bottomRight.y - bottomLeft.y;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len;
+        dy /= len;
+
+        let nx = -dy;
+        let ny = dx;
+
+        const midIn = projectNDCToZ0(camera, aspect, 0, -0.5);
+        if (midIn) {
+          const vx = midIn.x - mx;
+          const vy = midIn.y - my;
+          if (vx * nx + vy * ny < 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+        }
+
+        cx = mx + nx * (boxH * 0.5);
+        cy = my + ny * (boxH * 0.5);
+      } else {
+        const centerRay = projectNDCToZ0(camera, aspect, 0, 0);
+        if (centerRay) {
+          cx = centerRay.x;
+          cy = centerRay.y;
+        } else {
+          cx = camera.position.x;
+          cy = camera.position.y;
+        }
+      }
+      return [cx, cy];
+    }
+
     updateWorldScale(): void {
-      if (!this._world3DContainer || !this._view3D) {
+      if (!this._scene3DContainer || !this._view3D) {
         return;
       }
       const camera = this._view3D.camera;
@@ -417,7 +773,7 @@ namespace gdjs {
         .getRuntimeScene()
         .getRenderer3DInverseWorldScale();
       // Mirror on Y to match Pixi's top-down 2D Y axis.
-      this._world3DContainer.scale.set(
+      this._scene3DContainer.scale.set(
         inverseWorldScale,
         -inverseWorldScale,
         inverseWorldScale
@@ -430,6 +786,7 @@ namespace gdjs {
         this._layer.getInitialCamera3DNearPlaneDistance() * inverseWorldScale;
       camera.far =
         this._layer.getInitialCamera3DFarPlaneDistance() * inverseWorldScale;
+      this.updatePosition();
     }
 
     private _applyCameraRotation(): void {
@@ -472,20 +829,65 @@ namespace gdjs {
         }
       }
 
-      const effectivePixiZoom = this._layer.getCameraZoom();
-      this._pixiContainer.rotation = angle;
-      this._pixiContainer.scale.x = effectivePixiZoom;
-      this._pixiContainer.scale.y = effectivePixiZoom;
-      const centerX =
-        this._layer.getCameraX() * effectivePixiZoom * angleCosValue -
-        this._layer.getCameraY() * effectivePixiZoom * angleSinValue;
-      const centerY =
-        this._layer.getCameraX() * effectivePixiZoom * angleSinValue +
-        this._layer.getCameraY() * effectivePixiZoom * angleCosValue;
-      this._pixiContainer.position.x =
-        instanceContainer.getViewportOriginX() - centerX;
-      this._pixiContainer.position.y =
-        instanceContainer.getViewportOriginY() - centerY;
+      let effectivePixiZoom = 1;
+      const shouldRenderLayerIn3D = this.shouldRender2DOn3DPlane();
+      this._isUsing2DPlane = shouldRenderLayerIn3D;
+
+      if (camera && this._planeMesh3D) {
+        const [boxW, boxH] = this._get2DPlaneSize();
+        if (boxW === 0 || boxH === 0) {
+          this._is2DPlaneInView = false;
+          this._planeMesh3D.visible = false;
+        } else {
+          this._is2DPlaneInView = true;
+          const [cx, cy] = this._get2DPlanePosition(boxH);
+          const worldScale = this._layer
+            .getRuntimeScene()
+            .getRenderer3DWorldScale();
+          const planeWidth = boxW * worldScale;
+          const planeHeight = boxH * worldScale;
+          const planeX = cx * worldScale;
+          const planeY = -cy * worldScale;
+
+          this._planeMesh3D.scale.set(planeWidth, planeHeight, 1);
+          this._planeMesh3D.position.set(planeX, planeY, 0);
+          this._planeMesh3D.rotation.set(0, 0, -angle);
+
+          if (shouldRenderLayerIn3D) {
+            effectivePixiZoom = this._layer.getWidth() / planeWidth;
+            this._pixiContainer.scale.set(effectivePixiZoom, effectivePixiZoom);
+            this._pixiContainer.rotation = angle;
+
+            const centerX2d =
+              planeX * effectivePixiZoom * angleCosValue -
+              planeY * effectivePixiZoom * angleSinValue;
+            const centerY2d =
+              planeX * effectivePixiZoom * angleSinValue +
+              planeY * effectivePixiZoom * angleCosValue;
+            this._pixiContainer.position.x =
+              this._layer.getWidth() / 2 - centerX2d;
+            this._pixiContainer.position.y =
+              this._layer.getHeight() / 2 - centerY2d;
+          }
+        }
+      }
+
+      if (!shouldRenderLayerIn3D) {
+        effectivePixiZoom = this._layer.getCameraZoom();
+        this._pixiContainer.rotation = angle;
+        this._pixiContainer.scale.x = effectivePixiZoom;
+        this._pixiContainer.scale.y = effectivePixiZoom;
+        const centerX =
+          this._layer.getCameraX() * effectivePixiZoom * angleCosValue -
+          this._layer.getCameraY() * effectivePixiZoom * angleSinValue;
+        const centerY =
+          this._layer.getCameraX() * effectivePixiZoom * angleSinValue +
+          this._layer.getCameraY() * effectivePixiZoom * angleCosValue;
+        this._pixiContainer.position.x =
+          instanceContainer.getViewportOriginX() - centerX;
+        this._pixiContainer.position.y =
+          instanceContainer.getViewportOriginY() - centerY;
+      }
 
       if (
         runtimeGame.getPixelsRounding() &&
@@ -543,6 +945,7 @@ namespace gdjs {
       this._cameraRotationY = gdjs.toRad(rotationY);
       this._applyCameraRotation();
       this.invalidateRotation();
+      this.updatePosition();
     }
 
     getCameraRotationX(): number {
@@ -556,6 +959,7 @@ namespace gdjs {
       this._cameraRotationX = gdjs.toRad(rotationX);
       this._applyCameraRotation();
       this.invalidateRotation();
+      this.updatePosition();
     }
 
     invalidateRotation(): void {
@@ -759,7 +1163,19 @@ namespace gdjs {
         .getEffectsManager()
         .updatePreRender(this._layer.getRendererEffects(), this._layer);
       if (this._view3D) {
+        const shouldUsePlane = this.shouldRender2DOn3DPlane();
+        if (shouldUsePlane !== this._isUsing2DPlane) {
+          this.updatePosition();
+        }
         this._view3D.visible = this.hasActive3DRendering();
+        if (this._planeMesh3D) {
+          this._pixiContainer.visible = !shouldUsePlane;
+          this._planeMesh3D.visible =
+            shouldUsePlane &&
+            this._is2DPlaneInView &&
+            this._is2DRenderingPlaneShown &&
+            this.has2DObjects();
+        }
       }
     }
 
@@ -811,7 +1227,8 @@ namespace gdjs {
     }
 
     /**
-     * Create the PixiJS RenderTexture used to display a lighting layer.
+     * Create the PixiJS RenderTexture used to display a lighting layer or the 2D
+     * plane inside a 2D+3D layer.
      */
     private _createPixiRenderTexture(pixiRenderer: PIXI.Renderer | null): void {
       if (!pixiRenderer || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
@@ -824,47 +1241,94 @@ namespace gdjs {
         return;
       }
 
-      this._oldWidth = pixiRenderer.screen.width;
-      this._oldHeight = pixiRenderer.screen.height;
-      const width = this._oldWidth;
-      const height = this._oldHeight;
+      const width = this._isLightingLayer
+        ? pixiRenderer.screen.width
+        : Math.max(1, Math.round(this._layer.getWidth()));
+      const height = this._isLightingLayer
+        ? pixiRenderer.screen.height
+        : Math.max(1, Math.round(this._layer.getHeight()));
+      this._oldWidth = width;
+      this._oldHeight = height;
       const resolution = pixiRenderer.resolution;
+      this._oldResolution = resolution;
+      const scaleMode = this._isLightingLayer
+        ? 'linear'
+        : this._layer.getRuntimeScene().getGame().getScaleMode() === 'nearest'
+          ? 'nearest'
+          : 'linear';
       this._renderTexture = PIXI.RenderTexture.create({
         width: width || 100,
         height: height || 100,
         resolution,
-        scaleMode: 'linear',
+        scaleMode,
         dynamic: true,
       });
       logger.info(`RenderTexture created for layer ${this._layer.getName()}.`);
     }
 
     /**
-     * Render the layer on its PixiJS RenderTexture (for lighting layers).
+     * Render the layer on its PixiJS RenderTexture (for lighting layers or the
+     * 2D plane inside a 2D+3D layer).
      */
     renderOnPixiRenderTexture(pixiRenderer: PIXI.Renderer) {
+      if (this._isLightingLayer) {
+        if (!this._renderTexture) {
+          return;
+        }
+        if (
+          this._oldWidth !== pixiRenderer.screen.width ||
+          this._oldHeight !== pixiRenderer.screen.height
+        ) {
+          this._renderTexture.resize(
+            pixiRenderer.screen.width || 100,
+            pixiRenderer.screen.height || 100
+          );
+          this._oldWidth = pixiRenderer.screen.width;
+          this._oldHeight = pixiRenderer.screen.height;
+        }
+
+        this._clearColor[3] = 1;
+        pixiRenderer.render({
+          container: this._pixiContainer,
+          target: this._renderTexture,
+          clear: true,
+          clearColor: this._clearColor,
+        });
+        return;
+      }
+
+      if (!this._renderTexture) {
+        this._createPixiRenderTexture(pixiRenderer);
+        if (this._planeMaterial3D && this._renderTexture) {
+          this._planeMaterial3D.textures.baseColor = this._renderTexture;
+        }
+      }
       if (!this._renderTexture) {
         return;
       }
+      const targetWidth = Math.max(1, Math.round(this._layer.getWidth()));
+      const targetHeight = Math.max(1, Math.round(this._layer.getHeight()));
+      const resolution = pixiRenderer.resolution;
       if (
-        this._oldWidth !== pixiRenderer.screen.width ||
-        this._oldHeight !== pixiRenderer.screen.height
+        this._oldWidth !== targetWidth ||
+        this._oldHeight !== targetHeight ||
+        this._oldResolution !== resolution
       ) {
-        this._renderTexture.resize(
-          pixiRenderer.screen.width || 100,
-          pixiRenderer.screen.height || 100
-        );
-        this._oldWidth = pixiRenderer.screen.width;
-        this._oldHeight = pixiRenderer.screen.height;
+        this._renderTexture.resize(targetWidth, targetHeight, resolution);
+        this._oldWidth = targetWidth;
+        this._oldHeight = targetHeight;
+        this._oldResolution = resolution;
       }
 
-      this._clearColor[3] = 1;
+      const wasVisible = this._pixiContainer.visible;
+      this._pixiContainer.visible = true;
       pixiRenderer.render({
         container: this._pixiContainer,
         target: this._renderTexture,
         clear: true,
-        clearColor: this._clearColor,
+        clearColor: [0, 0, 0, 0],
       });
+      this._pixiContainer.visible = wasVisible;
     }
 
     /**

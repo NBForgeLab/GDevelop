@@ -687,4 +687,280 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     gl.readPixels(60, 210, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[1]).to.be.lessThan(80);
   });
+
+  it('projects 2d+3d layer onto Z=0 plane with depth occlusion, upright orientation, and 2DPlaneMaxDrawingDistance clamping', async () => {
+    /** @type {Array<ResourceData>} */
+    const resources = [
+      {
+        kind: 'image',
+        name: 'tex-white',
+        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+    ];
+    /** @type {Array<LayerData>} */
+    const layers = [
+      {
+        name: '',
+        visibility: true,
+        cameras: [],
+        effects: [],
+        ambientLightColorR: 255,
+        ambientLightColorG: 255,
+        ambientLightColorB: 255,
+        isLightingLayer: false,
+        followBaseLayerCamera: false,
+        renderingType: '2d+3d',
+        camera3DNearPlaneDistance: 3,
+        camera3DFarPlaneDistance: 10000,
+        camera3DFieldOfView: 45,
+        cameraType: 'perspective',
+      },
+    ];
+    /** @type {Array<ObjectData>} */
+    const objects = [
+      /** @type {any} */ ({
+        name: 'FrontRedCube',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 60,
+          height: 60,
+          depth: 60,
+          enableTextureTransparency: false,
+          facesOrientation: 'Y',
+          frontFaceResourceName: 'tex-white',
+          backFaceResourceName: 'tex-white',
+          leftFaceResourceName: 'tex-white',
+          rightFaceResourceName: 'tex-white',
+          topFaceResourceName: 'tex-white',
+          bottomFaceResourceName: 'tex-white',
+          frontFaceVisible: true,
+          backFaceVisible: true,
+          leftFaceVisible: true,
+          rightFaceVisible: true,
+          topFaceVisible: true,
+          bottomFaceVisible: true,
+          tint: '255;0;0',
+          isCastingShadow: false,
+          isReceivingShadow: false,
+          materialType: 'Basic',
+        },
+      }),
+      /** @type {any} */ ({
+        name: 'BackBlueCube',
+        type: 'Scene3D::Cube3DObject',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        content: {
+          width: 140,
+          height: 80,
+          depth: 40,
+          enableTextureTransparency: false,
+          facesOrientation: 'Y',
+          frontFaceResourceName: 'tex-white',
+          backFaceResourceName: 'tex-white',
+          leftFaceResourceName: 'tex-white',
+          rightFaceResourceName: 'tex-white',
+          topFaceResourceName: 'tex-white',
+          bottomFaceResourceName: 'tex-white',
+          frontFaceVisible: true,
+          backFaceVisible: true,
+          leftFaceVisible: true,
+          rightFaceVisible: true,
+          topFaceVisible: true,
+          bottomFaceVisible: true,
+          tint: '0;0;255',
+          isCastingShadow: false,
+          isReceivingShadow: false,
+          materialType: 'Basic',
+        },
+      }),
+      /** @type {any} */ ({
+        name: 'Mid2DSprite',
+        type: 'Sprite',
+        variables: [],
+        behaviors: [],
+        effects: [],
+        animations: [
+          {
+            name: '',
+            useMultipleDirections: false,
+            directions: [
+              {
+                looping: false,
+                timeBetweenFrames: 0.08,
+                sprites: [
+                  {
+                    image: 'tex-white',
+                    hasCustomCollisionMask: false,
+                    points: [],
+                    originPoint: { name: 'origine', x: 0, y: 0 },
+                    centerPoint: {
+                      name: 'centre',
+                      x: 8,
+                      y: 8,
+                      automatic: true,
+                    },
+                    customCollisionMask: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ];
+    /** @type {Array<InstanceData>} */
+    const instances = [
+      // Mid 2D sprite (Z=0): green rectangle at [110..370, 65..205].
+      {
+        name: 'Mid2DSprite',
+        persistentUuid: 'mid-sprite',
+        x: 110,
+        y: 65,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 260,
+        height: 140,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      // Top-left 2D sprite (Z=0): red square at [20..80, 20..80] to verify upright flipV.
+      {
+        name: 'Mid2DSprite',
+        persistentUuid: 'topleft-sprite',
+        x: 20,
+        y: 20,
+        z: 0,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 2,
+        customSize: true,
+        width: 60,
+        height: 60,
+        depth: 0,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      // Front red cube at z = +20..+80 (in front of Z=0 plane), covering around x=170, y=135.
+      {
+        name: 'FrontRedCube',
+        persistentUuid: 'front-red',
+        x: 140,
+        y: 105,
+        z: 20,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 60,
+        height: 60,
+        depth: 60,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+      // Back blue cube at z = -120..-80 (behind Z=0 plane), spanning y = 25..105 (top peeks above y=65!).
+      {
+        name: 'BackBlueCube',
+        persistentUuid: 'back-blue',
+        x: 240,
+        y: 25,
+        z: -120,
+        angle: 0,
+        rotationX: 0,
+        rotationY: 0,
+        layer: '',
+        zOrder: 1,
+        customSize: true,
+        width: 140,
+        height: 80,
+        depth: 40,
+        locked: false,
+        numberProperties: [],
+        stringProperties: [],
+        initialVariables: [],
+      },
+    ];
+
+    const { game, scene } = await createRenderedScene(
+      resources,
+      layers,
+      objects,
+      instances
+    );
+
+    const sprites = /** @type {Array<gdjs.SpriteRuntimeObject>} */ (
+      scene.getInstancesOf('Mid2DSprite')
+    );
+    expect(sprites.length).to.be(2);
+    sprites[0].setColor('0;255;0');
+    sprites[1].setColor('255;0;0');
+
+    scene.renderAndStep(1000 / 60);
+
+    const pixiRenderer = game.getRenderer().getPIXIRenderer();
+    const gl = /** @type {any} */ (pixiRenderer).gl;
+    const pixel = new Uint8Array(4);
+
+    // 1. Front red cube (Z > 0) must occlude green 2D sprite (Z = 0) at (170, 135).
+    gl.readPixels(170, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.greaterThan(200);
+    expect(pixel[1]).to.be.lessThan(40);
+
+    // 2. Green 2D sprite (Z = 0) must occlude back blue cube (Z < 0) at (290, 90 -> gl y = 180).
+    gl.readPixels(290, 180, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[1]).to.be.greaterThan(200);
+    expect(pixel[2]).to.be.lessThan(40);
+
+    // 3. Transparent 2D area above green sprite at (290, 50 -> gl y = 220) must reveal back blue cube.
+    gl.readPixels(290, 220, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[2]).to.be.greaterThan(180);
+    expect(pixel[1]).to.be.lessThan(60);
+
+    // 4. Upright orientation: top-left red sprite at (50, 50 -> gl y = 220) must be red (not flipped to bottom).
+    gl.readPixels(50, 220, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.greaterThan(200);
+    expect(pixel[2]).to.be.lessThan(40);
+    gl.readPixels(50, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.lessThan(40);
+
+    // 5. Tilted camera projection & 2DPlaneMaxDrawingDistance clamping.
+    const layer = scene.getLayer('');
+    const renderer = layer.getRenderer();
+    const planeMesh = renderer.get2DPlaneMesh3D();
+    expect(planeMesh).to.be.ok();
+    if (!planeMesh) throw new Error('Expected 2D plane Mesh3D');
+
+    layer.setCameraRotationX(35);
+    layer.setCamera2DPlaneMaxDrawingDistance(5000);
+    scene.renderAndStep(1000 / 60);
+    const largePlaneScaleY = planeMesh.scale.y;
+    expect(largePlaneScaleY).to.be.greaterThan(270);
+
+    layer.setCamera2DPlaneMaxDrawingDistance(200);
+    scene.renderAndStep(1000 / 60);
+    expect(planeMesh.scale.y).to.be.lessThan(largePlaneScaleY);
+    expect(planeMesh.scale.y).to.be.within(150, 210);
+  });
 });

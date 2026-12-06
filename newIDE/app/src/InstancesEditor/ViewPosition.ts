@@ -163,7 +163,8 @@ export default class ViewPosition {
   applyTransformationTo3D(
     view3D: PIXI3D.View3D,
     camera3D: PIXI3D.Camera3D,
-    fov: number
+    fov: number,
+    planeMesh3D?: PIXI3D.Mesh3D | null
   ) {
     const safeWidth = Math.max(1, this._width);
     const safeHeight = Math.max(1, this._height);
@@ -178,5 +179,11 @@ export default class ViewPosition {
       (0.5 * safeHeight) / zoomFactor / Math.tan(0.5 * cameraFovInRadians);
     camera3D.position.set(this.viewX, -this.viewY, cameraZPosition);
     camera3D.far = cameraZPosition + 2000;
+
+    if (planeMesh3D) {
+      planeMesh3D.scale.set(safeWidth / zoomFactor, safeHeight / zoomFactor, 1);
+      planeMesh3D.position.set(this.viewX, this.viewY, 0);
+      planeMesh3D.rotation.set(0, 0, 0);
+    }
   }
 }

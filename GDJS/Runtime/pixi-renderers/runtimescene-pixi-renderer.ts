@@ -89,11 +89,17 @@ namespace gdjs {
         }
       }
 
-      // Render lights in render textures first.
+      // Render lighting layers and 2D-on-3D planes into their render textures first.
       for (const runtimeLayer of this._runtimeScene._orderedLayers) {
+        const runtimeLayerRenderer = runtimeLayer.getRenderer();
         if (runtimeLayer.isLightingLayer()) {
           // Render the lights on the render texture used then by the lighting Sprite.
-          const runtimeLayerRenderer = runtimeLayer.getRenderer();
+          runtimeLayerRenderer.renderOnPixiRenderTexture(pixiRenderer);
+        } else if (
+          runtimeLayer.isVisible() &&
+          runtimeLayerRenderer.shouldRender2DOn3DPlane() &&
+          runtimeLayerRenderer.has2DObjects()
+        ) {
           runtimeLayerRenderer.renderOnPixiRenderTexture(pixiRenderer);
         }
       }

@@ -301,26 +301,35 @@ export default class InstancesRenderer {
 
       const view3D = layerRenderer.getView3D();
       const camera3D = layerRenderer.getCamera3D();
-      if (view3D && camera3D && layer.getVisibility()) {
+      const planeMesh3D = layerRenderer.getPlaneMesh3D();
+      if (view3D && camera3D && planeMesh3D && layer.getVisibility()) {
         viewPosition.applyTransformationTo3D(
           view3D,
           camera3D,
-          layer.getCamera3DFieldOfView()
+          layer.getCamera3DFieldOfView(),
+          planeMesh3D
         );
+        const startPixiTime = performance.now();
+        layerRenderer.renderOnPixiRenderTexture(pixiRenderer);
+        increasePixiRenderingTime(
+          this._basicProfilingCounters,
+          performance.now() - startPixiTime
+        );
+
         const start3DTime = performance.now();
         pixiRenderer.render({ container: view3D, clear: false });
         increase3DRenderingTime(
           this._basicProfilingCounters,
           performance.now() - start3DTime
         );
+      } else {
+        const time = performance.now();
+        pixiRenderer.render({ container: layerContainer, clear: false });
+        increasePixiRenderingTime(
+          this._basicProfilingCounters,
+          performance.now() - time
+        );
       }
-
-      const time = performance.now();
-      pixiRenderer.render({ container: layerContainer, clear: false });
-      increasePixiRenderingTime(
-        this._basicProfilingCounters,
-        performance.now() - time
-      );
     }
     this._updatePixiObjectsZOrder();
     this._cleanUnusedLayerRenderers();

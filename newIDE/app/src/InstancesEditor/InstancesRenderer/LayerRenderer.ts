@@ -92,14 +92,19 @@ export default class LayerRenderer {
    */
   _renderTexture: PIXI.RenderTexture | null = null;
 
-  // Width and height are tracked when a render texture is used.
+  // Width, height and resolution are tracked when a render texture is used.
   _oldWidth: number | null = null;
   _oldHeight: number | null = null;
+  _oldResolution: number | null = null;
 
   // For a 3D (or 2D+3D) layer:
   _view3D: PIXI3D.View3D | null = null;
   _camera3D: PIXI3D.Camera3D | null = null;
+  _scene3DContainer: PIXI3D.Container3D | null = null;
   _container3D: PIXI3D.Container3D | null = null;
+  _planeGeometry3D: PIXI3D.PlaneGeometry | null = null;
+  _planeMaterial3D: PIXI3D.FlatMaterial | null = null;
+  _planeMesh3D: PIXI3D.Mesh3D | null = null;
 
   _showObjectInstancesIn3D: boolean;
 
@@ -280,6 +285,10 @@ export default class LayerRenderer {
 
   getContainer3D(): PIXI3D.Container3D | null {
     return this._container3D;
+  }
+
+  getPlaneMesh3D(): PIXI3D.Mesh3D | null {
+    return this._planeMesh3D;
   }
 
   getRendererOfInstance(
@@ -667,17 +676,45 @@ export default class LayerRenderer {
     });
     this._view3D = view3D;
 
-    // Mirror Y axis to match 2D PixiJS coordinates (Y down).
+    // Mirror Y axis to match 2D PixiJS coordinates (Y down). Keep `_container3D`
+    // at unit scale under `_scene3DContainer` alongside the 2D-in-3D plane mesh.
+    const scene3DContainer = new PIXI3D.Container3D();
+    scene3DContainer.scale.y = -1;
+    view3D.root.addChild(scene3DContainer);
+    this._scene3DContainer = scene3DContainer;
+
     const container3D = new PIXI3D.Container3D();
-    container3D.scale.y = -1;
-    view3D.root.addChild(container3D);
+    scene3DContainer.addChild(container3D);
     this._container3D = container3D;
+
+    this._createPixiRenderTexture(pixiRenderer);
+
+    const planeGeometry3D = new PIXI3D.PlaneGeometry({
+      width: 1,
+      height: 1,
+      flipV: false,
+    });
+    const planeMaterial3D = new PIXI3D.FlatMaterial({
+      baseColorTexture: this._renderTexture || PIXI.Texture.EMPTY,
+      alphaMode: 'blend',
+      fog: false,
+      doubleSided: true,
+    });
+    (planeMaterial3D as { _skipsToneCurve?: boolean })._skipsToneCurve = true;
+    const planeMesh3D = new PIXI3D.Mesh3D({
+      geometry: planeGeometry3D,
+      material: planeMaterial3D,
+      castShadow: false,
+      receiveShadow: false,
+    });
+    scene3DContainer.addChild(planeMesh3D);
+    this._planeGeometry3D = planeGeometry3D;
+    this._planeMaterial3D = planeMaterial3D;
+    this._planeMesh3D = planeMesh3D;
   }
 
   /**
-   * Create the PixiJS RenderTexture used to display the whole layer.
-   * Can be used either for lighting or for rendering the layer in a texture
-   * so it can then be consumed by Three.js to render it in 3D.
+   * Create the PixiJS RenderTexture used to render the 2D layer into 3D.
    */
   _createPixiRenderTexture(pixiRenderer: PIXI.Renderer | null): void {
     if (!pixiRenderer || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
@@ -695,12 +732,15 @@ export default class LayerRenderer {
     const width = this._oldWidth;
     const height = this._oldHeight;
     const resolution = pixiRenderer.resolution;
+    this._oldResolution = resolution;
     this._renderTexture = PIXI.RenderTexture.create({
       // A size of 0 is forbidden by Pixi.
       width: width || 100,
       height: height || 100,
       resolution,
-      scaleMode: 'linear',
+      scaleMode:
+        this.project.getScaleMode() === 'nearest' ? 'nearest' : 'linear',
+      dynamic: true,
     });
     console.info(`RenderTexture created for layer ${this.layer.getName()}.`);
   }
@@ -709,28 +749,42 @@ export default class LayerRenderer {
    * Render the layer on the PixiJS RenderTexture.
    */
   renderOnPixiRenderTexture(pixiRenderer: PIXI.Renderer) {
-    if (!this._renderTexture || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
+    if (pixiRenderer.type !== PIXI.RendererType.WEBGL) {
       return;
     }
+    if (!this._renderTexture) {
+      this._createPixiRenderTexture(pixiRenderer);
+      if (this._planeMaterial3D && this._renderTexture) {
+        this._planeMaterial3D.textures.baseColor = this._renderTexture;
+      }
+    }
+    if (!this._renderTexture) {
+      return;
+    }
+    const targetWidth = pixiRenderer.screen.width || 100;
+    const targetHeight = pixiRenderer.screen.height || 100;
+    const resolution = pixiRenderer.resolution;
     if (
-      this._oldWidth !== pixiRenderer.screen.width ||
-      this._oldHeight !== pixiRenderer.screen.height
+      this._oldWidth !== targetWidth ||
+      this._oldHeight !== targetHeight ||
+      this._oldResolution !== resolution
     ) {
       // A size of 0 is forbidden by Pixi.
-      this._renderTexture.resize(
-        pixiRenderer.screen.width || 100,
-        pixiRenderer.screen.height || 100
-      );
-      this._oldWidth = pixiRenderer.screen.width;
-      this._oldHeight = pixiRenderer.screen.height;
+      this._renderTexture.resize(targetWidth, targetHeight, resolution);
+      this._oldWidth = targetWidth;
+      this._oldHeight = targetHeight;
+      this._oldResolution = resolution;
     }
 
+    const wasVisible = this.pixiContainer.visible;
+    this.pixiContainer.visible = true;
     pixiRenderer.render({
       container: this.pixiContainer,
       target: this._renderTexture,
       clear: true,
       clearColor: [0, 0, 0, 0],
     });
+    this.pixiContainer.visible = wasVisible;
   }
 
   _updatePixiObjectsZOrder() {
@@ -812,9 +866,34 @@ export default class LayerRenderer {
     }
 
     // Destroy the containers
+    if (this._renderTexture) {
+      this._renderTexture.destroy(true);
+      this._renderTexture = null;
+    }
+    if (this._planeMesh3D) {
+      this._planeMesh3D.destroy({
+        geometry: true,
+        material: true,
+        texture: false,
+      });
+      this._planeMesh3D = null;
+      this._planeGeometry3D = null;
+      this._planeMaterial3D = null;
+    } else {
+      if (this._planeGeometry3D) {
+        this._planeGeometry3D.destroy(true);
+        this._planeGeometry3D = null;
+      }
+      if (this._planeMaterial3D) {
+        this._planeMaterial3D.destroy();
+        this._planeMaterial3D = null;
+      }
+    }
     if (this._view3D) {
       this._view3D.destroy({ children: true });
       this._view3D = null;
+      this._scene3DContainer = null;
+      this._container3D = null;
     }
     this.pixiContainer.destroy();
 
