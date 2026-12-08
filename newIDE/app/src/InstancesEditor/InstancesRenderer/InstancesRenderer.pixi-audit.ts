@@ -39,6 +39,11 @@ const InstancesRenderer = (
     default: typeof InstancesRendererType;
   }
 ).default;
+const LayerRenderer = (
+  require('./LayerRenderer') as {
+    default: typeof import('./LayerRenderer').default;
+  }
+).default;
 
 const makeMockLayer = (
   name: string,
@@ -186,8 +191,6 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
       layer3DRenderer.getPixiContainer()
     );
 
-    // Render calls: once for World3D's 2D RenderTexture + once for the entire stage.
-    // Wait: Base2D also had `_setup3dRendering` because `showObjectInstancesIn3D` is true!
     // Every visible layer with View3D renders once to its offscreen RenderTexture,
     // followed by a SINGLE stage render call (`stagePixiContainer`).
     const offscreenRenders = recordedRenders.filter((call) => call.target);
@@ -263,5 +266,238 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
 
     instancesRenderer2D.delete();
     stagePixiContainer.destroy({ children: true });
+  });
+
+  it('InstancesRenderer.delete() is idempotent and does not double-delete InitialInstanceJSFunctor', () => {
+    const gdObj = (
+      global as unknown as {
+        gd: {
+          InitialInstanceJSFunctor: {
+            prototype: { delete: () => void };
+          };
+        };
+      }
+    ).gd;
+    const originalDelete = gdObj.InitialInstanceJSFunctor.prototype.delete;
+    const deletedFunctors = new Set<unknown>();
+    let doubleDeleteDetected = false;
+    let totalDeletes = 0;
+
+    const deleteSpy = jest
+      .spyOn(gdObj.InitialInstanceJSFunctor.prototype, 'delete')
+      .mockImplementation(function (this: unknown) {
+        totalDeletes++;
+        if (deletedFunctors.has(this)) {
+          doubleDeleteDetected = true;
+          throw new Error('WASM double-delete on gd.InitialInstanceJSFunctor');
+        }
+        deletedFunctors.add(this);
+        return originalDelete.call(this);
+      });
+
+    try {
+      const base2DLayer = makeMockLayer('Base2D', { visible: true });
+      const world3DLayer = makeMockLayer('World3D', {
+        visible: true,
+        is3D: true,
+      });
+      const layersContainer = makeMockLayersContainer([
+        base2DLayer,
+        world3DLayer,
+      ]);
+      const noop = () => {};
+      const viewPosition = makeMockViewPosition();
+      const instancesRenderer = new InstancesRenderer({
+        project: makeMockProject(),
+        instances: makeMockInstances(),
+        layersContainer,
+        globalObjectsContainer: null,
+        objectsContainer: makeMockObjectsContainer(),
+        layout: makeMockLayout(),
+        viewPosition,
+        onInstanceClicked: noop,
+        onInstanceRightClicked: noop,
+        onInstanceDoubleClicked: noop,
+        onOverInstance: noop,
+        onOutInstance: noop,
+        onMoveInstance: noop,
+        onMoveInstanceEnd: noop,
+        onDownInstance: noop,
+        onUpInstance: noop,
+        showObjectInstancesIn3D: true,
+      });
+
+      const stagePixiContainer = new PIXI.Container();
+      stagePixiContainer.addChild(instancesRenderer.getPixiContainer());
+      const mockRenderer = {
+        type: PIXI.RendererType.WEBGL,
+        screen: { width: 800, height: 600 },
+        resolution: 1,
+        background: { color: 0, alpha: 1 },
+        render: () => {},
+      } as unknown as PixiType.Renderer;
+
+      instancesRenderer.render(mockRenderer, viewPosition, stagePixiContainer);
+      expect(Object.keys(instancesRenderer.layersRenderers)).toHaveLength(2);
+
+      instancesRenderer.delete();
+      instancesRenderer.delete();
+
+      expect(doubleDeleteDetected).toBe(false);
+      expect(totalDeletes).toBe(2);
+      expect(Object.keys(instancesRenderer.layersRenderers)).toHaveLength(0);
+      expect(instancesRenderer.getPixiContainer().destroyed).toBe(true);
+
+      stagePixiContainer.destroy({ children: true });
+    } finally {
+      deleteSpy.mockRestore();
+    }
+  });
+
+  it('LayerRenderer.delete() disposes _planeMesh3D and _view3D before _renderTexture.destroy(true), cleans Graphics contexts without destroying shared textures, and is idempotent', () => {
+    const gdObj = (
+      global as unknown as {
+        gd: {
+          InitialInstanceJSFunctor: {
+            prototype: { delete: () => void };
+          };
+        };
+      }
+    ).gd;
+    const originalDelete = gdObj.InitialInstanceJSFunctor.prototype.delete;
+    const deletedFunctors = new Set<unknown>();
+    let totalDeletes = 0;
+
+    const deleteSpy = jest
+      .spyOn(gdObj.InitialInstanceJSFunctor.prototype, 'delete')
+      .mockImplementation(function (this: unknown) {
+        totalDeletes++;
+        if (deletedFunctors.has(this)) {
+          throw new Error('WASM double-delete on gd.InitialInstanceJSFunctor');
+        }
+        deletedFunctors.add(this);
+        return originalDelete.call(this);
+      });
+
+    try {
+      const mockRenderer = {
+        type: PIXI.RendererType.WEBGL,
+        screen: { width: 800, height: 600 },
+        resolution: 1,
+        background: { color: 0, alpha: 1 },
+        render: () => {},
+      } as unknown as PixiType.Renderer;
+      const noop = () => {};
+
+      const layerRenderer = new LayerRenderer({
+        project: makeMockProject(),
+        globalObjectsContainer: null,
+        objectsContainer: makeMockObjectsContainer(),
+        instances: makeMockInstances(),
+        viewPosition: makeMockViewPosition(),
+        layer: makeMockLayer('World3D', { visible: true, is3D: true }),
+        onInstanceClicked: noop,
+        onInstanceRightClicked: noop,
+        onInstanceDoubleClicked: noop,
+        onOverInstance: noop,
+        onOutInstance: noop,
+        onMoveInstance: noop,
+        onMoveInstanceEnd: noop,
+        onDownInstance: noop,
+        onUpInstance: noop,
+        pixiRenderer: mockRenderer,
+        showObjectInstancesIn3D: true,
+      });
+
+      const planeMesh3D = layerRenderer.getPlaneMesh3D()!;
+      const planeOpaqueMesh3D = layerRenderer.getPlaneOpaqueMesh3D()!;
+      const view3D = layerRenderer.getView3D()!;
+      const renderTexture = layerRenderer._renderTexture!;
+      expect(planeMesh3D).toBeTruthy();
+      expect(planeOpaqueMesh3D).toBeTruthy();
+      expect(planeOpaqueMesh3D.parent).toBe(planeMesh3D);
+      expect(planeOpaqueMesh3D.geometry).toBe(planeMesh3D.geometry);
+      expect(planeOpaqueMesh3D.material.alphaMode).toBe('mask');
+      expect(planeOpaqueMesh3D.material.alphaCutoff).toBeCloseTo(0.99, 5);
+      expect(planeMesh3D.material.alphaMode).toBe('blend');
+      expect(view3D).toBeTruthy();
+      expect(renderTexture).toBeTruthy();
+
+      const planeMaterial = planeMesh3D.material;
+      const planeOpaqueMaterial = planeOpaqueMesh3D.material;
+      const sharedGeometry = planeMesh3D.geometry;
+      const geoDestroySpy = jest.spyOn(sharedGeometry, 'destroy');
+      const disposalOrder: string[] = [];
+      let planeMeshDestroyedBeforeTexture = false;
+      let planeOpaqueMeshDestroyedBeforeTexture = false;
+      let planeMaterialDestroyedBeforeTexture = false;
+      let planeOpaqueMaterialDestroyedBeforeTexture = false;
+      let view3DDestroyedBeforeTexture = false;
+
+      const origPlaneDestroy = planeMesh3D.destroy.bind(planeMesh3D);
+      jest
+        .spyOn(planeMesh3D, 'destroy')
+        .mockImplementation((options?: Pixi3DType.Destroy3DOptions) => {
+          disposalOrder.push('planeMesh3D');
+          return origPlaneDestroy(options);
+        });
+
+      const origViewDestroy = view3D.destroy.bind(view3D);
+      jest
+        .spyOn(view3D, 'destroy')
+        .mockImplementation((options?: Pixi3DType.Destroy3DOptions) => {
+          disposalOrder.push('view3D');
+          return origViewDestroy(options);
+        });
+
+      const origTextureDestroy = renderTexture.destroy.bind(renderTexture);
+      jest
+        .spyOn(renderTexture, 'destroy')
+        .mockImplementation((destroySource?: boolean) => {
+          disposalOrder.push('renderTexture');
+          planeMeshDestroyedBeforeTexture = planeMesh3D.destroyed;
+          planeOpaqueMeshDestroyedBeforeTexture = planeOpaqueMesh3D.destroyed;
+          planeMaterialDestroyedBeforeTexture = planeMaterial.destroyed;
+          planeOpaqueMaterialDestroyedBeforeTexture =
+            planeOpaqueMaterial.destroyed;
+          view3DDestroyedBeforeTexture = view3D.destroyed;
+          return origTextureDestroy(destroySource);
+        });
+
+      // Verify leftover Graphics contexts are destroyed while shared object textures survive.
+      const leftoverGraphics = new PIXI.Graphics()
+        .rect(0, 0, 10, 10)
+        .fill(0xff0000);
+      const leftoverGraphicsContext = leftoverGraphics.context;
+      const sharedSource = new PIXI.TextureSource({ width: 16, height: 16 });
+      const sharedTexture = new PIXI.Texture({ source: sharedSource });
+      const leftoverSprite = new PIXI.Sprite(sharedTexture);
+      layerRenderer.getPixiContainer().addChild(leftoverGraphics);
+      layerRenderer.getPixiContainer().addChild(leftoverSprite);
+
+      layerRenderer.delete();
+      layerRenderer.delete();
+
+      expect(disposalOrder).toEqual(['planeMesh3D', 'view3D', 'renderTexture']);
+      expect(planeMeshDestroyedBeforeTexture).toBe(true);
+      expect(planeOpaqueMeshDestroyedBeforeTexture).toBe(true);
+      expect(planeMaterialDestroyedBeforeTexture).toBe(true);
+      expect(planeOpaqueMaterialDestroyedBeforeTexture).toBe(true);
+      expect(view3DDestroyedBeforeTexture).toBe(true);
+      expect(geoDestroySpy).toHaveBeenCalledTimes(1);
+      expect(layerRenderer.getPlaneMesh3D()).toBeNull();
+      expect(layerRenderer.getPlaneOpaqueMesh3D()).toBeNull();
+      expect(renderTexture.destroyed).toBe(true);
+      expect(totalDeletes).toBe(1);
+      expect(leftoverGraphics.destroyed).toBe(true);
+      expect(leftoverGraphicsContext.destroyed).toBe(true);
+      expect(leftoverSprite.destroyed).toBe(true);
+      expect(sharedTexture.destroyed).toBe(false);
+      expect(sharedSource.destroyed).toBe(false);
+
+      sharedTexture.destroy(true);
+    } finally {
+      deleteSpy.mockRestore();
+    }
   });
 });

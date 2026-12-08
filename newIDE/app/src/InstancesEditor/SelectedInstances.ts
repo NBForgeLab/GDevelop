@@ -379,6 +379,9 @@ export default class SelectedInstances {
       const removedRectangle = this.selectedRectangles.pop();
       if (removedRectangle) {
         this.rectanglesContainer.removeChild(removedRectangle);
+        if (!removedRectangle.destroyed) {
+          removedRectangle.destroy();
+        }
       }
     }
 
@@ -428,5 +431,16 @@ export default class SelectedInstances {
       CIRCLE_BUTTON_SHAPE,
       hitAreaPadding
     );
+  }
+
+  delete() {
+    if (!this.pixiContainer.destroyed) {
+      this.pixiContainer.destroy({
+        children: true,
+        context: true,
+        texture: false,
+      });
+    }
+    this.selectedRectangles.length = 0;
   }
 }

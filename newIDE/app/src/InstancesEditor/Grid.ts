@@ -199,4 +199,10 @@ export default class Grid {
 
     this.pixiGrid.stroke({ width: 1, color: gridColor, alpha: 1 });
   }
+
+  delete() {
+    if (!this.pixiGrid.destroyed) {
+      this.pixiGrid.destroy();
+    }
+  }
 }

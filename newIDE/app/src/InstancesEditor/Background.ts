@@ -30,4 +30,13 @@ export default class Background {
   }
 
   render() {}
+
+  delete() {
+    if (!this._checkeredBackground.destroyed) {
+      this._checkeredBackground.destroy({
+        texture: true,
+        textureSource: true,
+      });
+    }
+  }
 }

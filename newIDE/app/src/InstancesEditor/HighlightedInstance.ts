@@ -134,4 +134,15 @@ export default class HighlightedInstance {
       )
       .fill({ color: 0x000000, alpha: 0.8 });
   }
+
+  delete() {
+    if (!this.pixiContainer.destroyed) {
+      this.pixiContainer.destroy({
+        children: true,
+        context: true,
+        texture: false,
+        style: true,
+      });
+    }
+  }
 }

@@ -179,37 +179,38 @@ export default class InstancesEditor extends Component<Props, State> {
   canvasArea: HTMLDivElement | null | undefined;
   pixiRenderer: PIXI.Renderer | null = null;
   _isInitializingRenderer: boolean = false;
-  keyboardShortcuts!: KeyboardShortcuts;
-  pinchHandler!: PinchHandler;
-  canvasCursor!: CanvasCursor;
-  _instancesAdder!: InstancesAdder;
-  selectionRectangle!: SelectionRectangle;
-  selectedInstances!: SelectedInstances;
-  tileMapPaintingPreview!: TileMapPaintingPreview;
-  clickInterceptor!: ClickInterceptor;
-  highlightedInstance!: HighlightedInstance;
-  hiddenInstancesDecorations!: HiddenInstancesDecorations;
-  instancesResizer!: InstancesResizer;
-  instancesRotator!: InstancesRotator;
-  instancesMover!: InstancesMover;
-  windowBorder!: WindowBorder;
-  windowMask!: WindowMask;
-  statusBar!: StatusBar;
-  profilerBar!: ProfilerBar;
-  stagePixiContainer!: PIXI.Container;
-  instancesPixiContainer!: PIXI.Container;
-  uiPixiContainer!: PIXI.Container;
-  backgroundPixiContainer!: PIXI.Container;
-  backgroundArea!: PIXI.Container;
-  instancesRenderer!: InstancesRenderer;
-  viewPosition!: ViewPosition;
-  longTouchHandler!: LongTouchHandler;
-  grid!: Grid;
-  background!: Background;
+  keyboardShortcuts: KeyboardShortcuts | null = null;
+  pinchHandler: PinchHandler | null = null;
+  canvasCursor: CanvasCursor | null = null;
+  _instancesAdder: InstancesAdder | null = null;
+  selectionRectangle: SelectionRectangle | null = null;
+  selectedInstances: SelectedInstances | null = null;
+  tileMapPaintingPreview: TileMapPaintingPreview | null = null;
+  clickInterceptor: ClickInterceptor | null = null;
+  highlightedInstance: HighlightedInstance | null = null;
+  hiddenInstancesDecorations: HiddenInstancesDecorations | null = null;
+  instancesResizer: InstancesResizer | null = null;
+  instancesRotator: InstancesRotator | null = null;
+  instancesMover: InstancesMover | null = null;
+  windowBorder: WindowBorder | null = null;
+  windowMask: WindowMask | null = null;
+  statusBar: StatusBar | null = null;
+  profilerBar: ProfilerBar | null = null;
+  stagePixiContainer: PIXI.Container | null = null;
+  instancesPixiContainer: PIXI.Container | null = null;
+  uiPixiContainer: PIXI.Container | null = null;
+  backgroundPixiContainer: PIXI.Container | null = null;
+  backgroundArea: PIXI.Container | null = null;
+  instancesRenderer: InstancesRenderer | null = null;
+  viewPosition: ViewPosition | null = null;
+  longTouchHandler: LongTouchHandler | null = null;
+  grid: Grid | null = null;
+  background: Background | null = null;
   _unmounted = false;
   _stopNativeAppActivity: (() => void) | null = null;
+  _cleanupCanvasEventListeners: (() => void) | null = null;
   _renderingPausedReasons: Set<string> = new Set();
-  nextFrame!: number;
+  nextFrame: number = 0;
   contextMenuLongTouchTimeoutID!: ReturnType<typeof setTimeout>;
   hasCursorMovedSinceItIsDown = false;
   _instanceUnderPointerDown: gdInitialInstance | null = null;
@@ -222,6 +223,9 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   componentDidMount() {
+    if (this.props.pauseRendering) {
+      this.pauseSceneRendering('inactive');
+    }
     // Initialize the PIXI renderer, if possible
     if (
       this.canvasArea &&
@@ -237,6 +241,7 @@ export default class InstancesEditor extends Component<Props, State> {
     // This can happen if canvasArea was not rendered
     // just after the mount (depends on react-dnd versions?).
     if (
+      !this._unmounted &&
       this.canvasArea &&
       !this.pixiRenderer &&
       !this._isInitializingRenderer
@@ -264,22 +269,20 @@ export default class InstancesEditor extends Component<Props, State> {
 
   async _initializeCanvasAndRenderer() {
     const { canvasArea } = this;
-    if (!canvasArea || this._isInitializingRenderer || this.pixiRenderer) {
+    if (
+      this._unmounted ||
+      !canvasArea ||
+      this._isInitializingRenderer ||
+      this.pixiRenderer
+    ) {
       return;
     }
     this._isInitializingRenderer = true;
-
-    // project can be used here for initializing stuff, but don't keep references to it.
-    // Instead, create editors in _mountEditorComponents (as they will be destroyed/recreated
-    // if the project changes).
-    const { onMouseMove, onMouseLeave } = this.props;
 
     // Ensure we don't initialize with 0 dimensions, which is invalid for PixiJS/WebGL
     // and can cause shader creation to fail on some platforms (e.g. Windows with ANGLE).
     const initialWidth = this.props.width || 1;
     const initialHeight = this.props.height || 1;
-
-    this._showObjectInstancesIn3D = this.props.showObjectInstancesIn3D;
 
     let pixiRenderer: PIXI.Renderer;
     try {
@@ -293,6 +296,10 @@ export default class InstancesEditor extends Component<Props, State> {
         antialias: false,
         clearBeforeRender: false,
         backgroundAlpha: 0,
+        accessibilityOptions: {
+          activateOnTab: false,
+          enabledByDefault: false,
+        },
       });
     } catch (error) {
       this._isInitializingRenderer = false;
@@ -300,31 +307,55 @@ export default class InstancesEditor extends Component<Props, State> {
       return;
     }
 
+    // Destroy Pixi's AccessibilitySystem immediately: InstancesEditor does not
+    // use Pixi accessibility overlays, and AccessibilitySystem's constructor
+    // unconditionally appends a 1x1 touch-hook <button> to document.body on
+    // mobile/tablet devices regardless of accessibilityOptions.
+    pixiRenderer.accessibility?.destroy?.();
+
     this._isInitializingRenderer = false;
-    if (this._unmounted) {
+    const activeCanvasArea = this.canvasArea;
+    if (this._unmounted || !activeCanvasArea) {
       pixiRenderer.destroy();
       return;
     }
 
     this.pixiRenderer = pixiRenderer;
+    this._showObjectInstancesIn3D = this.props.showObjectInstancesIn3D;
+
+    // Props may have updated while PIXI.autoDetectRenderer was awaiting; sync dimensions now.
+    const currentWidth = this.props.width || 1;
+    const currentHeight = this.props.height || 1;
+    if (currentWidth !== initialWidth || currentHeight !== initialHeight) {
+      try {
+        pixiRenderer.resize(currentWidth, currentHeight);
+      } catch (error) {
+        console.error(
+          'Error while resizing the renderer, will be retried on next frame:',
+          error
+        );
+      }
+    }
+
     const gameCanvas = pixiRenderer.canvas as HTMLCanvasElement;
 
-    this.keyboardShortcuts = new KeyboardShortcuts({
+    const keyboardShortcuts = new KeyboardShortcuts({
       isActive: this._shouldHandleKeyboardShortcuts,
       shortcutCallbacks: {
         onMove: this.moveSelection,
         ...this.props.instancesEditorShortcutsCallbacks,
       },
     });
+    this.keyboardShortcuts = keyboardShortcuts;
 
     // Each instances editor keeps a WebGL context and its textures alive.
     if (this._stopNativeAppActivity) this._stopNativeAppActivity();
     this._stopNativeAppActivity = startNativeAppActivity('instances-editor');
 
     // Add the renderer view element to the DOM
-    canvasArea.appendChild(gameCanvas);
+    activeCanvasArea.appendChild(gameCanvas);
     this.statusBar = new StatusBar({
-      container: canvasArea,
+      container: activeCanvasArea,
       getLastCursorSceneCoordinates: this.getLastCursorSceneCoordinates,
       isPointerOverCanvas: () => this._isPointerOverCanvas,
     });
@@ -337,12 +368,13 @@ export default class InstancesEditor extends Component<Props, State> {
         this.props.onContextMenu(event.clientX, event.clientY),
     });
 
-    gameCanvas.onwheel = (event: WheelEvent) => {
+    const onWheel = (event: WheelEvent) => {
+      if (this._unmounted) return;
       this.fpsLimiter.notifyInteractionHappened();
       const zoomFactor = this.getZoomFactor();
-      if (this.keyboardShortcuts.shouldZoom(event)) {
+      if (keyboardShortcuts.shouldZoom(event)) {
         this.zoomOnCursorBy(getWheelStepZoomFactor(-event.deltaY));
-      } else if (this.keyboardShortcuts.shouldScrollHorizontally()) {
+      } else if (keyboardShortcuts.shouldScrollHorizontally()) {
         const deltaX = event.deltaY / (5 * zoomFactor);
         this.scrollBy(-deltaX, 0);
       } else {
@@ -353,33 +385,47 @@ export default class InstancesEditor extends Component<Props, State> {
 
       event.preventDefault();
     };
+    const onCanvasMouseMove = (event: MouseEvent) => {
+      if (this._unmounted) return;
+      this._isPointerOverCanvas = true;
+      this._onMouseMove(event.offsetX, event.offsetY);
+      if (this.props.onMouseMove) this.props.onMouseMove(event);
+    };
+    const onCanvasMouseOut = (event: MouseEvent) => {
+      if (this._unmounted) return;
+      this._isPointerOverCanvas = false;
+      if (this.props.onMouseLeave) this.props.onMouseLeave(event);
+    };
+    const onCanvasFocusOut = () => {
+      keyboardShortcuts.resetModifiers();
+    };
+
+    gameCanvas.onwheel = onWheel;
     gameCanvas.setAttribute('tabIndex', '-1');
     // Listened on the window (in the capture phase, as tree views stop the propagation)
     // so that shortcuts also work when the canvas is only hovered, like the wheel zoom.
-    window.addEventListener('keydown', this.keyboardShortcuts.onKeyDown, true);
+    window.addEventListener('keydown', keyboardShortcuts.onKeyDown, true);
     // Key releases are always handled, so that a key released outside the canvas or
     // while the window is blurred is not considered as still pressed.
-    window.addEventListener('keyup', this.keyboardShortcuts.onKeyUp, true);
-    window.addEventListener('blur', this.keyboardShortcuts.resetModifiers);
-    gameCanvas.addEventListener(
-      'mousedown',
-      this.keyboardShortcuts.onMouseDown
-    );
-    gameCanvas.addEventListener('mouseup', this.keyboardShortcuts.onMouseUp);
-    gameCanvas.addEventListener('mousemove', (event: MouseEvent) => {
-      this._isPointerOverCanvas = true;
-      this._onMouseMove(event.offsetX, event.offsetY);
-      if (onMouseMove) onMouseMove(event);
-    });
-    gameCanvas.addEventListener('mouseout', (event: MouseEvent) => {
-      this._isPointerOverCanvas = false;
-      if (onMouseLeave) onMouseLeave(event);
-    });
-    gameCanvas.addEventListener('focusout', () => {
-      if (this.keyboardShortcuts) {
-        this.keyboardShortcuts.resetModifiers();
-      }
-    });
+    window.addEventListener('keyup', keyboardShortcuts.onKeyUp, true);
+    window.addEventListener('blur', keyboardShortcuts.resetModifiers);
+    gameCanvas.addEventListener('mousedown', keyboardShortcuts.onMouseDown);
+    gameCanvas.addEventListener('mouseup', keyboardShortcuts.onMouseUp);
+    gameCanvas.addEventListener('mousemove', onCanvasMouseMove);
+    gameCanvas.addEventListener('mouseout', onCanvasMouseOut);
+    gameCanvas.addEventListener('focusout', onCanvasFocusOut);
+
+    this._cleanupCanvasEventListeners = () => {
+      gameCanvas.onwheel = null;
+      gameCanvas.removeEventListener(
+        'mousedown',
+        keyboardShortcuts.onMouseDown
+      );
+      gameCanvas.removeEventListener('mouseup', keyboardShortcuts.onMouseUp);
+      gameCanvas.removeEventListener('mousemove', onCanvasMouseMove);
+      gameCanvas.removeEventListener('mouseout', onCanvasMouseOut);
+      gameCanvas.removeEventListener('focusout', onCanvasFocusOut);
+    };
 
     this.stagePixiContainer = new PIXI.Container();
     this.backgroundPixiContainer = new PIXI.Container();
@@ -391,8 +437,8 @@ export default class InstancesEditor extends Component<Props, State> {
     this.backgroundArea.hitArea = new PIXI.Rectangle(
       0,
       0,
-      this.props.width,
-      this.props.height
+      currentWidth,
+      currentHeight
     );
     panable(this.backgroundArea);
     this.backgroundArea.addEventListener('mousedown', (event) =>
@@ -449,7 +495,7 @@ export default class InstancesEditor extends Component<Props, State> {
     this.stagePixiContainer.addChild(this.uiPixiContainer);
 
     const areaRectangle = this._getAreaRectangle();
-    this.viewPosition = new ViewPosition({
+    const viewPosition = new ViewPosition({
       initialViewX:
         this.props.editorViewPosition2D.viewX === null
           ? areaRectangle.centerX()
@@ -458,13 +504,14 @@ export default class InstancesEditor extends Component<Props, State> {
         this.props.editorViewPosition2D.viewY === null
           ? areaRectangle.centerY()
           : this.props.editorViewPosition2D.viewY,
-      width: this.props.width,
-      height: this.props.height,
+      width: currentWidth,
+      height: currentHeight,
       instancesEditorSettings: this.props.instancesEditorSettings,
     });
+    this.viewPosition = viewPosition;
 
     this.grid = new Grid({
-      viewPosition: this.viewPosition,
+      viewPosition,
       instancesEditorSettings: this.props.instancesEditorSettings,
     });
     this.uiPixiContainer.addChild(this.grid.getPixiObject());
@@ -473,12 +520,12 @@ export default class InstancesEditor extends Component<Props, State> {
       canvas: gameCanvas,
       setZoomFactor: this.setZoomFactor,
       getZoomFactor: this.getZoomFactor,
-      viewPosition: this.viewPosition,
+      viewPosition,
     });
 
     this.canvasCursor = new CanvasCursor({
-      canvas: canvasArea,
-      shouldMoveView: () => this.keyboardShortcuts.shouldMoveView(),
+      canvas: activeCanvasArea,
+      shouldMoveView: () => keyboardShortcuts.shouldMoveView(),
     });
 
     this._instancesAdder = new InstancesAdder({
@@ -492,7 +539,7 @@ export default class InstancesEditor extends Component<Props, State> {
     if (this.props.onViewPositionChanged) {
       // Call it at the end, so that the top component knows the view position
       // is initialized.
-      this.props.onViewPositionChanged(this.viewPosition);
+      this.props.onViewPositionChanged(viewPosition);
     }
   }
 
@@ -503,56 +550,97 @@ export default class InstancesEditor extends Component<Props, State> {
    * is not mismatch between renderers and the instances that were updated.
    */
   forceRemount = () => {
+    if (this._unmounted || !this.pixiRenderer) {
+      return;
+    }
     this._mountEditorComponents(this.props);
   };
 
+  _unmountEditorComponents() {
+    const teardownHelper = <T extends { delete: () => void }>(
+      parent: PIXI.Container | null,
+      helper: T | null,
+      pixiObject?: PIXI.Container
+    ): null => {
+      if (!helper) return null;
+      if (parent && !parent.destroyed && pixiObject) {
+        parent.removeChild(pixiObject);
+      }
+      helper.delete();
+      return null;
+    };
+
+    // Remove and delete any existing editor component.
+    this.highlightedInstance = teardownHelper(
+      this.uiPixiContainer,
+      this.highlightedInstance,
+      this.highlightedInstance?.getPixiObject()
+    );
+    this.hiddenInstancesDecorations = teardownHelper(
+      this.uiPixiContainer,
+      this.hiddenInstancesDecorations,
+      this.hiddenInstancesDecorations?.getPixiObject()
+    );
+    this.tileMapPaintingPreview = teardownHelper(
+      this.uiPixiContainer,
+      this.tileMapPaintingPreview,
+      this.tileMapPaintingPreview?.getPixiObject()
+    );
+    this.clickInterceptor = teardownHelper(
+      this.uiPixiContainer,
+      this.clickInterceptor,
+      this.clickInterceptor?.getPixiObject()
+    );
+    this.selectedInstances = teardownHelper(
+      this.uiPixiContainer,
+      this.selectedInstances,
+      this.selectedInstances?.getPixiContainer()
+    );
+    this.instancesRenderer = teardownHelper(
+      this.instancesPixiContainer,
+      this.instancesRenderer,
+      this.instancesRenderer?.getPixiContainer()
+    );
+    this.selectionRectangle = teardownHelper(
+      this.uiPixiContainer,
+      this.selectionRectangle,
+      this.selectionRectangle?.getPixiObject()
+    );
+    this.windowBorder = teardownHelper(
+      this.uiPixiContainer,
+      this.windowBorder,
+      this.windowBorder?.getPixiObject()
+    );
+    this.windowMask = teardownHelper(
+      this.uiPixiContainer,
+      this.windowMask,
+      this.windowMask?.getPixiObject()
+    );
+    this.background = teardownHelper(
+      this.backgroundPixiContainer,
+      this.background,
+      this.background?.getPixiObject()
+    );
+    this.profilerBar = teardownHelper(
+      this.uiPixiContainer,
+      this.profilerBar,
+      this.profilerBar?.getPixiObject()
+    );
+  }
+
   _mountEditorComponents(props: Props) {
-    //Remove and delete any existing editor component
-    if (this.highlightedInstance) {
-      this.uiPixiContainer.removeChild(
-        this.highlightedInstance.getPixiObject()
-      );
-    }
-    if (this.hiddenInstancesDecorations) {
-      this.uiPixiContainer.removeChild(
-        this.hiddenInstancesDecorations.getPixiObject()
-      );
-      this.hiddenInstancesDecorations.delete();
-    }
-    if (this.tileMapPaintingPreview) {
-      this.uiPixiContainer.removeChild(
-        this.tileMapPaintingPreview.getPixiObject()
-      );
-    }
-    if (this.clickInterceptor) {
-      this.uiPixiContainer.removeChild(this.clickInterceptor.getPixiObject());
-    }
-    if (this.selectedInstances) {
-      this.uiPixiContainer.removeChild(
-        this.selectedInstances.getPixiContainer()
-      );
-    }
-    if (this.instancesRenderer) {
-      this.instancesPixiContainer.removeChild(
-        this.instancesRenderer.getPixiContainer()
-      );
-      this.instancesRenderer.delete();
-    }
-    if (this.selectionRectangle) {
-      this.uiPixiContainer.removeChild(this.selectionRectangle.getPixiObject());
-      this.selectionRectangle.delete();
-    }
-    if (this.windowBorder) {
-      this.uiPixiContainer.removeChild(this.windowBorder.getPixiObject());
-    }
-    if (this.windowMask) {
-      this.uiPixiContainer.removeChild(this.windowMask.getPixiObject());
-    }
-    if (this.background) {
-      this.backgroundPixiContainer.removeChild(this.background.getPixiObject());
-    }
-    if (this.profilerBar) {
-      this.uiPixiContainer.removeChild(this.profilerBar.getPixiObject());
+    this._unmountEditorComponents();
+
+    if (
+      this._unmounted ||
+      !this.pixiRenderer ||
+      !this.uiPixiContainer ||
+      !this.instancesPixiContainer ||
+      !this.backgroundPixiContainer ||
+      !this.viewPosition ||
+      !this.keyboardShortcuts
+    ) {
+      return;
     }
 
     this.instancesRenderer = new InstancesRenderer({
@@ -574,13 +662,16 @@ export default class InstancesEditor extends Component<Props, State> {
       onInstanceDoubleClicked: this._onInstanceDoubleClicked,
       showObjectInstancesIn3D: this._showObjectInstancesIn3D,
     });
+    if (this._renderingPausedReasons.size > 0) {
+      this.instancesRenderer.getPixiContainer().eventMode = 'none';
+    }
     this.selectionRectangle = new SelectionRectangle({
       instances: props.initialInstances,
       instanceMeasurer: this.instancesRenderer.getInstanceMeasurer(),
       toSceneCoordinates: this.viewPosition.toSceneCoordinates,
     });
     this.selectedInstances = new SelectedInstances({
-      instancesSelection: this.props.instancesSelection,
+      instancesSelection: props.instancesSelection,
       shouldDisplayHandles: this.shouldDisplayClickableHandles,
       onResize: this._onResize,
       onResizeEnd: this._onResizeEnd,
@@ -589,13 +680,13 @@ export default class InstancesEditor extends Component<Props, State> {
       instanceMeasurer: this.instancesRenderer.getInstanceMeasurer(),
       toCanvasCoordinates: this.viewPosition.toCanvasCoordinates,
       getFillColor: this.getSelectedInstancesObjectFillColor,
-      screenType: this.props.screenType,
+      screenType: props.screenType,
       keyboardShortcuts: this.keyboardShortcuts,
       onPanMove: this._onPanMove,
       onPanEnd: this._onPanEnd,
     });
     this.tileMapPaintingPreview = new TileMapPaintingPreview({
-      instancesSelection: this.props.instancesSelection,
+      instancesSelection: props.instancesSelection,
       project: props.project,
       globalObjectsContainer: props.globalObjectsContainer,
       objectsContainer: props.objectsContainer,
@@ -616,7 +707,7 @@ export default class InstancesEditor extends Component<Props, State> {
     this.highlightedInstance = new HighlightedInstance({
       instanceMeasurer: this.instancesRenderer.getInstanceMeasurer(),
       toCanvasCoordinates: this.viewPosition.toCanvasCoordinates,
-      isInstanceOf3DObject: this.props.isInstanceOf3DObject,
+      isInstanceOf3DObject: props.isInstanceOf3DObject,
     });
     this.hiddenInstancesDecorations = new HiddenInstancesDecorations({
       instances: props.initialInstances,
@@ -626,14 +717,14 @@ export default class InstancesEditor extends Component<Props, State> {
     });
     this.instancesResizer = new InstancesResizer({
       instanceMeasurer: this.instancesRenderer.getInstanceMeasurer(),
-      instancesEditorSettings: this.props.instancesEditorSettings,
+      instancesEditorSettings: props.instancesEditorSettings,
     });
     this.instancesRotator = new InstancesRotator(
       this.instancesRenderer.getInstanceMeasurer()
     );
     this.instancesMover = new InstancesMover({
       instanceMeasurer: this.instancesRenderer.getInstanceMeasurer(),
-      instancesEditorSettings: this.props.instancesEditorSettings,
+      instancesEditorSettings: props.instancesEditorSettings,
     });
     this.windowBorder = new WindowBorder({
       project: props.project,
@@ -644,7 +735,7 @@ export default class InstancesEditor extends Component<Props, State> {
     this.windowMask = new WindowMask({
       project: props.project,
       viewPosition: this.viewPosition,
-      instancesEditorSettings: this.props.instancesEditorSettings,
+      instancesEditorSettings: props.instancesEditorSettings,
     });
     this.profilerBar = new ProfilerBar();
 
@@ -664,8 +755,8 @@ export default class InstancesEditor extends Component<Props, State> {
     this.uiPixiContainer.addChild(this.profilerBar.getPixiObject());
 
     this.background = new Background({
-      width: this.props.width,
-      height: this.props.height,
+      width: props.width || 1,
+      height: props.height || 1,
       layout: props.layout || null,
     });
     this.backgroundPixiContainer.addChild(this.background.getPixiObject());
@@ -696,56 +787,82 @@ export default class InstancesEditor extends Component<Props, State> {
       this._stopNativeAppActivity();
       this._stopNativeAppActivity = null;
     }
+    if (this._cleanupCanvasEventListeners) {
+      this._cleanupCanvasEventListeners();
+      this._cleanupCanvasEventListeners = null;
+    }
     if (this.keyboardShortcuts) {
       const { onKeyDown, onKeyUp, resetModifiers } = this.keyboardShortcuts;
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', resetModifiers);
+      this.keyboardShortcuts = null;
     }
 
-    // We've seen all those elements being undefined in some cases, so
-    // by security, check that they are defined before deleting them.
-    if (this.selectionRectangle) {
-      this.selectionRectangle.delete();
+    if (this.nextFrame) {
+      cancelAnimationFrame(this.nextFrame);
+      this.nextFrame = 0;
     }
-    if (this.hiddenInstancesDecorations) {
-      this.hiddenInstancesDecorations.delete();
-    }
-    if (this.instancesRenderer) {
-      this.instancesRenderer.delete();
+
+    // Tear down mounted editor components once before container destruction so
+    // WASM functors, Graphics contexts, and owned textures are never double-freed.
+    this._unmountEditorComponents();
+
+    if (this.grid) {
+      if (this.uiPixiContainer && !this.uiPixiContainer.destroyed) {
+        this.uiPixiContainer.removeChild(this.grid.getPixiObject());
+      }
+      this.grid.delete();
+      this.grid = null;
     }
     if (this._instancesAdder) {
       this._instancesAdder.unmount();
+      this._instancesAdder = null;
     }
     if (this.pinchHandler) {
       this.pinchHandler.unmount();
+      this.pinchHandler = null;
     }
     if (this.longTouchHandler) {
       this.longTouchHandler.unmount();
+      this.longTouchHandler = null;
     }
-    if (this.nextFrame) cancelAnimationFrame(this.nextFrame);
-    if (this.instancesRenderer) {
-      this.instancesRenderer.delete();
-    }
-    if (this.uiPixiContainer) {
-      this.uiPixiContainer.destroy();
-    }
-    if (this.instancesPixiContainer) {
-      this.instancesPixiContainer.destroy();
-    }
-    if (this.backgroundPixiContainer) {
-      this.backgroundPixiContainer.destroy();
-    }
-    if (this.stagePixiContainer) {
-      this.stagePixiContainer.destroy();
-    }
+    this.instancesResizer = null;
+    this.instancesRotator = null;
+    this.instancesMover = null;
+    this.canvasCursor = null;
+    this.statusBar = null;
+    this.viewPosition = null;
+
+    const destroyContainer = (container: PIXI.Container | null): null => {
+      if (container && !container.destroyed) {
+        container.destroy({
+          children: true,
+          context: true,
+          texture: false,
+          style: true,
+        });
+      }
+      return null;
+    };
+
+    this.uiPixiContainer = destroyContainer(this.uiPixiContainer);
+    this.instancesPixiContainer = destroyContainer(this.instancesPixiContainer);
+    this.backgroundPixiContainer = destroyContainer(
+      this.backgroundPixiContainer
+    );
+    this.backgroundArea = destroyContainer(this.backgroundArea);
+    this.stagePixiContainer = destroyContainer(this.stagePixiContainer);
     if (this.pixiRenderer) {
       this.pixiRenderer.destroy();
+      this.pixiRenderer = null;
     }
   }
 
   // To be updated, see https://reactjs.org/docs/react-component.html#unsafe_componentwillreceiveprops.
   UNSAFE_componentWillReceiveProps(nextProps: Props) {
+    if (this._unmounted) return;
+
     if (
       nextProps.width !== this.props.width ||
       nextProps.height !== this.props.height
@@ -763,9 +880,15 @@ export default class InstancesEditor extends Component<Props, State> {
             error
           );
         }
-        this.viewPosition.resize(width, height);
-        this.backgroundArea.hitArea = new PIXI.Rectangle(0, 0, width, height);
-        this.background.resize(width, height);
+        if (this.viewPosition) {
+          this.viewPosition.resize(width, height);
+        }
+        if (this.backgroundArea) {
+          this.backgroundArea.hitArea = new PIXI.Rectangle(0, 0, width, height);
+        }
+        if (this.background) {
+          this.background.resize(width, height);
+        }
 
         // Avoid flickering that could happen while waiting for next animation frame.
         this.fpsLimiter.forceNextUpdate();
@@ -776,34 +899,49 @@ export default class InstancesEditor extends Component<Props, State> {
     if (
       nextProps.instancesEditorSettings !== this.props.instancesEditorSettings
     ) {
-      this.grid.setInstancesEditorSettings(nextProps.instancesEditorSettings);
-      this.instancesMover.setInstancesEditorSettings(
-        nextProps.instancesEditorSettings
-      );
-      this.instancesResizer.setInstancesEditorSettings(
-        nextProps.instancesEditorSettings
-      );
-      this.windowMask.setInstancesEditorSettings(
-        nextProps.instancesEditorSettings
-      );
-      this.viewPosition.setInstancesEditorSettings(
-        nextProps.instancesEditorSettings
-      );
-      this._instancesAdder.setInstancesEditorSettings(
-        nextProps.instancesEditorSettings
-      );
+      if (this.grid) {
+        this.grid.setInstancesEditorSettings(nextProps.instancesEditorSettings);
+      }
+      if (this.instancesMover) {
+        this.instancesMover.setInstancesEditorSettings(
+          nextProps.instancesEditorSettings
+        );
+      }
+      if (this.instancesResizer) {
+        this.instancesResizer.setInstancesEditorSettings(
+          nextProps.instancesEditorSettings
+        );
+      }
+      if (this.windowMask) {
+        this.windowMask.setInstancesEditorSettings(
+          nextProps.instancesEditorSettings
+        );
+      }
+      if (this.viewPosition) {
+        this.viewPosition.setInstancesEditorSettings(
+          nextProps.instancesEditorSettings
+        );
+      }
+      if (this._instancesAdder) {
+        this._instancesAdder.setInstancesEditorSettings(
+          nextProps.instancesEditorSettings
+        );
+      }
     }
 
     if (nextProps.screenType !== this.props.screenType) {
-      this.selectedInstances.setScreenType(this.props.screenType);
+      if (this.selectedInstances) {
+        this.selectedInstances.setScreenType(nextProps.screenType);
+      }
     }
 
     if (
-      this.props.layout !== nextProps.layout ||
-      this.props.layersContainer !== nextProps.layersContainer ||
-      this.props.objectsContainer !== nextProps.objectsContainer ||
-      this.props.initialInstances !== nextProps.initialInstances ||
-      this.props.project !== nextProps.project
+      this.pixiRenderer &&
+      (this.props.layout !== nextProps.layout ||
+        this.props.layersContainer !== nextProps.layersContainer ||
+        this.props.objectsContainer !== nextProps.objectsContainer ||
+        this.props.initialInstances !== nextProps.initialInstances ||
+        this.props.project !== nextProps.project)
     ) {
       this._mountEditorComponents(nextProps);
     }
@@ -890,10 +1028,12 @@ export default class InstancesEditor extends Component<Props, State> {
     addInstancesInTheForeground?: boolean;
     doesObjectExistInContext: (arg0: string) => boolean;
   }): Array<gdInitialInstance> => {
+    if (!this._instancesAdder) return [];
     return this._instancesAdder.addSerializedInstances(options);
   };
 
   snapSelection = (instances: gdInitialInstance[]) => {
+    if (!this.instancesMover) return;
     this.instancesMover.snapSelection(instances);
   };
 
@@ -906,6 +1046,7 @@ export default class InstancesEditor extends Component<Props, State> {
     objectNames: Array<string>,
     layer: string
   ): Array<gdInitialInstance> => {
+    if (!this._instancesAdder) return [];
     return this._instancesAdder.addInstances(pos, objectNames, layer);
   };
 
@@ -1266,6 +1407,7 @@ export default class InstancesEditor extends Component<Props, State> {
   getRendererOfInstance = (
     instance: gdInitialInstance
   ): RenderedInstance | Rendered3DInstance | null => {
+    if (!this.instancesRenderer) return null;
     return this.instancesRenderer.getRendererOfInstance(
       instance.getLayer(),
       instance
@@ -1277,6 +1419,7 @@ export default class InstancesEditor extends Component<Props, State> {
     y: number,
     event?: PIXI.FederatedPointerEvent
   ) => {
+    if (!this.keyboardShortcuts) return;
     this.lastCursorX = x;
     this.lastCursorY = y;
     (this.pixiRenderer?.canvas as HTMLCanvasElement | undefined)?.focus();
@@ -1294,12 +1437,13 @@ export default class InstancesEditor extends Component<Props, State> {
     // click/touch - enough to have the selection rectangle being
     // offset from the first click - which looks laggy. Set
     // the start position now.
-    if (!shouldMoveView) {
+    if (!shouldMoveView && this.selectionRectangle) {
       this.selectionRectangle.startSelectionRectangle(x, y);
     }
   };
 
   _onPanMove = (deltaX: number, deltaY: number, x: number, y: number) => {
+    if (!this.keyboardShortcuts) return;
     this.fpsLimiter.notifyInteractionHappened();
     if (this.keyboardShortcuts.shouldMoveView()) {
       const sceneDeltaX = deltaX / this.getZoomFactor();
@@ -1309,7 +1453,10 @@ export default class InstancesEditor extends Component<Props, State> {
       return;
     }
 
-    if (this.selectionRectangle.hasStartedSelectionRectangle()) {
+    if (
+      this.selectionRectangle &&
+      this.selectionRectangle.hasStartedSelectionRectangle()
+    ) {
       this.selectionRectangle.updateSelectionRectangle(x, y);
       return;
     }
@@ -1331,7 +1478,10 @@ export default class InstancesEditor extends Component<Props, State> {
     y: number,
     event?: PIXI.FederatedPointerEvent
   ) => {
-    if (this.selectionRectangle.hasStartedSelectionRectangle()) {
+    if (
+      this.selectionRectangle &&
+      this.selectionRectangle.hasStartedSelectionRectangle()
+    ) {
       this._selectInstanceInsideSelectionRectangle();
     }
   };
@@ -1339,12 +1489,16 @@ export default class InstancesEditor extends Component<Props, State> {
   _onPanEnd = () => {
     // When a pan is ended, this can be that either the user was making
     // a selection, or that the user was moving the view.
-    if (this.selectionRectangle.hasStartedSelectionRectangle()) {
+    if (
+      this.selectionRectangle &&
+      this.selectionRectangle.hasStartedSelectionRectangle()
+    ) {
       this._selectInstanceInsideSelectionRectangle();
     }
   };
 
   _selectInstanceInsideSelectionRectangle = () => {
+    if (!this.selectionRectangle || !this.keyboardShortcuts) return;
     let instancesSelected = this.selectionRectangle.endSelectionRectangle();
 
     this.props.instancesSelection.selectInstances({
@@ -1394,13 +1548,14 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _onInstanceDoubleClicked = (instance: gdInitialInstance) => {
+    if (!this.keyboardShortcuts) return;
     if (!this.keyboardShortcuts.shouldIgnoreDoubleClick()) {
       this.props.onInstanceDoubleClicked(instance);
     }
   };
 
   _onOverInstance = (instance: gdInitialInstance) => {
-    if (!this.instancesMover.isMoving())
+    if (!this.instancesMover?.isMoving() && this.highlightedInstance)
       this.highlightedInstance.setInstance(instance);
   };
 
@@ -1409,6 +1564,9 @@ export default class InstancesEditor extends Component<Props, State> {
     sceneX: number,
     sceneY: number
   ) => {
+    if (!this.keyboardShortcuts || !this.viewPosition || !this.instancesMover) {
+      return;
+    }
     this.fpsLimiter.notifyInteractionHappened();
 
     this.hasCursorMovedSinceItIsDown = false;
@@ -1427,10 +1585,12 @@ export default class InstancesEditor extends Component<Props, State> {
         sceneX,
         sceneY
       );
-      this.selectionRectangle.startSelectionRectangle(
-        canvasPosition[0],
-        canvasPosition[1]
-      );
+      if (this.selectionRectangle) {
+        this.selectionRectangle.startSelectionRectangle(
+          canvasPosition[0],
+          canvasPosition[1]
+        );
+      }
       return;
     }
 
@@ -1452,7 +1612,10 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _onOutInstance = (instance: gdInitialInstance) => {
-    if (instance === this.highlightedInstance.getInstance())
+    if (
+      this.highlightedInstance &&
+      instance === this.highlightedInstance.getInstance()
+    )
       this.highlightedInstance.setInstance(null);
   };
 
@@ -1461,6 +1624,7 @@ export default class InstancesEditor extends Component<Props, State> {
     sceneX: number,
     sceneY: number
   ) => {
+    if (!this.keyboardShortcuts) return;
     // Select instances on a click.
     // - In case of standard selection, it's already done in _onDownInstance
     // but selecting the same instance twice has no side effect on the
@@ -1484,7 +1648,10 @@ export default class InstancesEditor extends Component<Props, State> {
         );
       }
 
-      if (this.selectionRectangle.hasStartedSelectionRectangle()) {
+      if (
+        this.selectionRectangle &&
+        this.selectionRectangle.hasStartedSelectionRectangle()
+      ) {
         this._selectInstanceInsideSelectionRectangle();
       }
     }
@@ -1495,6 +1662,7 @@ export default class InstancesEditor extends Component<Props, State> {
     deltaX: number,
     deltaY: number
   ) => {
+    if (!this.keyboardShortcuts || !this.instancesMover) return;
     this.fpsLimiter.notifyInteractionHappened();
 
     const isMovingForTheFirstTimeSinceItIsDown =
@@ -1513,6 +1681,7 @@ export default class InstancesEditor extends Component<Props, State> {
     }
 
     if (
+      this.selectionRectangle &&
       this.selectionRectangle.hasStartedSelectionRectangle() &&
       this.selectionRectangle.selectionRectangleEnd
     ) {
@@ -1553,11 +1722,14 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _onMoveInstanceEnd = () => {
-    if (!this.hasCursorMovedSinceItIsDown) {
+    if (!this.instancesMover || !this.hasCursorMovedSinceItIsDown) {
       return;
     }
 
-    if (this.selectionRectangle.hasStartedSelectionRectangle()) {
+    if (
+      this.selectionRectangle &&
+      this.selectionRectangle.hasStartedSelectionRectangle()
+    ) {
       this._selectInstanceInsideSelectionRectangle();
       return;
     }
@@ -1574,6 +1746,7 @@ export default class InstancesEditor extends Component<Props, State> {
     deltaY: number,
     grabbingLocation: ResizeGrabbingLocation
   ) => {
+    if (!this.keyboardShortcuts || !this.instancesResizer) return;
     this.fpsLimiter.notifyInteractionHappened();
     const sceneDeltaX = deltaX / this.getZoomFactor();
     const sceneDeltaY = deltaY / this.getZoomFactor();
@@ -1597,6 +1770,7 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _onResizeEnd = () => {
+    if (!this.instancesResizer) return;
     this.instancesResizer.endResize();
 
     const selectedInstances =
@@ -1605,6 +1779,7 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _onRotate = (deltaX: number, deltaY: number) => {
+    if (!this.keyboardShortcuts || !this.instancesRotator) return;
     this.fpsLimiter.notifyInteractionHappened();
     const sceneDeltaX = deltaX / this.getZoomFactor();
     const sceneDeltaY = deltaY / this.getZoomFactor();
@@ -1620,6 +1795,7 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _onRotateEnd = () => {
+    if (!this.instancesRotator) return;
     this.instancesRotator.endRotate();
 
     const selectedInstances =
@@ -1628,7 +1804,9 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   clearHighlightedInstance = () => {
-    this.highlightedInstance.setInstance(null);
+    if (this.highlightedInstance) {
+      this.highlightedInstance.setInstance(null);
+    }
   };
 
   /**
@@ -1636,14 +1814,15 @@ export default class InstancesEditor extends Component<Props, State> {
    * no reference to it is kept.
    */
   _deleteTemporaryInstances = () => {
+    if (!this._instancesAdder) return;
+    const instancesAdder = this._instancesAdder;
     // A temporary instance can be the highlighted one (it gets highlighted on
     // hover while being dragged over the canvas). Clear the reference before
     // it's deleted, otherwise the rendering would read the freed instance and
     // show a corrupted tooltip and a "phantom" default-texture instance.
     if (
-      this._instancesAdder.isTemporaryInstance(
-        this.highlightedInstance.getInstance()
-      )
+      this.highlightedInstance &&
+      instancesAdder.isTemporaryInstance(this.highlightedInstance.getInstance())
     ) {
       this.highlightedInstance.setInstance(null);
     }
@@ -1654,11 +1833,11 @@ export default class InstancesEditor extends Component<Props, State> {
       .getSelectedInstances()
       .slice()
       .forEach((instance) => {
-        if (this._instancesAdder.isTemporaryInstance(instance)) {
+        if (instancesAdder.isTemporaryInstance(instance)) {
           this.props.instancesSelection.unselectInstance(instance);
         }
       });
-    this._instancesAdder.deleteTemporaryInstances();
+    instancesAdder.deleteTemporaryInstances();
   };
 
   // Debounce function to avoid storing history for each pixel move when user
@@ -1690,6 +1869,7 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   scrollBy(x: number, y: number) {
+    if (!this.viewPosition) return;
     this.fpsLimiter.notifyInteractionHappened();
     this.viewPosition.scrollBy(x, y);
 
@@ -1699,6 +1879,7 @@ export default class InstancesEditor extends Component<Props, State> {
   }
 
   scrollTo(x: number, y: number) {
+    if (!this.viewPosition) return;
     this.fpsLimiter.notifyInteractionHappened();
     this.viewPosition.scrollTo(x, y);
     if (this.props.onViewPositionChanged) {
@@ -1714,6 +1895,7 @@ export default class InstancesEditor extends Component<Props, State> {
       adaptZoom: boolean;
     }
   ) {
+    if (!this.viewPosition) return;
     const idealZoom = this.viewPosition.fitToRectangle(rectangle);
     if (adaptZoom) this.setZoomFactor(idealZoom);
     if (this.props.onViewPositionChanged) {
@@ -1733,7 +1915,9 @@ export default class InstancesEditor extends Component<Props, State> {
 
   getContentAABB = (): Rectangle | null => {
     const { initialInstances } = this.props;
-    if (initialInstances.getInstancesCount() === 0) return null;
+    if (initialInstances.getInstancesCount() === 0 || !this.instancesRenderer) {
+      return null;
+    }
 
     const instanceMeasurer = this.instancesRenderer.getInstanceMeasurer();
     let contentAABB: Rectangle | null = null;
@@ -1795,6 +1979,7 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   zoomToFitSelection = () => {
+    if (!this.selectedInstances) return;
     const selectedInstancesRectangle =
       this.selectedInstances.getSelectionAABB();
     if (
@@ -1809,7 +1994,7 @@ export default class InstancesEditor extends Component<Props, State> {
     instances: Array<gdInitialInstance>,
     offset?: [number, number] | null
   ) => {
-    if (instances.length === 0) return;
+    if (instances.length === 0 || !this.instancesRenderer) return;
 
     const instanceMeasurer = this.instancesRenderer.getInstanceMeasurer();
     let lastInstanceRectangle = instanceMeasurer.getInstanceAABB(
@@ -1821,6 +2006,7 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   getLastContextMenuSceneCoordinates = (): [number, number] => {
+    if (!this.viewPosition) return [0, 0];
     return this.viewPosition.toSceneCoordinates(
       this.lastContextMenuX,
       this.lastContextMenuY
@@ -1828,7 +2014,13 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   getLastCursorSceneCoordinates = (): [number, number] | null => {
-    if (this.lastCursorX === null || this.lastCursorY === null) return null;
+    if (
+      !this.viewPosition ||
+      this.lastCursorX === null ||
+      this.lastCursorY === null
+    ) {
+      return null;
+    }
     return this.viewPosition.toSceneCoordinates(
       this.lastCursorX,
       this.lastCursorY
@@ -1839,8 +2031,9 @@ export default class InstancesEditor extends Component<Props, State> {
     x: number;
     y: number;
   }> => {
-    const clickInterceptorPointerPathCoordinates =
-      this.clickInterceptor.getPointerPathCoordinates();
+    const clickInterceptorPointerPathCoordinates = this.clickInterceptor
+      ? this.clickInterceptor.getPointerPathCoordinates()
+      : null;
     if (clickInterceptorPointerPathCoordinates) {
       return clickInterceptorPointerPathCoordinates;
     }
@@ -1856,8 +2049,22 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   _renderScene = () => {
+    if (this.nextFrame) {
+      cancelAnimationFrame(this.nextFrame);
+      this.nextFrame = 0;
+    }
     // Protect against rendering scheduled after the component is unmounted.
-    if (this._unmounted || !this.pixiRenderer) return;
+    if (
+      this._unmounted ||
+      !this.pixiRenderer ||
+      !this.instancesRenderer ||
+      !this.stagePixiContainer ||
+      !this.viewPosition ||
+      !this.canvasCursor ||
+      !this.statusBar
+    ) {
+      return;
+    }
     if (this._renderingPausedReasons.size > 0) return;
 
     // Avoid killing the CPU by limiting the rendering calls.
@@ -1867,22 +2074,25 @@ export default class InstancesEditor extends Component<Props, State> {
         !shouldPreventRenderingInstanceEditors()
       ) {
         this.canvasCursor.render();
-        this.grid.render();
-        this.highlightedInstance.render();
-        this.hiddenInstancesDecorations.render();
-        this.tileMapPaintingPreview.render();
-        this.clickInterceptor.render();
-        this.selectedInstances.render();
-        this.selectionRectangle.render();
-        this.windowBorder.render();
-        this.windowMask.render();
+        if (this.grid) this.grid.render();
+        if (this.highlightedInstance) this.highlightedInstance.render();
+        if (this.hiddenInstancesDecorations)
+          this.hiddenInstancesDecorations.render();
+        if (this.tileMapPaintingPreview) this.tileMapPaintingPreview.render();
+        if (this.clickInterceptor) this.clickInterceptor.render();
+        if (this.selectedInstances) this.selectedInstances.render();
+        if (this.selectionRectangle) this.selectionRectangle.render();
+        if (this.windowBorder) this.windowBorder.render();
+        if (this.windowMask) this.windowMask.render();
         this.statusBar.render();
-        this.profilerBar.render({
-          basicProfilingCounters:
-            this.instancesRenderer.getBasicProfilingCounters(),
-          display: this.props.showBasicProfilingCounters,
-        });
-        this.background.render();
+        if (this.profilerBar) {
+          this.profilerBar.render({
+            basicProfilingCounters:
+              this.instancesRenderer.getBasicProfilingCounters(),
+            display: this.props.showBasicProfilingCounters,
+          });
+        }
+        if (this.background) this.background.render();
 
         this.instancesRenderer.render(
           this.pixiRenderer,
@@ -1910,7 +2120,10 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   pauseSceneRendering = (reason: string) => {
-    if (this.nextFrame) cancelAnimationFrame(this.nextFrame);
+    if (this.nextFrame) {
+      cancelAnimationFrame(this.nextFrame);
+      this.nextFrame = 0;
+    }
     this._renderingPausedReasons.add(reason);
     // Deactivate interactions when the scene is paused.
     // Useful when the scene is paused to reload textures. The event system
@@ -1934,15 +2147,18 @@ export default class InstancesEditor extends Component<Props, State> {
     }
 
     console.info(`Resuming scene rendering (last reason: ${reason}).`);
-    this._renderScene();
+    // Restore the PixiJS v8 default ('passive') before rendering so pointer
+    // hit-testing and scene state are consistent on resume.
     if (this.instancesRenderer) {
-      this.instancesRenderer.getPixiContainer().eventMode = 'auto';
+      this.instancesRenderer.getPixiContainer().eventMode = 'passive';
     }
+    this._renderScene();
   };
 
   getInstanceSize = (
     initialInstance: gdInitialInstance
   ): [number, number, number] => {
+    if (!this.instancesRenderer) return [0, 0, 0];
     return this.instancesRenderer
       .getInstanceMeasurer()
       .getUnrotatedInstanceSize(initialInstance);

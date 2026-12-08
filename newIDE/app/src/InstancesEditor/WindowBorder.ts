@@ -87,4 +87,10 @@ export default class WindowBorder {
     }
     this.pixiRectangle.stroke({ width: 1, color: strokeColor, alpha: 1 });
   }
+
+  delete() {
+    if (!this.pixiRectangle.destroyed) {
+      this.pixiRectangle.destroy();
+    }
+  }
 }

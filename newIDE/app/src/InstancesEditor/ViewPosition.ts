@@ -169,16 +169,25 @@ export default class ViewPosition {
     const safeWidth = Math.max(1, this._width);
     const safeHeight = Math.max(1, this._height);
     view3D.setSize(safeWidth, safeHeight);
-    camera3D.fov = fov;
 
-    const zoomFactor = this.instancesEditorSettings.zoomFactor;
+    const clampedFov = Number.isFinite(fov)
+      ? Math.min(179.9, Math.max(0.1, fov))
+      : 45;
+    camera3D.fov = clampedFov;
+
+    const rawZoomFactor = this.instancesEditorSettings.zoomFactor;
+    const zoomFactor = Number.isFinite(rawZoomFactor)
+      ? Math.max(1e-6, rawZoomFactor)
+      : 1;
 
     // Set the camera so that it displays the whole 2D scene at z=0.
-    const cameraFovInRadians = RenderedInstance.toRad(camera3D.fov);
+    const cameraFovInRadians = RenderedInstance.toRad(clampedFov);
     const cameraZPosition =
       (0.5 * safeHeight) / zoomFactor / Math.tan(0.5 * cameraFovInRadians);
     camera3D.position.set(this.viewX, -this.viewY, cameraZPosition);
-    camera3D.far = cameraZPosition + 2000;
+    const near = Math.min(3, Math.max(1e-4, cameraZPosition * 0.1));
+    camera3D.near = near;
+    camera3D.far = Math.max(near + 1, cameraZPosition + 2000);
 
     if (planeMesh3D) {
       planeMesh3D.scale.set(safeWidth / zoomFactor, safeHeight / zoomFactor, 1);

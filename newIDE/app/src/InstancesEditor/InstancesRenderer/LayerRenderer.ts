@@ -6,6 +6,10 @@ import ViewPosition from '../ViewPosition';
 
 import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
+import {
+  createPlane2DBlendMaterial,
+  createPlane2DOpaqueMaterial,
+} from '../../../../../GDJS/Runtime/Pixi3D/Plane2DMaterials';
 import { shouldBeHandledByPinch } from '../PinchHandler';
 import { makeDoubleClickable } from './PixiDoubleClickEvent';
 import Rectangle from '../../Utils/Rectangle';
@@ -71,7 +75,8 @@ export default class LayerRenderer {
   pixiContainer: PIXI.Container;
 
   /** Functor used to render an instance */
-  instancesRenderer: gdInitialInstanceJSFunctor;
+  instancesRenderer: gdInitialInstanceJSFunctor | null;
+  _isDeleted: boolean = false;
 
   wasUsed: boolean = false;
 
@@ -101,8 +106,10 @@ export default class LayerRenderer {
   _scene3DContainer: PIXI3D.Container3D | null = null;
   _container3D: PIXI3D.Container3D | null = null;
   _planeGeometry3D: PIXI3D.PlaneGeometry | null = null;
-  _planeMaterial3D: PIXI3D.FlatMaterial | null = null;
+  _planeMaterial3D: PIXI3D.BaseMaterial3D | null = null;
+  _planeOpaqueMaterial3D: PIXI3D.BaseMaterial3D | null = null;
   _planeMesh3D: PIXI3D.Mesh3D | null = null;
+  _planeOpaqueMesh3D: PIXI3D.Mesh3D | null = null;
 
   _showObjectInstancesIn3D: boolean;
 
@@ -294,6 +301,10 @@ export default class LayerRenderer {
 
   getPlaneMesh3D(): PIXI3D.Mesh3D | null {
     return this._planeMesh3D;
+  }
+
+  getPlaneOpaqueMesh3D(): PIXI3D.Mesh3D | null {
+    return this._planeOpaqueMesh3D;
   }
 
   getRendererOfInstance(
@@ -634,6 +645,7 @@ export default class LayerRenderer {
   }
 
   render() {
+    if (this._isDeleted || !this.instancesRenderer) return;
     resetBasicProfilingCounters(this._basicProfilingCounters);
 
     this._computeViewBounds();
@@ -697,28 +709,37 @@ export default class LayerRenderer {
 
     this._createPixiRenderTexture(pixiRenderer);
 
+    const baseColorTexture = this._renderTexture || PIXI.Texture.EMPTY;
     const planeGeometry3D = new PIXI3D.PlaneGeometry({
       width: 1,
       height: 1,
       flipV: false,
     });
-    const planeMaterial3D = new PIXI3D.FlatMaterial({
-      baseColorTexture: this._renderTexture || PIXI.Texture.EMPTY,
-      alphaMode: 'blend',
-      fog: false,
-      doubleSided: true,
+    const planeMaterial3D = createPlane2DBlendMaterial(PIXI3D, {
+      baseColorTexture,
     });
-    (planeMaterial3D as { _skipsToneCurve?: boolean })._skipsToneCurve = true;
+    const planeOpaqueMaterial3D = createPlane2DOpaqueMaterial(PIXI3D, {
+      baseColorTexture,
+    });
     const planeMesh3D = new PIXI3D.Mesh3D({
       geometry: planeGeometry3D,
       material: planeMaterial3D,
       castShadow: false,
       receiveShadow: false,
     });
+    const planeOpaqueMesh3D = new PIXI3D.Mesh3D({
+      geometry: planeGeometry3D,
+      material: planeOpaqueMaterial3D,
+      castShadow: false,
+      receiveShadow: false,
+    });
+    planeMesh3D.addChild(planeOpaqueMesh3D);
     scene3DContainer.addChild(planeMesh3D);
     this._planeGeometry3D = planeGeometry3D;
     this._planeMaterial3D = planeMaterial3D;
+    this._planeOpaqueMaterial3D = planeOpaqueMaterial3D;
     this._planeMesh3D = planeMesh3D;
+    this._planeOpaqueMesh3D = planeOpaqueMesh3D;
   }
 
   /**
@@ -750,7 +771,6 @@ export default class LayerRenderer {
         this.project.getScaleMode() === 'nearest' ? 'nearest' : 'linear',
       dynamic: true,
     });
-    console.info(`RenderTexture created for layer ${this.layer.getName()}.`);
   }
 
   /**
@@ -762,8 +782,13 @@ export default class LayerRenderer {
     }
     if (!this._renderTexture) {
       this._createPixiRenderTexture(pixiRenderer);
-      if (this._planeMaterial3D && this._renderTexture) {
-        this._planeMaterial3D.textures.baseColor = this._renderTexture;
+      if (this._renderTexture) {
+        if (this._planeMaterial3D) {
+          this._planeMaterial3D.textures.baseColor = this._renderTexture;
+        }
+        if (this._planeOpaqueMaterial3D) {
+          this._planeOpaqueMaterial3D.textures.baseColor = this._renderTexture;
+        }
       }
     }
     if (!this._renderTexture) {
@@ -857,6 +882,9 @@ export default class LayerRenderer {
   }
 
   delete() {
+    if (this._isDeleted) return;
+    this._isDeleted = true;
+
     // Destroy all instances
     for (let s in this.renderedInstances) {
       let i = Number(s);
@@ -866,11 +894,22 @@ export default class LayerRenderer {
         delete this.renderedInstances[i];
       }
     }
+    this.renderedInstances = {};
 
-    // Destroy the containers
-    if (this._renderTexture) {
-      this._renderTexture.destroy(true);
-      this._renderTexture = null;
+    // Destroy 3D planes and view before destroying `_renderTexture` so
+    // `_planeMaterial3D`, `_planeOpaqueMaterial3D` and `_view3D` never
+    // reference a destroyed texture.
+    if (this._planeOpaqueMesh3D) {
+      this._planeOpaqueMesh3D.destroy({
+        geometry: false,
+        material: true,
+        texture: false,
+      });
+      this._planeOpaqueMesh3D = null;
+      this._planeOpaqueMaterial3D = null;
+    } else if (this._planeOpaqueMaterial3D) {
+      this._planeOpaqueMaterial3D.destroy();
+      this._planeOpaqueMaterial3D = null;
     }
     if (this._planeMesh3D) {
       this._planeMesh3D.destroy({
@@ -897,11 +936,34 @@ export default class LayerRenderer {
       this._scene3DContainer = null;
       this._container3D = null;
     }
-    this.pixiContainer.destroy();
-    this.layerContainer.removeFromParent();
-    this.layerContainer.destroy();
+    this._camera3D = null;
+    if (this._renderTexture) {
+      this._renderTexture.destroy(true);
+      this._renderTexture = null;
+    }
+
+    // Destroy 2D containers and any leftover Graphics contexts without
+    // destroying shared object textures.
+    if (!this.pixiContainer.destroyed) {
+      this.pixiContainer.destroy({
+        children: true,
+        context: true,
+        texture: false,
+      });
+    }
+    if (!this.layerContainer.destroyed) {
+      this.layerContainer.removeFromParent();
+      this.layerContainer.destroy({
+        children: true,
+        context: true,
+        texture: false,
+      });
+    }
 
     // Destroy the object iterating on instances
-    this.instancesRenderer.delete();
+    if (this.instancesRenderer) {
+      this.instancesRenderer.delete();
+      this.instancesRenderer = null;
+    }
   }
 }

@@ -144,7 +144,15 @@ export default class HiddenInstancesDecorations {
   }
 
   delete() {
+    if (this._destroyed) return;
     this._destroyed = true;
+    if (!this.decorations.destroyed) {
+      this.decorations.destroy({
+        children: true,
+        texture: false,
+        textureSource: false,
+      });
+    }
     this.instancesFunctor.delete();
   }
 }

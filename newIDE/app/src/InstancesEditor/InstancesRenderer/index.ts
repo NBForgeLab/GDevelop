@@ -78,6 +78,7 @@ export default class InstancesRenderer {
 
   _basicProfilingCounters: BasicProfilingCounters =
     makeBasicProfilingCounters();
+  _isDeleted: boolean = false;
 
   constructor({
     project,
@@ -220,6 +221,7 @@ export default class InstancesRenderer {
     viewPosition: ViewPosition,
     stagePixiContainer: PIXI.Container
   ) {
+    if (this._isDeleted) return;
     resetBasicProfilingCounters(this._basicProfilingCounters);
 
     const { layout } = this;
@@ -273,8 +275,8 @@ export default class InstancesRenderer {
         layerRenderer.getBasicProfilingCounters()
       );
 
-      const layerContainer = layerRenderer.getPixiContainer();
-      viewPosition.applyTransformationToPixi(layerContainer);
+      const layerPixiContainer = layerRenderer.getPixiContainer();
+      viewPosition.applyTransformationToPixi(layerPixiContainer);
 
       const view3D = layerRenderer.getView3D();
       const camera3D = layerRenderer.getCamera3D();
@@ -295,12 +297,12 @@ export default class InstancesRenderer {
         view3D.visible = true;
         // 2D content is rendered onto the 3D plane inside View3D; keep this
         // container visible with alpha = 0 so PixiJS pointer hit-testing stays active.
-        layerContainer.alpha = 0;
+        layerPixiContainer.alpha = 0;
       } else {
         if (view3D) {
           view3D.visible = false;
         }
-        layerContainer.alpha = 1;
+        layerPixiContainer.alpha = 1;
       }
     }
     this._cleanUnusedLayerRenderers();
@@ -360,12 +362,23 @@ export default class InstancesRenderer {
   }
 
   delete() {
+    if (this._isDeleted) return;
+    this._isDeleted = true;
+
     // Destroy the layers first.
     for (let i in this.layersRenderers) {
       if (this.layersRenderers.hasOwnProperty(i)) {
         this.layersRenderers[i].delete();
+        delete this.layersRenderers[i];
       }
     }
-    this.pixiContainer.destroy();
+    this.layersRenderers = {};
+    if (!this.pixiContainer.destroyed) {
+      this.pixiContainer.destroy({
+        children: true,
+        context: true,
+        texture: false,
+      });
+    }
   }
 }

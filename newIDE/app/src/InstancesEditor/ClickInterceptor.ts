@@ -223,5 +223,14 @@ class ClickInterceptor {
     this.interceptingSprite.height = this.viewPosition.getHeight();
     this.pixiContainer.addChild(this.interceptingSprite);
   }
+
+  delete() {
+    if (!this.interceptingSprite.destroyed) {
+      this.interceptingSprite.destroy({ texture: false });
+    }
+    if (!this.pixiContainer.destroyed) {
+      this.pixiContainer.destroy({ children: true, texture: false });
+    }
+  }
 }
 export default ClickInterceptor;

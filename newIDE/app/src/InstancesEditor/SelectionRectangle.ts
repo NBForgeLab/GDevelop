@@ -20,6 +20,7 @@ export default class SelectionRectangle {
   _instancesInSelectionRectangle: gdInitialInstance[];
 
   selector: gdInitialInstanceJSFunctor;
+  _isDeleted: boolean = false;
   /**
    * Used to check if an instance is in the selection rectangle
    */
@@ -151,6 +152,11 @@ export default class SelectionRectangle {
   }
 
   delete() {
+    if (this._isDeleted) return;
+    this._isDeleted = true;
+    if (!this.pixiRectangle.destroyed) {
+      this.pixiRectangle.destroy();
+    }
     this.selector.delete();
   }
 }

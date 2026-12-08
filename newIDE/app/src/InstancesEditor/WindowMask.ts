@@ -63,4 +63,10 @@ export default class WindowMask {
       )
       .stroke({ width: 1, color: 0x000000, alpha: 1 });
   }
+
+  delete() {
+    if (!this.pixiRectangle.destroyed) {
+      this.pixiRectangle.destroy();
+    }
+  }
 }

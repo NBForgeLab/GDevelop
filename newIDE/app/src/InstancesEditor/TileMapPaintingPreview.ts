@@ -369,7 +369,15 @@ class TileMapPaintingPreview {
   }
 
   render() {
-    this.preview.removeChildren(0);
+    for (const child of this.preview.removeChildren(0)) {
+      if (!child.destroyed) {
+        child.destroy({
+          children: true,
+          texture: false,
+          textureSource: false,
+        });
+      }
+    }
     const tileMapTileSelection = this.getTileMapTileSelection();
     if (!tileMapTileSelection) {
       return;
@@ -405,6 +413,31 @@ class TileMapPaintingPreview {
     const canvasCoordinates = this.viewPosition.toCanvasCoordinates(0, 0);
     this.preview.position.x = canvasCoordinates[0];
     this.preview.position.y = canvasCoordinates[1];
+  }
+
+  delete() {
+    if (!this.preview.destroyed) {
+      this.preview.destroy({
+        children: true,
+        texture: false,
+        textureSource: false,
+      });
+    }
+    this.cache.forEach((texture) => {
+      if (
+        !texture.destroyed &&
+        texture !== PixiResourcesLoader.getInvalidPIXITexture()
+      ) {
+        texture.destroy(false);
+      }
+    });
+    this.cache.clear();
+    if (this._eraseTexture) {
+      if (!this._eraseTexture.destroyed) {
+        this._eraseTexture.destroy(true);
+      }
+      this._eraseTexture = null;
+    }
   }
 }
 

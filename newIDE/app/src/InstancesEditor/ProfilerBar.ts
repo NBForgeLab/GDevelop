@@ -71,4 +71,15 @@ export default class ProfilerBar {
       )
       .fill({ color: 0x000000, alpha: 0.8 });
   }
+
+  delete() {
+    if (!this._profilerBarContainer.destroyed) {
+      this._profilerBarContainer.destroy({
+        children: true,
+        context: true,
+        texture: false,
+        style: true,
+      });
+    }
+  }
 }
