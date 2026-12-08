@@ -183,8 +183,10 @@ describe('InstancesEditor PixiJS v8 & WASM teardown', () => {
 
   const mountInstancesEditor = async ({
     sharedHiddenIconTexture,
+    onInstancesMoved = noop,
   }: {
     sharedHiddenIconTexture?: PixiType.Texture;
+    onInstancesMoved?: (instances: Array<gdInitialInstance>) => void;
   } = {}) => {
     const project = gd.ProjectHelper.createNewGDJSProject();
     const layout = project.insertNewLayout('Scene', 0);
@@ -266,7 +268,7 @@ describe('InstancesEditor PixiJS v8 & WASM teardown', () => {
             onInstancesAdded={noop}
             onInstancesSelected={noop}
             onInstanceDoubleClicked={noop}
-            onInstancesMoved={noop}
+            onInstancesMoved={onInstancesMoved}
             onInstancesResized={noop}
             onInstancesRotated={noop}
             selectedObjectNames={[]}
@@ -345,8 +347,10 @@ describe('InstancesEditor PixiJS v8 & WASM teardown', () => {
       'delete'
     );
 
+    const onInstancesMoved = jest.fn();
     const { editor, project, mockRenderer } = await mountInstancesEditor({
       sharedHiddenIconTexture,
+      onInstancesMoved,
     });
 
     try {
@@ -378,9 +382,15 @@ describe('InstancesEditor PixiJS v8 & WASM teardown', () => {
       const tooltipText = editor.highlightedInstance!.tooltipText;
       const tooltipStyle = tooltipText.style;
 
+      // Queue debounced move callback right before unmount; componentWillUnmount must cancel it.
+      editor.moveSelection(5, 0);
+
       await act(async () => {
         root.unmount();
       });
+
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(onInstancesMoved).not.toHaveBeenCalled();
 
       expect(doubleDeleteError).toBeNull();
       expect(instancesRendererDeleteSpy).toHaveBeenCalledTimes(1);

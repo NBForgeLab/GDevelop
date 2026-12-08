@@ -186,9 +186,16 @@ describe('RenderedCustomObjectInstance', () => {
       expect(sharedTexture.destroyed).toBe(false);
       expect(sharedSource.destroyed).toBe(false);
 
-      // Idempotent teardown must not double-delete InitialInstanceJSFunctor.
-      expect(() => rendered.onRemovedFromScene()).not.toThrow();
-      expect(deleteFunctorSpy).toHaveBeenCalledTimes(1);
+      // Idempotent teardown must not double-delete InitialInstanceJSFunctor
+      // or call container destruction again.
+      const pixiDestroySpy = jest.spyOn(PIXI.Container.prototype, 'destroy');
+      try {
+        expect(() => rendered.onRemovedFromScene()).not.toThrow();
+        expect(deleteFunctorSpy).toHaveBeenCalledTimes(1);
+        expect(pixiDestroySpy).not.toHaveBeenCalled();
+      } finally {
+        pixiDestroySpy.mockRestore();
+      }
       expect(childParticlesObj).toBeDefined();
     } finally {
       getPIXITextureSpy.mockRestore();

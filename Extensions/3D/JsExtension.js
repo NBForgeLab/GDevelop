@@ -2828,60 +2828,42 @@ module.exports = {
       // 0: Right (+X)
       {
         positions: [
-          0.5, 0.5, 0.5,
-          0.5, 0.5, -0.5,
-          0.5, -0.5, 0.5,
-          0.5, -0.5, -0.5,
+          0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5,
         ],
         normals: [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0],
       },
       // 1: Left (-X)
       {
         positions: [
-          -0.5, 0.5, -0.5,
-          -0.5, 0.5, 0.5,
-          -0.5, -0.5, -0.5,
-          -0.5, -0.5, 0.5,
+          -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5,
         ],
         normals: [-1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0],
       },
       // 2: Bottom (+Y local, becomes -Y in world)
       {
         positions: [
-          -0.5, 0.5, -0.5,
-          0.5, 0.5, -0.5,
-          -0.5, 0.5, 0.5,
-          0.5, 0.5, 0.5,
+          -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
         ],
         normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
       },
       // 3: Top (-Y local, becomes +Y in world)
       {
         positions: [
-          -0.5, -0.5, 0.5,
-          0.5, -0.5, 0.5,
-          -0.5, -0.5, -0.5,
-          0.5, -0.5, -0.5,
+          -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5,
         ],
         normals: [0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0],
       },
       // 4: Front (+Z)
       {
         positions: [
-          -0.5, 0.5, 0.5,
-          0.5, 0.5, 0.5,
-          -0.5, -0.5, 0.5,
-          0.5, -0.5, 0.5,
+          -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5,
         ],
         normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
       },
       // 5: Back (-Z)
       {
         positions: [
-          0.5, 0.5, -0.5,
-          -0.5, 0.5, -0.5,
-          0.5, -0.5, -0.5,
-          -0.5, -0.5, -0.5,
+          0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5,
         ],
         normals: [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1],
       },
@@ -2981,10 +2963,10 @@ module.exports = {
             ? 'Y'
             : 'Z'
           : meshIndex === 5
-          ? shouldBackFaceBeUpThroughXAxisRotation
-            ? 'X'
-            : 'Y'
-          : 'default';
+            ? shouldBackFaceBeUpThroughXAxisRotation
+              ? 'X'
+              : 'Y'
+            : 'default';
       const key = `${meshIndex}|${orientationVariant}|${
         isInvertedWinding ? 'ccw' : 'cw'
       }`;
@@ -3265,8 +3247,8 @@ module.exports = {
         const height = this.getHeight();
 
         if (
-          width !== this._lastFallbackWidth ||
-          height !== this._lastFallbackHeight
+          !Object.is(width, this._lastFallbackWidth) ||
+          !Object.is(height, this._lastFallbackHeight)
         ) {
           this._lastFallbackWidth = width;
           this._lastFallbackHeight = height;
@@ -3504,9 +3486,11 @@ module.exports = {
        * @returns {boolean}
        */
       _needsDynamicGeometry(meshIndex) {
+        const faceIndex = materialIndexToFaceIndex[meshIndex];
         return (
           this._isTinted ||
-          !!this._shouldRepeatTextureOnFace[materialIndexToFaceIndex[meshIndex]]
+          (!!this._faceVisibilities[faceIndex] &&
+            !!this._shouldRepeatTextureOnFace[faceIndex])
         );
       }
 
@@ -3834,8 +3818,7 @@ module.exports = {
                   }
                 } else {
                   if (shouldOrientateFacesTowardsY) {
-                    [x, y] =
-                      noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                    [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
                   } else {
                     [x, y] =
                       noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
@@ -3856,8 +3839,7 @@ module.exports = {
                   }
                 } else {
                   if (shouldOrientateFacesTowardsY) {
-                    [x, y] =
-                      noRepeatTextureVertexIndexToUvMapping[indexOnFace];
+                    [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
                   } else {
                     [x, y] =
                       noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
@@ -3950,7 +3932,10 @@ module.exports = {
         const width = this.getWidth();
         const height = this.getHeight();
 
-        if (width !== this._lastPixiWidth || height !== this._lastPixiHeight) {
+        if (
+          !Object.is(width, this._lastPixiWidth) ||
+          !Object.is(height, this._lastPixiHeight)
+        ) {
           this._lastPixiWidth = width;
           this._lastPixiHeight = height;
           this._pixiObject.clear();
@@ -4083,10 +4068,17 @@ module.exports = {
               this._defaultDepth,
               keepAspectRatio
             );
-            model3d.destroy({ children: true, material: false, geometry: false });
+            model3d.destroy({
+              children: true,
+              material: false,
+              geometry: false,
+            });
           })
           .catch((error) => {
-            console.error(`Unable to display 3D model "${modelResourceName}".`, error);
+            console.error(
+              `Unable to display 3D model "${modelResourceName}".`,
+              error
+            );
           });
       }
 
@@ -4265,10 +4257,10 @@ module.exports = {
         const maxX = width - centerX;
         const maxY = height - centerY;
         if (
-          minX !== this._lastPixiMinX ||
-          minY !== this._lastPixiMinY ||
-          maxX !== this._lastPixiMaxX ||
-          maxY !== this._lastPixiMaxY
+          !Object.is(minX, this._lastPixiMinX) ||
+          !Object.is(minY, this._lastPixiMinY) ||
+          !Object.is(maxX, this._lastPixiMaxX) ||
+          !Object.is(maxY, this._lastPixiMaxY)
         ) {
           this._lastPixiMinX = minX;
           this._lastPixiMinY = minY;
@@ -4719,11 +4711,17 @@ module.exports = {
           this._pixiResourcesLoader
             .get3DModel(this._project, modelResourceName)
             .catch((error) => {
-              console.error(`Unable to display 3D model "${modelResourceName}".`, error);
+              console.error(
+                `Unable to display 3D model "${modelResourceName}".`,
+                error
+              );
               return this._pixiResourcesLoader.get3DModel(this._project, '');
             })
             .then((modelSource) => {
-              if (this._wasDestroyed || this._modelResourceName !== modelResourceName) {
+              if (
+                this._wasDestroyed ||
+                this._modelResourceName !== modelResourceName
+              ) {
                 return;
               }
               this._disposeModel();
@@ -4790,10 +4788,10 @@ module.exports = {
         const maxX = width - centerX;
         const maxY = height - centerY;
         if (
-          minX !== this._lastPixiMinX ||
-          minY !== this._lastPixiMinY ||
-          maxX !== this._lastPixiMaxX ||
-          maxY !== this._lastPixiMaxY
+          !Object.is(minX, this._lastPixiMinX) ||
+          !Object.is(minY, this._lastPixiMinY) ||
+          !Object.is(maxX, this._lastPixiMaxX) ||
+          !Object.is(maxY, this._lastPixiMaxY)
         ) {
           this._lastPixiMinX = minX;
           this._lastPixiMinY = minY;

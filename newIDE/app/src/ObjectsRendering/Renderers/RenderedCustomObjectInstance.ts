@@ -418,6 +418,7 @@ export default class RenderedCustomObjectInstance
   }
 
   onRemovedFromScene(): void {
+    if (this._wasDestroyed) return;
     super.onRemovedFromScene();
 
     // Destroy all instances

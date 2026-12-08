@@ -269,6 +269,47 @@ describe('Extensions/3D/JsExtension.js editor renderers', () => {
       rendered.update();
       expect(clearSpy).toHaveBeenCalledTimes(1);
 
+      const renderedCubePrivate = rendered as unknown as {
+        _faceVisibilities: Array<boolean>;
+        _shouldRepeatTextureOnFace: Array<boolean>;
+        _needsDynamicGeometry: (meshIndex: number) => boolean;
+      };
+      // Hidden untinted faces with repeat enabled must not require dynamic geometry.
+      renderedCubePrivate._faceVisibilities = [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ];
+      renderedCubePrivate._shouldRepeatTextureOnFace = [
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+      ];
+      expect(
+        [0, 1, 2, 3, 4, 5].some((i) =>
+          renderedCubePrivate._needsDynamicGeometry(i)
+        )
+      ).toBe(true);
+      renderedCubePrivate._faceVisibilities = [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ];
+      expect(
+        [0, 1, 2, 3, 4, 5].some((i) =>
+          renderedCubePrivate._needsDynamicGeometry(i)
+        )
+      ).toBe(false);
+
       const graphics = rendered.getPixiObject() as PIXI.Graphics;
       const context = graphics.context;
       const object3D = rendered.get3DObject() as PIXI3D.Container3D;

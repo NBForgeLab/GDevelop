@@ -803,6 +803,7 @@ export default class InstancesEditor extends Component<Props, State> {
       cancelAnimationFrame(this.nextFrame);
       this.nextFrame = 0;
     }
+    this.onInstancesMovedDebounced.cancel();
 
     // Tear down mounted editor components once before container destruction so
     // WASM functors, Graphics contexts, and owned textures are never double-freed.
