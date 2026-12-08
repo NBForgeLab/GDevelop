@@ -37,6 +37,14 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
     this.updateGraphics();
   }
 
+  onRemovedFromScene(): void {
+    super.onRemovedFromScene();
+    if (this._pixiObject) {
+      this._pixiObject.destroy();
+      this._pixiObject = null;
+    }
+  }
+
   /**
    * Return a URL for thumbnail of the specified object.
    */
@@ -77,9 +85,9 @@ export default class RenderedParticleEmitterInstance extends RenderedInstance<
       particleEmitterConfiguration.getParticleColor2()
     );
     if (
-      this._lastConeSprayAngle === sprayConeAngle &&
-      this._lastColor1 === color1 &&
-      this._lastColor2 === color2
+      Object.is(this._lastConeSprayAngle, sprayConeAngle) &&
+      Object.is(this._lastColor1, color1) &&
+      Object.is(this._lastColor2, color2)
     ) {
       return;
     }

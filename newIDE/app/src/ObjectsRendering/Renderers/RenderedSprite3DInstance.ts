@@ -9,7 +9,7 @@ const gd: libGDevelop = global.gd;
 
 let transparentMaterial: PIXI3D.FlatMaterial | null = null;
 const getTransparentMaterial = () => {
-  if (!transparentMaterial)
+  if (!transparentMaterial || transparentMaterial.destroyed)
     transparentMaterial = new PIXI3D.FlatMaterial({
       alphaMode: 'mask',
       alpha: 0,
@@ -90,8 +90,15 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
 
   onRemovedFromScene(): void {
     super.onRemovedFromScene();
-    // Keep textures because they are shared by all sprites.
-    if (this._pixiObject) this._pixiObject.destroy();
+    // Keep shared materials and textures; only destroy per-instance geometry and graphics.
+    if (this._object3D) {
+      this._object3D.destroy({ geometry: true, material: false });
+      this._object3D = null;
+    }
+    if (this._pixiObject) {
+      this._pixiObject.destroy();
+      this._pixiObject = null;
+    }
   }
 
   /**
@@ -256,6 +263,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
   }
 
   update(): void {
+    if (this._wasDestroyed) return;
     const animation = this._instance.getRawDoubleProperty('animation');
     if (this._renderedAnimation !== animation) {
       this.updateTextureAndSprite();

@@ -164,6 +164,8 @@ export default class LegacyRenderedCustomObjectInstance
         ) {
           this._object3D.removeChild(renderer._object3D);
         }
+      } else if (renderer._pixiObject) {
+        renderer._pixiObject.eventMode = 'passive';
       }
 
       if (renderer instanceof RenderedTextInstance && renderer._pixiObject) {
@@ -178,6 +180,7 @@ export default class LegacyRenderedCustomObjectInstance
 
     if (this.childrenRenderedInstances.length === 0) {
       // Show a placeholder.
+      pixiObject.destroy();
       this._pixiObject = new PIXI.Sprite(
         PixiResourcesLoader.getInvalidPIXITexture()
       );
@@ -196,9 +199,28 @@ export default class LegacyRenderedCustomObjectInstance
     for (const childrenInstance of this.childrenRenderedInstances) {
       childrenInstance.onRemovedFromScene();
     }
+    this.childrenRenderedInstances = [];
+    this.childrenRenderedInstanceByNames.clear();
 
-    // Destroy the container.
-    if (this._pixiObject) this._pixiObject.destroy();
+    if (this._object3D) {
+      this._object3D.destroy({
+        children: true,
+        geometry: false,
+        material: false,
+        texture: false,
+      });
+      this._object3D = null;
+    }
+
+    // Destroy the container and any child GraphicsContexts while keeping shared textures.
+    if (this._pixiObject) {
+      this._pixiObject.destroy({
+        children: true,
+        context: true,
+        texture: false,
+      });
+      this._pixiObject = null;
+    }
   }
 
   /**

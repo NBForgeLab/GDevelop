@@ -313,18 +313,40 @@ declare type ObjectsRenderingService = {
     update(model: PIXI3D.Container3D): void;
     destroy(): void;
   };
+  prepareSkinnedModelSource?: (
+    source: PIXI3D.Scene3DSource,
+    deps?: {
+      Buffer?: typeof PIXI.Buffer;
+      Geometry3D?: typeof PIXI3D.Geometry3D;
+    }
+  ) => PIXI3D.Scene3DSource;
   Pixi3DMath: {
+    setQuaternionFromEulerZYX: (
+      out: PIXI3D.Quaternion,
+      rx: number,
+      ry: number,
+      rz: number
+    ) => PIXI3D.Quaternion;
     setNodeRotationZYX: (
       node: PIXI3D.Container3D,
       rx: number,
       ry: number,
       rz: number
     ) => void;
+    makeRotationMatrixFromEulerZYX: (
+      rx: number,
+      ry: number,
+      rz: number,
+      out?: PIXI3D.Matrix4
+    ) => PIXI3D.Matrix4;
     computeWorldBoundingBox: (
       node: PIXI3D.Container3D,
       out?: PIXI3D.Box,
       precise?: boolean
     ) => PIXI3D.Box;
+    getGeometryIndices: (
+      geometry: PIXI3D.Geometry3D
+    ) => Uint16Array | Uint32Array | null;
   };
   RenderedInstance: typeof RenderedInstance;
   Rendered3DInstance: typeof Rendered3DInstance;

@@ -2800,6 +2800,8 @@ module.exports = {
     const Rendered3DInstance = objectsRenderingService.Rendered3DInstance;
     const PIXI = objectsRenderingService.PIXI;
     const PIXI3D = objectsRenderingService.PIXI3D;
+    const prepareSkinnedModelSource =
+      objectsRenderingService.prepareSkinnedModelSource;
 
     const { setNodeRotationZYX, computeWorldBoundingBox } =
       objectsRenderingService.Pixi3DMath;
@@ -3066,11 +3068,12 @@ module.exports = {
      * @returns {PIXI3D.FlatMaterial}
      */
     const getTransparentMaterial = () => {
-      if (transparentMaterial) {
+      if (transparentMaterial && !transparentMaterial.destroyed) {
         return transparentMaterial;
       }
       const newTransparentMaterial = new PIXI3D.FlatMaterial({
-        baseColor: [1, 1, 1, 0],
+        baseColor: [1, 1, 1],
+        alpha: 0,
         alphaMode: 'mask',
         alphaCutoff: 1,
       });
@@ -3096,6 +3099,8 @@ module.exports = {
        */
       _renderedResourceName = undefined;
       _renderFallbackObject = false;
+      _lastFallbackWidth = NaN;
+      _lastFallbackHeight = NaN;
 
       /**
        * @param {gd.Project} project
@@ -3140,7 +3145,13 @@ module.exports = {
       onRemovedFromScene() {
         super.onRemovedFromScene();
         // Keep textures because they are shared by all sprites.
-        this._pixiObject.destroy({ children: true });
+        if (this._pixiObject) {
+          this._pixiObject.destroy({
+            children: true,
+            context: true,
+            texture: false,
+          });
+        }
       }
 
       /**
@@ -3253,31 +3264,39 @@ module.exports = {
         const width = this.getWidth();
         const height = this.getHeight();
 
-        this._pixiFallbackObject.clear();
-        this._pixiFallbackObject
-          .poly([
-            -width / 2,
-            -height / 2,
-            width / 2,
-            -height / 2,
-            width / 2,
-            height / 2,
-            -width / 2,
-            height / 2,
-          ])
-          .fill(0x0033ff)
-          .stroke({ width: 1, color: 0xffd900, alpha: 1 });
+        if (
+          width !== this._lastFallbackWidth ||
+          height !== this._lastFallbackHeight
+        ) {
+          this._lastFallbackWidth = width;
+          this._lastFallbackHeight = height;
+          this._pixiFallbackObject.clear();
+          this._pixiFallbackObject
+            .poly([
+              -width / 2,
+              -height / 2,
+              width / 2,
+              -height / 2,
+              width / 2,
+              height / 2,
+              -width / 2,
+              height / 2,
+            ])
+            .fill(0x0033ff)
+            .stroke({ width: 1, color: 0xffd900, alpha: 1 });
+        }
 
         this._pixiFallbackObject.position.x = this._instance.getX() + width / 2;
         this._pixiFallbackObject.position.y =
           this._instance.getY() + height / 2;
         this._pixiFallbackObject.angle = this._instance.getAngle();
 
-        if (this._instance.isFlippedX()) this._pixiFallbackObject.scale.x = -1;
-        if (this._instance.isFlippedY()) this._pixiFallbackObject.scale.y = -1;
+        this._pixiFallbackObject.scale.x = this._instance.isFlippedX() ? -1 : 1;
+        this._pixiFallbackObject.scale.y = this._instance.isFlippedY() ? -1 : 1;
       }
 
       update() {
+        if (this._wasDestroyed) return;
         this.updateTextureIfNeeded();
 
         this._pixiFallbackObject.visible = this._renderFallbackObject;
@@ -3355,8 +3374,9 @@ module.exports = {
       _normalizedTint = [1, 1, 1];
       _isTinted = false;
       _isInvertedWinding = false;
-      _lastPixiWidth = -1;
-      _lastPixiHeight = -1;
+      _materialsUpdateCounter = 0;
+      _lastPixiWidth = NaN;
+      _lastPixiHeight = NaN;
 
       /**
        * @param {gd.Project} project
@@ -3412,6 +3432,9 @@ module.exports = {
 
       onRemovedFromScene() {
         super.onRemovedFromScene();
+        if (this._pixiObject) {
+          this._pixiObject.destroy();
+        }
         if (this._object3D) {
           this._object3D.destroy({
             children: true,
@@ -3419,6 +3442,7 @@ module.exports = {
             material: false,
           });
         }
+        this._faceMeshes.length = 0;
         for (let i = 0; i < this._ownedFaceGeometries.length; i++) {
           const owned = this._ownedFaceGeometries[i];
           if (owned) {
@@ -3431,6 +3455,7 @@ module.exports = {
       }
 
       async _update3DObjectMaterials() {
+        const updateId = ++this._materialsUpdateCounter;
         /**
          * @param {gd.Project} project
          * @param {number} faceIndex
@@ -3458,11 +3483,16 @@ module.exports = {
           getFaceMaterial(this._project, materialIndexToFaceIndex[4]),
           getFaceMaterial(this._project, materialIndexToFaceIndex[5]),
         ]);
-        if (this._wasDestroyed) return;
+        if (this._wasDestroyed || updateId !== this._materialsUpdateCounter) {
+          return;
+        }
 
         for (let materialIndex = 0; materialIndex < 6; materialIndex++) {
           const faceMesh = this._faceMeshes[materialIndex];
-          faceMesh.material = materials[materialIndex];
+          const faceIndex = materialIndexToFaceIndex[materialIndex];
+          faceMesh.material = this._faceVisibilities[faceIndex]
+            ? materials[materialIndex]
+            : getTransparentMaterial();
           faceMesh.visible = true;
         }
 
@@ -3734,7 +3764,7 @@ module.exports = {
             : CW_QUAD_INDICES;
           for (let meshIndex = 0; meshIndex < 6; meshIndex++) {
             const owned = this._ownedFaceGeometries[meshIndex];
-            if (owned) {
+            if (owned && owned.buffers !== null) {
               owned.indexBuffer.data.set(targetIndices);
               owned.indexBuffer.update();
             } else {
@@ -3765,10 +3795,12 @@ module.exports = {
           }
 
           const faceMesh = this._faceMeshes[materialIndex];
+          const faceIndex = materialIndexToFaceIndex[materialIndex];
           const shouldRepeatTexture =
-            this._shouldRepeatTextureOnFace[
-              materialIndexToFaceIndex[materialIndex]
-            ];
+            this._shouldRepeatTextureOnFace[faceIndex];
+          if (shouldRepeatTexture && !this._faceVisibilities[faceIndex]) {
+            continue;
+          }
           const textureSize = shouldRepeatTexture
             ? getMaterialTextureSize(faceMesh.material)
             : { width: 1, height: 1 };
@@ -3942,6 +3974,7 @@ module.exports = {
       }
 
       update() {
+        if (this._wasDestroyed) return;
         this.updatePixiObject();
         this.update3DObject();
       }
@@ -3985,6 +4018,10 @@ module.exports = {
 
       /** @type {[number, number, number]} */
       _modelOriginPoint = [0, 0, 0];
+      _lastPixiMinX = NaN;
+      _lastPixiMinY = NaN;
+      _lastPixiMaxX = NaN;
+      _lastPixiMaxY = NaN;
 
       /**
        * @param {gd.Project} project
@@ -4055,7 +4092,13 @@ module.exports = {
 
       onRemovedFromScene() {
         super.onRemovedFromScene();
-        this._pixiObject.destroy({ children: true });
+        if (this._pixiObject) {
+          this._pixiObject.destroy({
+            children: true,
+            context: true,
+            texture: false,
+          });
+        }
       }
 
       /**
@@ -4210,6 +4253,7 @@ module.exports = {
       }
 
       update() {
+        if (this._wasDestroyed) return;
         const width = this.getWidth();
         const height = this.getHeight();
         const centerPoint = this.getCenterPoint();
@@ -4220,16 +4264,27 @@ module.exports = {
         const minY = 0 - centerY;
         const maxX = width - centerX;
         const maxY = height - centerY;
-        this._pixiObject.clear();
-        this._pixiObject
-          .poly([minX, minY, maxX, minY, maxX, maxY, minX, maxY])
-          .fill(0x0033ff);
+        if (
+          minX !== this._lastPixiMinX ||
+          minY !== this._lastPixiMinY ||
+          maxX !== this._lastPixiMaxX ||
+          maxY !== this._lastPixiMaxY
+        ) {
+          this._lastPixiMinX = minX;
+          this._lastPixiMinY = minY;
+          this._lastPixiMaxX = maxX;
+          this._lastPixiMaxY = maxY;
+          this._pixiObject.clear();
+          this._pixiObject
+            .poly([minX, minY, maxX, minY, maxX, maxY, minX, maxY])
+            .fill(0x0033ff);
 
-        this._pixiObject.moveTo(minX, minY);
-        this._pixiObject.lineTo(maxX, maxY);
-        this._pixiObject.moveTo(maxX, minY);
-        this._pixiObject.lineTo(minX, maxY);
-        this._pixiObject.stroke({ width: 1, color: 0xffd900, alpha: 1 });
+          this._pixiObject.moveTo(minX, minY);
+          this._pixiObject.lineTo(maxX, maxY);
+          this._pixiObject.moveTo(maxX, minY);
+          this._pixiObject.lineTo(minX, maxY);
+          this._pixiObject.stroke({ width: 1, color: 0xffd900, alpha: 1 });
+        }
 
         const originPoint = this.getOriginPoint();
         this._pixiObject.position.x =
@@ -4365,6 +4420,18 @@ module.exports = {
       onRemovedFromScene() {
         super.onRemovedFromScene();
         this._disposeModel();
+        if (this._object3D) {
+          this._object3D.destroy({
+            children: true,
+            geometry: false,
+            material: false,
+            texture: false,
+          });
+        }
+        this._modelGroup = null;
+        if (this._pixiObject) {
+          this._pixiObject.destroy();
+        }
       }
 
       _disposeModel() {
@@ -4660,6 +4727,12 @@ module.exports = {
                 return;
               }
               this._disposeModel();
+              if (prepareSkinnedModelSource) {
+                prepareSkinnedModelSource(modelSource, {
+                  Buffer: PIXI.Buffer,
+                  Geometry3D: PIXI3D.Geometry3D,
+                });
+              }
               const model = new PIXI3D.Model3D(modelSource);
               this._model3D = model;
 
@@ -4741,6 +4814,7 @@ module.exports = {
       }
 
       update() {
+        if (this._wasDestroyed) return;
         this.updatePixiObject();
         this.update3DObject();
       }

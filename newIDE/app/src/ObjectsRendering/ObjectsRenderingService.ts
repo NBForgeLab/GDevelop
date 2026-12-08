@@ -22,6 +22,7 @@ import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
 import * as Pixi3DMath from './Pixi3DMath';
 import { Model3DWinding } from '../../../../GDJS/Runtime/Pixi3D/Model3DWinding';
+import { prepareSkinnedModelSource } from '../../../../GDJS/Runtime/Pixi3D/Model3DTextures';
 import optionalRequire from '../Utils/OptionalRequire';
 import {
   rgbOrHexToHexNumber,
@@ -314,6 +315,7 @@ const ObjectsRenderingService = {
   PIXI3D, // Expose PIXI3D so that it can be used by renderers
   Pixi3DMath, // Expose 3D math helpers so extensions do not duplicate them
   Model3DWinding,
+  prepareSkinnedModelSource,
   RenderedInstance, // Expose the base class for renderers so that it can be used by renderers
   Rendered3DInstance, // Expose the base class for 3D renderers so that it can be used by renderers
 };

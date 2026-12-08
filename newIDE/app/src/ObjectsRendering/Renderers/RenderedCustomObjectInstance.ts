@@ -111,6 +111,8 @@ export default class RenderedCustomObjectInstance
   layoutedInstances: Map<number, LayoutedInstance> = new Map();
   renderedInstances: Map<number, RenderedInstance | Rendered3DInstance> =
     new Map();
+  _layerContainers: Map<string, PIXI.Container> = new Map();
+  _currentLayerContainer: PIXI.Container | null = null;
   _propertyMappingRules: Array<PropertyMappingRule> = [];
 
   constructor(
@@ -178,6 +180,13 @@ export default class RenderedCustomObjectInstance
       const pixiObject: PIXI.Container | null =
         renderedInstance.getPixiObject();
       if (pixiObject) {
+        const targetLayerContainer =
+          this._currentLayerContainer ||
+          this._getOrCreateLayerContainer(instance.getLayer());
+        if (pixiObject.parent !== targetLayerContainer) {
+          targetLayerContainer.addChild(pixiObject);
+        }
+        renderedInstance._pixiContainer = targetLayerContainer;
         if (renderedInstance.isRenderedIn3D()) {
           pixiObject.zIndex = instance.getZ() + renderedInstance.getDepth();
         } else {
@@ -191,7 +200,7 @@ export default class RenderedCustomObjectInstance
         const isVisible = true; // this._isInstanceVisible(instance);
         if (pixiObject) {
           pixiObject.visible = isVisible;
-          pixiObject.eventMode = 'auto';
+          pixiObject.eventMode = 'passive';
         }
         if (isVisible) renderedInstance.update();
 
@@ -286,13 +295,15 @@ export default class RenderedCustomObjectInstance
       const childObjectConfiguration = this._getChildObjectConfiguration(
         instance.getObjectName()
       );
-      const pixiObject = this._pixiObject as PIXI.Container;
+      const layerContainer =
+        this._currentLayerContainer ||
+        this._getOrCreateLayerContainer(instance.getLayer());
       renderedInstance = childObjectConfiguration
         ? ObjectsRenderingService.createNewInstanceRenderer(
             this._project,
             instance,
             childObjectConfiguration,
-            pixiObject,
+            layerContainer,
             this._object3D,
             getChildPropertyOverridings
           )
@@ -301,13 +312,58 @@ export default class RenderedCustomObjectInstance
             instance,
             // It's not actually used.
             null,
-            pixiObject,
+            layerContainer,
             PixiResourcesLoader
           );
       this.renderedInstances.set(instance.ptr, renderedInstance);
     }
     return renderedInstance;
   };
+
+  _getOrCreateLayerContainer = (
+    layerName: string,
+    layerIndex?: number
+  ): PIXI.Container => {
+    let layerContainer = this._layerContainers.get(layerName);
+    if (!layerContainer) {
+      layerContainer = new PIXI.Container();
+      layerContainer.sortableChildren = true;
+      if (layerIndex !== undefined) {
+        layerContainer.zIndex = layerIndex;
+      } else {
+        const variant = this.getVariant();
+        const layers = variant ? variant.getLayers() : null;
+        layerContainer.zIndex =
+          layers && layers.hasLayerNamed(layerName)
+            ? layers.getLayerPosition(layerName)
+            : 0;
+      }
+      this._layerContainers.set(layerName, layerContainer);
+      if (this._pixiObject) {
+        this._pixiObject.addChild(layerContainer);
+      }
+    } else if (layerIndex !== undefined) {
+      layerContainer.zIndex = layerIndex;
+    }
+    return layerContainer;
+  };
+
+  _removeUnusedLayerContainers(visibleLayerNames: Set<string>): void {
+    for (const [layerName, layerContainer] of Array.from(
+      this._layerContainers
+    )) {
+      if (!visibleLayerNames.has(layerName)) {
+        this._layerContainers.delete(layerName);
+        if (!layerContainer.destroyed) {
+          layerContainer.destroy({
+            children: true,
+            context: true,
+            texture: false,
+          });
+        }
+      }
+    }
+  }
 
   getLayoutedInstance = (instance: gdInitialInstance): LayoutedInstance => {
     let layoutedInstance = this.layoutedInstances.get(instance.ptr);
@@ -375,14 +431,34 @@ export default class RenderedCustomObjectInstance
     }
     this.renderedInstances.clear();
     this.layoutedInstances.clear();
+    this._currentLayerContainer = null;
+    this._layerContainers.clear();
 
     // Destroy the object iterating on instances
     if (this.instancesRenderer) {
       this.instancesRenderer.delete();
+      this.instancesRenderer = null;
     }
 
-    // Destroy the container.
-    if (this._pixiObject) this._pixiObject.destroy();
+    if (this._object3D) {
+      this._object3D.destroy({
+        children: true,
+        geometry: false,
+        material: false,
+        texture: false,
+      });
+      this._object3D = null;
+    }
+
+    // Destroy the container and its per-layer containers/GraphicsContexts while keeping shared textures.
+    if (this._pixiObject) {
+      this._pixiObject.destroy({
+        children: true,
+        context: true,
+        texture: false,
+      });
+      this._pixiObject = null;
+    }
   }
 
   /**
@@ -480,8 +556,9 @@ export default class RenderedCustomObjectInstance
       return;
     }
 
-    if (!this.instancesRenderer) return;
+    if (!this.instancesRenderer || !this._pixiObject) return;
     const layers = variant.getLayers();
+    const visibleLayerNames = new Set<string>();
     for (
       let layerIndex = 0;
       layerIndex < layers.getLayersCount();
@@ -489,14 +566,22 @@ export default class RenderedCustomObjectInstance
     ) {
       const layer = layers.getLayerAt(layerIndex);
       if (layer.getVisibility()) {
+        const layerName = layer.getName();
+        visibleLayerNames.add(layerName);
+        this._currentLayerContainer = this._getOrCreateLayerContainer(
+          layerName,
+          layerIndex
+        );
         variant.getInitialInstances().iterateOverInstancesWithZOrdering(
           // gd.castObject is not supporting typings.
           this.instancesRenderer,
-          layer.getName()
+          layerName
         );
       }
     }
+    this._currentLayerContainer = null;
     this._destroyUnusedInstanceRenderers();
+    this._removeUnusedLayerContainers(visibleLayerNames);
 
     const is3D = this.isRenderedIn3D();
 

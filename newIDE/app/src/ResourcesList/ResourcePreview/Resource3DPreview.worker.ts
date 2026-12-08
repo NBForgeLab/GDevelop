@@ -5,6 +5,7 @@ import {
   decodeModel3DData,
   fetchModel3DData,
 } from '../../../../../GDJS/Runtime/Pixi3D/Model3DData';
+import { prepareSkinnedModelSource } from '../../../../../GDJS/Runtime/Pixi3D/Model3DTextures';
 
 PIXI.DOMAdapter.set(PIXI.WebWorkerAdapter);
 
@@ -21,22 +22,24 @@ const removeMetalnessFromSource = (source: PIXI3D.Scene3DSource) => {
   }
 };
 
+const disposePreviewTexture = (texture: PIXI.Texture | null | undefined) => {
+  if (!texture || texture === PIXI.Texture.WHITE || texture.destroyed) {
+    return;
+  }
+  const resource = texture.source?.resource;
+  if (typeof ImageBitmap !== 'undefined' && resource instanceof ImageBitmap) {
+    resource.close();
+  }
+  texture.destroy(true);
+};
+
 const disposeSource = (source: PIXI3D.Scene3DSource) => {
   if (source.destroyed) return;
   for (const material of source.materials) {
     material?.destroy();
   }
   for (const texture of source.textures) {
-    if (texture && !texture.destroyed) {
-      const resource = texture.source?.resource;
-      if (
-        typeof ImageBitmap !== 'undefined' &&
-        resource instanceof ImageBitmap
-      ) {
-        resource.close();
-      }
-      texture.destroy(true);
-    }
+    disposePreviewTexture(texture);
   }
   source.destroy();
 };
@@ -117,6 +120,7 @@ const loadWorkerGltfImages = async (
   if (!Array.isArray(json.images)) return [];
   return Promise.all(
     json.images.map(async (image) => {
+      let bitmap: ImageBitmap | null = null;
       try {
         let blob: Blob;
         if (image.bufferView !== undefined && Array.isArray(json.bufferViews)) {
@@ -133,7 +137,7 @@ const loadWorkerGltfImages = async (
         } else {
           return PIXI.Texture.WHITE;
         }
-        const bitmap = await createImageBitmap(blob, {
+        bitmap = await createImageBitmap(blob, {
           resizeWidth: previewTextureSize,
           resizeHeight: previewTextureSize,
           resizeQuality: 'low',
@@ -146,6 +150,7 @@ const loadWorkerGltfImages = async (
           }),
         });
       } catch {
+        bitmap?.close();
         return PIXI.Texture.WHITE;
       }
     })
@@ -210,12 +215,19 @@ const renderModel = async (
     (url, index) =>
       fetchModel3DData(url, 'same-origin', `3D model preview buffer ${index}`)
   );
-  const textures = await loadWorkerGltfImages(json, buffers, modelUrl);
-  const source = await PIXI3D.parseGltf(json, buffers, textures);
-  removeMetalnessFromSource(source);
-
-  const model = new PIXI3D.Model3D(source);
+  let loadedTextures: PIXI.Texture[] = [];
+  let source: PIXI3D.Scene3DSource | null = null;
+  let model: PIXI3D.Model3D | null = null;
   try {
+    loadedTextures = await loadWorkerGltfImages(json, buffers, modelUrl);
+    source = await PIXI3D.parseGltf(json, buffers, loadedTextures);
+    prepareSkinnedModelSource(source, {
+      Buffer: PIXI.Buffer,
+      Geometry3D: PIXI3D.Geometry3D,
+    });
+    removeMetalnessFromSource(source);
+
+    model = new PIXI3D.Model3D(source);
     const box = computeModelBounds(model);
     if (box.isEmpty()) {
       throw new Error('The 3D model has no visible mesh.');
@@ -273,9 +285,16 @@ const renderModel = async (
     const blob = await offscreenCanvas.convertToBlob();
     return URL.createObjectURL(blob);
   } finally {
-    model.removeFromParent();
-    model.destroy({ children: true, geometry: false, material: false });
-    disposeSource(source);
+    if (model) {
+      model.removeFromParent();
+      model.destroy({ children: true, geometry: false, material: false });
+    }
+    if (source) {
+      disposeSource(source);
+    }
+    for (const texture of loadedTextures) {
+      disposePreviewTexture(texture);
+    }
   }
 };
 
