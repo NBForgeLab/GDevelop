@@ -26,10 +26,13 @@ namespace gdjs {
           pass: PIXI3D.SsaoEffect;
           _isEnabled: boolean;
           _isApplied: boolean;
+          _target: EffectsTarget = target;
           // In scene units: converted to world units before each rendering,
           // as the world scale can change in the editor.
           _radius: float = 100;
           _distanceFalloff: float = 1;
+          // Stored for parameter and network-sync compatibility; PIXI3D.SsaoEffect
+          // multiplies scene RGB by scalar occlusion and does not support tint color.
           _color: number = 0x000000;
 
           constructor() {
@@ -62,6 +65,7 @@ namespace gdjs {
             if (!(effectTarget instanceof gdjs.Layer)) {
               return false;
             }
+            this._target = effectTarget;
             this.pass.enabled = true;
             this._isEnabled = true;
             this._isApplied = true;
@@ -81,12 +85,13 @@ namespace gdjs {
             return true;
           }
           updatePreRender(effectTarget: gdjs.EffectsTarget): void {
-            this._updateRadius();
+            this._target = effectTarget;
+            this._updateRadius(effectTarget);
           }
-          _updateRadius(): void {
+          _updateRadius(effectTarget: EffectsTarget): void {
             const aoRadius =
               this._radius *
-              target
+              effectTarget
                 .getRuntimeScene()
                 .getScene()
                 .getRenderer3DInverseWorldScale();
@@ -101,11 +106,11 @@ namespace gdjs {
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'radius') {
               this._radius = value;
-              this._updateRadius();
+              this._updateRadius(this._target);
             }
             if (parameterName === 'distanceFalloff') {
               this._distanceFalloff = value;
-              this._updateRadius();
+              this._updateRadius(this._target);
             }
             if (parameterName === 'intensity') {
               this.pass.intensity = value;
@@ -154,7 +159,7 @@ namespace gdjs {
           updateFromNetworkSyncData(data: N8AOFilterNetworkSyncData) {
             this._radius = data.r;
             this._distanceFalloff = data.d;
-            this._updateRadius();
+            this._updateRadius(this._target);
             this.pass.intensity = data.i;
             this._color = data.c;
           }

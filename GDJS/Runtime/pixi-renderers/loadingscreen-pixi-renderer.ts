@@ -1,4 +1,6 @@
 namespace gdjs {
+  const logger = new gdjs.Logger('Loading screen renderer');
+
   enum LoadingScreenState {
     NOT_STARTED,
     STARTED,
@@ -31,6 +33,8 @@ namespace gdjs {
     _backgroundSprite: PIXI.Sprite | null = null;
     _gdevelopLogoSprite: PIXI.Sprite | null = null;
     private _gdevelopLogoTexture: PIXI.Texture | null = null;
+    private _cleanupLogoListeners: (() => void) | null = null;
+    private _animationFrameId: number | null = null;
     _progressBarGraphics: PIXI.Graphics | null = null;
 
     _state: LoadingScreenState = LoadingScreenState.NOT_STARTED;
@@ -83,13 +87,26 @@ namespace gdjs {
         const logoTexture = new PIXI.Texture({
           source: logoSource,
           label: 'gdevelop-logo',
+          dynamic: true,
         });
-        logoImage.addEventListener('load', () => {
+        const cleanupLogoListeners = () => {
+          logoImage.removeEventListener('load', onLogoLoad);
+          logoImage.removeEventListener('error', onLogoError);
+        };
+        const onLogoLoad = () => {
+          cleanupLogoListeners();
           if (!logoSource.destroyed) {
             logoSource.update();
           }
-        });
+        };
+        const onLogoError = () => {
+          cleanupLogoListeners();
+          logger.error('Unable to load the GDevelop splash logo image.');
+        };
+        logoImage.addEventListener('load', onLogoLoad);
+        logoImage.addEventListener('error', onLogoError);
         logoImage.src = gdjs.gdevelopLogo;
+        this._cleanupLogoListeners = cleanupLogoListeners;
         this._gdevelopLogoTexture = logoTexture;
         this._gdevelopLogoSprite = new PIXI.Sprite(logoTexture);
         this._gdevelopLogoSprite.alpha = 0;
@@ -116,11 +133,20 @@ namespace gdjs {
       this._startTimeInMs = performance.now();
     }
 
+    private _isRendererActive(): boolean {
+      return !!(
+        this._pixiRenderer &&
+        !(this._pixiRenderer as { destroyed?: boolean }).destroyed &&
+        this._pixiRenderer.renderPipes
+      );
+    }
+
     private _updatePositions() {
-      if (!this._pixiRenderer) return;
+      if (!this._isRendererActive() || !this._pixiRenderer) return;
 
       if (
         this._backgroundSprite &&
+        !this._backgroundSprite.destroyed &&
         gdjs.PixiImageManager.isTextureValid(this._backgroundSprite.texture)
       ) {
         this._backgroundSprite.position.x = this._pixiRenderer.width / 2;
@@ -133,43 +159,53 @@ namespace gdjs {
         this._backgroundSprite.scale.y = scale;
       }
 
-      if (this._gdevelopLogoSprite) {
-        this._gdevelopLogoSprite.position.x = this._pixiRenderer.width / 2;
-        this._gdevelopLogoSprite.position.y = this._pixiRenderer.height / 2;
-        const logoWidth = 680;
-        const border =
-          this._pixiRenderer.width > this._pixiRenderer.height &&
-          this._pixiRenderer.width > 500
-            ? 150
-            : 35;
-        const desiredWidth = Math.min(
-          logoWidth,
-          Math.max(1, this._pixiRenderer.width - border * 2)
-        );
-        const scale = desiredWidth / logoWidth;
-        this._gdevelopLogoSprite.scale.x = scale;
-        this._gdevelopLogoSprite.scale.y = scale;
+      if (this._gdevelopLogoSprite && !this._gdevelopLogoSprite.destroyed) {
+        if (
+          !gdjs.PixiImageManager.isTextureValid(
+            this._gdevelopLogoSprite.texture
+          )
+        ) {
+          this._gdevelopLogoSprite.visible = false;
+        } else {
+          this._gdevelopLogoSprite.position.x = this._pixiRenderer.width / 2;
+          this._gdevelopLogoSprite.position.y = this._pixiRenderer.height / 2;
+          const maxLogoWidth = 680;
+          const border =
+            this._pixiRenderer.width > this._pixiRenderer.height &&
+            this._pixiRenderer.width > 500
+              ? 150
+              : 35;
+          const desiredWidth = Math.min(
+            maxLogoWidth,
+            Math.max(1, this._pixiRenderer.width - border * 2)
+          );
+          const scale = desiredWidth / this._gdevelopLogoSprite.texture.width;
+          this._gdevelopLogoSprite.scale.x = scale;
+          this._gdevelopLogoSprite.scale.y = scale;
 
-        // Give up trying to show the logo if the resolution is really too small.
-        // TODO: use a low resolution logo instead.
-        this._gdevelopLogoSprite.visible =
-          this._pixiRenderer.width > 200 && this._pixiRenderer.height > 200;
+          // Give up trying to show the logo if the resolution is really too small.
+          // TODO: use a low resolution logo instead.
+          this._gdevelopLogoSprite.visible =
+            this._pixiRenderer.width > 200 && this._pixiRenderer.height > 200;
+        }
       }
     }
 
     private _render(timeInMs: float) {
+      this._animationFrameId = null;
       if (
-        !this._pixiRenderer ||
-        (this._pixiRenderer as { destroyed?: boolean }).destroyed
+        this._state === LoadingScreenState.FINISHED ||
+        this._loadingScreenContainer.destroyed ||
+        !this._isRendererActive()
       ) {
         return;
       }
 
       // Continue the rendering loop as long as the loading screen is not finished.
-      if (this._state !== LoadingScreenState.FINISHED) {
-        requestAnimationFrame(() => this._render(performance.now()));
-        this._renderIfNeeded(timeInMs);
-      }
+      this._animationFrameId = requestAnimationFrame(() =>
+        this._render(performance.now())
+      );
+      this._renderIfNeeded(timeInMs);
     }
 
     renderIfNeeded(): boolean {
@@ -177,14 +213,18 @@ namespace gdjs {
     }
 
     private _renderIfNeeded(timeInMs: float): boolean {
+      if (
+        this._state === LoadingScreenState.FINISHED ||
+        this._loadingScreenContainer.destroyed
+      ) {
+        return true;
+      }
+
       if (timeInMs - this._lastFrameTimeInMs < 1000 / 60) {
         return false;
       }
 
-      if (
-        !this._pixiRenderer ||
-        (this._pixiRenderer as { destroyed?: boolean }).destroyed
-      ) {
+      if (!this._isRendererActive() || !this._pixiRenderer) {
         return false;
       }
 
@@ -195,9 +235,6 @@ namespace gdjs {
 
       this._updatePositions();
 
-      if (this._state === LoadingScreenState.FINISHED) {
-        return true;
-      }
       if (this._state == LoadingScreenState.NOT_STARTED) {
         this._pixiRenderer.background.color =
           this._loadingScreenData.backgroundColor;
@@ -305,10 +342,48 @@ namespace gdjs {
 
     private _finishLoadingScreen(): void {
       this._state = LoadingScreenState.FINISHED;
+      if (this._animationFrameId !== null) {
+        cancelAnimationFrame(this._animationFrameId);
+        this._animationFrameId = null;
+      }
+      if (this._cleanupLogoListeners) {
+        this._cleanupLogoListeners();
+        this._cleanupLogoListeners = null;
+      }
+
+      if (this._backgroundSprite) {
+        if (!this._backgroundSprite.destroyed) {
+          this._backgroundSprite.texture = PIXI.Texture.EMPTY;
+          this._backgroundSprite.destroy({ texture: false });
+        }
+        this._backgroundSprite = null;
+      }
+      if (this._gdevelopLogoSprite) {
+        if (!this._gdevelopLogoSprite.destroyed) {
+          this._gdevelopLogoSprite.texture = PIXI.Texture.EMPTY;
+          this._gdevelopLogoSprite.destroy({ texture: false });
+        }
+        this._gdevelopLogoSprite = null;
+      }
+      if (this._progressBarGraphics) {
+        if (!this._progressBarGraphics.destroyed) {
+          this._progressBarGraphics.destroy();
+        }
+        this._progressBarGraphics = null;
+      }
+      if (!this._loadingScreenContainer.destroyed) {
+        this._loadingScreenContainer.destroy({
+          children: true,
+          context: true,
+          texture: false,
+        });
+      }
+
       if (this._gdevelopLogoTexture && !this._gdevelopLogoTexture.destroyed) {
         this._gdevelopLogoTexture.destroy(true);
       }
       this._gdevelopLogoTexture = null;
+      this._pixiRenderer = null;
     }
 
     unload(): Promise<void> {

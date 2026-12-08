@@ -203,12 +203,12 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     {
       name: 'brightness',
       effectData: brightnessEffectData,
-      expectedQuadColor: [148, 255, 148],
+      expectedQuadColor: [76, 255, 76],
     },
     {
       name: 'contrast',
       effectData: lowContrastEffectData,
-      expectedQuadColor: [136, 224, 136],
+      expectedQuadColor: [64, 191, 64],
     },
   ].forEach(({ name, effectData, expectedQuadColor }) => {
     it(`only changes the ${name} of what is rendered on the layer`, async () => {

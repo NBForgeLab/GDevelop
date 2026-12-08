@@ -14,11 +14,12 @@ namespace gdjs {
       gpu: /* wgsl */ `
         fn effect(uv: vec2<f32>) -> vec4<f32> {
           var texColor = sampleColor(uv);
-          let opacity = clamp(texColor.a, 0.0, 1.0);
-          if (opacity <= 0.0) {
+          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
             return texColor;
           }
-          var rgb = texColor.rgb / opacity;
+          let opacity = clamp(texColor.a, 0.0, 1.0);
+          let scale = select(1.0, opacity, opacity > 0.0);
+          var rgb = texColor.rgb / scale;
           let angle = fx.uParams.x * 3.14159265;
           let s = sin(angle);
           let c = cos(angle);
@@ -35,17 +36,18 @@ namespace gdjs {
           } else {
             rgb += (average - rgb) * (-saturation);
           }
-          return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * opacity, texColor.a);
+          return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * scale, texColor.a);
         }
       `,
       gl: /* glsl */ `
         vec4 effect(vec2 uv) {
           vec4 texColor = sampleColor(uv);
-          float opacity = clamp(texColor.a, 0.0, 1.0);
-          if (opacity <= 0.0) {
+          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
             return texColor;
           }
-          vec3 rgb = texColor.rgb / opacity;
+          float opacity = clamp(texColor.a, 0.0, 1.0);
+          float scale = opacity > 0.0 ? opacity : 1.0;
+          vec3 rgb = texColor.rgb / scale;
           float angle = uParams.x * 3.14159265;
           float s = sin(angle);
           float c = cos(angle);
@@ -62,13 +64,13 @@ namespace gdjs {
           } else {
             rgb += (average - rgb) * (-saturation);
           }
-          return vec4(clamp(rgb, vec3(0.0), vec3(1.0)) * opacity, texColor.a);
+          return vec4(clamp(rgb, vec3(0.0), vec3(1.0)) * scale, texColor.a);
         }
       `,
     };
 
     constructor() {
-      super({ stage: 'beforeToneMapping' });
+      super({ stage: 'afterToneMapping' });
     }
 
     get hue(): number {

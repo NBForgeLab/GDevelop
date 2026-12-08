@@ -48,7 +48,7 @@ namespace gdjs {
     };
 
     constructor() {
-      super({ stage: 'beforeToneMapping' });
+      super({ stage: 'afterToneMapping' });
     }
 
     get brightness(): number {

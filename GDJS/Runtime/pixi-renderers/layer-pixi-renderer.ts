@@ -43,119 +43,202 @@ namespace gdjs {
     [-1, +1, +1],
   ];
 
-  const sortConvexPolygon = (points: PIXI3D.Vector3[]): PIXI3D.Vector3[] => {
-    if (points.length <= 2) return points;
-    const cx = points.reduce((s, p) => s + p.x, 0) / points.length;
-    const cy = points.reduce((s, p) => s + p.y, 0) / points.length;
-    return points
-      .map((p) => ({ p, a: Math.atan2(p.y - cy, p.x - cx) }))
-      .sort((u, v) => u.a - v.a)
-      .map((u) => u.p);
+  const MIN_CAMERA_NEAR_DISTANCE = 1e-6;
+
+  type PlaneProjectionScratch = {
+    camWorld: PIXI3D.Matrix4;
+    view: PIXI3D.Matrix4;
+    proj: PIXI3D.Matrix4;
+    invViewProj: PIXI3D.Matrix4;
+    forward: PIXI3D.Vector3;
+    rayDir: PIXI3D.Vector3;
+    projPoint: PIXI3D.Vector3;
+    corners: PIXI3D.Vector3[];
+    polyPool: PIXI3D.Vector3[];
+    poly: PIXI3D.Vector3[];
+    angles: number[];
   };
 
-  const intersectSegmentWithZ0 = (
-    a: PIXI3D.Vector3,
-    b: PIXI3D.Vector3,
-    eps = 1e-9
-  ): PIXI3D.Vector3 | null => {
-    const az = a.z;
-    const bz = b.z;
-    const dz = bz - az;
-    if (Math.abs(dz) < eps) {
-      return null;
+  let planeProjectionScratch: PlaneProjectionScratch | null = null;
+
+  const getPlaneProjectionScratch = (): PlaneProjectionScratch => {
+    if (!planeProjectionScratch) {
+      const corners: PIXI3D.Vector3[] = [];
+      for (let i = 0; i < NDC_CORNERS.length; i++) {
+        corners.push(new PIXI3D.Vector3());
+      }
+      const polyPool: PIXI3D.Vector3[] = [];
+      const angles: number[] = [];
+      // 8 corners + 12 edges = at most 20 raw intersection candidates before dedup.
+      for (let i = 0; i < 20; i++) {
+        polyPool.push(new PIXI3D.Vector3());
+        angles.push(0);
+      }
+      planeProjectionScratch = {
+        camWorld: new PIXI3D.Matrix4(),
+        view: new PIXI3D.Matrix4(),
+        proj: new PIXI3D.Matrix4(),
+        invViewProj: new PIXI3D.Matrix4(),
+        forward: new PIXI3D.Vector3(),
+        rayDir: new PIXI3D.Vector3(),
+        projPoint: new PIXI3D.Vector3(),
+        corners,
+        polyPool,
+        poly: [],
+        angles,
+      };
     }
-    const t = -az / dz;
-    if (t < -eps || t > 1 + eps) {
-      return null;
-    }
-    return new PIXI3D.Vector3(
-      a.x + t * (b.x - a.x),
-      a.y + t * (b.y - a.y),
-      0
-    );
+    return planeProjectionScratch;
   };
 
-  const dedupPoints = (
+  const sortConvexPolygonInPlace = (
     points: PIXI3D.Vector3[],
-    eps = 1e-6
-  ): PIXI3D.Vector3[] => {
-    const out: PIXI3D.Vector3[] = [];
-    for (const p of points) {
-      const exists = out.some(
-        (q) => Math.abs(p.x - q.x) < eps && Math.abs(p.y - q.y) < eps
-      );
-      if (!exists) out.push(p);
+    angles: number[]
+  ): void => {
+    const count = points.length;
+    if (count <= 2) return;
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0; i < count; i++) {
+      cx += points[i].x;
+      cy += points[i].y;
     }
-    return out;
+    cx /= count;
+    cy /= count;
+    for (let i = 0; i < count; i++) {
+      angles[i] = Math.atan2(points[i].y - cy, points[i].x - cx);
+    }
+    for (let i = 1; i < count; i++) {
+      const point = points[i];
+      const angle = angles[i];
+      let j = i - 1;
+      while (j >= 0 && angles[j] > angle) {
+        points[j + 1] = points[j];
+        angles[j + 1] = angles[j];
+        j--;
+      }
+      points[j + 1] = point;
+      angles[j + 1] = angle;
+    }
   };
 
   const computeCameraMatrices = (
     camera: PIXI3D.Camera3D,
     aspect: number,
     camWorldOut: PIXI3D.Matrix4,
-    invViewProjOut: PIXI3D.Matrix4
+    invViewProjOut: PIXI3D.Matrix4,
+    scratch: PlaneProjectionScratch
   ) => {
     camera.getGlobalTransform(camWorldOut);
-    const view = new PIXI3D.Matrix4().getInverse(camWorldOut);
-    const proj = camera.computeProjection(aspect, new PIXI3D.Matrix4());
-    invViewProjOut.multiplyMatrices(proj, view);
+    scratch.view.getInverse(camWorldOut);
+    camera.computeProjection(aspect, scratch.proj);
+    invViewProjOut.multiplyMatrices(scratch.proj, scratch.view);
     invViewProjOut.getInverse(invViewProjOut);
   };
 
   const clipFrustumAgainstZ0 = (
     camera: PIXI3D.Camera3D,
-    aspect: number
+    aspect: number,
+    scratch: PlaneProjectionScratch
   ): PIXI3D.Vector3[] => {
-    const camWorld = new PIXI3D.Matrix4();
-    const invViewProj = new PIXI3D.Matrix4();
-    computeCameraMatrices(camera, aspect, camWorld, invViewProj);
-
-    const corners = NDC_CORNERS.map(([nx, ny, nz]) =>
-      new PIXI3D.Vector3(nx, ny, nz).applyMatrix4(invViewProj)
+    computeCameraMatrices(
+      camera,
+      aspect,
+      scratch.camWorld,
+      scratch.invViewProj,
+      scratch
     );
-    const hits: PIXI3D.Vector3[] = [];
-    for (const v of corners) {
+
+    const { corners, polyPool, poly } = scratch;
+    for (let i = 0; i < NDC_CORNERS.length; i++) {
+      const [nx, ny, nz] = NDC_CORNERS[i];
+      corners[i].set(nx, ny, nz).applyMatrix4(scratch.invViewProj);
+    }
+
+    let hitCount = 0;
+    const addUniqueHit = (x: number, y: number) => {
+      for (let k = 0; k < hitCount; k++) {
+        const existing = poly[k];
+        if (Math.abs(x - existing.x) < 1e-6 && Math.abs(y - existing.y) < 1e-6) {
+          return;
+        }
+      }
+      if (hitCount < polyPool.length) {
+        const slot = polyPool[hitCount];
+        slot.set(x, y, 0);
+        poly[hitCount] = slot;
+        hitCount++;
+      }
+    };
+
+    for (let i = 0; i < corners.length; i++) {
+      const v = corners[i];
       if (Math.abs(v.z) < 1e-9) {
-        hits.push(new PIXI3D.Vector3(v.x, v.y, 0));
+        addUniqueHit(v.x, v.y);
       }
     }
-    for (const [i, j] of FRUSTUM_EDGES) {
-      const p = intersectSegmentWithZ0(corners[i], corners[j]);
-      if (p) hits.push(p);
+    for (let i = 0; i < FRUSTUM_EDGES.length; i++) {
+      const [edgeA, edgeB] = FRUSTUM_EDGES[i];
+      const a = corners[edgeA];
+      const b = corners[edgeB];
+      const dz = b.z - a.z;
+      if (Math.abs(dz) < 1e-9) continue;
+      const t = -a.z / dz;
+      if (t < -1e-9 || t > 1 + 1e-9) continue;
+      addUniqueHit(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y));
     }
-    const unique = dedupPoints(hits);
-    if (unique.length < 3) return [];
-    return sortConvexPolygon(unique);
+
+    poly.length = hitCount;
+    if (hitCount < 3) {
+      poly.length = 0;
+      return poly;
+    }
+    sortConvexPolygonInPlace(poly, scratch.angles);
+    return poly;
   };
 
   const projectNDCToZ0 = (
     camera: PIXI3D.Camera3D,
     aspect: number,
     nx: number,
-    ny: number
+    ny: number,
+    out: PIXI3D.Vector3
   ): PIXI3D.Vector3 | null => {
-    const camWorld = new PIXI3D.Matrix4();
-    const invViewProj = new PIXI3D.Matrix4();
-    computeCameraMatrices(camera, aspect, camWorld, invViewProj);
+    const scratch = getPlaneProjectionScratch();
+    computeCameraMatrices(
+      camera,
+      aspect,
+      scratch.camWorld,
+      scratch.invViewProj,
+      scratch
+    );
 
-    const origin = new PIXI3D.Vector3();
-    const dir = new PIXI3D.Vector3();
     if (camera.mode === 'orthographic') {
-      origin.set(nx, ny, 0).applyMatrix4(invViewProj);
-      dir.set(0, 0, -1).transformDirection(camWorld);
-    } else {
-      camWorld.extractPosition(origin);
-      const p = new PIXI3D.Vector3(nx, ny, 0.5).applyMatrix4(invViewProj);
-      dir.copyFrom(p).subtract(origin).normalize();
+      // Camera3D.computeProjection maps near -> nz = -1 and far -> nz = +1.
+      out.set(nx, ny, -1).applyMatrix4(scratch.invViewProj);
+      scratch.rayDir.set(0, 0, -1).transformDirection(scratch.camWorld);
+      const dz = scratch.rayDir.z;
+      if (Math.abs(dz) < 1e-8) return null;
+      const t = -out.z / dz;
+      const maxDist = Math.max(0, camera.far - camera.near);
+      if (t < -1e-6 || t > maxDist + 1e-6) return null;
+      const clampedT = Math.max(0, Math.min(maxDist, t));
+      out.addScaledVector(scratch.rayDir, clampedT);
+      out.z = 0;
+      return out;
     }
 
-    const dz = dir.z;
+    scratch.camWorld.extractPosition(out);
+    const projZ = Number.isFinite(camera.far) ? 1 : 0.5;
+    scratch.projPoint.set(nx, ny, projZ).applyMatrix4(scratch.invViewProj);
+    scratch.rayDir.copyFrom(scratch.projPoint).subtract(out).normalize();
+    const dz = scratch.rayDir.z;
     if (Math.abs(dz) < 1e-8) return null;
-    const t = -origin.z / dz;
+    const t = -out.z / dz;
     if (t <= 0) return null;
-
-    origin.addScaledVector(dir, t).z = 0;
-    return origin;
+    out.addScaledVector(scratch.rayDir, t);
+    out.z = 0;
+    return out;
   };
 
   /**
@@ -199,11 +282,21 @@ namespace gdjs {
     private _scene3DContainer: PIXI3D.Container3D | null = null;
     private _world3DContainer: PIXI3D.Container3D | null = null;
     private _planeGeometry3D: PIXI3D.PlaneGeometry | null = null;
-    private _planeMaterial3D: PIXI3D.FlatMaterial | null = null;
+    private _planeMaterial3D: PIXI3D.BaseMaterial3D | null = null;
+    private _planeOpaqueMaterial3D: PIXI3D.BaseMaterial3D | null = null;
     private _planeMesh3D: PIXI3D.Mesh3D | null = null;
+    private _planeOpaqueMesh3D: PIXI3D.Mesh3D | null = null;
     private _is2DRenderingPlaneShown: boolean = true;
     private _is2DPlaneInView: boolean = true;
     private _isUsing2DPlane: boolean = false;
+    private _planeBoxW: float = 0;
+    private _planeBoxH: float = 0;
+    private _planeCenterX: float = 0;
+    private _planeCenterY: float = 0;
+    private _planeWorldCenterX: float = 0;
+    private _planeWorldCenterY: float = 0;
+    private _planeWorldHalfExtentX: float = 0;
+    private _planeWorldHalfExtentY: float = 0;
     private _postProcessingPasses: PostProcessingPass[] = [];
     private _cameraRotationX: float = 0;
     private _cameraRotationY: float = 0;
@@ -215,6 +308,17 @@ namespace gdjs {
     private static matrix4: PIXI3D.Matrix4 | null = null;
     private static rayOrigin: PIXI3D.Vector3 | null = null;
     private static rayDirection: PIXI3D.Vector3 | null = null;
+
+    /** @internal */
+    static projectNDCToZ0(
+      camera: PIXI3D.Camera3D,
+      aspect: number,
+      nx: number,
+      ny: number,
+      out: PIXI3D.Vector3 = new PIXI3D.Vector3()
+    ): PIXI3D.Vector3 | null {
+      return projectNDCToZ0(camera, aspect, nx, ny, out);
+    }
 
     /**
      * @param layer The layer
@@ -300,9 +404,19 @@ namespace gdjs {
     }
 
     onSceneUnloaded() {
-      if (this._renderTexture) {
-        this._renderTexture.destroy(true);
-        this._renderTexture = null;
+      // Destroy 3D plane meshes/materials and View3D before destroying
+      // `_renderTexture` so neither references a destroyed texture.
+      if (this._planeOpaqueMesh3D) {
+        this._planeOpaqueMesh3D.destroy({
+          geometry: false,
+          material: true,
+          texture: false,
+        });
+        this._planeOpaqueMesh3D = null;
+        this._planeOpaqueMaterial3D = null;
+      } else if (this._planeOpaqueMaterial3D) {
+        this._planeOpaqueMaterial3D.destroy();
+        this._planeOpaqueMaterial3D = null;
       }
       if (this._planeMesh3D) {
         this._planeMesh3D.destroy({
@@ -330,6 +444,14 @@ namespace gdjs {
         this._world3DContainer = null;
         this._postProcessingPasses = [];
       }
+      if (this._renderTexture) {
+        this._renderTexture.destroy(true);
+        this._renderTexture = null;
+      }
+    }
+
+    destroy() {
+      this.onSceneUnloaded();
     }
 
     /**
@@ -372,7 +494,7 @@ namespace gdjs {
           .getRuntimeScene()
           .getScene()
           .getRenderer3DInverseWorldScale();
-        const width = this._layer.getWidth() * inverseWorldScale;
+        const width = Math.max(1, this._layer.getWidth()) * inverseWorldScale;
         camera.orthographicSize = width / 2;
       }
 
@@ -519,51 +641,71 @@ namespace gdjs {
         this._layer.getRenderingType() ===
         gdjs.RuntimeLayerRenderingType.TWO_D_PLUS_THREE_D
       ) {
-        this.set2DPlaneMaxDrawingDistance(
+        // Do not call set2DPlaneMaxDrawingDistance() here because `Layer` fields
+        // are not initialized yet while `super()` is running `_setup3DRendering`.
+        this._2DPlaneMaxDrawingDistance = Math.max(
+          0,
           this._layer.getInitialCamera2DPlaneMaxDrawingDistance()
         );
 
         const pixiRenderer = this._runtimeGameRenderer.getPIXIRenderer();
         this._createPixiRenderTexture(pixiRenderer);
 
+        const baseColorTexture = this._renderTexture || PIXI.Texture.EMPTY;
         this._planeGeometry3D = new PIXI3D.PlaneGeometry({
           width: 1,
           height: 1,
           flipV: false,
         });
-        this._planeMaterial3D = new PIXI3D.FlatMaterial({
-          baseColorTexture: this._renderTexture || PIXI.Texture.EMPTY,
-          alphaMode: 'blend',
-          fog: false,
-          doubleSided: true,
+        this._planeMaterial3D = PIXI3D.createPlane2DBlendMaterial(PIXI3D, {
+          baseColorTexture,
         });
-        (
-          this._planeMaterial3D as { _skipsToneCurve?: boolean }
-        )._skipsToneCurve = true;
+        this._planeOpaqueMaterial3D = PIXI3D.createPlane2DOpaqueMaterial(
+          PIXI3D,
+          {
+            baseColorTexture,
+          }
+        );
         this._planeMesh3D = new PIXI3D.Mesh3D({
           geometry: this._planeGeometry3D,
           material: this._planeMaterial3D,
           castShadow: false,
           receiveShadow: false,
         });
-        this._planeMesh3D.visible = false;
+        this._planeOpaqueMesh3D = new PIXI3D.Mesh3D({
+          geometry: this._planeGeometry3D,
+          material: this._planeOpaqueMaterial3D,
+          castShadow: false,
+          receiveShadow: false,
+        });
+        this._set2DPlaneVisible(false);
+        this._planeMesh3D.addChild(this._planeOpaqueMesh3D);
         this._scene3DContainer.addChild(this._planeMesh3D);
       }
 
-      this.updateWorldScale();
+      // Initialize static scale and near/far bounds without calling updatePosition()
+      // before `Layer` instance fields are ready; `onCreated()` runs first updatePosition().
+      this._applyWorldScale();
     }
 
     setCamera3DNearPlaneDistance(distance: number) {
       const camera = this.getCamera3D();
-      if (!camera) return;
+      if (!camera || !Number.isFinite(distance)) return;
 
       const inverseWorldScale = this._layer
         .getRuntimeScene()
         .getRenderer3DInverseWorldScale();
-      camera.near = Math.min(
-        Math.max(distance * inverseWorldScale, 0.000001),
-        camera.far
+      const maxNear = Math.max(
+        MIN_CAMERA_NEAR_DISTANCE,
+        camera.far - MIN_CAMERA_NEAR_DISTANCE
       );
+      camera.near = Math.min(
+        Math.max(distance * inverseWorldScale, MIN_CAMERA_NEAR_DISTANCE),
+        maxNear
+      );
+      if (camera.far < camera.near + MIN_CAMERA_NEAR_DISTANCE) {
+        camera.far = camera.near + MIN_CAMERA_NEAR_DISTANCE;
+      }
       this.updatePosition();
     }
 
@@ -578,11 +720,15 @@ namespace gdjs {
 
     setCamera3DFarPlaneDistance(distance: number) {
       const camera = this.getCamera3D();
-      if (!camera) return;
+      if (!camera || !Number.isFinite(distance)) return;
       const inverseWorldScale = this._layer
         .getRuntimeScene()
         .getRenderer3DInverseWorldScale();
-      camera.far = Math.max(distance * inverseWorldScale, camera.near);
+      camera.near = Math.max(camera.near, MIN_CAMERA_NEAR_DISTANCE);
+      camera.far = Math.max(
+        distance * inverseWorldScale,
+        camera.near + MIN_CAMERA_NEAR_DISTANCE
+      );
       this.updatePosition();
     }
 
@@ -613,18 +759,60 @@ namespace gdjs {
       return this._planeMesh3D;
     }
 
+    get2DPlaneOpaqueMesh3D(): PIXI3D.Mesh3D | null {
+      return this._planeOpaqueMesh3D;
+    }
+
+    private _set2DPlaneVisible(visible: boolean): void {
+      if (this._planeMesh3D) {
+        this._planeMesh3D.visible = visible;
+      }
+      if (this._planeOpaqueMesh3D) {
+        this._planeOpaqueMesh3D.visible = visible;
+      }
+    }
+
     shouldRender2DOn3DPlane(): boolean {
       return !!(this._planeMesh3D && this.hasActive3DRendering());
+    }
+
+    /**
+     * Write the visible Z=0 2D world-space AABB for this layer when it renders
+     * 2D content onto the 3D plane (`shouldRender2DOn3DPlane()`).
+     * Returns `false` if 2D objects render directly with the 2D camera instead.
+     */
+    getVisible2DPlaneWorldBounds(
+      out: [float, float, float, float],
+      scale: float
+    ): boolean {
+      if (!this.shouldRender2DOn3DPlane()) {
+        return false;
+      }
+      if (!this._is2DPlaneInView) {
+        out[0] = Infinity;
+        out[1] = Infinity;
+        out[2] = -Infinity;
+        out[3] = -Infinity;
+        return true;
+      }
+      const scaledHalfExtentX = this._planeWorldHalfExtentX * scale;
+      const scaledHalfExtentY = this._planeWorldHalfExtentY * scale;
+      out[0] = this._planeWorldCenterX - scaledHalfExtentX;
+      out[1] = this._planeWorldCenterY - scaledHalfExtentY;
+      out[2] = this._planeWorldCenterX + scaledHalfExtentX;
+      out[3] = this._planeWorldCenterY + scaledHalfExtentY;
+      return true;
     }
 
     show2DRenderingPlane(enable: boolean) {
       this._is2DRenderingPlaneShown = !!enable;
       if (!this._planeMesh3D) return;
-      this._planeMesh3D.visible =
+      this._set2DPlaneVisible(
         this.shouldRender2DOn3DPlane() &&
-        this._is2DPlaneInView &&
-        this._is2DRenderingPlaneShown &&
-        this.has2DObjects();
+          this._is2DPlaneInView &&
+          this._is2DRenderingPlaneShown &&
+          this.has2DObjects()
+      );
     }
 
     set2DPlaneMaxDrawingDistance(h: float) {
@@ -651,44 +839,62 @@ namespace gdjs {
       this.updatePosition();
     }
 
-    private _get2DPlaneSize(): [number, number] {
+    private _compute2DPlaneBounds(
+      angleCosValue: number,
+      angleSinValue: number
+    ): boolean {
       const camera = this.getCamera3D();
-      if (!camera) return [0, 0];
+      if (!camera) return false;
       const layerHeight = Math.max(1, this._layer.getHeight());
       const layerWidth = Math.max(1, this._layer.getWidth());
       const targetAspect = layerWidth / layerHeight;
+      const scratch = getPlaneProjectionScratch();
 
-      const poly = clipFrustumAgainstZ0(camera, targetAspect);
+      const poly = clipFrustumAgainstZ0(camera, targetAspect, scratch);
       if (poly.length === 0) {
-        return [0, 0];
+        this._planeBoxW = 0;
+        this._planeBoxH = 0;
+        return false;
       }
 
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      for (const p of poly) {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-      }
-      let boxW = Math.max(1e-8, maxX - minX);
-      let boxH = Math.max(1e-8, maxY - minY);
+      // Project onto the rotated 2D plane's local (u, v) axes in 3D Z=0 space
+      // matching `_planeMesh3D.rotation.set(0, 0, -angle)` under Y-mirroring.
+      const ux = angleCosValue;
+      const uy = angleSinValue;
+      const vx = -angleSinValue;
+      const vy = angleCosValue;
 
-      const boxAspect = boxW / boxH;
-      if (boxAspect < targetAspect) {
+      let minU = Infinity;
+      let maxU = -Infinity;
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i];
+        const u = p.x * ux + p.y * uy;
+        const v = p.x * vx + p.y * vy;
+        if (u < minU) minU = u;
+        if (u > maxU) maxU = u;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+
+      const spanU = Math.max(1e-8, maxU - minU);
+      const spanV = Math.max(1e-8, maxV - minV);
+      let boxW = spanU;
+      let boxH = spanV;
+
+      if (boxW / boxH < targetAspect) {
         boxW = targetAspect * boxH;
       } else {
         boxH = boxW / targetAspect;
       }
 
-      const camWorld = camera.getGlobalTransform(new PIXI3D.Matrix4());
-      const forward = new PIXI3D.Vector3(0, 0, -1).transformDirection(camWorld);
+      camera.getGlobalTransform(scratch.camWorld);
+      scratch.forward.set(0, 0, -1).transformDirection(scratch.camWorld);
 
       const freeCos = Math.cos(gdjs.toRad(this._2DPlaneClampFreeTiltDeg));
       const hardCos = Math.cos(gdjs.toRad(this._2DPlaneClampHardTiltDeg));
-      const tiltCos = Math.abs(forward.z);
+      const tiltCos = Math.abs(scratch.forward.z);
 
       let w = 0;
       if (tiltCos <= hardCos) w = 1;
@@ -712,61 +918,35 @@ namespace gdjs {
         }
       }
 
-      return [boxW, boxH];
+      // Unclamped: center on oriented bounds to enclose the full frustum footprint.
+      // Clamped: keep the plane inside `[minU..maxU, minV..maxV]` closest to camera XY
+      // so foreground stays crisp even when corners miss Z=0 under steep/asymmetric tilt.
+      scratch.camWorld.extractPosition(scratch.projPoint);
+      const camU = scratch.projPoint.x * ux + scratch.projPoint.y * uy;
+      const camV = scratch.projPoint.x * vx + scratch.projPoint.y * vy;
+      const cu =
+        boxW >= spanU
+          ? 0.5 * (minU + maxU)
+          : Math.max(
+              minU + boxW * 0.5,
+              Math.min(maxU - boxW * 0.5, camU)
+            );
+      const cv =
+        boxH >= spanV
+          ? 0.5 * (minV + maxV)
+          : Math.max(
+              minV + boxH * 0.5,
+              Math.min(maxV - boxH * 0.5, camV)
+            );
+
+      this._planeBoxW = boxW;
+      this._planeBoxH = boxH;
+      this._planeCenterX = cu * ux + cv * vx;
+      this._planeCenterY = cu * uy + cv * vy;
+      return true;
     }
 
-    private _get2DPlanePosition(boxH: number): [number, number] {
-      const camera = this.getCamera3D();
-      if (!camera) return [0, 0];
-      const aspect =
-        Math.max(1, this._layer.getWidth()) /
-        Math.max(1, this._layer.getHeight());
-
-      const bottomLeft = projectNDCToZ0(camera, aspect, -1, -1);
-      const bottomRight = projectNDCToZ0(camera, aspect, +1, -1);
-
-      let cx: number;
-      let cy: number;
-
-      if (bottomLeft && bottomRight) {
-        const mx = 0.5 * (bottomLeft.x + bottomRight.x);
-        const my = 0.5 * (bottomLeft.y + bottomRight.y);
-
-        let dx = bottomRight.x - bottomLeft.x;
-        let dy = bottomRight.y - bottomLeft.y;
-        const len = Math.hypot(dx, dy) || 1;
-        dx /= len;
-        dy /= len;
-
-        let nx = -dy;
-        let ny = dx;
-
-        const midIn = projectNDCToZ0(camera, aspect, 0, -0.5);
-        if (midIn) {
-          const vx = midIn.x - mx;
-          const vy = midIn.y - my;
-          if (vx * nx + vy * ny < 0) {
-            nx = -nx;
-            ny = -ny;
-          }
-        }
-
-        cx = mx + nx * (boxH * 0.5);
-        cy = my + ny * (boxH * 0.5);
-      } else {
-        const centerRay = projectNDCToZ0(camera, aspect, 0, 0);
-        if (centerRay) {
-          cx = centerRay.x;
-          cy = centerRay.y;
-        } else {
-          cx = camera.position.x;
-          cy = camera.position.y;
-        }
-      }
-      return [cx, cy];
-    }
-
-    updateWorldScale(): void {
+    private _applyWorldScale(): void {
       if (!this._scene3DContainer || !this._view3D) {
         return;
       }
@@ -781,13 +961,26 @@ namespace gdjs {
         inverseWorldScale
       );
       if (camera.mode === 'orthographic') {
-        const width = this._layer.getWidth() * inverseWorldScale;
+        const width = Math.max(1, this._layer.getWidth()) * inverseWorldScale;
         camera.orthographicSize = width / 2;
       }
-      camera.near =
-        this._layer.getInitialCamera3DNearPlaneDistance() * inverseWorldScale;
-      camera.far =
-        this._layer.getInitialCamera3DFarPlaneDistance() * inverseWorldScale;
+      const near = Math.max(
+        this._layer.getInitialCamera3DNearPlaneDistance() * inverseWorldScale,
+        MIN_CAMERA_NEAR_DISTANCE
+      );
+      const far = Math.max(
+        this._layer.getInitialCamera3DFarPlaneDistance() * inverseWorldScale,
+        near + MIN_CAMERA_NEAR_DISTANCE
+      );
+      camera.near = near;
+      camera.far = far;
+    }
+
+    updateWorldScale(): void {
+      if (!this._scene3DContainer || !this._view3D) {
+        return;
+      }
+      this._applyWorldScale();
       this.updatePosition();
     }
 
@@ -836,27 +1029,40 @@ namespace gdjs {
       this._isUsing2DPlane = shouldRenderLayerIn3D;
 
       if (camera && this._planeMesh3D) {
-        const [boxW, boxH] = this._get2DPlaneSize();
-        if (boxW === 0 || boxH === 0) {
+        const hasPlane = this._compute2DPlaneBounds(
+          angleCosValue,
+          angleSinValue
+        );
+        if (!hasPlane || this._planeBoxW === 0 || this._planeBoxH === 0) {
           this._is2DPlaneInView = false;
-          this._planeMesh3D.visible = false;
+          this._set2DPlaneVisible(false);
+          this._planeWorldHalfExtentX = 0;
+          this._planeWorldHalfExtentY = 0;
         } else {
           this._is2DPlaneInView = true;
-          const [cx, cy] = this._get2DPlanePosition(boxH);
           const worldScale = this._layer
             .getRuntimeScene()
             .getRenderer3DWorldScale();
-          const planeWidth = boxW * worldScale;
-          const planeHeight = boxH * worldScale;
-          const planeX = cx * worldScale;
-          const planeY = -cy * worldScale;
+          const planeWidth = this._planeBoxW * worldScale;
+          const planeHeight = this._planeBoxH * worldScale;
+          const planeX = this._planeCenterX * worldScale;
+          const planeY = -this._planeCenterY * worldScale;
+          const absCos = Math.abs(angleCosValue);
+          const absSin = Math.abs(angleSinValue);
+          this._planeWorldCenterX = planeX;
+          this._planeWorldCenterY = planeY;
+          this._planeWorldHalfExtentX =
+            0.5 * (planeWidth * absCos + planeHeight * absSin);
+          this._planeWorldHalfExtentY =
+            0.5 * (planeWidth * absSin + planeHeight * absCos);
 
           this._planeMesh3D.scale.set(planeWidth, planeHeight, 1);
           this._planeMesh3D.position.set(planeX, planeY, 0);
           this._planeMesh3D.rotation.set(0, 0, -angle);
 
           if (shouldRenderLayerIn3D) {
-            effectivePixiZoom = this._layer.getWidth() / planeWidth;
+            effectivePixiZoom =
+              Math.max(1, this._layer.getWidth()) / planeWidth;
             this._pixiContainer.scale.set(effectivePixiZoom, effectivePixiZoom);
             this._pixiContainer.rotation = angle;
 
@@ -912,6 +1118,7 @@ namespace gdjs {
           Math.max(1, this._layer.getHeight())
         );
       }
+      this._update3DCameraAspectAndPosition();
     }
 
     isCameraRotatedIn3D() {
@@ -1157,11 +1364,12 @@ namespace gdjs {
         this._view3D.visible = this.hasActive3DRendering();
         if (this._planeMesh3D) {
           this._pixiContainer.visible = !shouldUsePlane;
-          this._planeMesh3D.visible =
+          this._set2DPlaneVisible(
             shouldUsePlane &&
-            this._is2DPlaneInView &&
-            this._is2DRenderingPlaneShown &&
-            this.has2DObjects();
+              this._is2DPlaneInView &&
+              this._is2DRenderingPlaneShown &&
+              this.has2DObjects()
+          );
         }
       }
     }
@@ -1228,12 +1436,14 @@ namespace gdjs {
         return;
       }
 
-      const width = this._isLightingLayer
-        ? pixiRenderer.screen.width
-        : Math.max(1, Math.round(this._layer.getWidth()));
-      const height = this._isLightingLayer
-        ? pixiRenderer.screen.height
-        : Math.max(1, Math.round(this._layer.getHeight()));
+      const width =
+        (this._isLightingLayer
+          ? pixiRenderer.screen.width
+          : Math.max(1, Math.round(this._layer.getWidth()))) || 100;
+      const height =
+        (this._isLightingLayer
+          ? pixiRenderer.screen.height
+          : Math.max(1, Math.round(this._layer.getHeight()))) || 100;
       this._oldWidth = width;
       this._oldHeight = height;
       const resolution = pixiRenderer.resolution;
@@ -1244,8 +1454,8 @@ namespace gdjs {
           ? 'nearest'
           : 'linear';
       this._renderTexture = PIXI.RenderTexture.create({
-        width: width || 100,
-        height: height || 100,
+        width,
+        height,
         resolution,
         scaleMode,
         dynamic: true,
@@ -1262,16 +1472,18 @@ namespace gdjs {
         if (!this._renderTexture) {
           return;
         }
+        const targetWidth = pixiRenderer.screen.width || 100;
+        const targetHeight = pixiRenderer.screen.height || 100;
+        const resolution = pixiRenderer.resolution;
         if (
-          this._oldWidth !== pixiRenderer.screen.width ||
-          this._oldHeight !== pixiRenderer.screen.height
+          this._oldWidth !== targetWidth ||
+          this._oldHeight !== targetHeight ||
+          this._oldResolution !== resolution
         ) {
-          this._renderTexture.resize(
-            pixiRenderer.screen.width || 100,
-            pixiRenderer.screen.height || 100
-          );
-          this._oldWidth = pixiRenderer.screen.width;
-          this._oldHeight = pixiRenderer.screen.height;
+          this._renderTexture.resize(targetWidth, targetHeight, resolution);
+          this._oldWidth = targetWidth;
+          this._oldHeight = targetHeight;
+          this._oldResolution = resolution;
         }
 
         this._clearColor[3] = 1;
@@ -1286,8 +1498,14 @@ namespace gdjs {
 
       if (!this._renderTexture) {
         this._createPixiRenderTexture(pixiRenderer);
-        if (this._planeMaterial3D && this._renderTexture) {
-          this._planeMaterial3D.textures.baseColor = this._renderTexture;
+        if (this._renderTexture) {
+          if (this._planeMaterial3D) {
+            this._planeMaterial3D.textures.baseColor = this._renderTexture;
+          }
+          if (this._planeOpaqueMaterial3D) {
+            this._planeOpaqueMaterial3D.textures.baseColor =
+              this._renderTexture;
+          }
         }
       }
       if (!this._renderTexture) {

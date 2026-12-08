@@ -167,6 +167,11 @@ namespace gdjs {
           enabledByDefault: false,
         },
       });
+      // Destroy Pixi's AccessibilitySystem immediately: even with
+      // activateOnTab and enabledByDefault disabled, its constructor
+      // unconditionally appends a 1x1 touch-hook <button> to document.body
+      // on mobile/tablet devices (see pixijs/pixijs#5111).
+      renderer.accessibility?.destroy?.();
       this._pixiRenderer = renderer;
     }
 

@@ -228,7 +228,8 @@ namespace gdjs {
   const getTransparentMaterial = (): PIXI3D.FlatMaterial => {
     if (!transparentMaterial || transparentMaterial.destroyed) {
       transparentMaterial = new PIXI3D.FlatMaterial({
-        baseColor: [1, 1, 1, 0],
+        baseColor: [1, 1, 1],
+        alpha: 0,
         alphaMode: 'mask',
         alphaCutoff: 1,
       });
@@ -314,6 +315,13 @@ namespace gdjs {
     }
 
     destroy(): void {
+      this._cubeContainer.removeFromParent();
+      this._cubeContainer.destroy({
+        children: true,
+        geometry: false,
+        material: false,
+      });
+      this._faceMeshes.length = 0;
       for (let i = 0; i < this._ownedFaceGeometries.length; i++) {
         const ownedGeometry = this._ownedFaceGeometries[i];
         if (ownedGeometry) {
@@ -442,15 +450,13 @@ namespace gdjs {
       if (meshIndex === undefined) return;
 
       const faceMesh = this._faceMeshes[meshIndex];
-      const isVisible =
-        this._cube3DRuntimeObject.isFaceAtIndexVisible(faceIndex);
       faceMesh.material = getFaceMaterial(
         this._cube3DRuntimeObject,
         faceIndex
       );
-      if (isVisible) {
-        this.updateTextureUvMapping(faceIndex);
-      }
+      // Always reconcile geometry/UV state even when hidden so releasing repeat,
+      // changing orientation, or flipping back-face rotation does not retain stale geometry.
+      this.updateTextureUvMapping(faceIndex);
     }
 
     private _updateFaceWinding(): void {
@@ -465,7 +471,7 @@ namespace gdjs {
         : CW_QUAD_INDICES;
       for (let meshIndex = 0; meshIndex < 6; meshIndex++) {
         const ownedGeometry = this._ownedFaceGeometries[meshIndex];
-        if (ownedGeometry) {
+        if (ownedGeometry && ownedGeometry.buffers !== null) {
           ownedGeometry.indexBuffer.data.set(targetIndices);
           ownedGeometry.indexBuffer.update();
         } else {
@@ -488,6 +494,7 @@ namespace gdjs {
     updateTextureUvMapping(faceIndex?: number) {
       const firstMeshIndex =
         faceIndex === undefined ? 0 : faceIndexToMeshIndex[faceIndex];
+      if (firstMeshIndex === undefined) return;
       const lastMeshIndex = faceIndex === undefined ? 5 : firstMeshIndex;
       const tileScale = this._cube3DRuntimeObject.getTileScale() || 1;
       const shouldOrientateFacesTowardsY =
@@ -505,14 +512,20 @@ namespace gdjs {
         }
 
         const faceMesh = this._faceMeshes[meshIndex];
+        const currentFaceIndex = meshIndexToFaceIndex[meshIndex];
         const shouldRepeatTexture =
           this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(
-            meshIndexToFaceIndex[meshIndex]
+            currentFaceIndex
           );
         let textureWidth = 1;
         let textureHeight = 1;
         if (shouldRepeatTexture) {
-          const map = faceMesh.material.textures.baseColor;
+          if (
+            !this._cube3DRuntimeObject.isFaceAtIndexVisible(currentFaceIndex)
+          ) {
+            continue;
+          }
+          const map = faceMesh.material.textures?.baseColor;
           if (!map) {
             continue;
           }

@@ -82,8 +82,12 @@ namespace gdjs {
           updatePreRender(target: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'intensity') {
-              this._intensity = value;
-              this._environment.intensity = value / Math.PI;
+              const clampedIntensity = Math.max(
+                0,
+                Number.isFinite(value) ? value : 0
+              );
+              this._intensity = clampedIntensity;
+              this._environment.intensity = clampedIntensity / Math.PI;
             } else if (parameterName === 'elevation') {
               this._elevation = value;
               this.updateRotation();
@@ -170,8 +174,12 @@ namespace gdjs {
           updateFromNetworkSyncData(
             syncData: HemisphereLightFilterNetworkSyncData
           ): void {
-            this._intensity = syncData.i;
-            this._environment.intensity = syncData.i / Math.PI;
+            const clampedIntensity = Math.max(
+              0,
+              Number.isFinite(syncData.i) ? syncData.i : 0
+            );
+            this._intensity = clampedIntensity;
+            this._environment.intensity = clampedIntensity / Math.PI;
             this._skyColor = syncData.sc;
             this._environment.skyColor = syncData.sc;
             this._groundColor = syncData.gc;

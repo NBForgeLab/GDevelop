@@ -69,7 +69,15 @@ async function buildPixi3DBundle() {
         export * from '@pixi/3d/extras';
         export { Model3DWinding } from './Runtime/Pixi3D/Model3DWinding';
         export { decodeModel3DData, fetchModel3DData } from './Runtime/Pixi3D/Model3DData';
-        export { parseModel3DWithOwnedTextures } from './Runtime/Pixi3D/Model3DTextures';
+        export {
+          parseModel3DWithOwnedTextures,
+          prepareSkinnedModelSource,
+        } from './Runtime/Pixi3D/Model3DTextures';
+        export {
+          PLANE_2D_OPAQUE_ALPHA_CUTOFF,
+          createPlane2DOpaqueMaterial,
+          createPlane2DBlendMaterial,
+        } from './Runtime/Pixi3D/Plane2DMaterials';
         import '@pixi/3d/webgl';
       `,
       resolveDir: gdjsRoot,

@@ -189,7 +189,7 @@ namespace gdjs {
       rx: float,
       ry: float,
       rz: float,
-      out: PIXI3D.Matrix4
+      out: PIXI3D.Matrix4 = new PIXI3D.Matrix4()
     ): PIXI3D.Matrix4 => {
       setQuaternionFromEulerZYX(_tempQuat, rx, ry, rz);
       return out.makeRotationFromQuaternion(_tempQuat);
@@ -200,7 +200,7 @@ namespace gdjs {
      */
     export const getRotationMatrixFromNode = (
       node: PIXI3D.Container3D,
-      out: PIXI3D.Matrix4
+      out: PIXI3D.Matrix4 = new PIXI3D.Matrix4()
     ): PIXI3D.Matrix4 => {
       return out.makeRotationFromQuaternion(node.quaternion);
     };

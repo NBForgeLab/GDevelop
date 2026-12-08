@@ -387,6 +387,11 @@ namespace gdjs {
     ) {
       this._disposeCurrentModel();
 
+      PIXI3D.prepareSkinnedModelSource(this._originalModel, {
+        Buffer: PIXI.Buffer,
+        Geometry3D: PIXI3D.Geometry3D,
+      });
+
       const model3D = new PIXI3D.Model3D({
         source: this._originalModel,
         autoUpdate: false,

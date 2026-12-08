@@ -203,12 +203,20 @@ namespace gdjs {
       }
       if (this._light) {
         const geometry = this._light.geometry;
+        const shader = this._light.shader;
         this._light.removeFromParent();
         this._light.destroy();
         this._light = null;
         geometry.destroy(true);
+        // Keep destroyPrograms = false so the shared GlProgram cache stays intact.
+        shader?.destroy();
         this._pixiVertexBuffer = null;
         this._pixiIndexBuffer = null;
+      }
+      if (this._debugLight) {
+        this._debugLight.removeFromParent();
+        this._debugLight.destroy();
+        this._debugLight = null;
       }
       // We dot not destroy the texture, as it is managed by the PixiImageManager.
     }
@@ -493,9 +501,11 @@ namespace gdjs {
         this._light.blendMode = 'add';
       } else {
         const oldGeometry = this._light.geometry;
+        const oldShader = this._light.shader;
         this._light.shader = shader;
         this._light.geometry = geometry;
         oldGeometry.destroy(true);
+        oldShader?.destroy();
       }
       this._meshLightVerticesVersion = -1;
     }

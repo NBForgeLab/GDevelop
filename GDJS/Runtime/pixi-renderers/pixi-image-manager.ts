@@ -209,7 +209,7 @@ namespace gdjs {
         resource: image,
         label: url,
       });
-      const texture = new PIXI.Texture({ source, label: url });
+      const texture = new PIXI.Texture({ source, label: url, dynamic: true });
       image.addEventListener('load', () => {
         if (!source.destroyed) {
           source.update();
@@ -664,8 +664,15 @@ namespace gdjs {
       const resourceName = resourceData.name;
       const texture = this._loadedTextures.getFromName(resourceName);
       if (texture) {
-        texture.destroy(true);
-        this._loadedTextures.delete(resourceData);
+        const hasNoRemainingAliases =
+          this._loadedTextures.delete(resourceData);
+        if (
+          hasNoRemainingAliases &&
+          texture !== this._invalidTexture &&
+          !texture.destroyed
+        ) {
+          texture.destroy(true);
+        }
       }
 
       const repeatTex = this._loadedRepeating3DTextures.get(resourceName);
@@ -690,6 +697,7 @@ namespace gdjs {
             this._loadedCubeTextures.delete(cubeTextureKey);
           }
         }
+        this._loadedCubeTextureKeysByResourceName.delete(resourceName);
       }
     }
   }
@@ -707,11 +715,17 @@ namespace gdjs {
         values = [];
         this.map.set(key, values);
       }
-      values.push(value);
+      if (!values.includes(value)) {
+        values.push(value);
+      }
+    }
+
+    delete(key: K): void {
+      this.map.delete(key);
     }
 
     deleteValuesFor(key: K): void {
-      this.map.delete(key);
+      this.delete(key);
     }
 
     clear(): void {

@@ -478,16 +478,24 @@ namespace gdjs {
       for (const name in this._layers.items) {
         if (this._layers.items.hasOwnProperty(name)) {
           const theLayer = this._layers.items[name];
-          this._layersCameraCoordinates[name] = this._layersCameraCoordinates[
-            name
-          ] || [0, 0, 0, 0];
-          this._layersCameraCoordinates[name][0] =
+          const cameraCoords =
+            this._layersCameraCoordinates[name] || [0, 0, 0, 0];
+          this._layersCameraCoordinates[name] = cameraCoords;
+          const layerRenderer = theLayer.getRenderer();
+          if (
+            layerRenderer &&
+            typeof layerRenderer.getVisible2DPlaneWorldBounds === 'function' &&
+            layerRenderer.getVisible2DPlaneWorldBounds(cameraCoords, scale)
+          ) {
+            continue;
+          }
+          cameraCoords[0] =
             theLayer.getCameraX() - (theLayer.getCameraWidth() / 2) * scale;
-          this._layersCameraCoordinates[name][1] =
+          cameraCoords[1] =
             theLayer.getCameraY() - (theLayer.getCameraHeight() / 2) * scale;
-          this._layersCameraCoordinates[name][2] =
+          cameraCoords[2] =
             theLayer.getCameraX() + (theLayer.getCameraWidth() / 2) * scale;
-          this._layersCameraCoordinates[name][3] =
+          cameraCoords[3] =
             theLayer.getCameraY() + (theLayer.getCameraHeight() / 2) * scale;
         }
       }
