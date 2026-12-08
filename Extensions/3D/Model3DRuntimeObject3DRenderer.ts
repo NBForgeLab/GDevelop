@@ -64,7 +64,11 @@ namespace gdjs {
     private _disposeCurrentModel(): void {
       if (this._model3D) {
         this._model3D.removeFromParent();
-        this._model3D.destroy({ children: true, material: false, geometry: false });
+        this._model3D.destroy({
+          children: true,
+          material: false,
+          geometry: false,
+        });
         this._model3D = null;
       }
       this._winding.destroy();

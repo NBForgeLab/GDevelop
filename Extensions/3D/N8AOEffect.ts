@@ -98,7 +98,8 @@ namespace gdjs {
             if (this.pass.radius !== aoRadius) {
               this.pass.radius = aoRadius;
             }
-            const maxDistance = aoRadius * Math.max(0.01, this._distanceFalloff);
+            const maxDistance =
+              aoRadius * Math.max(0.01, this._distanceFalloff);
             if (this.pass.maxDistance !== maxDistance) {
               this.pass.maxDistance = maxDistance;
             }
@@ -129,7 +130,10 @@ namespace gdjs {
             return 0;
           }
           updateStringParameter(parameterName: string, value: string): void {
-            if (parameterName === 'quality' && qualitySamples[value] !== undefined) {
+            if (
+              parameterName === 'quality' &&
+              qualitySamples[value] !== undefined
+            ) {
               this.pass.samples = qualitySamples[value];
             }
             if (parameterName === 'color') {

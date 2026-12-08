@@ -159,7 +159,10 @@ namespace gdjs {
     const addUniqueHit = (x: number, y: number) => {
       for (let k = 0; k < hitCount; k++) {
         const existing = poly[k];
-        if (Math.abs(x - existing.x) < 1e-6 && Math.abs(y - existing.y) < 1e-6) {
+        if (
+          Math.abs(x - existing.x) < 1e-6 &&
+          Math.abs(y - existing.y) < 1e-6
+        ) {
           return;
         }
       }
@@ -593,7 +596,10 @@ namespace gdjs {
     private _setup3DRendering(
       runtimeInstanceContainerRenderer: gdjs.RuntimeInstanceContainerRenderer
     ): void {
-      if (typeof PIXI3D === 'undefined' || !(this._layer instanceof gdjs.Layer)) {
+      if (
+        typeof PIXI3D === 'undefined' ||
+        !(this._layer instanceof gdjs.Layer)
+      ) {
         return;
       }
       if (this._view3D || this._world3DContainer) {
@@ -927,17 +933,11 @@ namespace gdjs {
       const cu =
         boxW >= spanU
           ? 0.5 * (minU + maxU)
-          : Math.max(
-              minU + boxW * 0.5,
-              Math.min(maxU - boxW * 0.5, camU)
-            );
+          : Math.max(minU + boxW * 0.5, Math.min(maxU - boxW * 0.5, camU));
       const cv =
         boxH >= spanV
           ? 0.5 * (minV + maxV)
-          : Math.max(
-              minV + boxH * 0.5,
-              Math.min(maxV - boxH * 0.5, camV)
-            );
+          : Math.max(minV + boxH * 0.5, Math.min(maxV - boxH * 0.5, camV));
 
       this._planeBoxW = boxW;
       this._planeBoxH = boxH;
@@ -1016,8 +1016,7 @@ namespace gdjs {
 
         if (camera.mode === 'orthographic') {
           camera.zoom = this._layer.getCameraZoom();
-          camera.position.z =
-            this._layer.getCameraZ(null) * inverseWorldScale;
+          camera.position.z = this._layer.getCameraZ(null) * inverseWorldScale;
         } else {
           camera.position.z =
             this._layer.getCameraZ(camera.fov) * inverseWorldScale;
@@ -1310,8 +1309,7 @@ namespace gdjs {
       }
 
       const runtimeScene = this._layer.getRuntimeScene();
-      const worldZIn3D =
-        worldZ * runtimeScene.getRenderer3DInverseWorldScale();
+      const worldZIn3D = worldZ * runtimeScene.getRenderer3DInverseWorldScale();
       const distance = (worldZIn3D - origin.z) / direction.z;
       const hitX = origin.x + distance * direction.x;
       const hitY = origin.y + distance * direction.y;

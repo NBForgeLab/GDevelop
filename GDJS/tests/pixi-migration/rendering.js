@@ -2643,6 +2643,12 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       expect(/** @type {any} */ (pendingLoadingScreen)._unloadResolve).to.be(
         null
       );
+
+      // Re-entrant unload() after FINISHED must be a no-op without arming another timeout.
+      await pendingLoadingScreen.unload();
+      expect(/** @type {any} */ (pendingLoadingScreen)._unloadTimeoutId).to.be(
+        null
+      );
     } finally {
       if (loadingScreen) await loadingScreen.unload();
       cancelRafSpy.restore();

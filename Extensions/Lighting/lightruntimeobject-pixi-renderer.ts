@@ -383,9 +383,7 @@ namespace gdjs {
     }
 
     getRendererObject():
-      | PIXI.Mesh<PIXI.Geometry, PIXI.Shader>
-      | null
-      | PIXI.Container {
+      PIXI.Mesh<PIXI.Geometry, PIXI.Shader> | null | PIXI.Container {
       if (this._debugLight) {
         return this._debugLight;
       }

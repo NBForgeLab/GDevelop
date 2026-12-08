@@ -398,6 +398,9 @@ namespace gdjs {
     }
 
     unload(): Promise<void> {
+      if (this._state === LoadingScreenState.FINISHED) {
+        return Promise.resolve();
+      }
       const totalElapsedTime = (performance.now() - this._startTimeInMs) / 1000;
 
       /**

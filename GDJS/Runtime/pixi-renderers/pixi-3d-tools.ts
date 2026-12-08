@@ -16,45 +16,45 @@ namespace gdjs {
       triangleIndex: integer;
     };
 
-    const _tempMatrix = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Matrix4 : class {}
-    )() as PIXI3D.Matrix4;
-    const _tempQuat = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Quaternion : class {}
-    )() as PIXI3D.Quaternion;
-    const _tempCorner = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _tempInvMatrix = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Matrix4 : class {}
-    )() as PIXI3D.Matrix4;
-    const _tempLocalRay = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Ray : class {}
-    )() as PIXI3D.Ray;
-    const _vA = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _vB = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _vC = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _edge1 = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _edge2 = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _pvec = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _tvec = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
-    const _qvec = new (
-      typeof PIXI3D !== 'undefined' ? PIXI3D.Vector3 : class {}
-    )() as PIXI3D.Vector3;
+    const _tempMatrix = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Matrix4
+      : class {})() as PIXI3D.Matrix4;
+    const _tempQuat = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Quaternion
+      : class {})() as PIXI3D.Quaternion;
+    const _tempCorner = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _tempInvMatrix = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Matrix4
+      : class {})() as PIXI3D.Matrix4;
+    const _tempLocalRay = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Ray
+      : class {})() as PIXI3D.Ray;
+    const _vA = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _vB = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _vC = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _edge1 = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _edge2 = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _pvec = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _tvec = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
+    const _qvec = new (typeof PIXI3D !== 'undefined'
+      ? PIXI3D.Vector3
+      : class {})() as PIXI3D.Vector3;
 
     /**
      * Resolve a URL (possibly relative like `./pixi-renderers/...`) into an
@@ -323,10 +323,7 @@ namespace gdjs {
         if (node instanceof PIXI3D.Mesh3D && node.geometry) {
           const geometry = node.geometry;
           const topology = geometry.topology || 'triangle-list';
-          if (
-            topology === 'triangle-list' ||
-            topology === 'triangle-strip'
-          ) {
+          if (topology === 'triangle-list' || topology === 'triangle-strip') {
             const worldMatrix = node.getGlobalTransform(_tempMatrix);
             if (Math.abs(worldMatrix.determinant()) > 1e-12) {
               _tempInvMatrix.getInverse(worldMatrix);
@@ -370,9 +367,21 @@ namespace gdjs {
                       ) {
                         continue;
                       }
-                      _vA.set(positions[i0], positions[i0 + 1], positions[i0 + 2]);
-                      _vB.set(positions[i1], positions[i1 + 1], positions[i1 + 2]);
-                      _vC.set(positions[i2], positions[i2 + 1], positions[i2 + 2]);
+                      _vA.set(
+                        positions[i0],
+                        positions[i0 + 1],
+                        positions[i0 + 2]
+                      );
+                      _vB.set(
+                        positions[i1],
+                        positions[i1 + 1],
+                        positions[i1 + 2]
+                      );
+                      _vC.set(
+                        positions[i2],
+                        positions[i2 + 1],
+                        positions[i2 + 2]
+                      );
                       const localT = intersectRayTriangle(
                         _tempLocalRay,
                         _vA,

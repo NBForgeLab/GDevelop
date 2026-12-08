@@ -233,20 +233,28 @@ describe('Extensions/3D/JsExtension.js editor renderers', () => {
     }
   });
 
-  it('RenderedCube3DObject3DInstance uses NaN cache sentinel and destroys _pixiObject + _ownedContext', () => {
+  it('RenderedCube3DObject3DInstance uses NaN cache sentinel, skips dynamic geometry on hidden faces, and tears down idempotently', async () => {
     const { renderers3D } = register3DRenderers();
     const Cube3DRenderer = renderers3D.get('Scene3D::Cube3DObject')!;
     expect(Cube3DRenderer).toBeDefined();
 
     const project = gd.ProjectHelper.createNewGDJSProject();
     const cubeConfig = new gd.ObjectJsImplementation();
+    const cubeContent = createCubeContent();
+    cubeContent.frontFaceVisible = false;
+    cubeContent.frontFaceResourceRepeat = true;
     (
       cubeConfig as unknown as { content: ReturnType<typeof createCubeContent> }
-    ).content = createCubeContent();
+    ).content = cubeContent;
     const instance = new gd.InitialInstance();
     const container2D = new PIXI.Container();
     const container3D = new PIXI3D.Container3D();
+    const flatMaterial = new PIXI3D.FlatMaterial();
     const clearSpy = jest.spyOn(PIXI.Graphics.prototype, 'clear');
+    const containerDestroySpy = jest.spyOn(
+      PIXI3D.Container3D.prototype,
+      'destroy'
+    );
 
     try {
       const rendered = new Cube3DRenderer(
@@ -255,10 +263,13 @@ describe('Extensions/3D/JsExtension.js editor renderers', () => {
         cubeConfig,
         container2D,
         container3D,
-        {} as unknown as typeof import('./PixiResourcesLoader').default
+        {
+          get3DMaterial: () => Promise.resolve(flatMaterial),
+        } as unknown as typeof import('./PixiResourcesLoader').default
       ) as Rendered3DInstance & {
         _lastPixiWidth: number;
         _lastPixiHeight: number;
+        _ownedFaceGeometries: Array<PIXI3D.Geometry3D | null>;
       };
 
       expect(Number.isNaN(rendered._lastPixiWidth)).toBe(true);
@@ -269,60 +280,52 @@ describe('Extensions/3D/JsExtension.js editor renderers', () => {
       rendered.update();
       expect(clearSpy).toHaveBeenCalledTimes(1);
 
-      const renderedCubePrivate = rendered as unknown as {
-        _faceVisibilities: Array<boolean>;
-        _shouldRepeatTextureOnFace: Array<boolean>;
-        _needsDynamicGeometry: (meshIndex: number) => boolean;
-      };
-      // Hidden untinted faces with repeat enabled must not require dynamic geometry.
-      renderedCubePrivate._faceVisibilities = [
-        true,
-        false,
-        false,
-        false,
-        false,
-        false,
-      ];
-      renderedCubePrivate._shouldRepeatTextureOnFace = [
-        true,
-        true,
-        false,
-        false,
-        false,
-        false,
-      ];
-      expect(
-        [0, 1, 2, 3, 4, 5].some((i) =>
-          renderedCubePrivate._needsDynamicGeometry(i)
-        )
-      ).toBe(true);
-      renderedCubePrivate._faceVisibilities = [
-        false,
-        false,
-        false,
-        false,
-        false,
-        false,
-      ];
-      expect(
-        [0, 1, 2, 3, 4, 5].some((i) =>
-          renderedCubePrivate._needsDynamicGeometry(i)
-        )
-      ).toBe(false);
+      const object3D = rendered.get3DObject() as PIXI3D.Container3D;
+      const faceMeshes = object3D.children as Array<PIXI3D.Mesh3D>;
+      // Hidden untinted face with repeat enabled keeps shared static geometry.
+      expect(faceMeshes.every((mesh) => !mesh.geometry.dynamic)).toBe(true);
+      expect(rendered._ownedFaceGeometries.every((geo) => geo === null)).toBe(
+        true
+      );
+
+      // Showing the repeating face through real update() allocates owned dynamic geometry.
+      cubeContent.frontFaceVisible = true;
+      rendered.update();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(faceMeshes.some((mesh) => mesh.geometry.dynamic)).toBe(true);
+      expect(rendered._ownedFaceGeometries.filter(Boolean)).toHaveLength(1);
+
+      // Hiding the repeating face through update() releases the owned dynamic geometry.
+      cubeContent.frontFaceVisible = false;
+      rendered.update();
+      expect(faceMeshes.every((mesh) => !mesh.geometry.dynamic)).toBe(true);
+      expect(rendered._ownedFaceGeometries.every((geo) => geo === null)).toBe(
+        true
+      );
 
       const graphics = rendered.getPixiObject() as PIXI.Graphics;
       const context = graphics.context;
-      const object3D = rendered.get3DObject() as PIXI3D.Container3D;
       rendered.onRemovedFromScene();
+      const destroyCallsAfterFirstTeardown =
+        containerDestroySpy.mock.calls.length;
+      expect(destroyCallsAfterFirstTeardown).toBe(7);
+
+      expect(() => rendered.onRemovedFromScene()).not.toThrow();
 
       expect(rendered._wasDestroyed).toBe(true);
+      expect(containerDestroySpy).toHaveBeenCalledTimes(
+        destroyCallsAfterFirstTeardown
+      );
       expect(container2D.children).toHaveLength(0);
       expect(container3D.children).toHaveLength(0);
       expect(graphics.destroyed).toBe(true);
       expect(context.destroyed).toBe(true);
       expect(object3D.destroyed).toBe(true);
     } finally {
+      containerDestroySpy.mockRestore();
       clearSpy.mockRestore();
+      flatMaterial.destroy();
       container2D.destroy({ children: true });
       container3D.destroy({ children: true });
       cubeConfig.delete();

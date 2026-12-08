@@ -3125,6 +3125,7 @@ module.exports = {
       }
 
       onRemovedFromScene() {
+        if (this._wasDestroyed) return;
         super.onRemovedFromScene();
         // Keep textures because they are shared by all sprites.
         if (this._pixiObject) {
@@ -3413,6 +3414,7 @@ module.exports = {
       }
 
       onRemovedFromScene() {
+        if (this._wasDestroyed) return;
         super.onRemovedFromScene();
         if (this._pixiObject) {
           this._pixiObject.destroy();
@@ -4083,6 +4085,7 @@ module.exports = {
       }
 
       onRemovedFromScene() {
+        if (this._wasDestroyed) return;
         super.onRemovedFromScene();
         if (this._pixiObject) {
           this._pixiObject.destroy({
@@ -4410,6 +4413,7 @@ module.exports = {
       }
 
       onRemovedFromScene() {
+        if (this._wasDestroyed) return;
         super.onRemovedFromScene();
         this._disposeModel();
         if (this._object3D) {
