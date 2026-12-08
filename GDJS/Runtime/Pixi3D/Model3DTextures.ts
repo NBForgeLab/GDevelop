@@ -168,7 +168,11 @@ export const prepareSkinnedModelSource = (
 };
 
 export const parseModel3DWithOwnedTextures = async (
-  pixi: { Loader: typeof Loader; Assets: { loader: Loader }; Buffer?: typeof Buffer },
+  pixi: {
+    Loader: typeof Loader;
+    Assets: { loader: Loader };
+    Buffer?: typeof Buffer;
+  },
   pixi3D: {
     loadImages: typeof loadImages;
     parseGltf: typeof parseGltf;

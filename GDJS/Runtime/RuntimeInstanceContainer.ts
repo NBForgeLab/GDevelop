@@ -478,8 +478,9 @@ namespace gdjs {
       for (const name in this._layers.items) {
         if (this._layers.items.hasOwnProperty(name)) {
           const theLayer = this._layers.items[name];
-          const cameraCoords =
-            this._layersCameraCoordinates[name] || [0, 0, 0, 0];
+          const cameraCoords = this._layersCameraCoordinates[name] || [
+            0, 0, 0, 0,
+          ];
           this._layersCameraCoordinates[name] = cameraCoords;
           const layerRenderer = theLayer.getRenderer();
           if (

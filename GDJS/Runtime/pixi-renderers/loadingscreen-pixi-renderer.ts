@@ -35,6 +35,8 @@ namespace gdjs {
     private _gdevelopLogoTexture: PIXI.Texture | null = null;
     private _cleanupLogoListeners: (() => void) | null = null;
     private _animationFrameId: number | null = null;
+    private _unloadTimeoutId: ReturnType<typeof setTimeout> | null = null;
+    private _unloadResolve: (() => void) | null = null;
     _progressBarGraphics: PIXI.Graphics | null = null;
 
     _state: LoadingScreenState = LoadingScreenState.NOT_STARTED;
@@ -342,6 +344,15 @@ namespace gdjs {
 
     private _finishLoadingScreen(): void {
       this._state = LoadingScreenState.FINISHED;
+      if (this._unloadTimeoutId !== null) {
+        clearTimeout(this._unloadTimeoutId);
+        this._unloadTimeoutId = null;
+      }
+      if (this._unloadResolve) {
+        const resolve = this._unloadResolve;
+        this._unloadResolve = null;
+        resolve();
+      }
       if (this._animationFrameId !== null) {
         cancelAnimationFrame(this._animationFrameId);
         this._animationFrameId = null;
@@ -422,12 +433,22 @@ namespace gdjs {
       const remainingTime =
         this._loadingScreenData.minDuration - totalElapsedTime;
       this.setPercent(100);
-      return new Promise((resolve) =>
-        setTimeout(() => {
+      return new Promise((resolve) => {
+        if (this._unloadTimeoutId !== null) {
+          clearTimeout(this._unloadTimeoutId);
+          this._unloadTimeoutId = null;
+        }
+        if (this._unloadResolve) {
+          const previousResolve = this._unloadResolve;
+          this._unloadResolve = null;
+          previousResolve();
+        }
+        this._unloadResolve = resolve;
+        this._unloadTimeoutId = setTimeout(() => {
+          this._unloadTimeoutId = null;
           this._finishLoadingScreen();
-          resolve();
-        }, remainingTime * 1000)
-      );
+        }, remainingTime * 1000);
+      });
     }
   }
 

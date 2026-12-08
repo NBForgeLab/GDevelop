@@ -407,7 +407,12 @@ describe('Pixi migration - 2D and 3D rendering', function () {
           {
             name: 'Blur',
             effectType: 'KawaseBlur',
-            doubleParameters: { blur: 2, quality: 2, pixelSizeX: 1, pixelSizeY: 1 },
+            doubleParameters: {
+              blur: 2,
+              quality: 2,
+              pixelSizeX: 1,
+              pixelSizeY: 1,
+            },
             stringParameters: {},
             booleanParameters: {},
           },
@@ -664,9 +669,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
               expect(uvs[i]).to.be.within(0, 1);
             }
           }
-          expect(Array.from(child.geometry.indices)).to.eql([
-            0, 2, 1, 2, 3, 1,
-          ]);
+          expect(Array.from(child.geometry.indices)).to.eql([0, 2, 1, 2, 3, 1]);
         }
       }
     }
@@ -1175,7 +1178,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const camera3D = renderer.getCamera3D();
     expect(planeMesh).to.be.ok();
     expect(camera3D).to.be.ok();
-    if (!planeMesh || !camera3D) throw new Error('Expected 2D plane and Camera3D');
+    if (!planeMesh || !camera3D)
+      throw new Error('Expected 2D plane and Camera3D');
 
     // Default orthographic cameraZ = (far + near) / 2.
     expect(layer.getCameraZ(null)).to.be.within(2501, 2502);
@@ -1189,7 +1193,12 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     // camera at default cameraZ = (far + near) / 2 and front-half cameraZ = 500.
     const worldScale = scene.getRenderer3DWorldScale();
     const aspect = 480 / 270;
-    const hitMid = gdjs.LayerPixiRenderer.projectNDCToZ0(camera3D, aspect, 0, 0);
+    const hitMid = gdjs.LayerPixiRenderer.projectNDCToZ0(
+      camera3D,
+      aspect,
+      0,
+      0
+    );
     expect(hitMid).to.be.ok();
     const hitCorner = gdjs.LayerPixiRenderer.projectNDCToZ0(
       camera3D,
@@ -1470,7 +1479,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const camera3D = renderer.getCamera3D();
     expect(planeMesh).to.be.ok();
     expect(camera3D).to.be.ok();
-    if (!planeMesh || !camera3D) throw new Error('Expected 2D plane and Camera3D');
+    if (!planeMesh || !camera3D)
+      throw new Error('Expected 2D plane and Camera3D');
 
     layer.setCameraX(320);
     layer.setCameraY(210);
@@ -1942,7 +1952,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const camera3D = renderer.getCamera3D();
     expect(planeMesh).to.be.ok();
     expect(camera3D).to.be.ok();
-    if (!planeMesh || !camera3D) throw new Error('Expected 2D plane and Camera3D');
+    if (!planeMesh || !camera3D)
+      throw new Error('Expected 2D plane and Camera3D');
 
     const pixiRenderer = game.getRenderer().getPIXIRenderer();
     const gl = /** @type {any} */ (pixiRenderer).gl;
@@ -2597,6 +2608,41 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       expect(loadingScreen._progressBarGraphics).to.be(null);
       expect(loadingScreen._pixiRenderer).to.be(null);
       expect(loadingScreen.renderIfNeeded()).to.be(true);
+
+      // Pending unload timeout is cancelled and its Promise resolves if _finishLoadingScreen runs early.
+      const pendingLoadingScreen = new gdjs.LoadingScreenRenderer(
+        runtimeGame.getRenderer(),
+        imageManager,
+        {
+          backgroundImageResourceName: '',
+          showGDevelopSplash: false,
+          showProgressBar: false,
+          minDuration: 10,
+          backgroundColor: 0x000000,
+          backgroundFadeInDuration: 0,
+          logoAndProgressFadeInDuration: 0,
+          logoAndProgressLogoFadeInDelay: 0,
+          progressBarWidthPercent: 50,
+          progressBarMinWidth: 0,
+          progressBarMaxWidth: 0,
+          progressBarHeight: 10,
+          progressBarColor: 0xffffff,
+        },
+        false,
+        true
+      );
+      const pendingUnloadPromise = pendingLoadingScreen.unload();
+      expect(
+        /** @type {any} */ (pendingLoadingScreen)._unloadTimeoutId
+      ).to.not.be(null);
+      /** @type {any} */ (pendingLoadingScreen)._finishLoadingScreen();
+      await pendingUnloadPromise;
+      expect(/** @type {any} */ (pendingLoadingScreen)._unloadTimeoutId).to.be(
+        null
+      );
+      expect(/** @type {any} */ (pendingLoadingScreen)._unloadResolve).to.be(
+        null
+      );
     } finally {
       if (loadingScreen) await loadingScreen.unload();
       cancelRafSpy.restore();
@@ -2770,6 +2816,11 @@ describe('Pixi migration - 2D and 3D rendering', function () {
   });
 
   it('preserves shared-file textures in ResourceCache until the last alias is unloaded, cleans cube-texture keys on unload, and disposes 3D textures/materials in dispose()', async () => {
+    const faceBCanvas = document.createElement('canvas');
+    faceBCanvas.width = 64;
+    faceBCanvas.height = 64;
+    const faceBUrl = faceBCanvas.toDataURL('image/png');
+
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -2797,6 +2848,13 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         kind: 'image',
         name: 'cube-face',
         file: 'base/GDJS/tests/tests-utils/assets/64x64.jpg',
+        metadata: '',
+        userAdded: false,
+      },
+      {
+        kind: 'image',
+        name: 'cube-face-b',
+        file: faceBUrl,
         metadata: '',
         userAdded: false,
       },
@@ -2844,28 +2902,39 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(texA.destroyed).to.be(true);
     expect(texASource.destroyed).to.be(true);
 
-    // unloadResource() cleans _loadedCubeTextureKeysByResourceName as well as _loadedCubeTextures.
+    // unloadResource() cleans _loadedCubeTextureKeysByResourceName across ALL face resources.
+    await imageManager.loadResource('cube-face-b');
     const cubeTex = imageManager.getCubeTexture(
       'cube-face',
+      'cube-face-b',
       'cube-face',
+      'cube-face-b',
       'cube-face',
-      'cube-face',
-      'cube-face',
-      'cube-face'
+      'cube-face-b'
     );
     expect(cubeTex.destroyed).to.be(false);
     expect(
-      /** @type {any} */ (imageManager)._loadedCubeTextureKeysByResourceName.getValuesFor(
-        'cube-face'
-      )
+      /** @type {any} */ (
+        imageManager
+      )._loadedCubeTextureKeysByResourceName.getValuesFor('cube-face')
+    ).to.be.ok();
+    expect(
+      /** @type {any} */ (
+        imageManager
+      )._loadedCubeTextureKeysByResourceName.getValuesFor('cube-face-b')
     ).to.be.ok();
     imageManager.unloadResource(resources[3]);
     expect(cubeTex.destroyed).to.be(true);
     expect(/** @type {any} */ (imageManager)._loadedCubeTextures.size).to.be(0);
     expect(
-      /** @type {any} */ (imageManager)._loadedCubeTextureKeysByResourceName.getValuesFor(
-        'cube-face'
-      )
+      /** @type {any} */ (
+        imageManager
+      )._loadedCubeTextureKeysByResourceName.getValuesFor('cube-face')
+    ).to.be(undefined);
+    expect(
+      /** @type {any} */ (
+        imageManager
+      )._loadedCubeTextureKeysByResourceName.getValuesFor('cube-face-b')
     ).to.be(undefined);
 
     // dispose() disposes _loadedRepeating3DTextures, _loadedCubeTextures, and _loaded3DMaterials.
@@ -3148,7 +3217,12 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
-    const { game, scene } = await createRenderedScene(resources, layers, [], []);
+    const { game, scene } = await createRenderedScene(
+      resources,
+      layers,
+      [],
+      []
+    );
     scene.setBackgroundColor(0, 0, 0);
     const layer = scene.getLayer('');
     const renderer = layer.getRenderer();
@@ -3196,6 +3270,13 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[0]).to.be.lessThan(40);
     gl.readPixels(192, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[1]).to.be.greaterThan(25);
+
+    // BrightnessAndContrast preserves additive glow (a === 0, rgb > 0) before darkening opaque pixels.
+    layer.setEffectDoubleParameter('HueFx', 'hue', 0);
+    layer.setEffectDoubleParameter('BcFx', 'brightness', -0.2);
+    scene.renderAndStep(1000 / 60);
+    gl.readPixels(192, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.greaterThan(10);
 
     // BrightnessAndContrast adjusts final output cleanly after tone mapping.
     const darkBackdropMesh = new PIXI3D.Mesh3D({
@@ -3785,7 +3866,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
           frontFaceResourceRepeat: true,
           backFaceResourceRepeat: false,
           leftFaceResourceRepeat: false,
-          rightFaceResourceRepeat: false,
+          rightFaceResourceRepeat: true,
           topFaceResourceRepeat: false,
           bottomFaceResourceRepeat: false,
           tint: '255;255;255',
@@ -3833,31 +3914,36 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       box.get3DRendererObject().children
     );
     const frontMesh = meshes[4];
+    const rightMesh = meshes[0];
     const leftMesh = meshes[1];
     const backMesh = meshes[5];
 
     const gl = /** @type {any} */ (game.getRenderer().getPIXIRenderer()).gl;
     const pixel = new Uint8Array(4);
 
-    // Front face starts visible & repeating with an owned dynamic geometry.
+    // Front face starts visible & repeating with an owned dynamic geometry;
+    // hidden repeating right face uses shared static geometry without allocating dynamic buffers.
     scene.renderAndStep(1000 / 60);
     const ownedFrontGeo = frontMesh.geometry;
     expect(ownedFrontGeo.dynamic).to.be(true);
     expect(ownedFrontGeo.buffers).to.not.be(null);
+    expect(rightMesh.geometry.dynamic).to.be(false);
     gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.greaterThan(200);
     expect(pixel[1]).to.be.greaterThan(200);
     expect(pixel[2]).to.be.greaterThan(200);
 
-    // Hide the front face -> background color (25, 45, 85) shows through.
+    // Hide the front face -> releases owned dynamic geometry immediately and background color shows through.
     box.setFaceVisibility('front', false);
+    expect(ownedFrontGeo.buffers).to.be(null);
+    expect(frontMesh.geometry.dynamic).to.be(false);
     scene.renderAndStep(1000 / 60);
     gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.lessThan(40);
     expect(pixel[2]).to.be.within(70, 100);
 
-    // Disable repeat while front face is hidden -> immediately releases owned dynamic geometry
-    // and restores shared static geometry (and orientation updates on hidden faces also reconcile).
+    // Disable repeat while front face is hidden and orient hidden faces ->
+    // keeps shared static geometry (and orientation updates on hidden faces also reconcile).
     const initialLeftGeo = leftMesh.geometry;
     const initialBackGeo = backMesh.geometry;
     box.setRepeatTextureOnFace('front', false);
@@ -3871,6 +3957,11 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(leftMesh.geometry.dynamic).to.be(false);
     expect(backMesh.geometry).to.not.be(initialBackGeo);
     expect(backMesh.geometry.dynamic).to.be(false);
+
+    // Showing the previously hidden repeating right face now allocates dynamic geometry cleanly.
+    box.setFaceVisibility('right', true);
+    expect(rightMesh.geometry.dynamic).to.be(true);
+    expect(rightMesh.geometry.buffers).to.not.be(null);
 
     // Re-showing the front face renders cleanly with the restored shared static geometry.
     box.setFaceVisibility('front', true);
@@ -4105,9 +4196,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(box.get3DRendererObject().scale.x).to.be.lessThan(0);
     expect(meshes[4].geometry).to.not.be(destroyedOwnedFrontGeo);
     expect(meshes[4].geometry.buffers).to.not.be(null);
-    expect(Array.from(meshes[4].geometry.indices)).to.eql([
-      0, 2, 1, 2, 3, 1,
-    ]);
+    expect(Array.from(meshes[4].geometry.indices)).to.eql([0, 2, 1, 2, 3, 1]);
 
     scene.renderAndStep(1000 / 60);
     gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -4319,7 +4408,15 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     for (let frame = 0; frame < 3; frame++) {
       steep.scene.renderAndStep(1000 / 60);
       expect(steep.sprite.getRendererObject().visible).to.be(true);
-      steepGl.readPixels(240, 135, 1, 1, steepGl.RGBA, steepGl.UNSIGNED_BYTE, pixel);
+      steepGl.readPixels(
+        240,
+        135,
+        1,
+        1,
+        steepGl.RGBA,
+        steepGl.UNSIGNED_BYTE,
+        pixel
+      );
       expect(pixel[1]).to.be.greaterThan(200);
     }
 
@@ -4341,7 +4438,15 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     for (let frame = 0; frame < 3; frame++) {
       asym.scene.renderAndStep(1000 / 60);
       expect(asym.sprite.getRendererObject().visible).to.be(true);
-      asymGl.readPixels(240, 135, 1, 1, asymGl.RGBA, asymGl.UNSIGNED_BYTE, pixel);
+      asymGl.readPixels(
+        240,
+        135,
+        1,
+        1,
+        asymGl.RGBA,
+        asymGl.UNSIGNED_BYTE,
+        pixel
+      );
       expect(pixel[1]).to.be.greaterThan(200);
     }
 
@@ -4744,7 +4849,12 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
-    const { game, scene } = await createRenderedScene([], layers, objects, instances);
+    const { game, scene } = await createRenderedScene(
+      [],
+      layers,
+      objects,
+      instances
+    );
     const layer = scene.getLayer('');
     const renderer = layer.getRenderer();
 
@@ -5055,7 +5165,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const opaqueMesh = renderer.get2DPlaneOpaqueMesh3D();
     expect(planeMesh).to.be.ok();
     expect(opaqueMesh).to.be.ok();
-    if (!planeMesh || !opaqueMesh) throw new Error('Expected both 2D plane meshes');
+    if (!planeMesh || !opaqueMesh)
+      throw new Error('Expected both 2D plane meshes');
     expect(opaqueMesh.parent).to.be(planeMesh);
     expect(planeMesh.visible).to.be(true);
     expect(opaqueMesh.visible).to.be(true);

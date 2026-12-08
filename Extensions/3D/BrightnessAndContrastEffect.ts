@@ -14,35 +14,37 @@ namespace gdjs {
       gpu: /* wgsl */ `
         fn effect(uv: vec2<f32>) -> vec4<f32> {
           var texColor = sampleColor(uv);
-          let opacity = clamp(texColor.a, 0.0, 1.0);
-          if (opacity <= 0.0) {
+          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
             return texColor;
           }
-          var color = texColor.rgb / opacity + fx.uParams.x;
+          let opacity = clamp(texColor.a, 0.0, 1.0);
+          let scale = select(1.0, opacity, opacity > 0.0);
+          var color = texColor.rgb / scale + fx.uParams.x;
           let contrast = fx.uParams.y;
           if (contrast > 0.0) {
             color = (color - 0.5) / max(1.0 - contrast, 0.0001) + 0.5;
           } else {
             color = (color - 0.5) * (1.0 + contrast) + 0.5;
           }
-          return vec4<f32>(max(color, vec3<f32>(0.0)) * opacity, texColor.a);
+          return vec4<f32>(max(color, vec3<f32>(0.0)) * scale, texColor.a);
         }
       `,
       gl: /* glsl */ `
         vec4 effect(vec2 uv) {
           vec4 texColor = sampleColor(uv);
-          float opacity = clamp(texColor.a, 0.0, 1.0);
-          if (opacity <= 0.0) {
+          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
             return texColor;
           }
-          vec3 color = texColor.rgb / opacity + uParams.x;
+          float opacity = clamp(texColor.a, 0.0, 1.0);
+          float scale = opacity > 0.0 ? opacity : 1.0;
+          vec3 color = texColor.rgb / scale + uParams.x;
           float contrast = uParams.y;
           if (contrast > 0.0) {
             color = (color - 0.5) / max(1.0 - contrast, 0.0001) + 0.5;
           } else {
             color = (color - 0.5) * (1.0 + contrast) + 0.5;
           }
-          return vec4(max(color, vec3(0.0)) * opacity, texColor.a);
+          return vec4(max(color, vec3(0.0)) * scale, texColor.a);
         }
       `,
     };

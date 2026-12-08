@@ -245,8 +245,7 @@ namespace gdjs {
       }
       const resource = this._getImageResource(resourceName);
       const image = this._getImageSource(resourceName);
-      const scaleMode =
-        resource && !resource.smoothed ? 'nearest' : 'linear';
+      const scaleMode = resource && !resource.smoothed ? 'nearest' : 'linear';
       const repeatingSource = new PIXI.ImageSource({
         resource: image,
         addressMode: 'repeat',
@@ -606,11 +605,7 @@ namespace gdjs {
      */
     dispose(): void {
       for (const texture of this._loadedTextures.getValues()) {
-        if (
-          texture &&
-          texture !== this._invalidTexture &&
-          !texture.destroyed
-        ) {
+        if (texture && texture !== this._invalidTexture && !texture.destroyed) {
           texture.destroy(true);
         }
       }
@@ -664,8 +659,7 @@ namespace gdjs {
       const resourceName = resourceData.name;
       const texture = this._loadedTextures.getFromName(resourceName);
       if (texture) {
-        const hasNoRemainingAliases =
-          this._loadedTextures.delete(resourceData);
+        const hasNoRemainingAliases = this._loadedTextures.delete(resourceData);
         if (
           hasNoRemainingAliases &&
           texture !== this._invalidTexture &&
@@ -688,7 +682,7 @@ namespace gdjs {
       const cubeTextureKeys =
         this._loadedCubeTextureKeysByResourceName.getValuesFor(resourceName);
       if (cubeTextureKeys) {
-        for (const cubeTextureKey of cubeTextureKeys) {
+        for (const cubeTextureKey of [...cubeTextureKeys]) {
           const cubeTexture = this._loadedCubeTextures.get(cubeTextureKey);
           if (cubeTexture) {
             if (!cubeTexture.destroyed) {
@@ -696,8 +690,10 @@ namespace gdjs {
             }
             this._loadedCubeTextures.delete(cubeTextureKey);
           }
+          this._loadedCubeTextureKeysByResourceName.removeValueFromAll(
+            cubeTextureKey
+          );
         }
-        this._loadedCubeTextureKeysByResourceName.delete(resourceName);
       }
     }
   }
@@ -717,6 +713,18 @@ namespace gdjs {
       }
       if (!values.includes(value)) {
         values.push(value);
+      }
+    }
+
+    removeValueFromAll(value: V): void {
+      for (const [key, values] of this.map.entries()) {
+        const index = values.indexOf(value);
+        if (index !== -1) {
+          values.splice(index, 1);
+          if (values.length === 0) {
+            this.map.delete(key);
+          }
+        }
       }
     }
 

@@ -50,60 +50,42 @@ namespace gdjs {
     // 0: Right (+X)
     {
       positions: [
-        0.5, 0.5, 0.5,
-        0.5, 0.5, -0.5,
-        0.5, -0.5, 0.5,
-        0.5, -0.5, -0.5,
+        0.5, 0.5, 0.5, 0.5, 0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5,
       ],
       normals: [1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0],
     },
     // 1: Left (-X)
     {
       positions: [
-        -0.5, 0.5, -0.5,
-        -0.5, 0.5, 0.5,
-        -0.5, -0.5, -0.5,
-        -0.5, -0.5, 0.5,
+        -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.5,
       ],
       normals: [-1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0],
     },
     // 2: Bottom (+Y local, becomes -Y in world)
     {
       positions: [
-        -0.5, 0.5, -0.5,
-        0.5, 0.5, -0.5,
-        -0.5, 0.5, 0.5,
-        0.5, 0.5, 0.5,
+        -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
       ],
       normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
     },
     // 3: Top (-Y local, becomes +Y in world)
     {
       positions: [
-        -0.5, -0.5, 0.5,
-        0.5, -0.5, 0.5,
-        -0.5, -0.5, -0.5,
-        0.5, -0.5, -0.5,
+        -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5,
       ],
       normals: [0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0],
     },
     // 4: Front (+Z)
     {
       positions: [
-        -0.5, 0.5, 0.5,
-        0.5, 0.5, 0.5,
-        -0.5, -0.5, 0.5,
-        0.5, -0.5, 0.5,
+        -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5,
       ],
       normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1],
     },
     // 5: Back (-Z)
     {
       positions: [
-        0.5, 0.5, -0.5,
-        -0.5, 0.5, -0.5,
-        0.5, -0.5, -0.5,
-        -0.5, -0.5, -0.5,
+        0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5,
       ],
       normals: [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1],
     },
@@ -177,10 +159,10 @@ namespace gdjs {
           ? 'Y'
           : 'Z'
         : meshIndex === 5
-        ? shouldBackFaceBeUpThroughXAxisRotation
-          ? 'X'
-          : 'Y'
-        : 'default';
+          ? shouldBackFaceBeUpThroughXAxisRotation
+            ? 'X'
+            : 'Y'
+          : 'default';
     const key = `${meshIndex}|${orientationVariant}|${
       isInvertedWinding ? 'ccw' : 'cw'
     }`;
@@ -244,8 +226,7 @@ namespace gdjs {
     if (!runtimeObject.isFaceAtIndexVisible(faceIndex)) {
       return getTransparentMaterial();
     }
-    const useRepeat =
-      runtimeObject.shouldRepeatTextureOnFaceAtIndex(faceIndex);
+    const useRepeat = runtimeObject.shouldRepeatTextureOnFaceAtIndex(faceIndex);
     return runtimeObject
       .getInstanceContainer()
       .getGame()
@@ -285,23 +266,25 @@ namespace gdjs {
         runtimeObject.getFacesOrientation() === 'Y';
       const shouldBackFaceBeUpThroughXAxisRotation =
         runtimeObject.getBackFaceUpThroughWhichAxisRotation() === 'X';
-      const faceMeshes: PIXI3D.Mesh3D[] = CUBE_FACE_SPECS.map((_spec, index) => {
-        const faceIndex = meshIndexToFaceIndex[index];
-        const geometry = getSharedStaticFaceGeometry(
-          index,
-          shouldOrientateFacesTowardsY,
-          shouldBackFaceBeUpThroughXAxisRotation,
-          false
-        );
-        const mesh = new PIXI3D.Mesh3D({
-          geometry,
-          material: getFaceMaterial(runtimeObject, faceIndex),
-          castShadow: runtimeObject._isCastingShadow,
-          receiveShadow: runtimeObject._isReceivingShadow,
-        });
-        container.addChild(mesh);
-        return mesh;
-      });
+      const faceMeshes: PIXI3D.Mesh3D[] = CUBE_FACE_SPECS.map(
+        (_spec, index) => {
+          const faceIndex = meshIndexToFaceIndex[index];
+          const geometry = getSharedStaticFaceGeometry(
+            index,
+            shouldOrientateFacesTowardsY,
+            shouldBackFaceBeUpThroughXAxisRotation,
+            false
+          );
+          const mesh = new PIXI3D.Mesh3D({
+            geometry,
+            material: getFaceMaterial(runtimeObject, faceIndex),
+            castShadow: runtimeObject._isCastingShadow,
+            receiveShadow: runtimeObject._isReceivingShadow,
+          });
+          container.addChild(mesh);
+          return mesh;
+        }
+      );
 
       super(runtimeObject, instanceContainer, container);
       this._cubeContainer = container;
@@ -334,11 +317,11 @@ namespace gdjs {
     }
 
     private _needsDynamicGeometry(meshIndex: number): boolean {
+      const faceIndex = meshIndexToFaceIndex[meshIndex];
       return (
         this._isTinted ||
-        this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(
-          meshIndexToFaceIndex[meshIndex]
-        )
+        (this._cube3DRuntimeObject.isFaceAtIndexVisible(faceIndex) &&
+          this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(faceIndex))
       );
     }
 
@@ -450,10 +433,7 @@ namespace gdjs {
       if (meshIndex === undefined) return;
 
       const faceMesh = this._faceMeshes[meshIndex];
-      faceMesh.material = getFaceMaterial(
-        this._cube3DRuntimeObject,
-        faceIndex
-      );
+      faceMesh.material = getFaceMaterial(this._cube3DRuntimeObject, faceIndex);
       // Always reconcile geometry/UV state even when hidden so releasing repeat,
       // changing orientation, or flipping back-face rotation does not retain stale geometry.
       this.updateTextureUvMapping(faceIndex);
