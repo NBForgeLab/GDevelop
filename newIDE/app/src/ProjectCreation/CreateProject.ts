@@ -8,6 +8,8 @@ import {
   type NewProjectCreationSource,
 } from './NewProjectSetupDialog';
 import { retryIfFailed } from '../Utils/RetryIfFailed';
+import { hexNumberToRGBString } from '../Utils/ColorTransformer';
+import { default3DLighting } from './Default3DLighting';
 const gd: libGDevelop = global.gd;
 
 // Metadata for the `new_game_creation` analytics event. The event itself is sent
@@ -42,37 +44,55 @@ const getNewProjectSourceFromUrl = (
 };
 
 export const addDefaultLightToLayer = (layer: gdLayer): void => {
-  const directionalLight = layer
-    .getEffects()
-    .insertNewEffect('3D Sun Light', 0);
+  if (layer.getRenderingType() === '2d' || layer.isLightingLayer()) return;
+
+  const settings = default3DLighting;
+  const effects = layer.getEffects();
+  const directionalLight = effects.insertNewEffect('3D Sun Light', 0);
   directionalLight.setEffectType('Scene3D::DirectionalLight');
-  directionalLight.setStringParameter('color', '255;255;255');
-  directionalLight.setDoubleParameter('intensity', 0.75);
+  directionalLight.setStringParameter(
+    'color',
+    hexNumberToRGBString(settings.sunColor)
+  );
+  directionalLight.setDoubleParameter('intensity', settings.sunIntensity);
   directionalLight.setStringParameter('top', 'Z+');
-  directionalLight.setDoubleParameter('elevation', 40);
-  directionalLight.setDoubleParameter('rotation', 300);
+  directionalLight.setDoubleParameter('elevation', settings.elevation);
+  directionalLight.setDoubleParameter('rotation', settings.rotation);
   directionalLight.setBooleanParameter('isCastingShadow', true);
   directionalLight.setStringParameter('shadowQuality', 'medium');
   directionalLight.setDoubleParameter('minimumShadowBias', 0);
-  directionalLight.setDoubleParameter('shadowNormalBias', 1);
-  directionalLight.setDoubleParameter('distanceFromCamera', 1500);
-  directionalLight.setDoubleParameter('frustumSize', 4000);
+  directionalLight.setDoubleParameter('shadowNormalBias', 0);
+  directionalLight.setStringParameter('shadowFilter', 'pcf');
+  directionalLight.setDoubleParameter('shadowCascades', 3);
+  directionalLight.setDoubleParameter('shadowLambda', 0.5);
   directionalLight.setStringParameter(
     'shadowRenderingMode',
     'fittedToCameraView'
   );
   directionalLight.setDoubleParameter('shadowDistance', 2000);
 
-  const ambientLight = layer
-    .getEffects()
-    .insertNewEffect('3D Ambient Hemisphere Light', 0);
+  const ambientLight = effects.insertNewEffect(
+    '3D Ambient Hemisphere Light',
+    0
+  );
   ambientLight.setEffectType('Scene3D::HemisphereLight');
-  ambientLight.setStringParameter('skyColor', '255;255;255');
-  ambientLight.setStringParameter('groundColor', '127;127;127');
-  ambientLight.setDoubleParameter('intensity', 0.33);
+  ambientLight.setStringParameter(
+    'skyColor',
+    hexNumberToRGBString(settings.skyColor)
+  );
+  ambientLight.setStringParameter(
+    'groundColor',
+    hexNumberToRGBString(settings.groundColor)
+  );
+  ambientLight.setDoubleParameter('intensity', settings.hemisphereIntensity);
   ambientLight.setStringParameter('top', 'Z+');
-  ambientLight.setDoubleParameter('elevation', 40);
-  ambientLight.setDoubleParameter('rotation', 300);
+  ambientLight.setDoubleParameter('elevation', settings.elevation);
+  ambientLight.setDoubleParameter('rotation', settings.rotation);
+
+  const toneMapping = effects.insertNewEffect('3D Tone Mapping', 2);
+  toneMapping.setEffectType('Scene3D::ToneMapping');
+  toneMapping.setStringParameter('mode', settings.toneMapping.toUpperCase());
+  toneMapping.setDoubleParameter('exposure', settings.exposure);
 };
 
 export const addDefaultLightToAllLayers = (layout: gdLayout): void => {

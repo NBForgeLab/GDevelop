@@ -448,7 +448,7 @@ export default class PixiResourcesLoader {
   /**
    * Forget and unload everything that was loaded (typically, when a project is closed).
    *
-   * Just dropping the references is not enough: PIXI.Assets (and PIXI.utils caches)
+   * Just dropping the references is not enough: PixiJS asset and texture caches
    * keep the textures, and so their decoded images, alive - which would accumulate
    * the textures of every project opened during the session.
    */
@@ -505,7 +505,7 @@ export default class PixiResourcesLoader {
           await PIXI.Assets.unload(loadedFromUrl);
         } else if (!pixiTexture.destroyed) {
           // Created with PIXI.Texture.from (videos, textures loaded synchronously):
-          // destroying the base texture removes it from PIXI.utils caches.
+          // release the texture and its owned Pixi v8 source together.
           pixiTexture.destroy(true);
         }
       }

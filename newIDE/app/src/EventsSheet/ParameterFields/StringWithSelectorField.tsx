@@ -41,6 +41,7 @@ export type RenderChoiceAdornment = (
 export type StringWithSelectorFieldProps = ParameterFieldProps & {
   // The choices to display. If not specified, they are read from the parameter metadata.
   choices?: Array<string>;
+  choiceLabels?: ReadonlyMap<string, string>;
   // If specified, displayed next to each choice (an icon, a preview...).
   renderChoiceAdornment?: RenderChoiceAdornment;
   // Consecutive choices of different groups are separated by a divider, and
@@ -81,6 +82,7 @@ export default React.forwardRef<
 >(function StringWithSelectorField(props: StringWithSelectorFieldProps, ref) {
   const {
     choices: choicesFromProps,
+    choiceLabels,
     renderChoiceAdornment,
     getChoiceGroup,
     choiceGroupLabels,
@@ -170,7 +172,7 @@ export default React.forwardRef<
         errorText={errorText}
         options={choices.map((choice) => ({
           value: `"${choice}"`,
-          label: choice,
+          label: choiceLabels?.get(choice) || choice,
           adornment: renderChoiceAdornment
             ? renderChoiceAdornment(choice, isInline ? 'inlineField' : 'field')
             : undefined,
@@ -197,7 +199,7 @@ export default React.forwardRef<
           <SelectOption
             key={choice}
             value={`"${choice}"`}
-            label={choice}
+            label={choiceLabels?.get(choice) || choice}
             shouldNotTranslate={true}
           />
         ))}

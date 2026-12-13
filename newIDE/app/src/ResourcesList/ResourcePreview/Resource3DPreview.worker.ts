@@ -1,6 +1,8 @@
 // IMPORTANT: this file is compiled as a worker entry point (by Vite / worker-loader).
 import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
+import { setupDefault3DPreviewLighting } from '../../ObjectsRendering/Default3DPreviewLighting';
+import { default3DLighting } from '../../ProjectCreation/Default3DLighting';
 import {
   decodeModel3DData,
   fetchModel3DData,
@@ -178,14 +180,9 @@ const initRenderer = async (
     width,
     height,
     camera: new PIXI3D.Camera3D({ fov: 45, near: 0.01, far: 1000 }),
-    environment: {
-      skyColor: 0xffffff,
-      groundColor: 0x404040,
-      up: { x: 0, y: 0.7071, z: 0.7071 },
-      // Match Three.js HemisphereLight scaling, which divided intensity by Math.PI.
-      intensity: 1 / Math.PI,
-    },
+    toneMapping: default3DLighting.toneMapping,
   });
+  setupDefault3DPreviewLighting(view3D, 'Y-');
 
   if (dracoDecoderFiles) {
     try {

@@ -214,6 +214,33 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     expect(stageRenders[0].layer2DAlphas['Base2D']).toBe(0);
     expect(stageRenders[0].layer2DAlphas['World3D']).toBe(0);
 
+    // The 2D plane alone must not trigger a tone curve. Keep the single
+    // preview sun outside the instance container so it doesn't count as content.
+    expect(baseLayerRenderer.getView3D()?.toneMapping).toBe('none');
+    expect(view3D?.toneMapping).toBe('none');
+    const instance = new PIXI3D.Container3D();
+    layer3DRenderer.getContainer3D()!.addChild(instance);
+    layer3DRenderer.render();
+    layer3DRenderer.render();
+    expect(view3D?.toneMapping).toBe('aces');
+    expect(view3D?.exposure).toBe(1);
+    expect(view3D?.environment).toMatchObject({
+      skyColor: 0xffffff,
+      groundColor: 0x7f7f7f,
+      intensity: 0.45,
+    });
+    const suns = view3D!.root.children.filter(
+      (node) => node instanceof PIXI3D.DirectionalLight
+    );
+    expect(suns).toHaveLength(1);
+    expect(suns[0]).toMatchObject({ intensity: 1.65 });
+    expect(suns[0].position.x).toBeCloseTo(0.383);
+    expect(suns[0].position.y).toBeCloseTo(0.663);
+    expect(suns[0].position.z).toBeCloseTo(0.643);
+    instance.destroy();
+    layer3DRenderer.render();
+    expect(view3D?.toneMapping).toBe('none');
+
     // Hiding World3D switches off View3D and avoids unnecessary offscreen render.
     recordedRenders.length = 0;
     instancesRenderer.layersContainer = makeMockLayersContainer([

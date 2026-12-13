@@ -1,5 +1,7 @@
 import panable, { type PanMoveEvent } from '../../Utils/PixiSimpleGesture/pan';
 import ObjectsRenderingService from '../../ObjectsRendering/ObjectsRenderingService';
+import { setupDefault3DPreviewLighting } from '../../ObjectsRendering/Default3DPreviewLighting';
+import { default3DLighting } from '../../ProjectCreation/Default3DLighting';
 import RenderedInstance from '../../ObjectsRendering/Renderers/RenderedInstance';
 import getObjectByName from '../../Utils/GetObjectByName';
 import ViewPosition from '../ViewPosition';
@@ -656,6 +658,18 @@ export default class LayerRenderer {
     );
     this._updateVisibility();
     this._destroyUnusedInstanceRenderers();
+    // Even a 2D-only HUD is projected onto a plane in the editor. Keep its
+    // colors unchanged unless this layer also contains 3D instances.
+    if (this._view3D && this._container3D) {
+      const toneMapping =
+        this._container3D.children.length &&
+        this.layer.getRenderingType() !== '2d'
+          ? default3DLighting.toneMapping
+          : 'none';
+      if (this._view3D.toneMapping !== toneMapping) {
+        this._view3D.toneMapping = toneMapping;
+      }
+    }
   }
 
   getBasicProfilingCounters(): BasicProfilingCounters {
@@ -683,14 +697,8 @@ export default class LayerRenderer {
       width: pixiRenderer.screen.width || 100,
       height: pixiRenderer.screen.height || 100,
       camera: camera3D,
-      environment: {
-        skyColor: 0xffffff,
-        groundColor: 0x404040,
-        up: { x: 0, y: 0.7071, z: 0.7071 },
-        // Match Three.js HemisphereLight scaling, which divided intensity by Math.PI.
-        intensity: 1 / Math.PI,
-      },
     });
+    setupDefault3DPreviewLighting(view3D, 'Z+');
     // Keep 2D instance picking working over the full-screen View3D.
     view3D.eventMode = 'none';
     this._view3D = view3D;

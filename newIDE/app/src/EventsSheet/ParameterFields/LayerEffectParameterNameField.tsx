@@ -5,10 +5,7 @@ import {
   type ParameterFieldInterface,
   type FieldFocusFunction,
 } from './ParameterFieldCommons';
-import {
-  getPreviousParameterValue,
-  tryExtractStringLiteralContent,
-} from './ParameterMetadataTools';
+import { getLayerPropertyNames } from './LayerEffectProperties';
 import SelectField, { type SelectFieldInterface } from '../../UI/SelectField';
 import SelectOption from '../../UI/SelectOption';
 import { TextFieldWithButtonLayout } from '../../UI/Layout';
@@ -17,8 +14,6 @@ import FlatButton from '../../UI/FlatButton';
 import TypeCursorSelect from '../../UI/CustomSvgIcons/TypeCursorSelect';
 import RaisedButton from '../../UI/RaisedButton';
 import Functions from '@material-ui/icons/Functions';
-
-const gd: libGDevelop = global.gd;
 
 export default React.forwardRef<ParameterFieldInterface, ParameterFieldProps>(
   function LayerEffectParameterNameField(props: ParameterFieldProps, ref) {
@@ -34,58 +29,17 @@ export default React.forwardRef<ParameterFieldInterface, ParameterFieldProps>(
       focus,
     }));
 
-    const { project, scope, instruction, expression, parameterIndex } = props;
-    const { layout, eventsFunctionsExtension, eventsBasedObject } = scope;
-
-    // We don't memo/callback this, as we want to recompute it every time something changes.
-    // Because of the function getPreviousParameterValue.
-    const getEffectParameterNames = () => {
-      const layersSource = layout || eventsBasedObject;
-      if (!layersSource || !project) return [];
-
-      const layerName =
-        tryExtractStringLiteralContent(
-          getPreviousParameterValue({
-            instruction,
-            expression,
-            parameterIndex: parameterIndex ? parameterIndex - 1 : null,
-          })
-        ) || ''; // If no layer name is provided, this is the Base layer.
-      const layersContainer = layersSource.getLayers();
-      if (!layersContainer.hasLayerNamed(layerName)) return [];
-      const layer = layersContainer.getLayer(layerName);
-
-      const effectName = tryExtractStringLiteralContent(
-        getPreviousParameterValue({
-          instruction,
-          expression,
-          parameterIndex,
-        })
-      );
-      if (!effectName || !layer.getEffects().hasEffectNamed(effectName)) {
-        return [];
-      }
-      const effect = layer.getEffects().getEffect(effectName);
-
-      const effectType = effect.getEffectType();
-      const effectMetadata = gd.MetadataProvider.getEffectMetadata(
-        project.getCurrentPlatform(),
-        effectType
-      );
-      const properties = effectMetadata.getProperties();
-      const parameterNames = properties.keys().toJSArray();
-
-      return parameterNames.sort();
-    };
-
-    const effectParameterNames = getEffectParameterNames();
+    const { eventsFunctionsExtension, eventsBasedObject } = props.scope;
+    const effectParameterNames = getLayerPropertyNames(props);
 
     const isCurrentValueInEffectParameterNamesList =
       !!effectParameterNames.find(
         (effectParameterName) => `"${effectParameterName}"` === props.value
       );
 
-    const canAutocomplete = !eventsFunctionsExtension || eventsBasedObject;
+    const canAutocomplete =
+      effectParameterNames.length > 0 &&
+      (!eventsFunctionsExtension || eventsBasedObject);
 
     // If the current value is not in the list, display an expression field.
     const [isExpressionField, setIsExpressionField] = React.useState(
@@ -123,7 +77,7 @@ export default React.forwardRef<ParameterFieldInterface, ParameterFieldProps>(
     return (
       <TextFieldWithButtonLayout
         renderTextField={() =>
-          !isExpressionField ? (
+          canAutocomplete && !isExpressionField ? (
             <SelectField
               ref={selectFieldRef}
               id={
