@@ -45,7 +45,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       gridColor: 0,
       gridAlpha: 1,
       snap: false,
-        windowMask: false,
+      windowMask: false,
     },
   });
 
@@ -63,7 +63,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     radius: 0,
     threshold: 2,
   });
-  const ambientOcclusionEffectData = makeEffectData('Scene3D::N8AO');
+  const ambientOcclusionEffectData = makeEffectData('Scene3D::SSAO');
   const brightnessEffectData = makeEffectData(
     'Scene3D::BrightnessAndContrast',
     { brightness: 0.3, contrast: 0 }
@@ -80,17 +80,9 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
   const addQuad = (layer, color, x, y, width, height) => {
     const geometry = new PIXI3D.Geometry3D({
       positions: new Float32Array([
-        -0.5, -0.5, 0,
-        0.5, -0.5, 0,
-        -0.5, 0.5, 0,
-        0.5, 0.5, 0,
+        -0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0,
       ]),
-      normals: new Float32Array([
-        0, 0, 1,
-        0, 0, 1,
-        0, 0, 1,
-        0, 0, 1,
-      ]),
+      normals: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]),
       uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
       indices: new Uint16Array([0, 1, 2, 2, 1, 3]),
     });
@@ -294,10 +286,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       runtimeScene.onGameResolutionResized();
       runtimeScene.renderAndStep(1000 / 60);
 
-      const view3D = runtimeScene
-        .getLayer('Top')
-        .getRenderer()
-        .getView3D();
+      const view3D = runtimeScene.getLayer('Top').getRenderer().getView3D();
       const gl = runtimeGame.getRenderer().getPIXIRenderer().gl;
       expect(view3D.width).to.be(gl.drawingBufferWidth);
       expect(view3D.height).to.be(gl.drawingBufferHeight);

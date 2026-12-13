@@ -52,7 +52,7 @@ declare interface PixiResourcesLoader {
  * which display on the scene editor, using Pixi.js, the instance of an object (see InstancesEditor).
  */
 declare class RenderedInstance<
-  TPixiObject extends PIXI.DisplayObject = PIXI.DisplayObject,
+  TPixiObject extends PIXI.Container = PIXI.Container,
 > {
   _project: gd.Project;
   _instance: gd.InitialInstance;
@@ -87,7 +87,7 @@ declare class RenderedInstance<
    */
   update(): void;
 
-  getPixiObject(): PIXI.DisplayObject | null;
+  getPixiObject(): PIXI.Container | null;
 
   getInstance(): gd.InitialInstance;
 

@@ -1,4 +1,13 @@
 namespace gdjs {
+  class ManagedGlitchFilter extends PIXI.filters.GlitchFilter {
+    destroy(): void {
+      // In pixi-filters 6.1.5 GlitchFilter.destroy only releases its generated
+      // canvas and texture. Release the shader bindings first, while both the
+      // texture and sampler still exist. Shared shader programs stay cached.
+      PIXI.Filter.prototype.destroy.call(this);
+      super.destroy();
+    }
+  }
   interface GlitchFilterExtra {
     _animationTimer: number;
     animationFrequency: number;
@@ -23,7 +32,7 @@ namespace gdjs {
     'Glitch',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        const filter = new PIXI.filters.GlitchFilter();
+        const filter = new ManagedGlitchFilter();
         const glitchFilter = filter as unknown as PIXI.filters.GlitchFilter &
           GlitchFilterExtra;
         glitchFilter._animationTimer = 0;

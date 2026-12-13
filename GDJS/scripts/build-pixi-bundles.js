@@ -60,9 +60,11 @@ async function buildPixiCore() {
   console.log('✅ Built', path.relative(repoRoot, outfile));
 }
 
-async function buildPixi3DBundle() {
+// Tests can compile a dual-backend bundle in memory without changing exports.
+async function buildPixi3DBundle({ webgpuProbe = false } = {}) {
   const outfile = path.join(repoRoot, 'GDJS', 'Runtime', 'pixi-renderers', 'pixi-3d.js');
-  await esbuild.build({
+  const result = await esbuild.build({
+    write: !webgpuProbe,
     stdin: {
       contents: `
         export * from '@pixi/3d';
@@ -79,6 +81,7 @@ async function buildPixi3DBundle() {
           createPlane2DBlendMaterial,
         } from './Runtime/Pixi3D/Plane2DMaterials';
         import '@pixi/3d/webgl';
+        ${webgpuProbe ? "import '@pixi/3d/webgpu';" : ''}
       `,
       resolveDir: gdjsRoot,
       loader: 'js',
@@ -95,6 +98,7 @@ async function buildPixi3DBundle() {
     },
     outfile,
   });
+  if (result.outputFiles) return result.outputFiles[0].text;
   console.log('✅ Built', path.relative(repoRoot, outfile));
 }
 
@@ -239,7 +243,10 @@ async function main() {
   await buildTilemapBundle();
 }
 
-main().catch((err) => {
-  console.error('❌ Failed to build Pixi bundles:', err);
-  process.exit(1);
-});
+module.exports = { buildPixi3DBundle };
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('❌ Failed to build Pixi bundles:', err);
+    process.exit(1);
+  });
+}

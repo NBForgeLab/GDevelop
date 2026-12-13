@@ -18,7 +18,7 @@ namespace gdjs {
           _isEnabled: boolean;
 
           constructor() {
-            this.light = new PIXI3D.AmbientLight({ intensity: 1 });
+            this.light = new PIXI3D.AmbientLight({ intensity: 0.75 });
             this._isEnabled = false;
           }
 
@@ -37,9 +37,7 @@ namespace gdjs {
           }
           applyEffect(target: EffectsTarget): boolean {
             const container = target.get3DRendererObject() as
-              | PIXI3D.Container3D
-              | null
-              | undefined;
+              PIXI3D.Container3D | null | undefined;
             if (!container) {
               return false;
             }
@@ -49,9 +47,7 @@ namespace gdjs {
           }
           removeEffect(target: EffectsTarget): boolean {
             const container = target.get3DRendererObject() as
-              | PIXI3D.Container3D
-              | null
-              | undefined;
+              PIXI3D.Container3D | null | undefined;
             if (!container) {
               return false;
             }
@@ -61,8 +57,8 @@ namespace gdjs {
           }
           updatePreRender(target: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
-            if (parameterName === 'intensity') {
-              this.light.intensity = value;
+            if (parameterName === 'intensity' && Number.isFinite(value)) {
+              this.light.intensity = Math.max(0, value);
             }
           }
           getDoubleParameter(parameterName: string): number {

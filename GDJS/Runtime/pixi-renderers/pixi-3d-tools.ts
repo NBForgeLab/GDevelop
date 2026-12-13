@@ -78,8 +78,8 @@ namespace gdjs {
     };
 
     /**
-     * Set a quaternion from intrinsic ZYX Euler angles (in radians), matching
-     * Three.js `Euler(rx, ry, rz, 'ZYX')`.
+     * Set a quaternion from GDevelop intrinsic ZYX Euler angles (radians).
+     * Pixi Quaternion.setFromEuler uses XYZ, so its result differs for combined rotations.
      */
     export const setQuaternionFromEulerZYX = (
       out: PIXI3D.Quaternion,
@@ -303,7 +303,7 @@ namespace gdjs {
 
     /**
      * Perform triangle-accurate raycasting against `roots` (optionally recursive),
-     * sorted ascending by distance in world space. Mirrors Three.js Raycaster behavior
+     * sorted ascending by distance in world space. Preserves nearest-hit picking order
      * for editor selection (tests visible meshes and their triangles).
      */
     export const raycastMeshes = (

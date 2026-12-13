@@ -138,7 +138,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
           topFaceVisible: true,
           bottomFaceVisible: true,
           tint: '255;100;50',
-          isCastingShadow: false,
+          isCastingShadow: true,
           isReceivingShadow: false,
           materialType: 'Basic',
         },
@@ -239,7 +239,9 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(PIXI.VERSION.indexOf('8.')).to.be(0);
 
     // Hidden faces on Cube3D must remain visible for raycastability using transparent material.
-    const cube = scene.getInstancesOf('Cube')[0];
+    const cube = /** @type {gdjs.Cube3DRuntimeObject} */ (
+      scene.getInstancesOf('Cube')[0]
+    );
     const cubeRoot = cube.get3DRendererObject();
     expect(cubeRoot).to.be.ok();
     if (cubeRoot) {
@@ -251,6 +253,21 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         }
       }
       expect(meshCount).to.be(6);
+      const [front, back] = /** @type {PIXI3D.Mesh3D[]} */ (
+        cubeRoot.children.slice(4)
+      );
+      expect(front.castShadow).to.be(true);
+      expect(back.castShadow).to.be(false);
+      cube.setFaceVisibility('front', false);
+      expect(front.castShadow).to.be(false);
+      expect(front.visible).to.be(true);
+      cube.updateShadowCasting(false);
+      cube.setFaceVisibility('front', true);
+      expect(front.castShadow).to.be(false);
+      cube.updateShadowCasting(true);
+      expect(front.castShadow).to.be(true);
+      expect(back.castShadow).to.be(false);
+      expect(front.receiveShadow).to.be(false);
     }
 
     // Read center pixel and sprite pixel directly from WebGL drawing buffer.
@@ -286,10 +303,10 @@ describe('Pixi migration - 2D and 3D rendering', function () {
               intensity: 1.1,
               elevation: 45,
               rotation: 30,
-              distanceFromCamera: 1500,
-              frustumSize: 1000,
-              bias: 0.001,
-              normalBias: 0,
+              shadowDistance: 1500,
+              shadowCascades: 3,
+              minimumShadowBias: 0.001,
+              shadowNormalBias: 0,
             },
             stringParameters: {
               color: '255;240;220',
@@ -2267,6 +2284,10 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const prevLogo = gdjs.gdevelopLogo;
     gdjs.gdevelopLogo = logoCanvas.toDataURL('image/png');
 
+    const backgroundLookup = sinon.spy(
+      /** @type {gdjs.PixiImageManager} */ (runtimeGame.getImageManager()),
+      'getOrLoadPIXITexture'
+    );
     let fakeNow = performance.now();
     const nowStub = sinon.stub(performance, 'now').callsFake(() => fakeNow);
     /** @type {gdjs.LoadingScreenRenderer | null} */
@@ -2295,6 +2316,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         true
       );
 
+      expect(backgroundLookup.called).to.be(false);
       const logoSprite = loadingScreen._gdevelopLogoSprite;
       expect(logoSprite).to.be.ok();
       if (!logoSprite) throw new Error('Expected GDevelop logo sprite');
@@ -2362,6 +2384,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       expect(logoSource.destroyed).to.be(true);
     } finally {
       if (loadingScreen) await loadingScreen.unload();
+      backgroundLookup.restore();
       nowStub.restore();
       gdjs.gdevelopLogo = prevLogo;
     }
@@ -2978,7 +3001,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(imageManager.getInvalidPIXITexture().destroyed).to.be(false);
   });
 
-  it('scales HemisphereLight by 1/PI, toggles 3D post-processing via pass.enabled, and enables runtime frustum culling', async () => {
+  it('passes native HemisphereLight intensity, toggles 3D post-processing via pass.enabled, and enables runtime frustum culling', async () => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -3107,24 +3130,20 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     // Runtime frustum culling must be enabled (not 'off').
     expect(view3D.cull).to.not.be('off');
 
-    // HemisphereLight intensity matches Three.js 1/PI scaling while preserving parameter value.
+    // The editor, events, network and Pixi use the same intensity units.
     const hemiEnv = /** @type {PIXI3D.Hemisphere} */ (view3D.environment);
     expect(hemiEnv).to.be.ok();
-    expect(Math.abs((hemiEnv.intensity ?? 0) - 2 / Math.PI)).to.be.lessThan(
-      1e-6
-    );
+    expect(Math.abs((hemiEnv.intensity ?? 0) - 2)).to.be.lessThan(1e-6);
     const hemiFilter = layer.getRendererEffects()['SkyLight'];
     expect(hemiFilter.getDoubleParameter('intensity')).to.be(2);
 
-    layer.setEffectDoubleParameter('SkyLight', 'intensity', Math.PI);
+    layer.setEffectDoubleParameter('SkyLight', 'intensity', 1);
     expect(Math.abs((hemiEnv.intensity ?? 0) - 1)).to.be.lessThan(1e-6);
-    expect(hemiFilter.getDoubleParameter('intensity')).to.be(Math.PI);
+    expect(hemiFilter.getDoubleParameter('intensity')).to.be(1);
 
     const syncData = hemiFilter.getNetworkSyncData();
     hemiFilter.updateFromNetworkSyncData({ ...syncData, i: 6.28 });
-    expect(Math.abs((hemiEnv.intensity ?? 0) - 6.28 / Math.PI)).to.be.lessThan(
-      1e-6
-    );
+    expect(Math.abs((hemiEnv.intensity ?? 0) - 6.28)).to.be.lessThan(1e-6);
 
     // 3D post-processing effects toggle pass.enabled without dropping from view3D.passes.
     expect(view3D.passes.length).to.be(2);
@@ -3163,7 +3182,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(view3D.passes.length).to.be(1);
   });
 
-  it('runs BrightnessAndContrast and HueAndSaturation afterToneMapping preserving HDR Bloom, updates N8AO radius against effectTarget, and clamps HemisphereLight intensity', async () => {
+  const createHdrBloomScene = async (secondSky = false) => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -3174,6 +3193,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         userAdded: false,
       },
     ];
+    if (secondSky) resources.push({ ...resources[0], name: 'tex-second-sky' });
     /** @type {Array<LayerData>} */
     const layers = [
       {
@@ -3204,9 +3224,9 @@ describe('Pixi migration - 2D and 3D rendering', function () {
           },
           {
             name: 'AoFx',
-            effectType: 'Scene3D::N8AO',
-            doubleParameters: { radius: 100, distanceFalloff: 2, intensity: 1 },
-            stringParameters: { quality: 'Performance', color: '0;0;0' },
+            effectType: 'Scene3D::SSAO',
+            doubleParameters: { radius: 100, maxDistance: 200, intensity: 1 },
+            stringParameters: { quality: 'Performance' },
             booleanParameters: {},
           },
         ],
@@ -3236,12 +3256,6 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(view3D).to.be.ok();
     if (!view3D) throw new Error('Expected View3D');
 
-    const hueFilter = /** @type {any} */ (layer.getRendererEffects()['HueFx']);
-    const bcFilter = /** @type {any} */ (layer.getRendererEffects()['BcFx']);
-    const aoFilter = /** @type {any} */ (layer.getRendererEffects()['AoFx']);
-    expect(hueFilter.pass.stage).to.be('afterToneMapping');
-    expect(bcFilter.pass.stage).to.be('afterToneMapping');
-
     // Add an HDR emissive red box (emissive strength 4.0 > Bloom threshold 1.2).
     // If HueAndSaturation ran beforeToneMapping, its [0,1] clamp would kill the HDR bloom!
     const emissiveMesh = new PIXI3D.Mesh3D({
@@ -3254,6 +3268,621 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     emissiveMesh.position.set(240, 135, 0);
     emissiveMesh.scale.set(80, 80, 40);
     renderer.add3DRendererObject(emissiveMesh);
+    return { game, scene, layer, renderer, view3D, resources };
+  };
+
+  const explicitExposure = {
+    name: 'Exposure',
+    effectType: 'Scene3D::Exposure',
+    doubleParameters: { exposure: 3 },
+    stringParameters: {},
+    booleanParameters: {},
+  };
+  const toneMapping = {
+    name: 'Curve',
+    effectType: 'Scene3D::ToneMapping',
+    doubleParameters: { exposure: 2 },
+    stringParameters: { mode: 'ACES' },
+    booleanParameters: {},
+  };
+
+  for (const [first, second] of [
+    [explicitExposure, toneMapping],
+    [toneMapping, explicitExposure],
+  ]) {
+    it(`resolves view exposure with ${first.name} added first`, async () => {
+      const { layer, view3D, scene } = await createHdrBloomScene();
+      layer.addEffect(first);
+      layer.addEffect(second);
+      expect(view3D.exposure).to.be(3);
+      expect(view3D.toneMapping).to.be('aces');
+      scene.renderAndStep(1000 / 60);
+      expect(view3D.exposure).to.be(3);
+      layer.removeEffect('Curve');
+      expect(view3D.exposure).to.be(3);
+      expect(view3D.toneMapping).to.be('none');
+      layer.addEffect(toneMapping);
+      layer.removeEffect('Exposure');
+      expect(view3D.exposure).to.be(2);
+      layer.removeEffect('Curve');
+      expect(view3D.exposure).to.be(1);
+    });
+  }
+
+  it('resolves view exposure including zero and synchronized changes', async () => {
+    const { layer, view3D } = await createHdrBloomScene();
+    layer.addEffect(toneMapping);
+    layer.addEffect(explicitExposure);
+    layer.setEffectDoubleParameter('Exposure', 'exposure', 0);
+    const { Curve, Exposure } = layer.getRendererEffects();
+    Curve.updateFromNetworkSyncData({ m: 'Reinhard', e: 4 });
+    expect(view3D.toneMapping).to.be('reinhard');
+    expect(view3D.exposure).to.be(0);
+    layer.enableEffect('Exposure', false);
+    expect(view3D.exposure).to.be(4);
+    Exposure.updateFromNetworkSyncData({ e: 5 });
+    expect(view3D.exposure).to.be(4);
+    layer.enableEffect('Exposure', true);
+    expect(view3D.exposure).to.be(5);
+    layer.setEffectDoubleParameter('Curve', 'exposure', 0);
+    expect(view3D.exposure).to.be(5);
+    layer.removeEffect('Exposure');
+    expect(view3D.exposure).to.be(0);
+    layer.enableEffect('Curve', false);
+    expect(view3D.exposure).to.be(1);
+  });
+
+  it('resolves view exposure in layer order and isolates views until teardown', async () => {
+    const { game, layer, view3D, scene, renderer } =
+      await createHdrBloomScene();
+    const data = game.getSceneAndExtensionsData('Main');
+    if (!data) throw new Error('Expected scene data');
+    scene.addLayer({
+      ...data.sceneData.layers[0],
+      name: 'Other',
+      effects: [toneMapping],
+    });
+    const otherRenderer = scene.getLayer('Other').getRenderer();
+    const otherView = otherRenderer.getView3D();
+    if (!otherView) throw new Error('Expected a second View3D');
+    layer.addEffect(explicitExposure);
+    layer.addEffect({
+      ...explicitExposure,
+      name: 'Second',
+      doubleParameters: { exposure: 6 },
+    });
+    expect(view3D.exposure).to.be(6);
+    layer.setEffectsOrder(['Second', 'Exposure']);
+    expect(view3D.exposure).to.be(3);
+    layer.setEffectDoubleParameter('Second', 'exposure', 7);
+    expect(view3D.exposure).to.be(3);
+    layer.removeEffect('Exposure');
+    expect(view3D.exposure).to.be(7);
+    expect(otherView.exposure).to.be(2);
+    scene.unloadScene();
+    expect(renderer.getView3D()).to.be(null);
+    expect(otherRenderer.getView3D()).to.be(null);
+  });
+
+  const hemisphere = {
+    name: 'Hemisphere',
+    effectType: 'Scene3D::HemisphereLight',
+    doubleParameters: { intensity: 2 },
+    stringParameters: {},
+    booleanParameters: {},
+  };
+  const skybox = {
+    name: 'Sky',
+    effectType: 'Scene3D::Skybox',
+    doubleParameters: {},
+    stringParameters: {
+      rightFaceResourceName: 'tex-white',
+      leftFaceResourceName: 'tex-white',
+      topFaceResourceName: 'tex-white',
+      bottomFaceResourceName: 'tex-white',
+      frontFaceResourceName: 'tex-white',
+      backFaceResourceName: 'tex-white',
+    },
+    booleanParameters: {},
+  };
+  for (const [first, second] of [
+    [hemisphere, skybox],
+    [skybox, hemisphere],
+  ]) {
+    it(`resolves view environment with ${first.name} added first`, async () => {
+      const { layer, view3D } = await createHdrBloomScene();
+      const background = view3D.background;
+      layer.addEffect(first);
+      layer.addEffect(second);
+      const cube = view3D.background;
+      const light = /** @type {PIXI3D.Hemisphere} */ (view3D.environment);
+      expect(cube instanceof PIXI.CubeTexture).to.be(true);
+      expect(light.intensity).to.be(2);
+      layer.enableEffect('Sky', false);
+      expect(view3D.background).to.be(background);
+      expect(view3D.environment).to.be(light);
+      layer.enableEffect('Sky', true);
+      layer.removeEffect('Hemisphere');
+      expect(view3D.background).to.be(cube);
+      expect(view3D.environment).to.be(cube);
+      layer.removeEffect('Sky');
+      expect(view3D.background).to.be(background);
+      expect(view3D.environment).to.be(null);
+    });
+  }
+
+  it('updates all six skybox faces together and keeps cube ownership in the image manager', async () => {
+    const { game, layer, scene, view3D } = await createHdrBloomScene(true);
+    layer.addEffect(skybox);
+    const original = view3D.background;
+    const sky = layer.getRendererEffects().Sky;
+    const snapshot = sky.getNetworkSyncData();
+    const manager = /** @type {any} */ (game.getImageManager());
+    const before = manager._loadedCubeTextures.size;
+    for (const face of Object.keys(skybox.stringParameters))
+      gdjs.evtTools.camera.setLayerEffectStringParameter(
+        scene,
+        '',
+        'Sky',
+        face,
+        'tex-second-sky'
+      );
+    expect(view3D.background).to.be(original);
+    scene.renderAndStep(1000 / 60);
+    expect(manager._loadedCubeTextures.size).to.be(before + 1);
+    expect(view3D.background === original).to.be(false);
+    expect(view3D.environment).to.be(view3D.background);
+    layer.enableEffect('Sky', false);
+    sky.updateFromNetworkSyncData(snapshot);
+    layer.enableEffect('Sky', true);
+    expect(view3D.background).to.be(original);
+    expect(manager._loadedCubeTextures.size).to.be(before + 1);
+  });
+
+  it('restores the previous fog across curve changes, reordering and removal', async () => {
+    const { layer, view3D, scene } = await createHdrBloomScene();
+    const original = { type: /** @type {const} */ ('linear'), near: 1, far: 5 };
+    view3D.fog = original;
+    layer.addEffect({
+      name: 'Near',
+      effectType: 'Scene3D::LinearFog',
+      doubleParameters: { near: 30, far: 300 },
+      booleanParameters: {},
+      stringParameters: {},
+    });
+    const first = view3D.fog;
+    layer.addEffect({
+      name: 'Mist',
+      effectType: 'Scene3D::ExponentialFog',
+      doubleParameters: { density: 0.01 },
+      booleanParameters: {},
+      stringParameters: { mode: 'exponential' },
+    });
+    scene.renderAndStep(1000 / 60);
+    const scale = scene.getRenderer3DInverseWorldScale();
+    expect(first?.near).to.be(30 * scale);
+    expect(view3D.fog?.type).to.be('exponential');
+    expect(view3D.fog?.density).to.be(0.01 * scene.getRenderer3DWorldScale());
+    layer.setEffectStringParameter('Mist', 'mode', 'exp2');
+    expect(view3D.fog?.type).to.be('exp2');
+    layer.enableEffect('Mist', false);
+    expect(view3D.fog).to.be(first);
+    layer.enableEffect('Mist', true);
+    layer.setEffectsOrder(['Mist', 'Near']);
+    expect(view3D.fog).to.be(first);
+    layer.removeEffect('Near');
+    expect(view3D.fog?.type).to.be('exp2');
+    layer.removeEffect('Mist');
+    expect(view3D.fog).to.be(original);
+  });
+
+  it('rebuilds only the changed native passes at a frame boundary and keeps their order', async () => {
+    const { layer, view3D, scene } = await createHdrBloomScene();
+    const before = view3D.passes.slice();
+    const ao = /** @type {any} */ (layer.getRendererEffects().AoFx);
+    const bloom = /** @type {any} */ (layer.getRendererEffects().BloomFx);
+    const initial = ao.getNetworkSyncData();
+    const initialBloom = bloom.getNetworkSyncData();
+    const scale = scene.getRenderer3DInverseWorldScale();
+    layer.setEffectStringParameter('AoFx', 'quality', 'Ultra');
+    layer.setEffectStringParameter('AoFx', 'quality', 'constructor');
+    layer.setEffectDoubleParameter('AoFx', 'power', 2);
+    layer.setEffectDoubleParameter('AoFx', 'fadeStart', 100);
+    layer.setEffectDoubleParameter('AoFx', 'fadeEnd', 300);
+    layer.setEffectDoubleParameter('AoFx', 'bias', 2);
+    layer.setEffectDoubleParameter('AoFx', 'blurStep', 2);
+    layer.setEffectDoubleParameter('BloomFx', 'threshold', 2);
+    scene.renderAndStep(1000 / 60);
+    expect(ao.pass).to.be(before[3]);
+    expect(ao.pass.samples).to.be(32);
+    expect(ao.pass.power).to.be(2);
+    expect(ao.pass.fadeDistance).to.eql([
+      Math.fround(100 * scale),
+      Math.fround(300 * scale),
+    ]);
+    expect(ao.pass.bias).to.be(Math.fround(2 * scale));
+    expect(ao.pass.blurStep).to.be(2);
+    expect(bloom.pass).to.be(before[0]);
+    expect(bloom.pass.threshold).to.be(2);
+    layer.enableEffect('AoFx', false);
+    layer.setEffectStringParameter('AoFx', 'resolution', '0.75');
+    layer.setEffectBooleanParameter('AoFx', 'sceneNormals', true);
+    layer.setEffectDoubleParameter('BloomFx', 'levels', 4);
+    layer.setEffectDoubleParameter('BloomFx', 'resolution', 1);
+    expect(bloom.pass).to.be(before[0]);
+    scene.renderAndStep(1000 / 60);
+    expect(ao.pass).to.be(before[3]);
+    expect(ao.pass.enabled).to.be(false);
+    expect(bloom.pass === before[0]).to.be(false);
+    expect(bloom.pass.levels).to.be(4);
+    expect(bloom.pass.resolution).to.be(1);
+    expect(bloom.pass.threshold).to.be(2);
+    layer.enableEffect('AoFx', true);
+    scene.renderAndStep(1000 / 60);
+    expect(ao.pass === before[3]).to.be(false);
+    expect(ao.pass.samples).to.be(32);
+    expect(ao.pass.enabled).to.be(true);
+    expect(view3D.passes.length).to.be(4);
+    expect(view3D.passes[0]).to.be(bloom.pass);
+    expect(view3D.passes[1]).to.be(before[1]);
+    expect(view3D.passes[2]).to.be(before[2]);
+    expect(view3D.passes[3]).to.be(ao.pass);
+    const stable = view3D.passes;
+    layer.setEffectStringParameter('AoFx', 'resolution', '0.75');
+    layer.setEffectDoubleParameter('BloomFx', 'levels', 4);
+    layer.setEffectDoubleParameter('BloomFx', 'resolution', 1);
+    scene.renderAndStep(1000 / 60);
+    expect(view3D.passes).to.be(stable);
+    ao.updateFromNetworkSyncData(initial);
+    bloom.updateFromNetworkSyncData(initialBloom);
+    scene.renderAndStep(1000 / 60);
+    expect(ao.getNetworkSyncData()).to.eql(initial);
+    expect(bloom.getNetworkSyncData()).to.eql(initialBloom);
+    expect(ao.pass.fadeDistance).to.be(null);
+    expect(bloom.pass.resolution).to.be(0.5);
+  });
+
+  it('resolves view shadow quality and filter when a directional light leaves', async () => {
+    const { layer, view3D } = await createHdrBloomScene();
+    const first = {
+      name: 'First',
+      effectType: 'Scene3D::DirectionalLight',
+      doubleParameters: {},
+      stringParameters: { shadowQuality: 'low', shadowFilter: 'hard' },
+      booleanParameters: { isCastingShadow: true },
+    };
+    layer.addEffect(first);
+    layer.addEffect({
+      ...first,
+      name: 'Second',
+      doubleParameters: {},
+      stringParameters: { shadowQuality: 'high', shadowFilter: 'pcf-high' },
+    });
+    expect(view3D.shadowQuality).to.be('high');
+    expect(view3D.shadowFilter).to.be('pcf-high');
+    layer.removeEffect('Second');
+    expect(view3D.shadowQuality).to.be('low');
+    expect(view3D.shadowFilter).to.be('hard');
+  });
+
+  it('replaces a named effect without retaining its pass or losing order', async () => {
+    const { layer, view3D, scene } = await createHdrBloomScene();
+    const data = {
+      name: 'HueFx',
+      effectType: 'Scene3D::HueAndSaturation',
+      doubleParameters: { hue: 30, saturation: 0 },
+      stringParameters: {},
+      booleanParameters: {},
+    };
+    const initial = view3D.passes;
+    const order = Object.keys(layer.getRendererEffects());
+    expect(initial.length).to.be(4);
+    for (let i = 0; i < 5; ++i) {
+      const old = view3D.passes[1];
+      layer.addEffect(data);
+      scene.renderAndStep(1000 / 60);
+      expect(view3D.passes.length).to.be(4);
+      expect(view3D.passes.includes(old)).to.be(false);
+      expect(view3D.passes[2]).to.be(initial[2]);
+      expect(Object.keys(layer.getRendererEffects())).to.eql(order);
+    }
+    layer.enableEffect(data.name, false);
+    layer.addEffect({ ...data, effectType: 'Scene3D::Bloom' });
+    expect(view3D.passes[1] instanceof PIXI3D.BloomEffect).to.be(true);
+    expect(view3D.passes[1].enabled).to.be(false);
+    layer.enableEffect(data.name, true);
+    layer.removeEffect(data.name);
+    expect(view3D.passes.length).to.be(3);
+  });
+
+  it('keeps the same pass list on a no-op and reorders only when needed', async () => {
+    const { layer, view3D } = await createHdrBloomScene();
+    const initial = view3D.passes;
+    layer.setEffectsOrder(Object.keys(layer.getRendererEffects()));
+    expect(view3D.passes === initial).to.be(true);
+    layer.setEffectsOrder(['BcFx', 'HueFx']);
+    expect(view3D.passes[0]).to.be(initial[2]);
+    expect(view3D.passes[1]).to.be(initial[1]);
+  });
+
+  it('toggles pass 32 while Bloom at pass 0 stays enabled', async () => {
+    const { game, scene, layer, view3D } = await createHdrBloomScene();
+    for (let i = 4; i <= 32; ++i) {
+      const name = 'Adjust' + i;
+      layer.addEffect({
+        name,
+        effectType: 'Scene3D::BrightnessAndContrast',
+        doubleParameters: { brightness: -1, contrast: 0 },
+        stringParameters: {},
+        booleanParameters: {},
+      });
+      layer.enableEffect(name, false);
+    }
+    expect(view3D.passes.length).to.be(33);
+    const gl = /** @type {PIXI.WebGLRenderer} */ (
+      game.getRenderer().getPIXIRenderer()
+    ).gl;
+    const redAtCenter = () => {
+      scene.renderAndStep(1000 / 60);
+      const pixel = new Uint8Array(4);
+      gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel[0];
+    };
+    const control = redAtCenter();
+    expect(control).to.be.greaterThan(100);
+    layer.enableEffect('Adjust32', true);
+    expect(view3D.passes[32].enabled).to.be(true);
+    expect(redAtCenter()).to.be.lessThan(3);
+    layer.enableEffect('Adjust32', false);
+    expect(redAtCenter()).to.be(control);
+    expect(view3D.passes[0].enabled).to.be(true);
+  });
+
+  it('moves a pass between views and isolates mutable uniforms', async () => {
+    const { game, layer, scene, view3D } = await createHdrBloomScene();
+    const project = game.getSceneAndExtensionsData('Main');
+    if (!project) throw new Error('Expected scene data');
+    const template = project.sceneData.layers[0];
+    scene.addLayer({ ...template, name: 'Other', effects: [] });
+    scene.addLayer({
+      ...template,
+      name: 'HUD',
+      effects: [],
+      renderingType: '2d',
+    });
+    const other = scene.getLayer('Other');
+    const otherView = other.getRenderer().getView3D();
+    if (!otherView) throw new Error('Expected a second View3D');
+    for (const [name, effectType] of [
+      ['HueFx', 'Scene3D::HueAndSaturation'],
+      ['BcFx', 'Scene3D::BrightnessAndContrast'],
+    ]) {
+      const creator = gdjs.PixiFiltersTools.getFilterCreator(effectType);
+      if (!creator) throw new Error(effectType);
+      const filter = /** @type {any} */ (
+        creator.makeFilter(layer, {
+          name: 'Mobile',
+          effectType,
+          doubleParameters: {},
+          stringParameters: {},
+          booleanParameters: {},
+        })
+      );
+      const original = /** @type {any} */ (layer.getRendererEffects()[name]);
+      expect(filter.pass.uniforms).to.not.be(original.pass.uniforms);
+      expect(filter.pass.fragment).to.be(original.pass.fragment);
+      expect(filter.setEnabled(layer, true)).to.be(true);
+      expect(view3D.passes.includes(filter.pass)).to.be(true);
+      expect(filter.applyEffect(scene.getLayer('HUD'))).to.be(false);
+      expect(filter.isEnabled(layer)).to.be(true);
+      expect(filter.applyEffect(other)).to.be(true);
+      expect(view3D.passes.includes(filter.pass)).to.be(false);
+      expect(otherView.passes.length).to.be(1);
+      filter.destroy();
+      expect(otherView.passes.length).to.be(0);
+      expect(filter.applyEffect(layer)).to.be(false);
+    }
+  });
+
+  it('owns each post pass until retirement and rejects invalid layer targets', async () => {
+    const { layer, view3D } = await createHdrBloomScene();
+    const data = {
+      name: 'Transient',
+      effectType: 'Scene3D::HueAndSaturation',
+      doubleParameters: {},
+      stringParameters: {},
+      booleanParameters: {},
+    };
+    let retired = 0;
+    for (let i = 0; i < 100; ++i) {
+      layer.addEffect(data);
+      const filter = /** @type {any} */ (layer.getRendererEffects().Transient);
+      const destroy = filter.pass.destroy.bind(filter.pass);
+      filter.pass.destroy = () => {
+        ++retired;
+        destroy();
+      };
+      expect(filter.applyEffect(layer)).to.be(true);
+      expect(view3D.passes.length).to.be(5);
+      expect(filter.applyEffect({})).to.be(false);
+      layer.enableEffect(data.name, false);
+      expect(filter.pass.enabled).to.be(false);
+      expect(retired).to.be(i);
+      layer.enableEffect(data.name, true);
+      layer.addEffect(data);
+      expect(retired).to.be(i + 1);
+      layer.removeEffect(data.name);
+      layer.removeEffect(data.name);
+      expect(view3D.passes.length).to.be(4);
+    }
+  });
+
+  it('bounds color adjustments from events and synchronization and skips redundant uniform writes', async () => {
+    const { layer } = await createHdrBloomScene();
+    const fx = layer.getRendererEffects();
+    for (const [name, parameters] of Object.entries({
+      HueFx: ['hue', 'saturation'],
+      BcFx: ['brightness', 'contrast'],
+    })) {
+      const filter = fx[name];
+      for (const parameter of parameters) {
+        const limit = parameter === 'hue' ? 180 : 1;
+        for (const v of [
+          -2,
+          -1,
+          -0.99,
+          -0.5,
+          0,
+          0.5,
+          0.99,
+          1,
+          2,
+          Infinity,
+          NaN,
+        ]) {
+          layer.setEffectDoubleParameter(name, parameter, v * limit);
+          const expected = Number.isFinite(v)
+            ? Math.max(-1, Math.min(1, v)) * limit
+            : 0;
+          expect(
+            Math.abs(filter.getDoubleParameter(parameter) - expected)
+          ).to.be.lessThan(0.0001);
+        }
+        const uniforms = /** @type {any} */ (filter).pass.uniforms;
+        layer.setEffectDoubleParameter(name, parameter, 0.3);
+        const dirty = uniforms._dirtyId;
+        expect(typeof dirty).to.be('number');
+        layer.setEffectDoubleParameter(name, parameter, 0.3);
+        expect(uniforms._dirtyId).to.be(dirty);
+      }
+    }
+    fx.HueFx.updateFromNetworkSyncData({ h: -2, s: Infinity });
+    fx.BcFx.updateFromNetworkSyncData({ b: NaN, c: 4 });
+    expect(fx.HueFx.getNetworkSyncData()).to.eql({ h: -1, s: 0 });
+    expect(fx.BcFx.getNetworkSyncData()).to.eql({ b: 0, c: 1 });
+  });
+
+  it('preserves raw and composited Bloom with neutral BrightnessAndContrast and HueAndSaturation in either order', async () => {
+    const { game, scene, layer, renderer, view3D } =
+      await createHdrBloomScene();
+    // Give the left halo one code value of coverage. The right halo stays
+    // purely additive, and the center of the box is fully opaque.
+    const backdrop = new PIXI3D.Mesh3D({
+      geometry: new PIXI3D.PlaneGeometry({ width: 240, height: 270 }),
+      material: new PIXI3D.FlatMaterial({
+        baseColor: 0x000000,
+        alphaMode: 'blend',
+        alpha: 1 / 255,
+        doubleSided: true,
+      }),
+    });
+    backdrop.position.set(120, 135, -50);
+    renderer.add3DRendererObject(backdrop);
+    const pixi = /** @type {PIXI.WebGLRenderer} */ (
+      game.getRenderer().getPIXIRenderer()
+    );
+    const gl = pixi.gl;
+    const target = PIXI.RenderTexture.create({ width: 480, height: 270 });
+    // Read the same top-left row in both targets. WebGL starts at bottom
+    // left, so store the offscreen texture in screen orientation too.
+    const readRow = () => {
+      const row = new Uint8Array(480 * 4);
+      gl.readPixels(0, 270 - 1 - 135, 480, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+      return row;
+    };
+    const capture = () => {
+      scene.renderAndStep(1000 / 60);
+      const black = readRow();
+      pixi.render({
+        container: view3D,
+        target,
+        clear: true,
+        clearColor: [0, 0, 0, 0],
+        flipY: true,
+      });
+      return { black, raw: readRow() };
+    };
+    try {
+      layer.enableEffect('HueFx', false);
+      layer.enableEffect('BcFx', false);
+      const control = capture();
+      expect(control.raw[192 * 4 + 3]).to.be(1);
+      expect(control.raw[240 * 4 + 3]).to.be(255);
+      expect(control.raw[288 * 4 + 3]).to.be(0);
+      expect(control.raw[192 * 4]).to.be.greaterThan(3);
+      expect(control.raw[288 * 4]).to.be.greaterThan(25);
+      // Premultiplied RGB over black retains even the zero-alpha glow.
+      for (const x of [192, 240, 288]) {
+        expect(control.black[x * 4 + 3]).to.be(255);
+        expect(
+          Math.abs(control.black[x * 4] - control.raw[x * 4])
+        ).to.be.lessThan(3);
+      }
+
+      /** @type {string[]} */
+      const failures = [];
+      /** @param {string} name */
+      const compare = (name) => {
+        const actual = capture();
+        let rgb = 0;
+        let alpha = 0;
+        let black = 0;
+        for (let i = 0; i < control.raw.length; i++) {
+          const delta = Math.abs(actual.raw[i] - control.raw[i]);
+          if (i % 4 === 3) alpha = Math.max(alpha, delta);
+          else rgb = Math.max(rgb, delta);
+          black = Math.max(black, Math.abs(actual.black[i] - control.black[i]));
+        }
+        if (rgb > 2 || alpha || black > 2) {
+          failures.push(
+            `${name} (raw RGB ${rgb}, alpha ${alpha}, black ${black})`
+          );
+        }
+      };
+      compare('repeated control');
+      layer.enableEffect('BcFx', true);
+      compare('brightness/contrast');
+      layer.enableEffect('HueFx', true);
+      compare('hue then brightness');
+      layer.setEffectsOrder(['BloomFx', 'BcFx', 'HueFx', 'AoFx']);
+      compare('brightness then hue');
+      layer.enableEffect('BcFx', false);
+      compare('hue/saturation');
+      for (const parameter of ['saturation', 'hue']) {
+        for (const value of [-0.01, -0.001, 0.001, 0.01]) {
+          layer.setEffectDoubleParameter('HueFx', parameter, value);
+          compare(`${parameter} ${value}`);
+        }
+        layer.setEffectDoubleParameter('HueFx', parameter, 0);
+      }
+      expect(failures).to.eql([]);
+      // At zero coverage an additive highlight over white saturates, while
+      // the opaque center must keep its original color.
+      scene.setBackgroundColor(255, 255, 255);
+      layer.enableEffect('HueFx', false);
+      scene.renderAndStep(1000 / 60);
+      const white = readRow();
+      expect(white[288 * 4 + 1]).to.be(255);
+      expect(white[240 * 4 + 1]).to.be.lessThan(100);
+      layer.enableEffect('HueFx', true);
+      layer.enableEffect('BcFx', true);
+      scene.renderAndStep(1000 / 60);
+      expect(readRow().every((v, i) => Math.abs(v - white[i]) <= 2)).to.be(
+        true
+      );
+    } finally {
+      target.destroy(true);
+    }
+  });
+
+  it('runs BrightnessAndContrast and HueAndSaturation afterToneMapping preserving HDR Bloom, updates SSAO radius against effectTarget, and clamps HemisphereLight intensity', async () => {
+    const { game, scene, layer, renderer, resources } =
+      await createHdrBloomScene();
+    const hueFilter = /** @type {any} */ (layer.getRendererEffects()['HueFx']);
+    const bcFilter = /** @type {any} */ (layer.getRendererEffects()['BcFx']);
+    const aoFilter = /** @type {any} */ (layer.getRendererEffects()['AoFx']);
+    expect(hueFilter.pass.stage).to.be('afterToneMapping');
+    expect(bcFilter.pass.stage).to.be('afterToneMapping');
 
     const pixiRenderer = game.getRenderer().getPIXIRenderer();
     const gl = /** @type {any} */ (pixiRenderer).gl;
@@ -3300,12 +3929,17 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[1]).to.be.within(40, 65);
     expect(pixel[2]).to.be.within(40, 65);
 
-    // N8AO: pass.enabled toggles cleanly and updatePreRender uses the passed effectTarget.
+    // SSAO: pass.enabled toggles cleanly and updatePreRender uses the passed effectTarget.
     expect(aoFilter.pass.enabled).to.be(true);
     layer.enableEffect('AoFx', false);
     expect(aoFilter.pass.enabled).to.be(false);
     layer.enableEffect('AoFx', true);
     expect(aoFilter.pass.enabled).to.be(true);
+    const settings = aoFilter.getNetworkSyncData();
+    layer.setEffectStringParameter('AoFx', 'quality', 'High');
+    expect(aoFilter.pass.samples).to.be(16);
+    aoFilter.updateFromNetworkSyncData(settings);
+    expect(aoFilter.pass.samples).to.be(4);
 
     const otherTarget = /** @type {gdjs.EffectsTarget} */ (
       /** @type {unknown} */ ({
@@ -3549,8 +4183,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(hemiFilter.getDoubleParameter('intensity')).to.be(0);
     expect(hemiEnv.intensity).to.be(0);
 
-    hemiFilter.updateFromNetworkSyncData({ ...syncData, i: Math.PI });
-    expect(hemiFilter.getDoubleParameter('intensity')).to.be(Math.PI);
+    hemiFilter.updateFromNetworkSyncData({ ...syncData, i: 1 });
+    expect(hemiFilter.getDoubleParameter('intensity')).to.be(1);
     expect(Math.abs((hemiEnv.intensity ?? 0) - 1)).to.be.lessThan(1e-6);
 
     standalone.scene.renderAndStep(1000 / 60);
@@ -3558,7 +4192,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[0]).to.be.greaterThan(100);
   });
 
-  it('shares static Geometry3D across untinted non-repeating Cube3D faces and isolates dynamic/owned geometries safely', async () => {
+  it('shares static Geometry3D across untinted non-repeating Cube3D faces and isolates per-object tint and UV overrides', async () => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -3720,25 +4354,36 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       expect(meshes2[i].geometry).to.be(meshes1[i].geometry);
     }
 
-    // Tinting box1 allocates owned dynamic geometries, then returning to white restores sharing and destroys them.
-    box1.setColor('255;0;0');
-    const ownedTintedGeometries = meshes1.map((mesh, idx) => {
-      expect(mesh.geometry.dynamic).to.be(true);
-      expect(mesh.geometry).to.not.be(meshes2[idx].geometry);
-      return mesh.geometry;
-    });
-
-    box1.setColor('255;255;255');
+    // Tint overrides are local to each box and reuse the white box geometry.
+    box1.setColor('64;96;176');
+    const tinted = meshes1[0].material;
     for (let i = 0; i < 6; i++) {
-      expect(ownedTintedGeometries[i].buffers).to.be(null);
-      expect(meshes1[i].geometry.dynamic).to.be(false);
       expect(meshes1[i].geometry).to.be(meshes2[i].geometry);
+      expect(meshes1[i].material).to.be(tinted);
+      expect(meshes2[i].material).to.not.be(tinted);
+      expect(meshes2[i].material.baseColor).to.be(0xffffff);
     }
+    expect(tinted.baseColor).to.be(0x4060b0);
+    box1.setColor('255;0;0');
+    expect(meshes1[0].material).to.be(tinted);
+    expect(tinted.baseColor).to.be(0xff0000);
+    box1.setColor('255;255;255');
+    expect(tinted.destroyed).to.be(true);
+    for (let i = 0; i < 6; i++)
+      expect(meshes1[i].material).to.be(meshes2[i].material);
 
-    // Re-tint box1 and delete both boxes: owned dynamic geometries are destroyed,
-    // _cubeContainer/_faceMeshes are destroyed, and shared static geometries/materials remain valid.
+    box1.setRepeatTextureOnFace('front', true);
+    const repeat = meshes1[4].material;
+    expect(meshes1[4].geometry).to.be(meshes2[4].geometry);
+    expect(repeat).to.not.be(meshes2[4].material);
+    expect(repeat.uvTransform?.a).to.be(-60 / 16);
+    expect(repeat.uvTransform?.ty).to.be(-60 / 16);
+    box1.setTileScale(2);
+    expect(repeat.uvTransform?.a).to.be(-30 / 16);
+    box1.setRepeatTextureOnFace('front', false);
+    expect(repeat.destroyed).to.be(true);
+    expect(meshes1[4].material).to.be(meshes2[4].material);
     box1.setColor('0;255;0');
-    const dynamicToDestroy = meshes1.map((mesh) => mesh.geometry);
     const sharedBeforeDelete = meshes2.map((mesh) => mesh.geometry);
     const box1Root = box1.get3DRendererObject();
     const box1Meshes = meshes1.slice();
@@ -3753,8 +4398,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(box1Root.destroyed).to.be(true);
     for (let i = 0; i < 6; i++) {
       expect(box1Meshes[i].destroyed).to.be(true);
-      expect(box1Materials[i].destroyed).to.be(false);
-      expect(dynamicToDestroy[i].buffers).to.be(null);
+      expect(box1Materials[i].destroyed).to.be(true);
       expect(sharedBeforeDelete[i].buffers).to.not.be(null);
       expect(box2Materials[i].destroyed).to.be(false);
     }
@@ -3927,21 +4571,21 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const gl = /** @type {any} */ (game.getRenderer().getPIXIRenderer()).gl;
     const pixel = new Uint8Array(4);
 
-    // Front face starts visible & repeating with an owned dynamic geometry;
+    // Front face starts visible & repeating with an owned UV material;
     // hidden repeating right face uses shared static geometry without allocating dynamic buffers.
     scene.renderAndStep(1000 / 60);
-    const ownedFrontGeo = frontMesh.geometry;
-    expect(ownedFrontGeo.dynamic).to.be(true);
-    expect(ownedFrontGeo.buffers).to.not.be(null);
+    const ownedFrontMaterial = frontMesh.material;
+    expect(frontMesh.geometry.dynamic).to.be(false);
+    expect(ownedFrontMaterial.uvTransform).to.be.ok();
     expect(rightMesh.geometry.dynamic).to.be(false);
     gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.greaterThan(200);
     expect(pixel[1]).to.be.greaterThan(200);
     expect(pixel[2]).to.be.greaterThan(200);
 
-    // Hide the front face -> releases owned dynamic geometry immediately and background color shows through.
+    // Hide the front face -> releases owned UV material immediately and background color shows through.
     box.setFaceVisibility('front', false);
-    expect(ownedFrontGeo.buffers).to.be(null);
+    expect(ownedFrontMaterial.destroyed).to.be(true);
     expect(frontMesh.geometry.dynamic).to.be(false);
     scene.renderAndStep(1000 / 60);
     gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
@@ -3956,7 +4600,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     box.setFacesOrientation('Z');
     box.setBackFaceUpThroughWhichAxisRotation('Y');
 
-    expect(ownedFrontGeo.buffers).to.be(null);
+    expect(ownedFrontMaterial.destroyed).to.be(true);
     expect(frontMesh.geometry.dynamic).to.be(false);
     expect(frontMesh.geometry.buffers).to.not.be(null);
     expect(leftMesh.geometry).to.not.be(initialLeftGeo);
@@ -3964,9 +4608,10 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(backMesh.geometry).to.not.be(initialBackGeo);
     expect(backMesh.geometry.dynamic).to.be(false);
 
-    // Showing the previously hidden repeating right face now allocates dynamic geometry cleanly.
+    // Showing the previously hidden repeating right face now allocates a local UV material.
     box.setFaceVisibility('right', true);
-    expect(rightMesh.geometry.dynamic).to.be(true);
+    expect(rightMesh.geometry.dynamic).to.be(false);
+    expect(rightMesh.material.uvTransform).to.be.ok();
     expect(rightMesh.geometry.buffers).to.not.be(null);
 
     // Re-showing the front face renders cleanly with the restored shared static geometry.
@@ -3980,7 +4625,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[2]).to.be.greaterThan(200);
   });
 
-  it('renders Cube3D facesOrientation Z, backFace rotation Y, tint, and negative-scale winding with destroyed owned buffer fallback', async () => {
+  it('renders Cube3D facesOrientation Z, backFace rotation Y, tint, and negative-scale winding with shared static buffers', async () => {
     const quadCanvas = document.createElement('canvas');
     quadCanvas.width = 16;
     quadCanvas.height = 16;
@@ -4191,16 +4836,13 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[1]).to.be.greaterThan(220);
     expect(pixel[2]).to.be.lessThan(30);
 
-    // 4. Negative-scale winding inversion (scaleX < 0) when ownedGeometry.buffers === null:
-    // destroy front owned dynamic geometry externally before flipX(true) to trigger fallback recreation.
-    const destroyedOwnedFrontGeo = meshes[4].geometry;
-    expect(destroyedOwnedFrontGeo.dynamic).to.be(true);
-    destroyedOwnedFrontGeo.destroy(true);
-    expect(destroyedOwnedFrontGeo.buffers).to.be(null);
-
+    // A flip changes winding while keeping the original geometry alive.
+    const originalFront = meshes[4].geometry;
+    expect(originalFront.dynamic).to.be(false);
     box.flipX(true);
+    expect(originalFront.buffers).to.not.be(null);
     expect(box.get3DRendererObject().scale.x).to.be.lessThan(0);
-    expect(meshes[4].geometry).to.not.be(destroyedOwnedFrontGeo);
+    expect(meshes[4].geometry).to.not.be(originalFront);
     expect(meshes[4].geometry.buffers).to.not.be(null);
     expect(Array.from(meshes[4].geometry.indices)).to.eql([0, 2, 1, 2, 3, 1]);
 
@@ -4953,7 +5595,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     semiGreenTex.destroy(true);
   });
 
-  it('preserves 2D sprite colors under Scene3D::Exposure and Scene3D::Bloom/N8AO, and syncs show2DRenderingPlane + cleanup', async () => {
+  it('preserves 2D sprite colors under Scene3D::Exposure and Scene3D::Bloom/SSAO, and syncs show2DRenderingPlane + cleanup', async () => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -5144,7 +5786,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     gl.readPixels(300, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.within(124, 132);
 
-    // 4. exposure = 2.0 + Scene3D::Bloom + Scene3D::N8AO (beforeToneMapping linear path) keeps 2D sprite ~128!
+    // 4. exposure = 2.0 + Scene3D::Bloom + Scene3D::SSAO (beforeToneMapping linear path) keeps 2D sprite ~128!
     layer.setEffectDoubleParameter('ExposureFx', 'exposure', 2.0);
     layer.addEffect({
       name: 'BloomFx',
@@ -5155,10 +5797,10 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     });
     layer.addEffect({
       name: 'AoFx',
-      effectType: 'Scene3D::N8AO',
+      effectType: 'Scene3D::SSAO',
       booleanParameters: {},
-      doubleParameters: { radius: 50, distanceFalloff: 1, intensity: 1 },
-      stringParameters: { quality: 'Performance', color: '0;0;0' },
+      doubleParameters: { radius: 50, maxDistance: 50, intensity: 1 },
+      stringParameters: { quality: 'Performance' },
     });
     scene.renderAndStep(1000 / 60);
     gl.readPixels(300, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);

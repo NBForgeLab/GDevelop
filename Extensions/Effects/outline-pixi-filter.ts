@@ -19,9 +19,11 @@ namespace gdjs {
       ) {
         const outlineFilter = filter as unknown as PIXI.filters.OutlineFilter;
         if (parameterName === 'thickness') {
-          outlineFilter.thickness = value;
+          const extra = outlineFilter.padding - outlineFilter.thickness;
+          outlineFilter.thickness = Math.max(0, value);
+          outlineFilter.padding += extra;
         } else if (parameterName === 'padding') {
-          outlineFilter.padding = value;
+          outlineFilter.padding = outlineFilter.thickness + Math.max(0, value);
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
@@ -30,7 +32,7 @@ namespace gdjs {
           return outlineFilter.thickness;
         }
         if (parameterName === 'padding') {
-          return outlineFilter.padding;
+          return outlineFilter.padding - outlineFilter.thickness;
         }
         return 0;
       }
@@ -70,7 +72,7 @@ namespace gdjs {
         const outlineFilter = filter as unknown as PIXI.filters.OutlineFilter;
         return {
           t: outlineFilter.thickness,
-          p: outlineFilter.padding,
+          p: outlineFilter.padding - outlineFilter.thickness,
           c: PIXI.Color.shared.setValue(outlineFilter.color).toNumber(),
         };
       }
@@ -80,7 +82,7 @@ namespace gdjs {
       ) {
         const outlineFilter = filter as unknown as PIXI.filters.OutlineFilter;
         outlineFilter.thickness = data.t;
-        outlineFilter.padding = data.p;
+        outlineFilter.padding = outlineFilter.thickness + data.p;
         outlineFilter.color = data.c;
       }
     })()

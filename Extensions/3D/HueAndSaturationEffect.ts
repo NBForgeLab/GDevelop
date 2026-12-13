@@ -4,185 +4,119 @@ namespace gdjs {
     s: number;
   }
 
-  class HueAndSaturationPostEffect extends PIXI3D.PostEffect {
-    protected readonly uniforms = new PIXI.UniformGroup({
-      // x: normalized hue (-1..1), y: saturation (-1..1)
-      uParams: { value: new Float32Array([0, 0, 0, 0]), type: 'vec4<f32>' },
-    });
-
-    protected readonly fragment: PIXI3D.EffectFragment = {
-      gpu: /* wgsl */ `
+  const hueAndSaturationFragment: PIXI3D.EffectFragment = Object.freeze({
+    gpu: /* wgsl */ `
         fn effect(uv: vec2<f32>) -> vec4<f32> {
-          var texColor = sampleColor(uv);
-          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
-            return texColor;
-          }
-          let opacity = clamp(texColor.a, 0.0, 1.0);
-          let scale = select(1.0, opacity, opacity > 0.0);
-          var rgb = texColor.rgb / scale;
-          let angle = fx.uParams.x * 3.14159265;
-          let s = sin(angle);
-          let c = cos(angle);
-          let weights = (vec3<f32>(2.0 * c, -sqrt(3.0) * s - c, sqrt(3.0) * s - c) + 1.0) / 3.0;
-          rgb = vec3<f32>(
-            dot(rgb, weights.xyz),
-            dot(rgb, weights.zxy),
-            dot(rgb, weights.yzx)
-          );
-          let average = (rgb.r + rgb.g + rgb.b) / 3.0;
-          let saturation = fx.uParams.y;
-          if (saturation > 0.0) {
-            rgb += (average - rgb) * (1.0 - 1.0 / (1.001 - saturation));
-          } else {
-            rgb += (average - rgb) * (-saturation);
-          }
-          return vec4<f32>(clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * scale, texColor.a);
+          let color = sampleColor(uv);
+          let w = fx.uParams.xyz;
+          let rgb = vec3<f32>(dot(color.rgb, w), dot(color.rgb, w.zxy), dot(color.rgb, w.yzx));
+          return vec4<f32>(max(rgb, vec3<f32>(0.0)), color.a);
         }
       `,
-      gl: /* glsl */ `
+    gl: /* glsl */ `
         vec4 effect(vec2 uv) {
-          vec4 texColor = sampleColor(uv);
-          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
-            return texColor;
-          }
-          float opacity = clamp(texColor.a, 0.0, 1.0);
-          float scale = opacity > 0.0 ? opacity : 1.0;
-          vec3 rgb = texColor.rgb / scale;
-          float angle = uParams.x * 3.14159265;
-          float s = sin(angle);
-          float c = cos(angle);
-          vec3 weights = (vec3(2.0 * c, -sqrt(3.0) * s - c, sqrt(3.0) * s - c) + 1.0) / 3.0;
-          rgb = vec3(
-            dot(rgb, weights.xyz),
-            dot(rgb, weights.zxy),
-            dot(rgb, weights.yzx)
-          );
-          float average = (rgb.r + rgb.g + rgb.b) / 3.0;
-          float saturation = uParams.y;
-          if (saturation > 0.0) {
-            rgb += (average - rgb) * (1.0 - 1.0 / (1.001 - saturation));
-          } else {
-            rgb += (average - rgb) * (-saturation);
-          }
-          return vec4(clamp(rgb, vec3(0.0), vec3(1.0)) * scale, texColor.a);
+          vec4 color = sampleColor(uv);
+          vec3 w = uParams.xyz;
+          vec3 rgb = vec3(dot(color.rgb, w), dot(color.rgb, w.zxy), dot(color.rgb, w.yzx));
+          return vec4(max(rgb, vec3(0.0)), color.a);
         }
       `,
+  });
+
+  const defineHueAndSaturationPostEffect = () =>
+    class extends PIXI3D.PostEffect {
+      private _hue = 0;
+      private _saturation = 0;
+      protected readonly uniforms = new PIXI.UniformGroup({
+        uParams: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' },
+      });
+
+      protected readonly fragment = hueAndSaturationFragment;
+
+      constructor() {
+        super({ stage: 'afterToneMapping' });
+      }
+
+      private _updateTransform(): void {
+        const params = this.uniforms.uniforms.uParams;
+        // Rotation about the gray axis and a saturation gain of 0..2 form
+        // a circulant matrix. Its rows sum to one. Transform premultiplied
+        // RGB directly so bloom remains visible even at zero coverage.
+        const angle = this._hue * Math.PI;
+        const gain = 1 + this._saturation;
+        const c = gain * Math.cos(angle);
+        const s = gain * Math.sqrt(3) * Math.sin(angle);
+        params[0] = (1 + 2 * c) / 3;
+        params[1] = (1 - c - s) / 3;
+        params[2] = (1 - c + s) / 3;
+        this.uniforms.update();
+      }
+
+      get hue(): number {
+        return this._hue;
+      }
+      set hue(value: number) {
+        const next = gdjs.PixiFiltersTools.normalizedColorControl(value);
+        if (this._hue === next) return;
+        this._hue = next;
+        this._updateTransform();
+      }
+
+      get saturation(): number {
+        return this._saturation;
+      }
+      set saturation(value: number) {
+        const next = gdjs.PixiFiltersTools.normalizedColorControl(value);
+        if (this._saturation === next) return;
+        this._saturation = next;
+        this._updateTransform();
+      }
     };
+  let HueAndSaturationPostEffect:
+    ReturnType<typeof defineHueAndSaturationPostEffect> | undefined;
 
-    constructor() {
-      super({ stage: 'afterToneMapping' });
+  class HueAndSaturationFilter extends gdjs.PixiFiltersTools
+    .PostProcessingFilter<
+    InstanceType<ReturnType<typeof defineHueAndSaturationPostEffect>>
+  > {
+    constructor(target: EffectsTarget, name: string) {
+      HueAndSaturationPostEffect ??= defineHueAndSaturationPostEffect();
+      super(target, name, new HueAndSaturationPostEffect());
     }
-
-    get hue(): number {
-      return (this.uniforms.uniforms.uParams as Float32Array)[0];
+    updateDoubleParameter(parameterName: string, value: number): void {
+      if (parameterName === 'hue') {
+        this.pass.hue = value / 180;
+      }
+      if (parameterName === 'saturation') {
+        this.pass.saturation = value;
+      }
     }
-    set hue(value: number) {
-      this.writeLane(this.uniforms, 'uParams', 0, value);
+    getDoubleParameter(parameterName: string): number {
+      if (parameterName === 'hue') {
+        return this.pass.hue * 180;
+      }
+      if (parameterName === 'saturation') {
+        return this.pass.saturation;
+      }
+      return 0;
     }
-    get saturation(): number {
-      return (this.uniforms.uniforms.uParams as Float32Array)[1];
+    getNetworkSyncData(): HueAndSaturationFilterExtra {
+      return {
+        h: this.pass.hue,
+        s: this.pass.saturation,
+      };
     }
-    set saturation(value: number) {
-      this.writeLane(this.uniforms, 'uParams', 1, value);
+    updateFromNetworkSyncData(syncData: HueAndSaturationFilterExtra): void {
+      this.pass.hue = syncData.h;
+      this.pass.saturation = syncData.s;
     }
   }
 
-  gdjs.PixiFiltersTools.registerFilterCreator(
-    'Scene3D::HueAndSaturation',
-    new (class implements gdjs.PixiFiltersTools.FilterCreator {
-      makeFilter(
-        target: EffectsTarget,
-        effectData: EffectData
-      ): gdjs.PixiFiltersTools.Filter {
-        if (typeof PIXI3D === 'undefined') {
-          return new gdjs.PixiFiltersTools.EmptyFilter();
-        }
-        return new (class implements gdjs.PixiFiltersTools.Filter {
-          pass: HueAndSaturationPostEffect;
-          _isEnabled: boolean;
-          _isApplied: boolean;
-
-          constructor() {
-            this.pass = new HueAndSaturationPostEffect();
-            this.pass.enabled = false;
-            this._isEnabled = false;
-            this._isApplied = false;
-          }
-
-          isEnabled(target: EffectsTarget): boolean {
-            return this._isEnabled;
-          }
-          setEnabled(target: EffectsTarget, enabled: boolean): boolean {
-            if (this._isEnabled === enabled) {
-              return true;
-            }
-            if (!this._isApplied) {
-              return enabled ? this.applyEffect(target) : true;
-            }
-            this.pass.enabled = enabled;
-            this._isEnabled = enabled;
-            return true;
-          }
-          applyEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
-              return false;
-            }
-            this.pass.enabled = true;
-            this._isEnabled = true;
-            this._isApplied = true;
-            target
-              .getRenderer()
-              .addPostProcessingPass(this.pass, effectData.name);
-            return true;
-          }
-          removeEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
-              return false;
-            }
-            target.getRenderer().removePostProcessingPass(this.pass);
-            this.pass.enabled = false;
-            this._isEnabled = false;
-            this._isApplied = false;
-            return true;
-          }
-          updatePreRender(target: gdjs.EffectsTarget): void {}
-          updateDoubleParameter(parameterName: string, value: number): void {
-            if (parameterName === 'hue') {
-              this.pass.hue = value / 180;
-            }
-            if (parameterName === 'saturation') {
-              this.pass.saturation = value;
-            }
-          }
-          getDoubleParameter(parameterName: string): number {
-            if (parameterName === 'hue') {
-              return this.pass.hue * 180;
-            }
-            if (parameterName === 'saturation') {
-              return this.pass.saturation;
-            }
-            return 0;
-          }
-          updateStringParameter(parameterName: string, value: string): void {}
-          updateColorParameter(parameterName: string, value: number): void {}
-          getColorParameter(parameterName: string): number {
-            return 0;
-          }
-          updateBooleanParameter(parameterName: string, value: boolean): void {}
-          getNetworkSyncData(): HueAndSaturationFilterExtra {
-            return {
-              h: this.pass.hue,
-              s: this.pass.saturation,
-            };
-          }
-          updateFromNetworkSyncData(
-            syncData: HueAndSaturationFilterExtra
-          ): void {
-            this.pass.hue = syncData.h;
-            this.pass.saturation = syncData.s;
-          }
-        })();
-      }
-    })()
-  );
+  gdjs.PixiFiltersTools.registerFilterCreator('Scene3D::HueAndSaturation', {
+    makeFilter(target, data) {
+      return typeof PIXI3D === 'undefined'
+        ? new gdjs.PixiFiltersTools.EmptyFilter()
+        : new HueAndSaturationFilter(target, data.name);
+    },
+  });
 }

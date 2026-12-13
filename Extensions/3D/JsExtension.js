@@ -2240,6 +2240,13 @@ module.exports = {
         .setLabel(_('Fog color'))
         .setType('color');
       properties
+        .getOrCreate('mode')
+        .setType('choice')
+        .setValue('exp2')
+        .setLabel(_('Fog curve'))
+        .addChoice('exponential', _('Exponential'))
+        .addChoice('exp2', _('Exponential squared'));
+      properties
         .getOrCreate('density')
         .setValue('0.0012')
         .setLabel(_('Density'))
@@ -2281,7 +2288,7 @@ module.exports = {
         .setFullName(_('Directional light'))
         .setDescription(
           _(
-            "A very far light source like the sun. This is the light to use for casting shadows for 3D objects (other lights won't emit shadows). Often used along with a Hemisphere light."
+            'A distant light like the sun. Its direction controls the lighting and optional shadows. Use hemisphere lighting to fill surfaces facing away from the sun.'
           )
         )
         .markAsNotWorkingForObjects()
@@ -2304,8 +2311,8 @@ module.exports = {
         .setValue('Z+')
         .setLabel(_('3D world top'))
         .setType('choice')
-        .addExtraInfo('Z+')
-        .addExtraInfo('Y-')
+        .addChoice('Z+', _('Z+'))
+        .addChoice('Y-', _('Y-'))
         .setGroup(_('Orientation'));
       properties
         .getOrCreate('elevation')
@@ -2331,70 +2338,101 @@ module.exports = {
       properties
         .getOrCreate('shadowQuality')
         .setValue('medium')
-        .addChoice('low', _('Low quality'))
-        .addChoice('medium', _('Medium quality'))
-        .addChoice('high', _('High quality'))
+        .addChoice('low', _('Low quality (512)'))
+        .addChoice('medium', _('Medium quality (1024)'))
+        .addChoice('high', _('High quality (2048)'))
+        .addChoice('ultra', _('Ultra (4096, high memory use)'))
         .setLabel(_('Shadow quality'))
-        .setType('choice')
-        .setGroup(_('Shadows'));
-      properties
-        .getOrCreate('shadowRenderingMode')
-        .setValue('centeredAroundCamera')
-        .addChoice('fittedToCameraView', _('Fitted to camera view (default)'))
-        .addChoice(
-          'centeredAroundCamera',
-          _("Centered around camera (legacy - don't use anymore)")
-        )
-        .setLabel(_('Rendering mode'))
         .setDescription(
           _(
-            'Fitted to camera view draws shadows only for what the camera sees, up to the shadow distance, for sharper shadows. The legacy mode will be removed in the future.'
+            'Applies to all shadow maps in this layer. The last enabled directional light sets the quality.'
           )
         )
         .setType('choice')
         .setGroup(_('Shadows'));
+      properties
+        .getOrCreate('shadowRenderingMode')
+        .setValue('fittedToCameraView')
+        .addChoice('fittedToCameraView', _('Camera cascades'))
+        .addChoice('fitToCasters', _('Fit shadow casters'))
+        .addChoice('cameraBox', _('Fixed size around the camera'))
+        .setLabel(_('Shadow coverage'))
+        .setDescription(
+          _(
+            'Cascades follow the camera. Fit shadow casters uses one map for the scene and works best with static objects.'
+          )
+        )
+        .setType('choice')
+        .setGroup(_('Shadows'));
+      properties
+        .getOrCreate('shadowBoxSize')
+        .setValue('4000')
+        .setLabel(_('Shadow box size'))
+        .setDescription(
+          _(
+            'Side length in scene pixels for fixed size coverage around the camera. This uses one map, including objects behind the camera.'
+          )
+        )
+        .setType('number')
+        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
+        .setGroup(_('Shadows'))
+        .setAdvanced(true);
+      properties
+        .getOrCreate('shadowCascades')
+        .setValue('3')
+        .setLabel(_('Shadow cascades'))
+        .setType('number')
+        .setDescription(
+          _(
+            'Use 1, 2, 3 or 4 camera slices. Each slice draws a separate shadow map. Applies to camera cascades only.'
+          )
+        )
+        .setGroup(_('Shadows'));
+      properties
+        .getOrCreate('shadowLambda')
+        .setValue('0.5')
+        .setLabel(_('Cascade distribution'))
+        .setType('number')
+        .setDescription(
+          _(
+            'From 0 for equal distances to 1 for more detail near the camera. Applies to multiple camera cascades only.'
+          )
+        )
+        .setGroup(_('Shadows'))
+        .setAdvanced(true);
       properties
         .getOrCreate('shadowDistance')
         .setValue('2000')
         .setLabel(_('Shadow distance'))
         .setDescription(
           _(
-            'Distance from the camera up to which shadows are drawn. The smaller it is, the sharper shadows are. Not used by the legacy rendering mode.'
+            'Maximum reach of camera cascades in scene pixels, capped by the far plane.'
           )
         )
         .setType('number')
         .setMeasurementUnit(gd.MeasurementUnit.getPixel())
         .setGroup(_('Shadows'));
       properties
-        .getOrCreate('shadowIntensity')
-        .setValue('1')
-        .setLabel(_('Shadow intensity'))
+        .getOrCreate('shadowFilter')
+        .setValue('pcf')
+        .setType('choice')
+        .addChoice('hard', _('Hard edges'))
+        .addChoice('pcf', _('PCF (4 samples)'))
+        .addChoice('pcf-high', _('PCF High (9 samples)'))
+        .setLabel(_('Shadow filter'))
         .setDescription(
           _(
-            'How dark the shadows are, from 0 (no shadow) to 1 (only lit by the other lights).'
+            'Applies to all shadows in this layer. The last enabled directional light sets the filter. Changing it can recompile materials.'
           )
         )
-        .setType('number')
         .setGroup(_('Shadows'));
-      properties
-        .getOrCreate('shadowSoftness')
-        .setValue('1')
-        .setLabel(_('Shadow softness'))
-        .setDescription(
-          _(
-            'How blurry the edges of shadows are, in texels of the shadow map. It has no impact on performance.'
-          )
-        )
-        .setType('number')
-        .setGroup(_('Shadows'))
-        .setAdvanced(true);
       properties
         .getOrCreate('minimumShadowBias')
         .setValue('0')
         .setLabel(_('Shadow bias'))
         .setDescription(
           _(
-            'Use this to avoid "shadow acne" due to depth buffer precision. Choose a value small enough like 0.001 to avoid creating distance between shadows and objects but not too small to avoid shadow glitches on low/medium quality. This value is used for high quality, and multiplied by 1.25 for medium quality and 2 for low quality.'
+            'Fraction of the shadow depth range. Zero uses the default (0.001). Increase slightly to remove stripes. Excessive bias detaches shadows.'
           )
         )
         .setType('number')
@@ -2404,39 +2442,14 @@ module.exports = {
         .getOrCreate('shadowNormalBias')
         .setValue('0')
         .setLabel(_('Shadow normal bias'))
+        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
         .setDescription(
           _(
-            'Use this to avoid "shadow acne" (stripes on lit faces) without detaching shadows from objects. Surfaces are checked against the shadow map slightly above them, along their normal. In texels of the shadow map: 1 is enough in most cases.'
+            'Offset along the surface normal, in scene pixels. Zero automatically adjusts to the shadow resolution and each cascade.'
           )
         )
         .setType('number')
         .setGroup(_('Shadows'));
-      properties
-        .getOrCreate('frustumSize')
-        .setValue('4000')
-        .setLabel(_('Shadow frustum size'))
-        .setDescription(
-          _(
-            'Size of the area around the camera where shadows are drawn. Only used by the legacy rendering mode.'
-          )
-        )
-        .setType('number')
-        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setGroup(_('Shadows'))
-        .setDeprecated(true);
-      properties
-        .getOrCreate('distanceFromCamera')
-        .setValue('1500')
-        .setLabel(_("Distance from layer's camera"))
-        .setDescription(
-          _(
-            'How far towards the sun objects can be and still cast shadows into the view. Objects farther than this do not cast shadows.'
-          )
-        )
-        .setType('number')
-        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setGroup(_('Shadows'))
-        .setAdvanced(true);
     }
     {
       const effect = extension
@@ -2472,8 +2485,8 @@ module.exports = {
         .setValue('Z+')
         .setLabel(_('3D world top'))
         .setType('choice')
-        .addExtraInfo('Z+')
-        .addExtraInfo('Y-')
+        .addChoice('Z+', _('Z+'))
+        .addChoice('Y-', _('Y-'))
         .setGroup(_('Orientation'));
       properties
         .getOrCreate('elevation')
@@ -2496,7 +2509,9 @@ module.exports = {
         .addEffect('Skybox')
         .setFullName(_('Skybox'))
         .setDescription(
-          _('Display a background on a cube surrounding the scene.')
+          _(
+            'Display a cube background. It also lights the scene unless a hemisphere light supplies the environment.'
+          )
         )
         .markAsNotWorkingForObjects()
         .markAsOnlyWorkingFor3D()
@@ -2532,50 +2547,15 @@ module.exports = {
         .setType('resource')
         .addExtraInfo('image')
         .setLabel(_('Back face (Z-)'));
-      properties
-        .getOrCreate('top')
-        .setValue('Z+')
-        .setLabel(_('3D world top'))
-        .setType('choice')
-        .addChoice('Z+', _('Z+ (most 3D games)'))
-        .addChoice('Y-', _('Y- (side view 3D games)'))
-        .addChoice(
-          'Legacy',
-          _('Legacy Z+ (deprecated, faces must be rotated by hand)')
-        )
-        .setGroup(_('Orientation'))
-        .setDescription(
-          _(
-            'With Z+ or Y-, the faces are the ones of a usual cube map, as exported by most tools.'
-          )
-        );
-      properties
-        .getOrCreate('environmentIntensity')
-        .setValue('1')
-        .setLabel(_('Environment light intensity'))
-        .setType('number')
-        .setDescription(
-          _(
-            'Intensity of the light given by the skybox to 3D boxes and 3D models using a standard material. 0 disables it.'
-          )
-        );
-      properties
-        .getOrCreate('backgroundIntensity')
-        .setValue('1')
-        .setLabel(_('Background brightness'))
-        .setType('number')
-        .setDescription(
-          _(
-            'Brightness of the skybox images shown in the background (1 shows them as they are).'
-          )
-        );
     }
     {
       const effect = extension
         .addEffect('HueAndSaturation')
         .setFullName(_('Hue and saturation'))
         .setDescription(
-          _('Adjust hue and saturation. Put it after the tone mapping, if any.')
+          _(
+            'Adjust hue and saturation after tone mapping. The order of color adjustments matters.'
+          )
         )
         .markAsNotWorkingForObjects()
         .markAsOnlyWorkingFor3D()
@@ -2600,7 +2580,9 @@ module.exports = {
         .addEffect('Exposure')
         .setFullName(_('Exposure'))
         .setDescription(
-          _('Adjust exposure. Put it before the tone mapping, if any.')
+          _(
+            'Scale the light before tone mapping. This setting overrides the exposure of the tone mapping effect.'
+          )
         )
         .markAsNotWorkingForObjects()
         .markAsOnlyWorkingFor3D()
@@ -2619,7 +2601,7 @@ module.exports = {
         .setFullName(_('Tone mapping'))
         .setDescription(
           _(
-            'Map the colors of the scene to the screen like a camera, to keep details in the brightest parts. Put it after the effects on the light of the scene (exposure, depth of field, bloom) and before the color adjustments (brightness and contrast, hue and saturation).'
+            'Map HDR lighting to the display. Pixi applies the curve after ambient occlusion and bloom, before color adjustments.'
           )
         )
         .markAsNotWorkingForObjects()
@@ -2640,7 +2622,7 @@ module.exports = {
         .setValue('1')
         .setLabel(_('Exposure'))
         .setType('number')
-        .setDescription(_('Brightness of the scene before the tone mapping.'));
+        .setDescription(_('Used when no separate Exposure effect is enabled.'));
     }
     {
       const effect = extension
@@ -2648,7 +2630,7 @@ module.exports = {
         .setFullName(_('Bloom'))
         .setDescription(
           _(
-            'Make the brightest parts of the scene glow. Put it before the tone mapping, if any.'
+            'Make the brightest parts of the scene glow. Pixi processes bloom before tone mapping.'
           )
         )
         .markAsNotWorkingForObjects()
@@ -2660,13 +2642,13 @@ module.exports = {
         .setValue('0.5')
         .setLabel(_('Strength'))
         .setType('number')
-        .setDescription(_('Between 0 and 3'));
+        .setDescription(_('Nonnegative amount of glow added to the scene.'));
       properties
         .getOrCreate('radius')
         .setValue('0.4')
         .setLabel(_('Radius'))
         .setType('number')
-        .setDescription(_('Between 0 and 1'));
+        .setDescription(_('From 0 for a tight halo to 1 for the widest blur.'));
       properties
         .getOrCreate('threshold')
         .setValue('0.85')
@@ -2674,9 +2656,31 @@ module.exports = {
         .setType('number')
         .setDescription(
           _(
-            'Brightness from which pixels glow, between 0 and 1. With 0, the whole scene glows.'
+            'HDR threshold on the brightest channel. Values above 1 isolate highlights brighter than white. The transition starts at half the threshold.'
           )
         );
+      properties
+        .getOrCreate('levels')
+        .setValue('5')
+        .setLabel(_('Blur levels'))
+        .setType('number')
+        .setDescription(
+          _(
+            'Use 1 to 12 levels. Each extra level halves the buffer size and extends the glow. Changing this rebuilds the bloom passes.'
+          )
+        )
+        .setAdvanced(true);
+      properties
+        .getOrCreate('resolution')
+        .setValue('0.5')
+        .setLabel(_('Bloom resolution'))
+        .setType('number')
+        .setDescription(
+          _(
+            'Texels per logical pixel for the largest blur level, above 0 and up to 1. Changing this affects halo width and rebuilds the bloom passes.'
+          )
+        )
+        .setAdvanced(true);
     }
     {
       const effect = extension
@@ -2684,7 +2688,7 @@ module.exports = {
         .setFullName(_('Brightness and contrast.'))
         .setDescription(
           _(
-            'Adjust brightness and contrast. Put it after the tone mapping, if any.'
+            'Adjust brightness and contrast after tone mapping. The order of color adjustments matters.'
           )
         )
         .markAsNotWorkingForObjects()
@@ -2706,8 +2710,8 @@ module.exports = {
     }
     {
       const effect = extension
-        .addEffect('N8AO')
-        .setFullName(_('Ambient occlusion'))
+        .addEffect('SSAO')
+        .setFullName(_('Ambient occlusion (SSAO)'))
         .setDescription(
           _(
             'Darken the creases, holes and corners where the ambient light is blocked by nearby surfaces.'
@@ -2715,7 +2719,7 @@ module.exports = {
         )
         .markAsNotWorkingForObjects()
         .markAsOnlyWorkingFor3D()
-        .addIncludeFile('Extensions/3D/N8AOEffect.js');
+        .addIncludeFile('Extensions/3D/SSAOEffect.js');
       const properties = effect.getProperties();
       properties
         .getOrCreate('radius')
@@ -2734,32 +2738,101 @@ module.exports = {
         .setLabel(_('Intensity'))
         .setType('number');
       properties
-        .getOrCreate('distanceFalloff')
-        .setValue('1')
-        .setLabel(_('Distance falloff'))
+        .getOrCreate('maxDistance')
+        .setValue('100')
+        .setLabel(_('Maximum depth gap'))
         .setType('number')
+        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
         .setDescription(
           _(
-            'How fast the ambient occlusion fades away with distance in proportion to its radius.'
+            'Depth difference at which a nearby object stops darkening a surface. Reduce this positive distance if halos appear.'
           )
         )
         .setAdvanced(true);
       properties
-        .getOrCreate('color')
-        .setValue('0;0;0')
-        .setLabel(_('Color'))
-        .setType('color')
+        .getOrCreate('bias')
+        .setValue('2.5')
+        .setLabel(_('Depth bias'))
+        .setType('number')
+        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
+        .setDescription(
+          _(
+            'Increase this offset to reduce speckles on flat surfaces. Too much can remove contact shadows.'
+          )
+        )
+        .setAdvanced(true);
+      properties
+        .getOrCreate('power')
+        .setValue('1.5')
+        .setLabel(_('Occlusion exponent'))
+        .setType('number')
+        .setDescription(
+          _('Positive exponent. Larger values darken occluded regions.')
+        )
+        .setAdvanced(true);
+      properties
+        .getOrCreate('blurStep')
+        .setValue('1.5')
+        .setLabel(_('Blur spacing'))
+        .setType('number')
+        .setDescription(_('Distance between blur samples in occlusion texels.'))
+        .setAdvanced(true);
+      properties
+        .getOrCreate('fadeStart')
+        .setValue('0')
+        .setLabel(_('Fade start'))
+        .setType('number')
+        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
+        .setDescription(_('Camera depth at which occlusion starts fading.'))
+        .setAdvanced(true);
+      properties
+        .getOrCreate('fadeEnd')
+        .setValue('0')
+        .setLabel(_('Fade end'))
+        .setType('number')
+        .setMeasurementUnit(gd.MeasurementUnit.getPixel())
+        .setDescription(
+          _(
+            'Camera depth where occlusion disappears. Use a value above the start to enable fading.'
+          )
+        )
+        .setAdvanced(true);
+      properties
+        .getOrCreate('resolution')
+        .setType('choice')
+        .setLabel(_('Occlusion resolution'))
+        .setValue('inherit')
+        .addChoice('inherit', _('Match the view'))
+        .addChoice('1', _('1 texel per logical pixel'))
+        .addChoice('0.75', _('0.75 texels per logical pixel'))
+        .addChoice('0.5', _('0.5 texels per logical pixel'))
+        .setDescription(
+          _(
+            'Fixed densities can soften contacts on high-resolution displays. Changing this rebuilds the occlusion passes.'
+          )
+        )
+        .setAdvanced(true);
+      properties
+        .getOrCreate('sceneNormals')
+        .setValue('false')
+        .setType('boolean')
+        .setLabel(_('Request scene normals'))
+        .setDescription(
+          _(
+            'Include surface and normal map details. Requires an extra buffer and disables view MSAA on WebGL.'
+          )
+        )
         .setAdvanced(true);
       properties
         .getOrCreate('quality')
-        .setValue('Performance')
+        .setValue('High')
         .setLabel(_('Quality'))
         .setType('choice')
-        .addChoice('Performance', _('Fastest (recommended for mobile)'))
-        .addChoice('Low', _('Low'))
-        .addChoice('Medium', _('Medium'))
-        .addChoice('High', _('High'))
-        .addChoice('Ultra', _('Ultra (slowest)'))
+        .addChoice('Performance', _('Performance (4 samples)'))
+        .addChoice('Low', _('Low (8 samples)'))
+        .addChoice('Medium', _('Medium (12 samples)'))
+        .addChoice('High', _('High (16 samples)'))
+        .addChoice('Ultra', _('Ultra (32 samples)'))
         .setDescription(
           _(
             'Higher qualities use more samples, giving less noisy shadows but being slower to render.'

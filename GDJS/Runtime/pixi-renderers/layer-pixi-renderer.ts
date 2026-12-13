@@ -301,6 +301,8 @@ namespace gdjs {
     private _planeWorldHalfExtentX: float = 0;
     private _planeWorldHalfExtentY: float = 0;
     private _postProcessingPasses: PostProcessingPass[] = [];
+    private readonly _initialViewSettings: gdjs.PixiFiltersTools.ViewSettings =
+      {};
     private _cameraRotationX: float = 0;
     private _cameraRotationY: float = 0;
     private _2DPlaneMaxDrawingDistance: float = 5000;
@@ -446,6 +448,14 @@ namespace gdjs {
         this._scene3DContainer = null;
         this._world3DContainer = null;
         this._postProcessingPasses = [];
+        // The view destroys the render graph, but leaves user passes alive.
+        // Only retire wrappers owned by this layer after the graph is gone.
+        const effects = this._layer.getRendererEffects();
+        for (const name in effects) {
+          const effect = effects[name];
+          if (effect instanceof gdjs.PixiFiltersTools.PostProcessingFilter)
+            effect.destroy();
+        }
       }
       if (this._renderTexture) {
         this._renderTexture.destroy(true);
@@ -512,6 +522,46 @@ namespace gdjs {
       return this._view3D;
     }
 
+    /** Resolve only changed settings. Restore the view's own value after the last owner leaves. */
+    resolveViewSettings(): void {
+      const view = this._view3D;
+      if (!view) return;
+      const settings: gdjs.PixiFiltersTools.ViewSettings = {};
+      const filters = this._layer.getRendererEffects();
+      for (const name in filters) {
+        const filter = filters[name];
+        if (filter.getViewSettings && filter.isEnabled(this._layer)) {
+          Object.assign(settings, filter.getViewSettings());
+        }
+      }
+      settings.exposure ??= settings.toneExposure;
+      if (settings.environment === undefined)
+        settings.environment = settings.skyEnvironment;
+
+      const initial = this._initialViewSettings;
+      const output: gdjs.PixiFiltersTools.ViewSettings = view;
+      function resolve<K extends keyof typeof settings & keyof PIXI3D.View3D>(
+        key: K
+      ) {
+        let value = settings[key];
+        if (value === undefined) {
+          if (initial[key] === undefined) return;
+          value = initial[key];
+          delete initial[key];
+        } else if (initial[key] === undefined) {
+          initial[key] = output[key];
+        }
+        if (output[key] !== value && value !== undefined) output[key] = value;
+      }
+      resolve('toneMapping');
+      resolve('exposure');
+      resolve('environment');
+      resolve('background');
+      resolve('fog');
+      resolve('shadowQuality');
+      resolve('shadowFilter');
+    }
+
     getCamera3D(): PIXI3D.Camera3D | null {
       return this._view3D ? this._view3D.camera : null;
     }
@@ -540,6 +590,24 @@ namespace gdjs {
       this.updatePostProcessingPassesOrder();
     }
 
+    replacePostProcessingPass(
+      previous: PIXI3D.Pass3D,
+      next: PIXI3D.Pass3D
+    ): void {
+      const slot = this._postProcessingPasses.find(
+        (entry) => entry.pass === previous
+      );
+      if (!slot || !this._view3D) throw new Error('Missing 3D effect slot.');
+      slot.pass = next;
+      try {
+        this.updatePostProcessingPassesOrder();
+      } catch (error) {
+        slot.pass = previous;
+        this.updatePostProcessingPassesOrder();
+        throw error;
+      }
+    }
+
     removePostProcessingPass(pass: PIXI3D.Pass3D) {
       this._postProcessingPasses = this._postProcessingPasses.filter(
         (postProcessingPass) => postProcessingPass.pass !== pass
@@ -560,6 +628,12 @@ namespace gdjs {
           effectNames.indexOf(a.effectName) - effectNames.indexOf(b.effectName)
       );
       // Assigning a fresh array triggers View3D's render-graph rebuild.
+      const current = this._view3D.passes;
+      if (
+        current.length === this._postProcessingPasses.length &&
+        this._postProcessingPasses.every(({ pass }, i) => current[i] === pass)
+      )
+        return;
       this._view3D.passes = this._postProcessingPasses.map(({ pass }) => pass);
     }
 

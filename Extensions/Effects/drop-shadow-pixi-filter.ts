@@ -2,6 +2,7 @@ namespace gdjs {
   interface DropShadowFilterExtra {
     _distance: number;
     _rotation: number;
+    _extraPadding: number;
   }
   interface DropShadowFilterNetworkSyncData {
     b: number;
@@ -29,6 +30,8 @@ namespace gdjs {
             DropShadowFilterExtra;
         dropShadowFilter._distance = 0;
         dropShadowFilter._rotation = 0;
+        dropShadowFilter._extraPadding = 0;
+        updateOffset(dropShadowFilter);
         return dropShadowFilter;
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
@@ -40,12 +43,15 @@ namespace gdjs {
         const dropShadowFilter =
           filter as unknown as PIXI.filters.DropShadowFilter &
             DropShadowFilterExtra;
+        if (!Number.isFinite(value)) return;
         if (parameterName === 'blur') {
-          dropShadowFilter.blur = value;
+          dropShadowFilter.blur = Math.max(0, value);
         } else if (parameterName === 'quality') {
+          if (value < 1 || !Number.isInteger(value)) return;
           dropShadowFilter.quality = value;
         } else if (parameterName === 'alpha') {
           dropShadowFilter.alpha = value;
+          return;
         } else if (parameterName === 'distance') {
           dropShadowFilter._distance = value;
           updateOffset(dropShadowFilter);
@@ -53,8 +59,12 @@ namespace gdjs {
           dropShadowFilter._rotation = value;
           updateOffset(dropShadowFilter);
         } else if (parameterName === 'padding') {
-          dropShadowFilter.padding = value;
-        }
+          dropShadowFilter.padding -= dropShadowFilter._extraPadding;
+          dropShadowFilter._extraPadding = Math.max(0, value);
+        } else return;
+        // Pixi recomputes native padding when blur, quality or offset changes.
+        // Preserve that coverage even when the author asks for no extra margin.
+        dropShadowFilter.padding += dropShadowFilter._extraPadding;
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
         const dropShadowFilter =
@@ -76,7 +86,7 @@ namespace gdjs {
           return dropShadowFilter._rotation;
         }
         if (parameterName === 'padding') {
-          return dropShadowFilter.padding;
+          return dropShadowFilter._extraPadding;
         }
         return 0;
       }
@@ -135,7 +145,7 @@ namespace gdjs {
           a: dropShadowFilter.alpha,
           d: dropShadowFilter._distance,
           r: dropShadowFilter._rotation,
-          p: dropShadowFilter.padding,
+          p: dropShadowFilter._extraPadding,
           c: PIXI.Color.shared.setValue(dropShadowFilter.color).toNumber(),
           so: dropShadowFilter.shadowOnly,
         };
@@ -153,7 +163,8 @@ namespace gdjs {
         dropShadowFilter._distance = data.d;
         dropShadowFilter._rotation = data.r;
         updateOffset(dropShadowFilter);
-        dropShadowFilter.padding = data.p;
+        dropShadowFilter._extraPadding = data.p;
+        dropShadowFilter.padding += data.p;
         dropShadowFilter.color = data.c;
         dropShadowFilter.shadowOnly = data.so;
       }

@@ -15,6 +15,131 @@ describe('Pixi migration - models and extensions', function () {
     gameContainer = null;
   });
 
+  describe('2D PixiFilter replacement', () => {
+    const manager = new gdjs.EffectsManager();
+    /** @type {PIXI.Container} */
+    let container;
+    const target = /** @type {gdjs.EffectsTarget} */ (
+      /** @type {unknown} */ ({
+        getName: () => 'Test object',
+        getRendererObject: () => container,
+      })
+    );
+    /** @type {Record<string, gdjs.PixiFiltersTools.PixiFilter>} */
+    let effects;
+
+    /** @param {string} effectType */
+    const replaceMiddle = (effectType) =>
+      manager.addEffect(
+        {
+          name: 'Middle',
+          effectType,
+          doubleParameters: { thickness: 9, blur: 7 },
+          stringParameters: {},
+          booleanParameters: {},
+        },
+        effects,
+        target
+      );
+
+    beforeEach(() => {
+      container = new PIXI.Container();
+      effects = {};
+      for (const name of ['First', 'Middle', 'Last']) {
+        const added = manager.addEffect(
+          {
+            name,
+            effectType: 'Outline',
+            doubleParameters: { thickness: 2 },
+            stringParameters: {},
+            booleanParameters: {},
+          },
+          effects,
+          target
+        );
+        expect(added).to.be(true);
+      }
+      manager.enableEffect(effects, target, 'Middle', false);
+    });
+
+    afterEach(() => {
+      for (const filter of container.filters) filter.destroy();
+      container.destroy();
+    });
+
+    it('keeps the slot and disabled state when changing filter type', () => {
+      const [first, original, last] = container.filters;
+      expect(replaceMiddle('Blur')).to.be(true);
+      const replacement = effects.Middle;
+      expect(replacement.pixiFilter).not.to.be(original);
+      expect(replacement.getDoubleParameter('blur')).to.be(7);
+      expect(replacement.pixiFilter.enabled).to.be(false);
+      expect(container.filters.length).to.be(3);
+      expect(container.filters[0]).to.be(first);
+      expect(container.filters[1]).to.be(replacement.pixiFilter);
+      expect(container.filters[2]).to.be(last);
+
+      expect(manager.removeEffect(effects, target, 'Middle')).to.be(true);
+      expect(container.filters.length).to.be(2);
+      expect(container.filters[0]).to.be(first);
+      expect(container.filters[1]).to.be(last);
+    });
+
+    /** @param {string} effectType */
+    const expectRollback = (effectType) => {
+      const original = effects.Middle;
+      const filters = [...container.filters];
+      expect(replaceMiddle(effectType)).to.be(false);
+      expect(effects.Middle).to.be(original);
+      expect(original.getDoubleParameter('thickness')).to.be(2);
+      expect(original.pixiFilter.enabled).to.be(false);
+      expect(container.filters.length).to.be(filters.length);
+      filters.forEach((filter, index) => {
+        expect(container.filters[index]).to.be(filter);
+      });
+    };
+
+    it('ignores replacement parameters for an unknown type', () => {
+      expectRollback('Test::UnknownFilter');
+    });
+
+    it('preserves the original when construction throws', () => {
+      gdjs.PixiFiltersTools.registerFilterCreator('Test::FailedCreation', {
+        makeFilter: () => {
+          throw new Error('Simulated filter construction failure');
+        },
+      });
+      expectRollback('Test::FailedCreation');
+    });
+
+    it('detaches and destroys a candidate that fails after attaching', () => {
+      const creator = gdjs.PixiFiltersTools.getFilterCreator('Outline');
+      if (!creator) throw new Error('Expected Outline filter creator');
+      let attached = false;
+      let destroyed = false;
+      gdjs.PixiFiltersTools.registerFilterCreator('Test::FailedApply', {
+        makeFilter: (target, data) => {
+          const candidate = creator.makeFilter(target, data);
+          if (!(candidate instanceof gdjs.PixiFiltersTools.PixiFilter)) {
+            throw new Error('Expected a PixiFilter');
+          }
+          candidate.pixiFilter.on('destroy', () => {
+            destroyed = true;
+          });
+          const apply = candidate.applyEffect.bind(candidate);
+          candidate.applyEffect = (target) => {
+            attached = apply(target);
+            return false;
+          };
+          return candidate;
+        },
+      });
+      expectRollback('Test::FailedApply');
+      expect(attached).to.be(true);
+      expect(destroyed).to.be(true);
+    });
+  });
+
   /**
    * @param {Array<ResourceData>} resources
    * @param {Array<LayerData>} layers

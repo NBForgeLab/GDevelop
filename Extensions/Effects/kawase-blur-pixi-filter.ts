@@ -4,30 +4,57 @@ namespace gdjs {
     py: number;
     b: number;
     q: number;
+    p: number;
   }
+  class KawaseBlur extends PIXI.filters.KawaseBlurFilter {
+    private basePadding: number;
+    extraPadding = 0;
+    constructor(private readonly fullLayer: boolean) {
+      super({ strength: 0.5, quality: 3, clamp: true });
+      this.basePadding = this.padding;
+      this.syncPadding();
+    }
+    // A viewport already covers the layer. Object filters still need room
+    // for the blur kernels. Pixi recalculates this after each kernel change.
+    setParameter(name: string, value: number): void {
+      if (!Number.isFinite(value) || value < 0) return;
+      switch (name) {
+        case 'blur':
+          if (this.strength === value) return;
+          this.strength = value;
+          break;
+        case 'quality':
+          if (!Number.isInteger(value) || value < 1 || this.quality === value)
+            return;
+          this.quality = value;
+          break;
+        case 'padding':
+          this.extraPadding = value;
+          this.syncPadding();
+          return;
+        case 'pixelizeX':
+          this.pixelSizeX = value;
+          return;
+        case 'pixelizeY':
+          this.pixelSizeY = value;
+          return;
+        default:
+          return;
+      }
+      this.basePadding = this.padding;
+      this.syncPadding();
+    }
+    private syncPadding() {
+      this.padding =
+        (this.fullLayer ? 0 : this.basePadding) + this.extraPadding;
+    }
+  }
+
   gdjs.PixiFiltersTools.registerFilterCreator(
     'KawaseBlur',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        // Clamp the texture coordinates, so that the blur never reads the empty
-        // area that PixiJS can leave around what is rendered (which would show
-        // up as a seam on the right and bottom edges).
-        const kawaseBlurFilter = new PIXI.filters.KawaseBlurFilter({
-          strength: 4,
-          quality: 3,
-          clamp: true,
-        });
-        if (target instanceof gdjs.Layer) {
-          // Prevent Pixi v8 FilterSystem from expanding screen-sized layer bounds
-          // past the viewport when strength/quality change (which introduces a seam).
-          (
-            kawaseBlurFilter as unknown as { _updatePadding: () => void }
-          )._updatePadding = () => {
-            kawaseBlurFilter.padding = 0;
-          };
-          kawaseBlurFilter.padding = 0;
-        }
-        return kawaseBlurFilter;
+        return new KawaseBlur(target instanceof gdjs.Layer);
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
       updateDoubleParameter(
@@ -35,21 +62,11 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
-        if (parameterName === 'pixelizeX') {
-          kawaseBlurFilter.pixelSizeX = value;
-        } else if (parameterName === 'pixelizeY') {
-          kawaseBlurFilter.pixelSizeY = value;
-        } else if (parameterName === 'blur') {
-          kawaseBlurFilter.strength = value;
-        } else if (parameterName === 'quality') {
-          kawaseBlurFilter.quality = value;
-        }
+        (filter as KawaseBlur).setParameter(parameterName, value);
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlur;
+        if (parameterName === 'padding') return kawaseBlurFilter.extraPadding;
         if (parameterName === 'pixelizeX') {
           return kawaseBlurFilter.pixelSizeX;
         }
@@ -83,25 +100,25 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): KawaseBlurFilterNetworkSyncData {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlur;
         return {
           px: kawaseBlurFilter.pixelSizeX,
           py: kawaseBlurFilter.pixelSizeY,
           b: kawaseBlurFilter.strength,
           q: kawaseBlurFilter.quality,
+          p: kawaseBlurFilter.extraPadding,
         };
       }
       updateFromNetworkSyncData(
         filter: PIXI.Filter,
         data: KawaseBlurFilterNetworkSyncData
       ) {
-        const kawaseBlurFilter =
-          filter as unknown as PIXI.filters.KawaseBlurFilter;
+        const kawaseBlurFilter = filter as KawaseBlur;
         kawaseBlurFilter.pixelSizeX = data.px;
         kawaseBlurFilter.pixelSizeY = data.py;
-        kawaseBlurFilter.strength = data.b;
-        kawaseBlurFilter.quality = data.q;
+        kawaseBlurFilter.setParameter('blur', data.b);
+        kawaseBlurFilter.setParameter('quality', data.q);
+        kawaseBlurFilter.setParameter('padding', data.p);
       }
     })()
   );

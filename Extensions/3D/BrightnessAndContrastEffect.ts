@@ -4,165 +4,118 @@ namespace gdjs {
     c: number;
   }
 
-  class BrightnessAndContrastPostEffect extends PIXI3D.PostEffect {
-    protected readonly uniforms = new PIXI.UniformGroup({
-      // x: brightness, y: contrast
-      uParams: { value: new Float32Array([0, 0, 0, 0]), type: 'vec4<f32>' },
-    });
-
-    protected readonly fragment: PIXI3D.EffectFragment = {
-      gpu: /* wgsl */ `
+  const brightnessAndContrastFragment: PIXI3D.EffectFragment = Object.freeze({
+    gpu: /* wgsl */ `
         fn effect(uv: vec2<f32>) -> vec4<f32> {
-          var texColor = sampleColor(uv);
-          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
-            return texColor;
-          }
-          let opacity = clamp(texColor.a, 0.0, 1.0);
-          let scale = select(1.0, opacity, opacity > 0.0);
-          var color = texColor.rgb / scale + fx.uParams.x;
-          let contrast = fx.uParams.y;
-          if (contrast > 0.0) {
-            color = (color - 0.5) / max(1.0 - contrast, 0.0001) + 0.5;
-          } else {
-            color = (color - 0.5) * (1.0 + contrast) + 0.5;
-          }
-          return vec4<f32>(max(color, vec3<f32>(0.0)) * scale, texColor.a);
+          let color = sampleColor(uv);
+          let rgb = color.rgb * fx.uParams.x + vec3<f32>(color.a * fx.uParams.y);
+          return vec4<f32>(max(rgb, vec3<f32>(0.0)), color.a);
         }
       `,
-      gl: /* glsl */ `
+    gl: /* glsl */ `
         vec4 effect(vec2 uv) {
-          vec4 texColor = sampleColor(uv);
-          if (texColor.a <= 0.0 && max(texColor.r, max(texColor.g, texColor.b)) <= 0.0) {
-            return texColor;
-          }
-          float opacity = clamp(texColor.a, 0.0, 1.0);
-          float scale = opacity > 0.0 ? opacity : 1.0;
-          vec3 color = texColor.rgb / scale + uParams.x;
-          float contrast = uParams.y;
-          if (contrast > 0.0) {
-            color = (color - 0.5) / max(1.0 - contrast, 0.0001) + 0.5;
-          } else {
-            color = (color - 0.5) * (1.0 + contrast) + 0.5;
-          }
-          return vec4(max(color, vec3(0.0)) * scale, texColor.a);
+          vec4 color = sampleColor(uv);
+          vec3 rgb = color.rgb * uParams.x + color.a * uParams.y;
+          return vec4(max(rgb, vec3(0.0)), color.a);
         }
       `,
+  });
+
+  const defineBrightnessAndContrastPostEffect = () =>
+    class extends PIXI3D.PostEffect {
+      private _brightness = 0;
+      private _contrast = 0;
+      protected readonly uniforms = new PIXI.UniformGroup({
+        uParams: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' },
+      });
+
+      protected readonly fragment = brightnessAndContrastFragment;
+
+      constructor() {
+        super({ stage: 'afterToneMapping' });
+      }
+
+      private _updateTransform(): void {
+        const params = this.uniforms.uniforms.uParams;
+        // Apply brightness first, then contrast about 0.5. Only the offset
+        // depends on coverage. This also handles additive RGB at alpha zero.
+        const gain = 1 + this._contrast;
+        params[0] = gain;
+        params[1] = (this._brightness - 0.5) * gain + 0.5;
+        this.uniforms.update();
+      }
+
+      get brightness(): number {
+        return this._brightness;
+      }
+      set brightness(value: number) {
+        const next = gdjs.PixiFiltersTools.normalizedColorControl(value);
+        if (this._brightness === next) return;
+        this._brightness = next;
+        this._updateTransform();
+      }
+
+      get contrast(): number {
+        return this._contrast;
+      }
+      set contrast(value: number) {
+        const next = gdjs.PixiFiltersTools.normalizedColorControl(value);
+        if (this._contrast === next) return;
+        this._contrast = next;
+        this._updateTransform();
+      }
     };
+  let BrightnessAndContrastPostEffect:
+    ReturnType<typeof defineBrightnessAndContrastPostEffect> | undefined;
 
-    constructor() {
-      super({ stage: 'afterToneMapping' });
+  class BrightnessAndContrastFilter extends gdjs.PixiFiltersTools
+    .PostProcessingFilter<
+    InstanceType<ReturnType<typeof defineBrightnessAndContrastPostEffect>>
+  > {
+    constructor(target: EffectsTarget, name: string) {
+      BrightnessAndContrastPostEffect ??=
+        defineBrightnessAndContrastPostEffect();
+      super(target, name, new BrightnessAndContrastPostEffect());
     }
-
-    get brightness(): number {
-      return (this.uniforms.uniforms.uParams as Float32Array)[0];
+    updateDoubleParameter(parameterName: string, value: number): void {
+      if (parameterName === 'brightness') {
+        this.pass.brightness = value;
+      }
+      if (parameterName === 'contrast') {
+        this.pass.contrast = value;
+      }
     }
-    set brightness(value: number) {
-      this.writeLane(this.uniforms, 'uParams', 0, value);
+    getDoubleParameter(parameterName: string): number {
+      if (parameterName === 'brightness') {
+        return this.pass.brightness;
+      }
+      if (parameterName === 'contrast') {
+        return this.pass.contrast;
+      }
+      return 0;
     }
-    get contrast(): number {
-      return (this.uniforms.uniforms.uParams as Float32Array)[1];
+    getNetworkSyncData(): BrightnessAndContrastFilterNetworkSyncData {
+      return {
+        b: this.pass.brightness,
+        c: this.pass.contrast,
+      };
     }
-    set contrast(value: number) {
-      this.writeLane(this.uniforms, 'uParams', 1, value);
+    updateFromNetworkSyncData(
+      data: BrightnessAndContrastFilterNetworkSyncData
+    ) {
+      this.pass.brightness = data.b;
+      this.pass.contrast = data.c;
     }
   }
 
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::BrightnessAndContrast',
-    new (class implements gdjs.PixiFiltersTools.FilterCreator {
-      makeFilter(
-        target: EffectsTarget,
-        effectData: EffectData
-      ): gdjs.PixiFiltersTools.Filter {
-        if (typeof PIXI3D === 'undefined') {
-          return new gdjs.PixiFiltersTools.EmptyFilter();
-        }
-        return new (class implements gdjs.PixiFiltersTools.Filter {
-          pass: BrightnessAndContrastPostEffect;
-          _isEnabled: boolean;
-          _isApplied: boolean;
-
-          constructor() {
-            this.pass = new BrightnessAndContrastPostEffect();
-            this.pass.enabled = false;
-            this._isEnabled = false;
-            this._isApplied = false;
-          }
-
-          isEnabled(target: EffectsTarget): boolean {
-            return this._isEnabled;
-          }
-          setEnabled(target: EffectsTarget, enabled: boolean): boolean {
-            if (this._isEnabled === enabled) {
-              return true;
-            }
-            if (!this._isApplied) {
-              return enabled ? this.applyEffect(target) : true;
-            }
-            this.pass.enabled = enabled;
-            this._isEnabled = enabled;
-            return true;
-          }
-          applyEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
-              return false;
-            }
-            this.pass.enabled = true;
-            this._isEnabled = true;
-            this._isApplied = true;
-            target
-              .getRenderer()
-              .addPostProcessingPass(this.pass, effectData.name);
-            return true;
-          }
-          removeEffect(target: EffectsTarget): boolean {
-            if (!(target instanceof gdjs.Layer)) {
-              return false;
-            }
-            target.getRenderer().removePostProcessingPass(this.pass);
-            this.pass.enabled = false;
-            this._isEnabled = false;
-            this._isApplied = false;
-            return true;
-          }
-          updatePreRender(target: gdjs.EffectsTarget): void {}
-          updateDoubleParameter(parameterName: string, value: number): void {
-            if (parameterName === 'brightness') {
-              this.pass.brightness = value;
-            }
-            if (parameterName === 'contrast') {
-              this.pass.contrast = value;
-            }
-          }
-          getDoubleParameter(parameterName: string): number {
-            if (parameterName === 'brightness') {
-              return this.pass.brightness;
-            }
-            if (parameterName === 'contrast') {
-              return this.pass.contrast;
-            }
-            return 0;
-          }
-          updateStringParameter(parameterName: string, value: string): void {}
-          updateColorParameter(parameterName: string, value: number): void {}
-          getColorParameter(parameterName: string): number {
-            return 0;
-          }
-          updateBooleanParameter(parameterName: string, value: boolean): void {}
-          getNetworkSyncData(): BrightnessAndContrastFilterNetworkSyncData {
-            return {
-              b: this.pass.brightness,
-              c: this.pass.contrast,
-            };
-          }
-          updateFromNetworkSyncData(
-            data: BrightnessAndContrastFilterNetworkSyncData
-          ) {
-            this.pass.brightness = data.b;
-            this.pass.contrast = data.c;
-          }
-        })();
-      }
-    })()
+    {
+      makeFilter(target, data) {
+        return typeof PIXI3D === 'undefined'
+          ? new gdjs.PixiFiltersTools.EmptyFilter()
+          : new BrightnessAndContrastFilter(target, data.name);
+      },
+    }
   );
 }

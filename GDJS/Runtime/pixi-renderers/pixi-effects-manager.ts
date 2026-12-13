@@ -88,19 +88,65 @@ namespace gdjs {
       rendererEffects: RendererEffects,
       target: EffectsTarget
     ): boolean {
-      let effectAdded = true;
-      effectAdded =
-        this.initializeEffect(effectData, rendererEffects, target) &&
-        effectAdded;
-      effectAdded =
-        this.updateAllEffectParameters(rendererEffects, effectData) &&
-        effectAdded;
-
-      if (rendererEffects[effectData.name]) {
-        effectAdded =
-          rendererEffects[effectData.name].applyEffect(target) && effectAdded;
+      const { name } = effectData;
+      const pending: RendererEffects = Object.create(null);
+      try {
+        if (!this.initializeEffect(effectData, pending, target)) return false;
+        if (!this.updateAllEffectParameters(pending, effectData)) {
+          pending[name].destroy?.();
+          return false;
+        }
+      } catch (error) {
+        pending[name]?.destroy?.();
+        console.warn(`Unable to initialize effect "${name}".`, error);
+        return false;
       }
-      return effectAdded;
+      const next = pending[name];
+
+      const previous = Object.prototype.hasOwnProperty.call(
+        rendererEffects,
+        name
+      )
+        ? rendererEffects[name]
+        : undefined;
+      const enabled = previous ? previous.isEnabled(target) : true;
+      const slot =
+        previous instanceof gdjs.PixiFiltersTools.PixiFilter
+          ? previous.getFilterIndex(target)
+          : -1;
+      // Keep the key in place. LayerRenderer uses registry order during attach.
+      if (previous && !previous.removeEffect(target)) {
+        next.destroy?.();
+        return false;
+      }
+      rendererEffects[name] = next;
+      let attached = false;
+      try {
+        if (!next.applyEffect(target)) return false;
+        if (next instanceof gdjs.PixiFiltersTools.PixiFilter)
+          next.moveToIndex(target, slot);
+        if (!enabled) next.setEnabled(target, false);
+        attached = true;
+      } catch (error) {
+        console.warn(`Unable to attach effect "${name}".`, error);
+        return false;
+      } finally {
+        if (!attached) {
+          next.removeEffect(target);
+          next.destroy?.();
+          if (previous) {
+            rendererEffects[name] = previous;
+            previous.applyEffect(target);
+            if (previous instanceof gdjs.PixiFiltersTools.PixiFilter)
+              previous.moveToIndex(target, slot);
+            if (!enabled) previous.setEnabled(target, false);
+          } else {
+            delete rendererEffects[name];
+          }
+        }
+      }
+      previous?.destroy?.();
+      return true;
     }
 
     /**
@@ -120,6 +166,7 @@ namespace gdjs {
       filter.removeEffect(target);
 
       delete rendererEffects[effectName];
+      filter.destroy?.();
       return true;
     }
 

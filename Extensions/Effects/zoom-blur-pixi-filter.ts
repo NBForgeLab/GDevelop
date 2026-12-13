@@ -44,11 +44,8 @@ namespace gdjs {
         } else if (parameterName === 'innerRadius') {
           zoomBlurFilter.innerRadius = value;
         } else if (parameterName === 'strength') {
-          zoomBlurFilter.strength = gdjs.PixiFiltersTools.clampValue(
-            value / 10,
-            0,
-            20
-          );
+          if (Number.isFinite(value))
+            zoomBlurFilter.strength = Math.max(0, value);
         } else if (parameterName === 'padding') {
           zoomBlurFilter.padding = value;
         }

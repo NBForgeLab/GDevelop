@@ -1,6 +1,52 @@
 namespace gdjs {
-  interface BlurFilterExtra extends PIXI.BlurFilter {
-    _kernelSize: number;
+  // Kernel size is a shader specialization in Pixi v8. Keep the container
+  // filter stable and own the two directional passes for its full lifetime.
+  class GaussianBlur extends PIXI.BlurFilter {
+    private _kernelSize: number;
+    constructor(kernelSize: number, repeatEdgePixels: boolean) {
+      super({ kernelSize, strength: 8, quality: 1, resolution: 2 });
+      this._kernelSize = kernelSize;
+      this.repeatEdgePixels = repeatEdgePixels;
+    }
+    get kernelSize(): number {
+      return this._kernelSize;
+    }
+    set kernelSize(value: number) {
+      if (
+        value === this._kernelSize ||
+        gdjs.PixiFiltersTools.clampKernelSize(value, 5, 15) !== value
+      )
+        return;
+      const previousX = this.blurXFilter;
+      const previousY = this.blurYFilter;
+      const x = new PIXI.BlurFilterPass({
+        horizontal: true,
+        strength: previousX.strength,
+        quality: previousX.quality,
+        kernelSize: value,
+      });
+      try {
+        this.blurYFilter = new PIXI.BlurFilterPass({
+          horizontal: false,
+          strength: previousY.strength,
+          quality: previousY.quality,
+          kernelSize: value,
+        });
+      } catch (error) {
+        x.destroy();
+        throw error;
+      }
+      this.blurXFilter = x;
+      this._kernelSize = value;
+      // Both strengths and repeatEdgePixels are unchanged, so padding is unchanged.
+      previousX.destroy();
+      previousY.destroy();
+    }
+    destroy(destroyPrograms?: boolean): void {
+      this.blurXFilter.destroy(destroyPrograms);
+      this.blurYFilter.destroy(destroyPrograms);
+      super.destroy(destroyPrograms);
+    }
   }
 
   interface BlurFilterNetworkSyncData {
@@ -9,29 +55,6 @@ namespace gdjs {
     ks: number;
     res: number | 'inherit';
   }
-
-  const updateKernelSize = (blurFilter: BlurFilterExtra, value: number) => {
-    const kernelSize = gdjs.PixiFiltersTools.clampKernelSize(value, 5, 15);
-    if (kernelSize === blurFilter._kernelSize) return;
-    blurFilter._kernelSize = kernelSize;
-    const oldX = blurFilter.blurXFilter;
-    const oldY = blurFilter.blurYFilter;
-    blurFilter.blurXFilter = new PIXI.BlurFilterPass({
-      horizontal: true,
-      strength: oldX.strength,
-      quality: oldX.quality,
-      kernelSize,
-    });
-    blurFilter.blurYFilter = new PIXI.BlurFilterPass({
-      horizontal: false,
-      strength: oldY.strength,
-      quality: oldY.quality,
-      kernelSize,
-    });
-    oldX.destroy();
-    oldY.destroy();
-    (blurFilter as unknown as { updatePadding: () => void }).updatePadding();
-  };
 
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Blur',
@@ -42,15 +65,7 @@ namespace gdjs {
           5,
           15
         );
-        const blur = new PIXI.BlurFilter({ kernelSize }) as BlurFilterExtra;
-        blur._kernelSize = kernelSize;
-        if (target instanceof gdjs.Layer) {
-          // On a scene layer, FilterSystem pads viewport-clipped textures after
-          // clipping, which pulls transparent texels along the screen edges unless
-          // edge pixels repeat (keeping padding at 0).
-          blur.repeatEdgePixels = true;
-        }
-        return blur;
+        return new GaussianBlur(kernelSize, target instanceof gdjs.Layer);
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
       updateDoubleParameter(
@@ -58,19 +73,24 @@ namespace gdjs {
         parameterName: string,
         value: number
       ) {
-        const blurFilter = filter as BlurFilterExtra;
-        if (parameterName === 'blur') {
+        const blurFilter = filter as GaussianBlur;
+        if (!Number.isFinite(value)) return;
+        if (parameterName === 'blur' && value >= 0) {
           blurFilter.strength = value;
-        } else if (parameterName === 'quality') {
+        } else if (
+          parameterName === 'quality' &&
+          value >= 1 &&
+          Number.isInteger(value)
+        ) {
           blurFilter.quality = value;
         } else if (parameterName === 'kernelSize') {
-          updateKernelSize(blurFilter, value);
-        } else if (parameterName === 'resolution') {
+          blurFilter.kernelSize = value;
+        } else if (parameterName === 'resolution' && value > 0) {
           blurFilter.resolution = value;
         }
       }
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const blurFilter = filter as BlurFilterExtra;
+        const blurFilter = filter as GaussianBlur;
         if (parameterName === 'blur') {
           return blurFilter.strength;
         }
@@ -78,7 +98,7 @@ namespace gdjs {
           return blurFilter.quality;
         }
         if (parameterName === 'kernelSize') {
-          return blurFilter._kernelSize;
+          return blurFilter.kernelSize;
         }
         if (parameterName === 'resolution') {
           return typeof blurFilter.resolution === 'number'
@@ -106,11 +126,11 @@ namespace gdjs {
         value: boolean
       ) {}
       getNetworkSyncData(filter: PIXI.Filter): BlurFilterNetworkSyncData {
-        const blurFilter = filter as BlurFilterExtra;
+        const blurFilter = filter as GaussianBlur;
         return {
           b: blurFilter.strength,
           q: blurFilter.quality,
-          ks: blurFilter._kernelSize,
+          ks: blurFilter.kernelSize,
           res: blurFilter.resolution,
         };
       }
@@ -118,11 +138,12 @@ namespace gdjs {
         filter: PIXI.Filter,
         data: BlurFilterNetworkSyncData
       ) {
-        const blurFilter = filter as BlurFilterExtra;
-        blurFilter.strength = data.b;
-        blurFilter.quality = data.q;
-        updateKernelSize(blurFilter, data.ks);
-        blurFilter.resolution = data.res;
+        const blurFilter = filter as GaussianBlur;
+        this.updateDoubleParameter(filter, 'blur', data.b);
+        this.updateDoubleParameter(filter, 'quality', data.q);
+        blurFilter.kernelSize = data.ks;
+        if (data.res === 'inherit') blurFilter.resolution = 'inherit';
+        else this.updateDoubleParameter(filter, 'resolution', data.res);
       }
     })()
   );

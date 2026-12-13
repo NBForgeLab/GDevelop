@@ -293,18 +293,8 @@ namespace gdjs {
       frontResourceName: string,
       backResourceName: string
     ): PIXI.CubeTexture {
-      const key =
-        rightResourceName +
-        '|' +
-        leftResourceName +
-        '|' +
-        topResourceName +
-        '|' +
-        bottomResourceName +
-        '|' +
-        frontResourceName +
-        '|' +
-        backResourceName;
+      // Face names can contain separators. Preserve both order and boundaries.
+      const key = JSON.stringify([rightResourceName,leftResourceName,topResourceName,bottomResourceName,frontResourceName,backResourceName]);
       const loadedCubeTexture = this._loadedCubeTextures.get(key);
       if (loadedCubeTexture && !loadedCubeTexture.destroyed) {
         return loadedCubeTexture;

@@ -24,71 +24,22 @@ namespace gdjs {
         if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
-        return new (class implements gdjs.PixiFiltersTools.Filter {
-          _isEnabled: boolean = false;
+        return new (class extends gdjs.PixiFiltersTools.ViewSettingsFilter {
           _mode: ToneMappingMode = 'None';
           _exposure: number = 1;
 
-          private _applyToView(effectTarget: EffectsTarget): boolean {
-            if (!(effectTarget instanceof gdjs.Layer)) {
-              return false;
-            }
-            const view3D = effectTarget.getRenderer().getView3D();
-            if (!view3D) {
-              return false;
-            }
-            view3D.toneMapping = toneMappingModes[this._mode];
-            if (this._exposure !== 1) {
-              view3D.exposure = this._exposure;
-            }
-            return true;
+          getViewSettings() {
+            return {
+              toneMapping: toneMappingModes[this._mode],
+              toneExposure: this._exposure,
+            };
           }
-
-          isEnabled(effectTarget: EffectsTarget): boolean {
-            return this._isEnabled;
-          }
-          setEnabled(effectTarget: EffectsTarget, enabled: boolean): boolean {
-            if (this._isEnabled === enabled) {
-              return true;
-            }
-            if (enabled) {
-              return this.applyEffect(effectTarget);
-            } else {
-              return this.removeEffect(effectTarget);
-            }
-          }
-          applyEffect(effectTarget: EffectsTarget): boolean {
-            if (!this._applyToView(effectTarget)) {
-              return false;
-            }
-            this._isEnabled = true;
-            return true;
-          }
-          removeEffect(effectTarget: EffectsTarget): boolean {
-            if (!(effectTarget instanceof gdjs.Layer)) {
-              return false;
-            }
-            const view3D = effectTarget.getRenderer().getView3D();
-            if (view3D) {
-              view3D.toneMapping = 'none';
-              if (this._exposure !== 1) {
-                view3D.exposure = 1;
-              }
-            }
-            this._isEnabled = false;
-            return true;
-          }
-          updatePreRender(effectTarget: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
-            if (parameterName === 'exposure') {
-              this._exposure = Math.max(0, value);
-              if (this._isEnabled && target instanceof gdjs.Layer) {
-                const view3D = target.getRenderer().getView3D();
-                if (view3D) {
-                  view3D.exposure = this._exposure;
-                }
-              }
-            }
+            if (parameterName !== 'exposure') return;
+            const next = Number.isFinite(value) ? Math.max(0, value) : 1;
+            if (this._exposure === next) return;
+            this._exposure = next;
+            this.refreshView();
           }
           getDoubleParameter(parameterName: string): number {
             if (parameterName === 'exposure') {
@@ -106,15 +57,8 @@ namespace gdjs {
               return;
             }
             this._mode = mode;
-            if (this._isEnabled) {
-              this._applyToView(target);
-            }
+            this.refreshView();
           }
-          updateColorParameter(parameterName: string, value: number): void {}
-          getColorParameter(parameterName: string): number {
-            return 0;
-          }
-          updateBooleanParameter(parameterName: string, value: boolean): void {}
           getNetworkSyncData(): ToneMappingFilterNetworkSyncData {
             return {
               m: this._mode,
@@ -123,10 +67,7 @@ namespace gdjs {
           }
           updateFromNetworkSyncData(data: ToneMappingFilterNetworkSyncData) {
             this._setMode(data.m);
-            this._exposure = data.e;
-            if (this._isEnabled) {
-              this._applyToView(target);
-            }
+            this.updateDoubleParameter('exposure', data.e);
           }
         })();
       }

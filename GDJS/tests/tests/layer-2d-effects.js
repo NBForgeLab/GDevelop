@@ -45,7 +45,7 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
       gridColor: 0,
       gridAlpha: 1,
       snap: false,
-        windowMask: false,
+      windowMask: false,
     },
   });
 
@@ -89,7 +89,11 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
    * Render a 800x600 scene with a blue background and a layer containing
    * a green rectangle.
    */
-  const renderLayerWithRectangle = async (renderingType, rectangle, effectData) => {
+  const renderLayerWithRectangle = async (
+    renderingType,
+    rectangle,
+    effectData
+  ) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
     });
@@ -104,18 +108,14 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
     });
     const layer = runtimeScene.getLayer('');
     const graphics = new PIXI.Graphics();
-    graphics.rect(
-      rectangle.x,
-      rectangle.y,
-      rectangle.width,
-      rectangle.height
-    );
+    graphics.rect(rectangle.x, rectangle.y, rectangle.width, rectangle.height);
     graphics.fill(0x00ff00);
     layer.getRenderer().getRendererObject().addChild(graphics);
     layer.addEffect(effectData);
 
     runtimeScene.onGameResolutionResized();
     runtimeScene.renderAndStep(1000 / 60);
+    return { runtimeScene, layer };
   };
 
   afterEach(() => {
@@ -123,6 +123,46 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
     if (gameContainer) gameContainer.remove();
     runtimeGame = null;
     gameContainer = null;
+  });
+
+  it('preserves layer coverage and retires both Pixi blur passes on kernel changes', async () => {
+    const { runtimeScene, layer } = await renderLayerWithRectangle(
+      '2d',
+      { x: 0, y: 0, width: 400, height: 600 },
+      gaussianBlurEffectData
+    );
+    const wrapper = layer.getRendererEffects().MyBlur;
+    const blur = wrapper.pixiFilter;
+    const initial = wrapper.getNetworkSyncData();
+    const previousX = blur.blurXFilter;
+    const previousY = blur.blurYFilter;
+    const released = [];
+    previousX.on('destroy', () => released.push('x'));
+    previousY.on('destroy', () => released.push('y'));
+    layer.setEffectDoubleParameter('MyBlur', 'quality', 2);
+    layer.setEffectDoubleParameter('MyBlur', 'kernelSize', 11);
+    expect(released).to.eql(['x', 'y']);
+    const currentX = blur.blurXFilter;
+    for (const invalid of [11, 4, 6, NaN])
+      layer.setEffectDoubleParameter('MyBlur', 'kernelSize', invalid);
+    layer.setEffectDoubleParameter('MyBlur', 'quality', 0);
+    layer.setEffectDoubleParameter('MyBlur', 'resolution', 0);
+    expect(currentX).to.be(blur.blurXFilter);
+    expect(blur.quality).to.be(2);
+    expect(blur.blurYFilter.quality).to.be(2);
+    expect(blur.resolution).to.be(2);
+    expect(blur.padding).to.be(0);
+    runtimeScene.renderAndStep(1000 / 60);
+    expect(readPixel(runtimeGame, 0, 300)).to.eql([0, 255, 0]);
+    expect(readPixel(runtimeGame, 400, 300)[1]).to.be.within(50, 200);
+    wrapper.updateFromNetworkSyncData(initial);
+    expect(wrapper.getNetworkSyncData()).to.eql(initial);
+    const lastX = blur.blurXFilter,
+      lastY = blur.blurYFilter;
+    lastX.on('destroy', () => released.push('final-x'));
+    lastY.on('destroy', () => released.push('final-y'));
+    layer.removeEffect('MyBlur');
+    expect(released).to.eql(['x', 'y', 'final-x', 'final-y']);
   });
 
   const green = [0, 255, 0];
@@ -163,7 +203,11 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
           },
         ].forEach(({ name, rectangle }) => {
           it(`has no seam on the edges of the screen when the layer ${name}`, async () => {
-            await renderLayerWithRectangle(renderingType, rectangle, effectData);
+            await renderLayerWithRectangle(
+              renderingType,
+              rectangle,
+              effectData
+            );
 
             expect(readPixel(runtimeGame, 400, 300)).to.eql(green);
             expect(readPixel(runtimeGame, 0, 300)).to.eql(green);

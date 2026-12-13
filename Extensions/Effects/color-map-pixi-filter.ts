@@ -1,5 +1,42 @@
 namespace gdjs {
+  class ColorLookup extends PIXI.filters.ColorMapFilter {
+    private texture: PIXI.Texture;
+    constructor(
+      private target: EffectsTarget,
+      public resourceName: string
+    ) {
+      const texture = gdjs.PixiFiltersTools.createFilterTexture(
+        target,
+        resourceName,
+        false
+      );
+      super({ colorMap: texture });
+      this.texture = texture;
+    }
+    setResource(name: string): void {
+      if (name === this.resourceName) return;
+      const next = gdjs.PixiFiltersTools.createFilterTexture(
+        this.target,
+        name,
+        false
+      );
+      const previous = this.texture;
+      this.colorMap = next;
+      this.resources.uMapSampler = next.source.style;
+      this.texture = next;
+      this.resourceName = name;
+      previous.destroy(true);
+    }
+    destroy(): void {
+      // ColorMapFilter owns the wrapper. Release its private source after
+      // Pixi has disconnected the shader's bind groups.
+      const source = this.texture.source;
+      super.destroy();
+      source?.destroy();
+    }
+  }
   interface ColorMapFilterNetworkSyncData {
+    resource: string;
     mix: number;
     near: boolean;
   }
@@ -7,21 +44,10 @@ namespace gdjs {
     'ColorMap',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        const colorMapTexture = target
-          .getRuntimeScene()
-          .getGame()
-          .getImageManager()
-          .getPIXITexture(effectData.stringParameters.colorMapTexture);
-        const colorMapFilter = new PIXI.filters.ColorMapFilter({
-          colorMap: colorMapTexture,
-          nearest: effectData.booleanParameters.nearest,
-          mix: gdjs.PixiFiltersTools.clampValue(
-            effectData.doubleParameters.mix / 100,
-            0,
-            1
-          ),
-        });
-        return colorMapFilter;
+        return new ColorLookup(
+          target,
+          effectData.stringParameters.colorMapTexture
+        );
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
       updateDoubleParameter(
@@ -41,7 +67,7 @@ namespace gdjs {
       getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
         const colorMapFilter = filter as unknown as PIXI.filters.ColorMapFilter;
         if (parameterName === 'mix') {
-          return colorMapFilter.mix;
+          return colorMapFilter.mix * 100;
         }
         return 0;
       }
@@ -49,7 +75,10 @@ namespace gdjs {
         filter: PIXI.Filter,
         parameterName: string,
         value: string
-      ) {}
+      ) {
+        if (parameterName === 'colorMapTexture')
+          (filter as ColorLookup).setResource(value);
+      }
       updateColorParameter(
         filter: PIXI.Filter,
         parameterName: string,
@@ -70,13 +99,18 @@ namespace gdjs {
       }
       getNetworkSyncData(filter: PIXI.Filter): ColorMapFilterNetworkSyncData {
         const colorMapFilter = filter as unknown as PIXI.filters.ColorMapFilter;
-        return { mix: colorMapFilter.mix, near: colorMapFilter.nearest };
+        return {
+          resource: (filter as ColorLookup).resourceName,
+          mix: colorMapFilter.mix,
+          near: colorMapFilter.nearest,
+        };
       }
       updateFromNetworkSyncData(
         filter: PIXI.Filter,
         data: ColorMapFilterNetworkSyncData
       ) {
         const colorMapFilter = filter as unknown as PIXI.filters.ColorMapFilter;
+        (filter as ColorLookup).setResource(data.resource);
         colorMapFilter.mix = data.mix;
         colorMapFilter.nearest = data.near;
       }

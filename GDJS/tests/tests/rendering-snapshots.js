@@ -356,12 +356,20 @@ if (!isComparingRenderingSnapshots) {
       createInstanceData('GlowingBox', { x: -260, y: -200, z: 150 }),
     ];
 
+    // These reference images use one fixed-size box. Cascade coverage is
+    // exercised separately in DirectionalLight.spec.js and the moving courtyard.
     const sun = createEffectData('Sun', 'Scene3D::DirectionalLight', {
-      doubleParameters: { intensity: 1.2, elevation: 50, rotation: 30 },
+      doubleParameters: {
+        intensity: 1.2,
+        elevation: 50,
+        rotation: 30,
+        shadowBoxSize: 4000,
+      },
       stringParameters: {
         color: '255;245;230',
         top: 'Z+',
         shadowQuality: 'high',
+        shadowRenderingMode: 'cameraBox',
       },
       booleanParameters: { isCastingShadow: true },
     });
@@ -376,10 +384,10 @@ if (!isComparingRenderingSnapshots) {
     const lights = [sun, skyLight];
     const ambientOcclusion = createEffectData(
       'Ambient occlusion',
-      'Scene3D::N8AO',
+      'Scene3D::SSAO',
       {
-        doubleParameters: { radius: 60, distanceFalloff: 1, intensity: 3 },
-        stringParameters: { quality: 'Medium', color: '0;0;0' },
+        doubleParameters: { radius: 60, maxDistance: 60, intensity: 3 },
+        stringParameters: { quality: 'Medium' },
       }
     );
     const bloom = createEffectData('Bloom', 'Scene3D::Bloom', {
@@ -390,7 +398,7 @@ if (!isComparingRenderingSnapshots) {
       'Scene3D::ToneMapping',
       {
         doubleParameters: { exposure: 1 },
-        stringParameters: { mode: 'AgX' },
+        stringParameters: { mode: 'ACES' },
       }
     );
     const colorAdjustments = [
@@ -525,12 +533,13 @@ if (!isComparingRenderingSnapshots) {
      * @param {string} pngBase64
      */
     const expectToMatchSnapshot = async (snapshotName, pngBase64) => {
-      if (renderingSnapshotsConfig.update) {
+      const disabled = snapshotName === '3d-disabled-effects';
+      if (renderingSnapshotsConfig.update && !disabled) {
         await writeImage('baseline', snapshotName, pngBase64);
         return;
       }
       const response = await fetch(
-        `/base/GDJS/tests/rendering-snapshots/${snapshotName}.png`
+        `/base/GDJS/tests/rendering-snapshots/${disabled ? '3d-lights-and-shadows' : snapshotName}.png`
       );
       if (!response.ok) {
         await writeImage('actual', snapshotName, pngBase64);
@@ -571,12 +580,13 @@ if (!isComparingRenderingSnapshots) {
     /**
      * Run the scene with a gameplay test, and compare each screenshot it takes
      * with the image named after the label of the screenshot.
-     * @param {{ scene: LayoutData, source: string, antialiasing?: boolean }} options
+     * @param {{ scene: LayoutData, source: string, antialiasing?: boolean, check?: typeof expectToMatchSnapshot }} options
      */
     const expectScreenshotsToMatchSnapshots = async ({
       scene,
       source,
       antialiasing = true,
+      check = expectToMatchSnapshot,
     }) => {
       const runtimeGame = gdjs.getPixiRuntimeGame({
         layouts: [scene],
@@ -608,7 +618,7 @@ if (!isComparingRenderingSnapshots) {
       for (const screenshot of result.screenshots) {
         if (!screenshot.pngBase64)
           throw new Error(`The screenshot "${screenshot.label}" is not a PNG.`);
-        await expectToMatchSnapshot(screenshot.label, screenshot.pngBase64);
+        await check(screenshot.label, screenshot.pngBase64);
       }
     };
 
@@ -697,6 +707,91 @@ if (!isComparingRenderingSnapshots) {
     });
 
     describe('3D post-processing effects', () => {
+      it('keeps bloom intact under neutral grading in either order', async () => {
+        const images = new Map();
+        const [exposure, bc, hs] = colorAdjustments;
+        await expectScreenshotsToMatchSnapshots({
+          scene: createSceneData(
+            [
+              createLayerData('', '3d', [
+                ...lights,
+                ambientOcclusion,
+                bloom,
+                toneMapping,
+                exposure,
+                bc,
+                hs,
+              ]),
+            ],
+            groundAndBoxesObjects,
+            groundAndBoxesInstances
+          ),
+          source: `
+            ${lookAtBoxesSource}
+            const layer = harness.getCurrentRuntimeScene().getLayer('');
+            const view = layer.getRenderer().getView3D();
+            const [exposure, bc, hs] = ${JSON.stringify(colorAdjustments.map((effect) => effect.name))};
+            layer.setEffectDoubleParameter('Sun', 'intensity', 2.75);
+            layer.setEffectDoubleParameter('Sky light', 'intensity', 0.7);
+            async function capture(label, b = 0, c = 0, h = 0, s = 0, e = 1) {
+              layer.setEffectDoubleParameter(exposure, 'exposure', e);
+              layer.setEffectDoubleParameter(bc, 'brightness', b);
+              layer.setEffectDoubleParameter(bc, 'contrast', c);
+              layer.setEffectDoubleParameter(hs, 'hue', h);
+              layer.setEffectDoubleParameter(hs, 'saturation', s);
+              await harness.stepFrames(2);
+              await harness.takeScreenshot(label, { fullResolution: true, format: 'png' });
+            }
+            layer.enableEffect(bc, false);
+            layer.enableEffect(hs, false);
+            for (const mode of ['None', 'Reinhard', 'Uncharted2', 'ACES']) {
+              layer.setEffectStringParameter('Tone mapping', 'mode', mode);
+              if (view.toneMapping !== mode.toLowerCase()) throw new Error(mode);
+            }
+            await capture('control');
+            await capture('repeat');
+            layer.enableEffect(bc, true);
+            await capture('bc-zero');
+            layer.enableEffect(bc, false);
+            layer.enableEffect(hs, true);
+            await capture('hs-zero');
+            layer.enableEffect(bc, true);
+            await capture('both-zero');
+            await capture('exposure', 0, 0, 0, 0, 1.3);
+            await capture('brightness', 0.05);
+            await capture('contrast', 0, 0.2);
+            await capture('hue', 0, 0, 30);
+            await capture('saturation', 0, 0, 0, 0.3);
+            await capture('combined', 0.05, 0.2, 30, 0.3, 1.3);
+            layer.setEffectsOrder([hs, bc]);
+            await capture('reversed', 0.05, 0.2, 30, 0.3, 1.3);
+            await capture('reversed-zero');
+          `,
+          check: async (name, png) => {
+            images.set(name, await decodePng(png));
+          },
+        });
+        const control = images.get('control');
+        expect(images.size).to.be(13);
+        for (const [name, image] of images) {
+          expect(image.width).to.be(control.width);
+          expect(image.height).to.be(control.height);
+          let maxDelta = 0;
+          for (let i = 0; i < image.data.length; ++i) {
+            maxDelta = Math.max(
+              maxDelta,
+              Math.abs(image.data[i] - control.data[i])
+            );
+          }
+          if (name === 'repeat' || name.endsWith('-zero')) {
+            if (maxDelta > 2)
+              throw new Error(name + ' changed a channel by ' + maxDelta);
+          } else if (name !== 'control') {
+            expect(maxDelta).to.be.greaterThan(2);
+          }
+        }
+      });
+
       /** @type {Array<[string, EffectData[]]>} */
       const effectsCases = [
         ['3d-ambient-occlusion', [ambientOcclusion]],
@@ -715,6 +810,14 @@ if (!isComparingRenderingSnapshots) {
             ),
             source: `
             ${lookAtBoxesSource}
+            ${
+              snapshotName === '3d-tone-mapping'
+                ? `
+              const view = harness.getCurrentRuntimeScene().getLayer('').getRenderer().getView3D();
+              if (view.toneMapping !== 'aces') throw new Error('Expected ACES, got ' + view.toneMapping);
+            `
+                : ''
+            }
             ${takeScreenshotSource(snapshotName)}
           `,
           });
@@ -760,7 +863,7 @@ if (!isComparingRenderingSnapshots) {
           )}) layer.enableEffect(effectName, false);
           await harness.stepFrames(1);
           ${lookAtBoxesSource}
-          ${takeScreenshotSource('3d-lights-and-shadows')}
+          ${takeScreenshotSource('3d-disabled-effects')}
         `,
         });
       });
@@ -807,7 +910,7 @@ if (!isComparingRenderingSnapshots) {
       await harness.stepFrames(1);
     `;
 
-      it('draws the 2D objects of a 2D+3D layer above its 3D objects', async () => {
+      it('composites 2D at Z=0 behind the raised box and above the floor', async () => {
         await expectScreenshotsToMatchSnapshots({
           scene: spritesAndBoxesScene([]),
           source: `
@@ -817,8 +920,8 @@ if (!isComparingRenderingSnapshots) {
         });
       });
 
-      // The 2D objects are washed out by the effects: they are drawn with their
-      // sRGB colors in the linear colors of the effects (a known issue, to fix).
+      // Mixed-layer sprites participate in the scene's bloom and tone curve.
+      // The separate HUD test below checks ungraded overlay colors.
       it('draws the 2D objects of a 2D+3D layer with post-processing effects', async () => {
         await expectScreenshotsToMatchSnapshots({
           scene: spritesAndBoxesScene([ambientOcclusion, bloom, toneMapping]),

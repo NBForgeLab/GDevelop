@@ -50,7 +50,7 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
       gridColor: 0,
       gridAlpha: 1,
       snap: false,
-        windowMask: false,
+      windowMask: false,
     },
   });
 
@@ -108,7 +108,7 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
    * a layer with the effect, containing the given green rectangles.
    * @returns the pixels sampled on a grid covering the screen.
    */
-  const renderAndSamplePixels = async (effectData, rectangles) => {
+  const renderAndSamplePixels = async (effectData, rectangles, alpha = 1) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
     });
@@ -126,7 +126,7 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
     for (const { x, y, width, height } of rectangles) {
       graphics.rect(x, y, width, height);
     }
-    graphics.fill(0x00ff00);
+    graphics.fill({ color: 0x00ff00, alpha });
     layer.getRenderer().getRendererObject().addChild(graphics);
     layer.addEffect(effectData);
 
@@ -180,6 +180,31 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
         expect(changedPixels.length).to.be(0);
       });
 
+      it('preserves partial coverage over the blue background with grain enabled', async () => {
+        const pixels = await renderAndSamplePixels(
+          {
+            ...effectData,
+            doubleParameters: {
+              ...effectData.doubleParameters,
+              noise: 0.02,
+              vignetting: 0,
+              ...(effectData.effectType === 'CRT'
+                ? { lineWidth: 0 }
+                : { sepia: 0, scratch: 0 }),
+            },
+          },
+          [{ x: 0, y: 0, width: 800, height: 600 }],
+          0.5
+        );
+        // A 50% green surface over opaque blue leaves 50% blue. The
+        // additive grain amplitude is at most 2.55 codes before rounding.
+        const invalid = pixels.filter(
+          ({ color }) =>
+            Math.abs(color[2] - 127.5) > 4 || Math.abs(color[1] - 127.5) > 4
+        );
+        expect(invalid.length).to.be(0);
+      });
+
       it('adds noise on what the layer contains', async () => {
         const sampledPixels = await renderAndSamplePixels(effectData, [
           { x: 0, y: 0, width: 800, height: 600 },
@@ -205,7 +230,9 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
       });
 
       it('does not change the pixels outside the bounds of the layer content', async () => {
-        const sampledPixels = await renderAndSamplePixels(effectData, [leftHalf]);
+        const sampledPixels = await renderAndSamplePixels(effectData, [
+          leftHalf,
+        ]);
 
         const leftHalfPixels = sampledPixels.filter(isOnLeftHalf);
         const changedLeftPixels = leftHalfPixels.filter(

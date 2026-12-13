@@ -1,5 +1,37 @@
 namespace gdjs {
+  class DisplacementMap extends PIXI.DisplacementFilter {
+    private readonly map: PIXI.Sprite;
+    constructor(
+      private target: EffectsTarget,
+      public resourceName: string
+    ) {
+      const sprite = new PIXI.Sprite(
+        gdjs.PixiFiltersTools.createFilterTexture(target, resourceName, true)
+      );
+      super({ sprite });
+      this.map = sprite;
+    }
+    setResource(name: string): void {
+      if (name === this.resourceName) return;
+      const next = gdjs.PixiFiltersTools.createFilterTexture(
+        this.target,
+        name,
+        true
+      );
+      const previous = this.map.texture;
+      this.map.texture = next;
+      this.resources.uMapTexture = next.source;
+      this.resources.uMapSampler = next.source.style;
+      this.resourceName = name;
+      previous.destroy(true);
+    }
+    destroy(): void {
+      super.destroy();
+      this.map.destroy({ texture: true, textureSource: true });
+    }
+  }
   interface DisplacementFilterNetworkSyncData {
+    resource: string;
     sx: number;
     sy: number;
   }
@@ -7,17 +39,10 @@ namespace gdjs {
     'Displacement',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        const displacementMapTexture = target
-          .getRuntimeScene()
-          .getGame()
-          .getImageManager()
-          .getPIXITexture(effectData.stringParameters.displacementMapTexture);
-        displacementMapTexture.source.addressMode = 'repeat';
-        const displacementSprite = new PIXI.Sprite(displacementMapTexture);
-        const displacementFilter = new PIXI.DisplacementFilter({
-          sprite: displacementSprite,
-        });
-        return displacementFilter;
+        return new DisplacementMap(
+          target,
+          effectData.stringParameters.displacementMapTexture
+        );
       }
       updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {}
       updateDoubleParameter(
@@ -47,7 +72,10 @@ namespace gdjs {
         filter: PIXI.Filter,
         parameterName: string,
         value: string
-      ) {}
+      ) {
+        if (parameterName === 'displacementMapTexture')
+          (filter as DisplacementMap).setResource(value);
+      }
       updateColorParameter(
         filter: PIXI.Filter,
         parameterName: string,
@@ -66,6 +94,7 @@ namespace gdjs {
       ): DisplacementFilterNetworkSyncData {
         const displacementFilter = filter as unknown as PIXI.DisplacementFilter;
         return {
+          resource: (filter as DisplacementMap).resourceName,
           sx: displacementFilter.scale.x,
           sy: displacementFilter.scale.y,
         };
@@ -75,6 +104,7 @@ namespace gdjs {
         data: DisplacementFilterNetworkSyncData
       ) {
         const displacementFilter = filter as unknown as PIXI.DisplacementFilter;
+        (filter as DisplacementMap).setResource(data.resource);
         displacementFilter.scale.x = data.sx;
         displacementFilter.scale.y = data.sy;
       }

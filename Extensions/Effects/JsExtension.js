@@ -223,10 +223,10 @@ module.exports = {
 
     const blurEffect = extension
       .addEffect('Blur')
-      .setFullName(_('Blur (Gaussian, slow - prefer to use Kawase blur)'))
+      .setFullName(_('Gaussian blur'))
       .setDescription(
         _(
-          'Blur the rendered image. This is slow, so prefer to use Kawase blur in most cases.'
+          'Apply a separable Gaussian blur. The kernel size and pass count affect smoothness and rendering cost.'
         )
       )
       .markAsOnlyWorkingFor2D()
@@ -240,11 +240,7 @@ module.exports = {
     blurProperties
       .getOrCreate('quality')
       .setValue('1')
-      .setLabel(
-        _(
-          'Number of render passes. An high value will cause lags/poor performance.'
-        )
-      )
+      .setLabel(_('Passes per axis (positive integer)'))
       .setType('number');
     blurProperties
       .getOrCreate('resolution')
@@ -370,7 +366,7 @@ module.exports = {
       .setDescription(_('Apply an effect resembling old CRT monitors.'))
       .markAsOnlyWorkingFor2D()
       .setHelpPath('/all-features/effects/crt')
-      .addIncludeFile('Extensions/Effects/pixi-filters/pixi-filters.js')
+      .addIncludeFile('Extensions/Effects/grain-filter.js')
       .addIncludeFile('Extensions/Effects/crt-pixi-filter.js');
     const crtProperties = crtEffect.getProperties();
     crtProperties
@@ -544,9 +540,13 @@ module.exports = {
     dropShadowProperties
       .getOrCreate('padding')
       .setValue('0')
-      .setLabel(_('Padding'))
+      .setLabel(_('Extra padding'))
       .setType('number')
-      .setDescription(_('Padding for the visual effect area'));
+      .setDescription(
+        _(
+          'Additional pixels beyond the automatic margin required by the effect.'
+        )
+      );
 
     const glitchEffect = extension
       .addEffect('Glitch')
@@ -732,9 +732,7 @@ module.exports = {
       .setFullName(_('HSL Adjustment'))
       .setDescription(_('Adjust hue, saturation and lightness.'))
       .markAsOnlyWorkingFor2D()
-      .addIncludeFile(
-        'Extensions/Effects/pixi-filters/pixi-filters.js'
-      )
+      .addIncludeFile('Extensions/Effects/pixi-filters/pixi-filters.js')
       .addIncludeFile('Extensions/Effects/hsl-adjustment-pixi-filter.js');
     const hslAdjustmentProperties = hslAdjustmentEffect.getProperties();
     hslAdjustmentProperties
@@ -799,9 +797,13 @@ module.exports = {
     kawaseBlurProperties
       .getOrCreate('padding')
       .setValue('0')
-      .setLabel(_('Padding'))
+      .setLabel(_('Extra padding'))
       .setType('number')
-      .setDescription(_('Padding for the visual effect area'));
+      .setDescription(
+        _(
+          'Added to the native object margin. Keep zero on full-screen layers to avoid transparent edges.'
+        )
+      );
 
     const lightNightEffect = extension
       .addEffect('LightNight')
@@ -882,7 +884,7 @@ module.exports = {
       .setFullName(_('Old Film'))
       .setDescription(_('Add a Old film effect around the rendered image.'))
       .markAsOnlyWorkingFor2D()
-      .addIncludeFile('Extensions/Effects/pixi-filters/pixi-filters.js')
+      .addIncludeFile('Extensions/Effects/grain-filter.js')
       .addIncludeFile('Extensions/Effects/old-film-pixi-filter.js');
     const oldFilmProperties = oldFilmEffect.getProperties();
     oldFilmProperties
@@ -970,9 +972,13 @@ module.exports = {
     outlineProperties
       .getOrCreate('padding')
       .setValue('0')
-      .setLabel(_('Padding'))
+      .setLabel(_('Extra padding'))
       .setType('number')
-      .setDescription(_('Padding for the visual effect area'));
+      .setDescription(
+        _(
+          'Additional pixels beyond the automatic margin required by the effect.'
+        )
+      );
 
     const pixelateEffect = extension
       .addEffect('Pixelate')
@@ -1306,8 +1312,11 @@ module.exports = {
       .setType('number');
     zoomBlurProperties
       .getOrCreate('strength')
-      .setValue('0.3')
-      .setLabel(_('strength (between 0 and 5)'))
+      .setValue('0.03')
+      .setLabel(_('Zoom strength'))
+      .setDescription(
+        _('Native zoom blur strength. Zero disables the zoom displacement.')
+      )
       .setType('number');
     zoomBlurProperties
       .getOrCreate('padding')

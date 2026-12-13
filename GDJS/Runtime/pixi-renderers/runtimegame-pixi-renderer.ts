@@ -1078,7 +1078,7 @@ namespace gdjs {
     }
 
     /**
-     * Dispose the renderers (PixiJS and/or Three.js) as well as DOM elements
+     * Dispose the PixiJS renderer and its DOM elements
      * used for the game (the canvas, if specified, and the additional DOM container
      * created on top of it to allow display HTML elements, for example for text inputs).
      *

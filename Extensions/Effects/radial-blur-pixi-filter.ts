@@ -61,22 +61,22 @@ namespace gdjs {
           filter as unknown as PIXI.filters.RadialBlurFilter &
             RadialBlurFilterExtra;
         if (parameterName === 'radius') {
-          radialBlurFilter.radius;
+          return radialBlurFilter.radius;
         }
         if (parameterName === 'angle') {
-          radialBlurFilter.angle;
+          return radialBlurFilter.angle;
         }
         if (parameterName === 'kernelSize') {
-          radialBlurFilter.kernelSize;
+          return radialBlurFilter.kernelSize;
         }
         if (parameterName === 'centerX') {
-          radialBlurFilter._centerX;
+          return radialBlurFilter._centerX;
         }
         if (parameterName === 'centerY') {
-          radialBlurFilter._centerY;
+          return radialBlurFilter._centerY;
         }
         if (parameterName === 'padding') {
-          radialBlurFilter.padding;
+          return radialBlurFilter.padding;
         }
         return 0;
       }

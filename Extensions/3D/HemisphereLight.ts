@@ -7,12 +7,6 @@ namespace gdjs {
     r: number;
     t: string;
   }
-  const getView3D = (target: EffectsTarget): PIXI3D.View3D | null => {
-    if (target instanceof gdjs.Layer) {
-      return target.getRenderer().getView3D();
-    }
-    return null;
-  };
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::HemisphereLight',
     new (class implements gdjs.PixiFiltersTools.FilterCreator {
@@ -23,7 +17,7 @@ namespace gdjs {
         if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
-        return new (class implements gdjs.PixiFiltersTools.Filter {
+        return new (class extends gdjs.PixiFiltersTools.ViewSettingsFilter {
           _top: string = 'Z+';
           _elevation: float = 90;
           _rotation: float = 0;
@@ -32,54 +26,22 @@ namespace gdjs {
           _intensity: number = 0.5;
           _up = { x: 0, y: 1, z: 0 };
 
-          _isEnabled: boolean = false;
           _environment: PIXI3D.Hemisphere;
 
           constructor() {
+            super();
             this._environment = {
               skyColor: this._skyColor,
               groundColor: this._groundColor,
               up: this._up,
-              // Three.js HemisphereLight divided intensity by PI; @pixi/3d applies it linearly.
-              intensity: this._intensity / Math.PI,
+              intensity: this._intensity,
             };
             this.updateRotation();
           }
 
-          isEnabled(target: EffectsTarget): boolean {
-            return this._isEnabled;
+          getViewSettings() {
+            return { environment: this._environment };
           }
-          setEnabled(target: EffectsTarget, enabled: boolean): boolean {
-            if (this._isEnabled === enabled) {
-              return true;
-            }
-            if (enabled) {
-              return this.applyEffect(target);
-            } else {
-              return this.removeEffect(target);
-            }
-          }
-          applyEffect(target: EffectsTarget): boolean {
-            const view3D = getView3D(target);
-            if (!view3D) {
-              return false;
-            }
-            view3D.environment = this._environment;
-            this._isEnabled = true;
-            return true;
-          }
-          removeEffect(target: EffectsTarget): boolean {
-            const view3D = getView3D(target);
-            if (!view3D) {
-              return false;
-            }
-            if (view3D.environment === this._environment) {
-              view3D.environment = null;
-            }
-            this._isEnabled = false;
-            return true;
-          }
-          updatePreRender(target: gdjs.EffectsTarget): void {}
           updateDoubleParameter(parameterName: string, value: number): void {
             if (parameterName === 'intensity') {
               const clampedIntensity = Math.max(
@@ -87,7 +49,7 @@ namespace gdjs {
                 Number.isFinite(value) ? value : 0
               );
               this._intensity = clampedIntensity;
-              this._environment.intensity = clampedIntensity / Math.PI;
+              this._environment.intensity = clampedIntensity;
             } else if (parameterName === 'elevation') {
               this._elevation = value;
               this.updateRotation();
@@ -139,7 +101,6 @@ namespace gdjs {
             }
             return 0;
           }
-          updateBooleanParameter(parameterName: string, value: boolean): void {}
           updateRotation() {
             if (this._top === 'Y-') {
               // In @pixi/3d world coordinates, Y+ corresponds to GDevelop Y-.
@@ -179,7 +140,7 @@ namespace gdjs {
               Number.isFinite(syncData.i) ? syncData.i : 0
             );
             this._intensity = clampedIntensity;
-            this._environment.intensity = clampedIntensity / Math.PI;
+            this._environment.intensity = clampedIntensity;
             this._skyColor = syncData.sc;
             this._environment.skyColor = syncData.sc;
             this._groundColor = syncData.gc;

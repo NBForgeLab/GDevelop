@@ -731,6 +731,7 @@ namespace gdjs {
         }
       }
       this._rendererEffects = rendererEffects;
+      this._renderer.resolveViewSettings();
       this._renderer.updatePostProcessingPassesOrder();
     }
 

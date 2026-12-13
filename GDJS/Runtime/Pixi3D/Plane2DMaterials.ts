@@ -303,7 +303,7 @@ function configurePlane2DMaterial(material: BaseMaterial3D): BaseMaterial3D {
   material.lit = false;
   (material as { _skipsToneCurve?: boolean })._skipsToneCurve = true;
   // `_scene3DContainer` flips Y (`scale.y < 0`), inverting PlaneGeometry winding.
-  // Keeping clockwiseFrontFace true preserves `(0, 0, +1)` front normals for N8AO.
+  // Keeping clockwiseFrontFace true preserves `(0, 0, +1)` front normals for SSAO.
   material.state.clockwiseFrontFace = true;
   return material;
 }

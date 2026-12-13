@@ -4,12 +4,6 @@ namespace gdjs {
     f: number;
     c: number;
   }
-  const getView3D = (target: EffectsTarget): PIXI3D.View3D | null => {
-    if (target instanceof gdjs.Layer) {
-      return target.getRenderer().getView3D();
-    }
-    return null;
-  };
   gdjs.PixiFiltersTools.registerFilterCreator(
     'Scene3D::LinearFog',
     new (class implements gdjs.PixiFiltersTools.FilterCreator {
@@ -20,7 +14,7 @@ namespace gdjs {
         if (typeof PIXI3D === 'undefined') {
           return new gdjs.PixiFiltersTools.EmptyFilter();
         }
-        return new (class implements gdjs.PixiFiltersTools.Filter {
+        return new (class extends gdjs.PixiFiltersTools.ViewSettingsFilter {
           private _color: number = 0xffffff;
           // In scene units: converted to world units before each rendering,
           // as the world scale can change in the editor.
@@ -29,6 +23,7 @@ namespace gdjs {
           fog: PIXI3D.Fog;
 
           constructor() {
+            super();
             this.fog = {
               type: 'linear',
               color: this._color,
@@ -37,35 +32,8 @@ namespace gdjs {
             };
           }
 
-          isEnabled(target: EffectsTarget): boolean {
-            const view3D = getView3D(target);
-            return view3D ? view3D.fog === this.fog : false;
-          }
-          setEnabled(target: EffectsTarget, enabled: boolean): boolean {
-            if (enabled) {
-              return this.applyEffect(target);
-            } else {
-              return this.removeEffect(target);
-            }
-          }
-          applyEffect(target: EffectsTarget): boolean {
-            const view3D = getView3D(target);
-            if (!view3D) {
-              return false;
-            }
-            this._updateFogDistances();
-            view3D.fog = this.fog;
-            return true;
-          }
-          removeEffect(target: EffectsTarget): boolean {
-            const view3D = getView3D(target);
-            if (!view3D) {
-              return false;
-            }
-            if (view3D.fog === this.fog) {
-              view3D.fog = null;
-            }
-            return true;
+          getViewSettings() {
+            return { fog: this.fog };
           }
           updatePreRender(target: gdjs.EffectsTarget): void {
             this._updateFogDistances();
@@ -74,13 +42,15 @@ namespace gdjs {
             const scene = target.getRuntimeScene().getScene();
             const inverseWorldScale = scene.getRenderer3DInverseWorldScale();
             this.fog.near = this._near * inverseWorldScale;
-            this.fog.far = this._far * inverseWorldScale;
+            this.fog.far =
+              Math.max(this._near + 0.0001, this._far) * inverseWorldScale;
           }
           updateDoubleParameter(parameterName: string, value: number): void {
+            if (!Number.isFinite(value)) return;
             if (parameterName === 'near') {
-              this._near = value;
+              this._near = Math.max(0, value);
             } else if (parameterName === 'far') {
-              this._far = value;
+              this._far = Math.max(0, value);
             }
             this._updateFogDistances();
           }
@@ -110,7 +80,6 @@ namespace gdjs {
             }
             return 0;
           }
-          updateBooleanParameter(parameterName: string, value: boolean): void {}
           getNetworkSyncData(): LinearFogFilterNetworkSyncData {
             return {
               n: this._near,

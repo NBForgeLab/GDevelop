@@ -76,7 +76,7 @@ namespace gdjs {
     'MyDummyExtension::DummyEffect',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       // MakePIXIFilter should return a PIXI.Filter, that will be applied on the PIXI.Container (for layers)
-      // or the PIXI.DisplayObject (for objects).
+      // or the PIXI.Container (for objects).
       makePIXIFilter(
         layer: gdjs.EffectsTarget,
         effectData: EffectData

@@ -65,10 +65,15 @@ namespace gdjs {
         return;
       }
 
-      const backgroundTexture = imageManager.getOrLoadPIXITexture(
-        loadingScreenData.backgroundImageResourceName
-      );
-      if (backgroundTexture !== imageManager.getInvalidPIXITexture()) {
+      const backgroundTexture = loadingScreenData.backgroundImageResourceName
+        ? imageManager.getOrLoadPIXITexture(
+            loadingScreenData.backgroundImageResourceName
+          )
+        : null;
+      if (
+        backgroundTexture &&
+        backgroundTexture !== imageManager.getInvalidPIXITexture()
+      ) {
         this._backgroundSprite = new PIXI.Sprite(backgroundTexture);
         this._backgroundSprite.alpha = 0;
         this._backgroundSprite.anchor.x = 0.5;

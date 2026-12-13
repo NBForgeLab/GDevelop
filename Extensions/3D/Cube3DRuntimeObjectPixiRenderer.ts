@@ -42,8 +42,7 @@ namespace gdjs {
     normals: readonly number[];
   };
 
-  // Match Three.js BoxGeometry(1, 1, 1) face vertex order so repeat/no-repeat
-  // UV formulas produce the exact same orientation, and use CW local indices
+  // Preserve the orientation of each face. CW local indices become CCW because
   // `[0, 1, 2, 2, 1, 3]` so `_world3DContainer` (`scale.y = -invScale`, det < 0)
   // produces CCW world-space front faces.
   const CUBE_FACE_SPECS: readonly CubeFaceSpec[] = [
@@ -144,8 +143,7 @@ namespace gdjs {
     return uvs;
   };
 
-  // Share immutable static Geometry3D instances across untinted, non-repeating
-  // Cube3D faces so @pixi/3d can automatically GPU-instance and frustum-cull them.
+  // All faces use immutable geometry. Tint and repeat belong to the material.
   const sharedStaticFaceGeometries = new Map<string, PIXI3D.Geometry3D>();
   const getSharedStaticFaceGeometry = (
     meshIndex: number,
@@ -179,7 +177,6 @@ namespace gdjs {
         shouldOrientateFacesTowardsY,
         shouldBackFaceBeUpThroughXAxisRotation
       ),
-      colors: new Float32Array(16).fill(1),
       indices: new Uint16Array(
         isInvertedWinding ? CCW_QUAD_INDICES : CW_QUAD_INDICES
       ),
@@ -187,23 +184,6 @@ namespace gdjs {
     });
     sharedStaticFaceGeometries.set(key, geometry);
     return geometry;
-  };
-
-  const createDynamicFaceGeometry = (
-    meshIndex: number,
-    isInvertedWinding: boolean
-  ): PIXI3D.Geometry3D => {
-    const spec = CUBE_FACE_SPECS[meshIndex];
-    return new PIXI3D.Geometry3D({
-      positions: new Float32Array(spec.positions),
-      normals: new Float32Array(spec.normals),
-      uvs: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]),
-      colors: new Float32Array(16).fill(1),
-      indices: new Uint16Array(
-        isInvertedWinding ? CCW_QUAD_INDICES : CW_QUAD_INDICES
-      ),
-      dynamic: true,
-    });
   };
 
   let transparentMaterial: PIXI3D.FlatMaterial | null = null;
@@ -236,7 +216,7 @@ namespace gdjs {
         forceBasicMaterial:
           runtimeObject._materialType ===
           gdjs.Cube3DRuntimeObject.MaterialType.Basic,
-        vertexColors: true,
+        vertexColors: false,
         repeat: useRepeat,
       });
   };
@@ -245,17 +225,12 @@ namespace gdjs {
     private _cube3DRuntimeObject: gdjs.Cube3DRuntimeObject;
     private _cubeContainer: PIXI3D.Container3D;
     private _faceMeshes: PIXI3D.Mesh3D[];
-    private _ownedFaceGeometries: Array<PIXI3D.Geometry3D | null> = [
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ];
-    private _normalizedTint: [number, number, number] = [1, 1, 1];
-    private _isTinted: boolean = false;
-    private _isInvertedWinding: boolean = false;
+    private readonly _sources: PIXI3D.BaseMaterial3D[];
+    private _tint: number;
+    // At most six overrides. Faces using identical textures can share a tint,
+    // while a repeated face owns its UV transform independently of other faces.
+    private _tinted?: Map<PIXI3D.BaseMaterial3D, PIXI3D.BaseMaterial3D>;
+    private _repeated?: Array<PIXI3D.BaseMaterial3D | undefined>;
 
     constructor(
       runtimeObject: gdjs.Cube3DRuntimeObject,
@@ -278,7 +253,9 @@ namespace gdjs {
           const mesh = new PIXI3D.Mesh3D({
             geometry,
             material: getFaceMaterial(runtimeObject, faceIndex),
-            castShadow: runtimeObject._isCastingShadow,
+            castShadow:
+              runtimeObject._isCastingShadow &&
+              runtimeObject.isFaceAtIndexVisible(faceIndex),
             receiveShadow: runtimeObject._isReceivingShadow,
           });
           container.addChild(mesh);
@@ -290,11 +267,12 @@ namespace gdjs {
       this._cubeContainer = container;
       this._faceMeshes = faceMeshes;
       this._cube3DRuntimeObject = runtimeObject;
+      this._sources = faceMeshes.map((mesh) => mesh.material);
+      this._tint = gdjs.rgbOrHexStringToNumber(runtimeObject.getColor());
 
       this.updateSize();
       this.updatePosition();
       this.updateRotation();
-      this.updateTint();
     }
 
     destroy(): void {
@@ -305,119 +283,80 @@ namespace gdjs {
         material: false,
       });
       this._faceMeshes.length = 0;
-      for (let i = 0; i < this._ownedFaceGeometries.length; i++) {
-        const ownedGeometry = this._ownedFaceGeometries[i];
-        if (ownedGeometry) {
-          if (ownedGeometry.buffers !== null) {
-            ownedGeometry.destroy(true);
-          }
-          this._ownedFaceGeometries[i] = null;
-        }
+      this._tinted?.forEach((material) => material.destroy());
+      this._tinted?.clear();
+      if (this._repeated) {
+        for (const material of this._repeated) material?.destroy();
+        this._repeated.length = 0;
       }
-    }
-
-    private _needsDynamicGeometry(meshIndex: number): boolean {
-      const faceIndex = meshIndexToFaceIndex[meshIndex];
-      return (
-        this._isTinted ||
-        (this._cube3DRuntimeObject.isFaceAtIndexVisible(faceIndex) &&
-          this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(faceIndex))
-      );
-    }
-
-    private _writeGeometryColor(
-      geometry: PIXI3D.Geometry3D,
-      normalizedTint: [number, number, number]
-    ): void {
-      const colorAttr = geometry.attributes.aColor;
-      if (!colorAttr) return;
-      const data = colorAttr.buffer.data as Float32Array;
-      for (let i = 0; i < 4; i++) {
-        const offset = i * 4;
-        data[offset] = normalizedTint[0];
-        data[offset + 1] = normalizedTint[1];
-        data[offset + 2] = normalizedTint[2];
-        data[offset + 3] = 1;
-      }
-      colorAttr.buffer.update();
-    }
-
-    private _ensureFaceGeometry(meshIndex: number): {
-      geometry: PIXI3D.Geometry3D;
-      isDynamic: boolean;
-      switchedToDynamic: boolean;
-    } {
-      const faceMesh = this._faceMeshes[meshIndex];
-      if (!this._needsDynamicGeometry(meshIndex)) {
-        const staticGeometry = getSharedStaticFaceGeometry(
-          meshIndex,
-          this._cube3DRuntimeObject.getFacesOrientation() === 'Y',
-          this._cube3DRuntimeObject.getBackFaceUpThroughWhichAxisRotation() ===
-            'X',
-          this._isInvertedWinding
-        );
-        if (faceMesh.geometry !== staticGeometry) {
-          faceMesh.geometry = staticGeometry;
-        }
-        const previousOwned = this._ownedFaceGeometries[meshIndex];
-        if (previousOwned) {
-          if (previousOwned.buffers !== null) {
-            previousOwned.destroy(true);
-          }
-          this._ownedFaceGeometries[meshIndex] = null;
-        }
-        return {
-          geometry: staticGeometry,
-          isDynamic: false,
-          switchedToDynamic: false,
-        };
-      }
-
-      let owned = this._ownedFaceGeometries[meshIndex];
-      let switchedToDynamic = false;
-      if (!owned || owned.buffers === null) {
-        owned = createDynamicFaceGeometry(meshIndex, this._isInvertedWinding);
-        this._writeGeometryColor(owned, this._normalizedTint);
-        this._ownedFaceGeometries[meshIndex] = owned;
-        faceMesh.geometry = owned;
-        switchedToDynamic = true;
-      } else if (faceMesh.geometry !== owned) {
-        faceMesh.geometry = owned;
-      }
-      return { geometry: owned, isDynamic: true, switchedToDynamic };
+      this._sources.length = 0;
     }
 
     updateTint() {
-      const rgb = gdjs.rgbOrHexToRGBColor(this._cube3DRuntimeObject.getColor());
-      this._isTinted = rgb[0] !== 255 || rgb[1] !== 255 || rgb[2] !== 255;
-      const normalizedTint: [number, number, number] = [
-        typeof PIXI3D !== 'undefined'
-          ? PIXI3D.srgbToLinear(rgb[0] / 255)
-          : rgb[0] / 255,
-        typeof PIXI3D !== 'undefined'
-          ? PIXI3D.srgbToLinear(rgb[1] / 255)
-          : rgb[1] / 255,
-        typeof PIXI3D !== 'undefined'
-          ? PIXI3D.srgbToLinear(rgb[2] / 255)
-          : rgb[2] / 255,
-      ];
-      this._normalizedTint = normalizedTint;
-
-      for (let meshIndex = 0; meshIndex < 6; meshIndex++) {
-        const { geometry, isDynamic, switchedToDynamic } =
-          this._ensureFaceGeometry(meshIndex);
-        if (isDynamic) {
-          this._writeGeometryColor(geometry, normalizedTint);
-          if (switchedToDynamic) {
-            this.updateTextureUvMapping(meshIndexToFaceIndex[meshIndex]);
-          }
-        }
+      const tint = gdjs.rgbOrHexStringToNumber(
+        this._cube3DRuntimeObject.getColor()
+      );
+      if (this._tint === tint) return;
+      this._tint = tint;
+      for (let i = 0; i < this._faceMeshes.length; ++i) this._updateMaterial(i);
+      if (tint === 0xffffff) {
+        this._tinted?.forEach((material) => material.destroy());
+        this._tinted?.clear();
       }
     }
 
+    private _updateMaterial(index: number): void {
+      const mesh = this._faceMeshes[index];
+      const source = this._sources[index];
+      const face = meshIndexToFaceIndex[index];
+      const object = this._cube3DRuntimeObject;
+      const visible = object.isFaceAtIndexVisible(face);
+      const repeat = visible && object.shouldRepeatTextureOnFaceAtIndex(face);
+      let material = source;
+      if (repeat) {
+        const repeated = (this._repeated ??= []);
+        if (!repeated[index] || repeated[index].destroyed) {
+          repeated[index] = source.clone({ baseColor: this._tint });
+        }
+        material = repeated[index];
+        const texture = source.textures?.baseColor;
+        if (texture && texture.width && texture.height) {
+          const scale = this._cubeContainer.scale;
+          const tile = object.getTileScale() || 1;
+          const side = index < 2;
+          const cap = index === 2 || index === 3;
+          const yUp = object.getFacesOrientation() === 'Y';
+          const width = side ? (yUp ? scale.z : scale.y) : scale.x;
+          const height = cap || (side && !yUp) ? scale.z : scale.y;
+          const u = width / (texture.width * tile);
+          const v = height / (texture.height * tile);
+          // Geometry encodes rotation and flips. Anchor V at the bottom
+          // edge so fractional tiles and negative dimensions stay aligned.
+          const matrix = material.uvTransform;
+          if (!matrix || matrix.a !== u || matrix.d !== v) {
+            material.uvTransform = new PIXI.Matrix(u, 0, 0, v, 0, -v);
+          }
+        }
+      } else if (visible && this._tint !== 0xffffff) {
+        const tinted = (this._tinted ??= new Map());
+        const existing = tinted.get(source);
+        if (existing && !existing.destroyed) material = existing;
+        else {
+          material = source.clone({ baseColor: this._tint });
+          tinted.set(source, material);
+        }
+      }
+      if (material !== source && material.baseColor !== this._tint)
+        material.baseColor = this._tint;
+      if (mesh.material !== material) mesh.material = material;
+    }
+
     updateShadowCasting() {
-      for (const faceMesh of this._faceMeshes) {
-        faceMesh.castShadow = this._cube3DRuntimeObject._isCastingShadow;
+      const object = this._cube3DRuntimeObject;
+      for (let i = 0; i < this._faceMeshes.length; ++i) {
+        this._faceMeshes[i].castShadow =
+          object._isCastingShadow &&
+          object.isFaceAtIndexVisible(meshIndexToFaceIndex[i]);
       }
     }
 
@@ -433,218 +372,43 @@ namespace gdjs {
       if (meshIndex === undefined) return;
 
       const faceMesh = this._faceMeshes[meshIndex];
-      faceMesh.material = getFaceMaterial(this._cube3DRuntimeObject, faceIndex);
-      // Always reconcile geometry/UV state even when hidden so releasing repeat,
-      // changing orientation, or flipping back-face rotation does not retain stale geometry.
+      const previous = this._sources[meshIndex];
+      const source = getFaceMaterial(this._cube3DRuntimeObject, faceIndex);
+      this._sources[meshIndex] = source;
+      // Transparent faces remain pickable but do not write shadow depth.
+      faceMesh.castShadow =
+        this._cube3DRuntimeObject._isCastingShadow &&
+        this._cube3DRuntimeObject.isFaceAtIndexVisible(faceIndex);
+      const retired = this._repeated?.[meshIndex];
+      if (this._repeated && retired) this._repeated[meshIndex] = undefined;
       this.updateTextureUvMapping(faceIndex);
-    }
-
-    private _updateFaceWinding(): void {
-      const scale = this._cubeContainer.scale;
-      const shouldInvertWinding = scale.x * scale.y * scale.z < 0;
-      if (shouldInvertWinding === this._isInvertedWinding) {
-        return;
-      }
-      this._isInvertedWinding = shouldInvertWinding;
-      const targetIndices = shouldInvertWinding
-        ? CCW_QUAD_INDICES
-        : CW_QUAD_INDICES;
-      for (let meshIndex = 0; meshIndex < 6; meshIndex++) {
-        const ownedGeometry = this._ownedFaceGeometries[meshIndex];
-        if (ownedGeometry && ownedGeometry.buffers !== null) {
-          ownedGeometry.indexBuffer.data.set(targetIndices);
-          ownedGeometry.indexBuffer.update();
-        } else {
-          this._ensureFaceGeometry(meshIndex);
-        }
+      retired?.destroy();
+      if (this._tinted && !this._sources.includes(previous)) {
+        this._tinted.get(previous)?.destroy();
+        this._tinted.delete(previous);
       }
     }
 
     updateSize(): void {
       super.updateSize();
-      this._updateFaceWinding();
       this.updateTextureUvMapping();
     }
 
-    /**
-     * Updates the UV mapping of the geometry in order to repeat a material
-     * over the different faces of the cube.
-     * @param faceIndex The face index to update. If undefined, updates all the faces.
-     */
     updateTextureUvMapping(faceIndex?: number) {
-      const firstMeshIndex =
+      const scale = this._cubeContainer.scale;
+      const inverted = scale.x * scale.y * scale.z < 0;
+      const yUp = this._cube3DRuntimeObject.getFacesOrientation() === 'Y';
+      const backX =
+        this._cube3DRuntimeObject.getBackFaceUpThroughWhichAxisRotation() ===
+        'X';
+      const first =
         faceIndex === undefined ? 0 : faceIndexToMeshIndex[faceIndex];
-      if (firstMeshIndex === undefined) return;
-      const lastMeshIndex = faceIndex === undefined ? 5 : firstMeshIndex;
-      const tileScale = this._cube3DRuntimeObject.getTileScale() || 1;
-      const shouldOrientateFacesTowardsY =
-        this._cube3DRuntimeObject.getFacesOrientation() === 'Y';
-      const boxScale = this._cubeContainer.scale;
-
-      for (
-        let meshIndex = firstMeshIndex;
-        meshIndex <= lastMeshIndex;
-        meshIndex++
-      ) {
-        const { geometry, isDynamic } = this._ensureFaceGeometry(meshIndex);
-        if (!isDynamic) {
-          continue;
-        }
-
-        const faceMesh = this._faceMeshes[meshIndex];
-        const currentFaceIndex = meshIndexToFaceIndex[meshIndex];
-        const shouldRepeatTexture =
-          this._cube3DRuntimeObject.shouldRepeatTextureOnFaceAtIndex(
-            currentFaceIndex
-          );
-        let textureWidth = 1;
-        let textureHeight = 1;
-        if (shouldRepeatTexture) {
-          if (
-            !this._cube3DRuntimeObject.isFaceAtIndexVisible(currentFaceIndex)
-          ) {
-            continue;
-          }
-          const map = faceMesh.material.textures?.baseColor;
-          if (!map) {
-            continue;
-          }
-          textureWidth = map.width;
-          textureHeight = map.height;
-          if (!textureWidth || !textureHeight) {
-            continue;
-          }
-        }
-
-        const shouldBackFaceBeUpThroughXAxisRotation =
-          meshIndex === 5 &&
-          this._cube3DRuntimeObject.getBackFaceUpThroughWhichAxisRotation() ===
-            'X';
-        const pos = CUBE_FACE_SPECS[meshIndex].positions;
-        const uvData = geometry.uvs as Float32Array;
-        if (!uvData) continue;
-
-        for (let indexOnFace = 0; indexOnFace < 4; indexOnFace++) {
-          const px = pos[indexOnFace * 3];
-          const py = pos[indexOnFace * 3 + 1];
-          const pz = pos[indexOnFace * 3 + 2];
-          let x: float, y: float;
-          switch (meshIndex) {
-            case 0:
-              // Right face
-              if (shouldRepeatTexture) {
-                if (shouldOrientateFacesTowardsY) {
-                  x = -(boxScale.z / textureWidth) * (pz - 0.5);
-                  y = -(boxScale.y / textureHeight) * (py + 0.5);
-                } else {
-                  x = -(boxScale.y / textureWidth) * (py - 0.5);
-                  y = (boxScale.z / textureHeight) * (pz - 0.5);
-                }
-              } else {
-                if (shouldOrientateFacesTowardsY) {
-                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-                } else {
-                  [x, y] =
-                    noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
-                      indexOnFace
-                    ];
-                }
-              }
-              break;
-            case 1:
-              // Left face
-              if (shouldRepeatTexture) {
-                if (shouldOrientateFacesTowardsY) {
-                  x = (boxScale.z / textureWidth) * (pz + 0.5);
-                  y = -(boxScale.y / textureHeight) * (py + 0.5);
-                } else {
-                  x = (boxScale.y / textureWidth) * (py + 0.5);
-                  y = (boxScale.z / textureHeight) * (pz - 0.5);
-                }
-              } else {
-                if (shouldOrientateFacesTowardsY) {
-                  [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-                } else {
-                  [x, y] =
-                    noRepeatTextureVertexIndexToUvMappingForLeftAndRightFacesTowardsZ[
-                      indexOnFace
-                    ];
-                  x = 1 - x;
-                  y = 1 - y;
-                }
-              }
-              break;
-            case 2:
-              // Bottom face
-              if (shouldRepeatTexture) {
-                x = (boxScale.x / textureWidth) * (px + 0.5);
-                y = (boxScale.z / textureHeight) * (pz - 0.5);
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-              }
-              break;
-            case 3:
-              // Top face
-              if (shouldRepeatTexture) {
-                if (shouldOrientateFacesTowardsY) {
-                  x = (boxScale.x / textureWidth) * (px + 0.5);
-                  y = -(boxScale.z / textureHeight) * (pz + 0.5);
-                } else {
-                  x = -(boxScale.x / textureWidth) * (px - 0.5);
-                  y = (boxScale.z / textureHeight) * (pz - 0.5);
-                }
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-                if (!shouldOrientateFacesTowardsY) {
-                  x = 1 - x;
-                  y = 1 - y;
-                }
-              }
-              break;
-            case 4:
-              // Front face
-              if (shouldRepeatTexture) {
-                x = (boxScale.x / textureWidth) * (px + 0.5);
-                y = -(boxScale.y / textureHeight) * (py + 0.5);
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-              }
-              break;
-            case 5:
-              // Back face
-              if (shouldRepeatTexture) {
-                x =
-                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                  (boxScale.x / textureWidth) *
-                  (px +
-                    (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) * 0.5);
-                y =
-                  (shouldBackFaceBeUpThroughXAxisRotation ? 1 : -1) *
-                  (boxScale.y / textureHeight) *
-                  (py +
-                    (shouldBackFaceBeUpThroughXAxisRotation ? -1 : 1) * 0.5);
-              } else {
-                [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-                if (shouldBackFaceBeUpThroughXAxisRotation) {
-                  x = 1 - x;
-                  y = 1 - y;
-                }
-              }
-              break;
-            default:
-              [x, y] = noRepeatTextureVertexIndexToUvMapping[indexOnFace];
-          }
-          if (shouldRepeatTexture && tileScale !== 1) {
-            x /= tileScale;
-            y /= tileScale;
-          }
-          uvData[indexOnFace * 2] = x;
-          uvData[indexOnFace * 2 + 1] = y;
-        }
-        const uvAttr = geometry.attributes.aUV;
-        if (uvAttr) {
-          uvAttr.buffer.update();
-        }
+      const end = faceIndex === undefined ? this._faceMeshes.length : first + 1;
+      for (let i = first; i < end; i++) {
+        const mesh = this._faceMeshes[i];
+        const geometry = getSharedStaticFaceGeometry(i, yUp, backX, inverted);
+        if (mesh.geometry !== geometry) mesh.geometry = geometry;
+        this._updateMaterial(i);
       }
     }
 

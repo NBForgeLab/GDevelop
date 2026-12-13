@@ -1,8 +1,43 @@
 namespace gdjs {
-  interface CRTFilterExtra {
-    _animationTimer: number;
-    animationSpeed: number;
-    animationFrequency: number;
+  class CRTFilter extends gdjs.GrainFilter {
+    lineWidth = 1;
+    lineContrast = 0.25;
+    curvature = 1;
+    verticalLine = false;
+    constructor(target: EffectsTarget) {
+      super(
+        target,
+        `
+        if (uGrade.x > 0.0) {
+          vec2 dir = uv - 0.5;
+          float c = uGrade.z > 0.0 ? uGrade.z : 1.0;
+          float bend = uGrade.z > 0.0 ? length(dir * dir) * 0.25 * c * c + 0.935 * c : 1.0;
+          float offset = uGrade.w > 0.5 ? dir.x * size.x : dir.y * size.y;
+          float phase = offset * bend * min(1.0, 2.0 / uGrade.x) / c;
+          color *= 1.0 + 0.5 * uGrade.y * cos(phase * 1.2 - uGrain.w);
+          float scan = uGrade.w > 0.5 ? pixel.x : pixel.y;
+          color *= 0.99 + ceil(mod(scan,4.0)) * 0.015;
+        }`,
+        `
+        if (grade.x > 0.0) {
+          let dir = uv - 0.5;
+          let c = select(1.0,grade.z,grade.z > 0.0);
+          let bend = select(1.0,length(dir * dir) * 0.25 * c * c + 0.935 * c,grade.z > 0.0);
+          let offset = select(dir.y * size.y,dir.x * size.x,grade.w > 0.5);
+          let phase = offset * bend * min(1.0, 2.0 / grade.x) / c;
+          color *= 1.0 + 0.5 * grade.y * cos(phase * 1.2 - grain.w);
+          let scan = select(pixel.y,pixel.x,grade.w > 0.5);
+          color *= 0.99 + ceil(scan % 4.0) * 0.015;
+        }`
+      );
+      this.animationSpeed = 1;
+    }
+    protected writeGrade(grade: Float32Array) {
+      grade[0] = this.lineWidth;
+      grade[1] = this.lineContrast;
+      grade[2] = this.curvature;
+      grade[3] = Number(this.verticalLine);
+    }
   }
   interface CRTFilterNetworkSyncData {
     lw: number;
@@ -21,37 +56,17 @@ namespace gdjs {
   gdjs.PixiFiltersTools.registerFilterCreator(
     'CRT',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
-      makePIXIFilter(target: EffectsTarget, effectData: EffectData) {
-        const filter = new PIXI.filters.CRTFilter();
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
-          CRTFilterExtra;
-        gdjs.PixiFiltersTools.applyFilterOnlyOnContentBounds(filter, target);
-        crtFilter._animationTimer = 0;
-        return crtFilter;
+      makePIXIFilter(target: EffectsTarget) {
+        return new CRTFilter(target);
       }
-      updatePreRender(filter: PIXI.Filter, target: EffectsTarget) {
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
-          CRTFilterExtra;
-        if (crtFilter.animationSpeed !== 0) {
-          // Multiply by 10 so that the default value is a sensible speed
-          crtFilter.time +=
-            (target.getElapsedTime() / 1000) * 10 * crtFilter.animationSpeed;
-        }
-        if (crtFilter.animationFrequency !== 0) {
-          crtFilter._animationTimer += target.getElapsedTime() / 1000;
-          if (crtFilter._animationTimer >= 1 / crtFilter.animationFrequency) {
-            crtFilter.seed = Math.random();
-            crtFilter._animationTimer = 0;
-          }
-        }
+      updatePreRender(filter: CRTFilter, target: EffectsTarget) {
+        filter.advance(target.getElapsedTime() / 1000);
       }
       updateDoubleParameter(
-        filter: PIXI.Filter,
+        crtFilter: CRTFilter,
         parameterName: string,
         value: number
       ) {
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
-          CRTFilterExtra;
         if (parameterName === 'lineWidth') {
           crtFilter.lineWidth = value;
         } else if (parameterName === 'lineContrast') {
@@ -76,9 +91,7 @@ namespace gdjs {
           crtFilter.padding = value;
         }
       }
-      getDoubleParameter(filter: PIXI.Filter, parameterName: string): number {
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
-          CRTFilterExtra;
+      getDoubleParameter(crtFilter: CRTFilter, parameterName: string): number {
         if (parameterName === 'lineWidth') {
           return crtFilter.lineWidth;
         }
@@ -115,31 +128,28 @@ namespace gdjs {
         return 0;
       }
       updateStringParameter(
-        filter: PIXI.Filter,
+        crtFilter: CRTFilter,
         parameterName: string,
         value: string
       ) {}
       updateColorParameter(
-        filter: PIXI.Filter,
+        crtFilter: CRTFilter,
         parameterName: string,
         value: number
       ): void {}
-      getColorParameter(filter: PIXI.Filter, parameterName: string): number {
+      getColorParameter(crtFilter: CRTFilter, parameterName: string): number {
         return 0;
       }
       updateBooleanParameter(
-        filter: PIXI.Filter,
+        crtFilter: CRTFilter,
         parameterName: string,
         value: boolean
       ) {
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter;
         if (parameterName === 'verticalLine') {
           crtFilter.verticalLine = value;
         }
       }
-      getNetworkSyncData(filter: PIXI.Filter): CRTFilterNetworkSyncData {
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
-          CRTFilterExtra;
+      getNetworkSyncData(crtFilter: CRTFilter): CRTFilterNetworkSyncData {
         return {
           lw: crtFilter.lineWidth,
           lc: crtFilter.lineContrast,
@@ -156,11 +166,9 @@ namespace gdjs {
         };
       }
       updateFromNetworkSyncData(
-        filter: PIXI.Filter,
+        crtFilter: CRTFilter,
         data: CRTFilterNetworkSyncData
       ) {
-        const crtFilter = filter as unknown as PIXI.filters.CRTFilter &
-          CRTFilterExtra;
         crtFilter.lineWidth = data.lw;
         crtFilter.lineContrast = data.lc;
         crtFilter.noise = data.n;
