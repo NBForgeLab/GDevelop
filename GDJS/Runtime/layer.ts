@@ -126,6 +126,7 @@ namespace gdjs {
     override setCameraX(x: float, cameraId?: integer): void {
       if (!this._screenPose && !Number.isFinite(x)) return;
       this._forceDimensionUpdate();
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('position');
       this._pose.x = x;
       this._renderer.updatePosition();
     }
@@ -139,6 +140,7 @@ namespace gdjs {
     override setCameraY(y: float, cameraId?: integer): void {
       if (!this._screenPose && !Number.isFinite(y)) return;
       this._forceDimensionUpdate();
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('position');
       this._pose.y = y;
       this._renderer.updatePosition();
     }
@@ -175,6 +177,7 @@ namespace gdjs {
       if (!Number.isFinite(newZoom) || newZoom <= 0) {
         return;
       }
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('lens');
       this._pose.zoom = newZoom;
       this._deriveScreenZ = true;
       this._renderer.updatePosition();
@@ -214,6 +217,7 @@ namespace gdjs {
         }
       }
 
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('position');
       this._pose.z = z;
       this._deriveScreenZ = false;
       if (!this._screenPose) this.getRuntimeScene().camera3D.placed = true;
@@ -263,6 +267,7 @@ namespace gdjs {
      */
     override setCameraRotation(rotation: float, cameraId?: integer): void {
       if (!this._screenPose && !Number.isFinite(rotation)) return;
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('rotation');
       this._pose.rotation = rotation;
       this._renderer.updatePosition();
       this._renderer.invalidateRotation();
@@ -274,6 +279,7 @@ namespace gdjs {
 
     override setCameraRotationY(rotationY: float, cameraId?: integer): void {
       if (!this._screenPose && !Number.isFinite(rotationY)) return;
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('rotation');
       this._renderer.setCameraRotationY(rotationY);
     }
 
@@ -283,6 +289,7 @@ namespace gdjs {
 
     override setCameraRotationX(rotationX: float, cameraId?: integer): void {
       if (!this._screenPose && !Number.isFinite(rotationX)) return;
+      if (!this._screenPose) this.getRuntimeScene().onManualCameraEdit?.('rotation');
       this._renderer.setCameraRotationX(rotationX);
     }
 

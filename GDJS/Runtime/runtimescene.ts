@@ -111,6 +111,8 @@ namespace gdjs {
       this.onGameResolutionResized();
     }
 
+    /** Legacy spatial layer setters claim the same channels as named camera actions. */
+    onManualCameraEdit?: (channel: 'position' | 'rotation' | 'lens') => void;
     readonly cameraStates = new Map<string, gdjs.SceneCamera3D>();
     private _boundCamera: gdjs.SceneCamera3D | null = null;
 
@@ -157,6 +159,18 @@ namespace gdjs {
           world.applyCamera(camera);
         world.pruneCameras(this._sceneCameras);
       }
+    }
+
+    /** Allocate editable pose data without allocating a view or a native camera. */
+    getSceneCameraState(id: string): gdjs.SceneCamera3D | undefined {
+      const data = this._sceneCameras.get(id);
+      if (!data) return undefined;
+      let state = this.cameraStates.get(id);
+      if (!state) {
+        state = new gdjs.SceneCamera3D(this, data);
+        this.cameraStates.set(id, state);
+      }
+      return state;
     }
 
     setActiveSceneCameraId(id: string): boolean {

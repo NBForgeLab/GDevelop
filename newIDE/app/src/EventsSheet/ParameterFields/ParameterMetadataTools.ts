@@ -184,6 +184,7 @@ export const getSpecializedParameterFieldType = (
   fieldType: string,
   parameterMetadata: gdParameterMetadata | null | undefined
 ): string => {
+  if (fieldType === 'string' && parameterMetadata?.getExtraInfo() === 'sceneCamera') return 'sceneCamera';
   if (
     fieldType === 'stringWithSelector' &&
     parameterMetadata &&

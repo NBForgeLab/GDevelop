@@ -140,10 +140,12 @@ namespace gdjs {
     }
 
     pruneCameras(data: ReadonlyMap<string, SceneCamera3DData>) {
+      for (const id of this._scene.cameraStates.keys()) {
+        if (!data.has(id)) this._scene.cameraStates.delete(id);
+      }
       this.cameras.forEach((camera, id) => {
         if (camera !== this._gameCamera && !data.has(id)) {
           this.cameras.delete(id);
-          this._scene.cameraStates.delete(id);
           camera.destroy();
         }
       });
@@ -153,10 +155,12 @@ namespace gdjs {
       const id = data.persistentUuid;
       let camera = this.cameras.get(id);
       let state = this._scene.cameraStates.get(id);
-      if (!camera || !state) {
+      if (!camera) {
         camera = new PIXI3D.Camera3D();
-        state = new gdjs.SceneCamera3D(this._scene, data);
         this.cameras.set(id, camera);
+      }
+      if (!state) {
+        state = new gdjs.SceneCamera3D(this._scene, data);
         this._scene.cameraStates.set(id, state);
       }
       const wasPlaying = this.view.camera === this._gameCamera;

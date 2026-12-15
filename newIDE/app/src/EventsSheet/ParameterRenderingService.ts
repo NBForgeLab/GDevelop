@@ -53,6 +53,7 @@ import GlobalVariableField, {
 import ObjectVariableField, {
   renderInlineObjectVariable,
 } from './ParameterFields/ObjectVariableField';
+import SceneCameraField, { renderInlineSceneCamera } from './ParameterFields/SceneCameraField';
 import LayerField from './ParameterFields/LayerField';
 import ImageResourceField, {
   renderInlineResourceField,
@@ -118,6 +119,7 @@ const components: {
   scenevar: SceneVariableField,
   globalvar: GlobalVariableField,
   objectvar: ObjectVariableField,
+  sceneCamera: SceneCameraField,
   layer: LayerField,
   key: KeyField,
   keyboardKey: KeyboardKeyField,
@@ -153,6 +155,7 @@ const components: {
 const inlineRenderers: {
   [key: string]: ParameterInlineRenderer;
 } = {
+  sceneCamera: renderInlineSceneCamera,
   default: renderInlineDefaultField,
   forceMultiplier: renderInlineForceMultiplier,
   variable: renderInlineAnyVariable,

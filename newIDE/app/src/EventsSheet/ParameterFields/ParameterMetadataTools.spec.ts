@@ -100,6 +100,29 @@ describe('getSpecializedParameterFieldType', () => {
     return parameterMetadata;
   };
 
+  it('specializes only the scene camera string operand in real actions and conditions', () => {
+    const source = require('../../../../../Extensions/3D/JsExtension.js');
+    const extension: gdPlatformExtension = source.createExtension(
+      (s: string) => s,
+      gd
+    );
+    try {
+      const cut = extension.getAllActions().get('Scene3D::CutCamera');
+      const active = extension.getAllConditions().get('Scene3D::CameraActive');
+      for (const instruction of [cut, active]) {
+        const operand = instruction.getParameter(1);
+        expect(getSpecializedParameterFieldType('string', operand)).toBe(
+          'sceneCamera'
+        );
+        expect(getSpecializedParameterFieldType('layer', operand)).toBe(
+          'layer'
+        );
+      }
+    } finally {
+      extension.delete();
+    }
+  });
+
   it('keeps the "easing" type', () => {
     const parameterMetadata = makeParameterMetadata('easing', null);
     expect(getSpecializedParameterFieldType('easing', parameterMetadata)).toBe(

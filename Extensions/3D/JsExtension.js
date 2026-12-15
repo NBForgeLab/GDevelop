@@ -2200,6 +2200,66 @@ module.exports = {
       .setGetter('gdjs.scene3d.camera.getFov')
       .setIncludeFile('Extensions/3D/Scene3DTools.js');
 
+    const cameraGroup = _('3D Cameras');
+    const cameraIcon = 'res/conditions/3d_box.svg';
+    const cameraHelp = _('Choose a scene camera or use a string expression returning its ID or "name:" followed by its exact name. Camera changes are local to this device.');
+    const coordinates = [_('X position'), _('Y position'), _('Z position')];
+    const offset = [_('X offset'), _('Y offset'), _('Z offset')];
+    /** @type {Array<[string,string,string,string,(string|string[])[]?,string?]>} */
+    const cameraInstructions = [
+      ['CutCamera', 'cut', _('Cut to a camera'), _('Cut to camera _PARAM1_')],
+      ['BlendCamera', 'blend', _('Blend to a camera'), _('Blend to camera _PARAM1_ over _PARAM2_ seconds with _PARAM3_ easing'), [_('Duration in seconds'), ['stringWithSelector', _('Easing'), '["linear","smooth"]']], _('Moves from the current view. Projection changes at the end. Repeating the same destination keeps the current blend.')],
+      ['SetCameraPosition', 'position', _('Set camera position'), _('Set camera _PARAM1_ position to _PARAM2_, _PARAM3_, _PARAM4_'), coordinates],
+      ['SetCameraRotation', 'rotation', _('Set camera rotation'), _('Set camera _PARAM1_ rotation to _PARAM2_°, _PARAM3_°, _PARAM4_°'), [_('X rotation'), _('Y rotation'), _('Z rotation')]],
+      ['SetCameraFov', 'fov', _('Set camera field of view'), _('Set camera _PARAM1_ vertical field of view to _PARAM2_°'), [_('Vertical field of view in degrees')]],
+      ['SetCameraZoom', 'zoom', _('Set optical zoom'), _('Set camera _PARAM1_ zoom to _PARAM2_'), [_('Zoom factor')]],
+      ['SetCameraProjection', 'projection', _('Set camera projection'), _('Use _PARAM2_ projection on camera _PARAM1_ with vertical extent _PARAM3_'), [['stringWithSelector', _('Projection'), '["perspective","orthographic"]'], _('Orthographic height at zoom 1 (0 fits the viewport)')]],
+      ['AimCamera', 'aim', _('Look at a point'), _('Aim camera _PARAM1_ at _PARAM2_, _PARAM3_, _PARAM4_'), coordinates],
+      ['AimCameraAtObject', 'aimAtObject', _('Keep looking at an object'), _('Aim camera _PARAM1_ at _PARAM2_'), [['objectPtr', _('3D object')]]],
+      ['FollowCamera', 'follow', _('Follow an object'), _('Move camera _PARAM1_ with _PARAM2_ at world offset _PARAM3_, _PARAM4_, _PARAM5_'), [['objectPtr', _('3D object')], ...offset]],
+      ['AttachCamera', 'attach', _('Attach a camera to an object'), _('Move camera _PARAM1_ with _PARAM2_ at local offset _PARAM3_, _PARAM4_, _PARAM5_'), [['objectPtr', _('3D object')], ...offset], _('The offset rotates with the object. Camera rotation is controlled independently.')],
+      ['StopCameraTracking', 'stop', _('Stop all camera tracking'), _('Stop moving and aiming camera _PARAM1_ automatically')],
+      ['DetachCamera', 'detach', _('Detach camera position'), _('Stop following with camera _PARAM1_')],
+      ['ResetCamera', 'reset', _('Reset a camera'), _('Restore camera _PARAM1_ to its scene settings')],
+      ['CameraActive', 'active', _('Camera is active'), _('Camera _PARAM1_ is active')],
+      ['CameraTransitioning', 'transitioning', _('Camera transition in progress'), _('Blending to camera _PARAM1_')],
+      ['CameraFinished', 'finished', _('Camera transition finished'), _('Finished blending to camera _PARAM1_'), [], _('True for one event tick at completion. A cut cancels the blend.')],
+      ['InsideCameraFrustum', 'inside', _('Object pivot inside camera frustum'), _('The pivot of _PARAM2_ is inside camera _PARAM1_'), [['objectPtr', _('3D object')]], _('Checks the first picked 3D object’s renderer pivot, including the clipping planes. Ignores occlusion, visibility and mesh extent.')],
+    ];
+    for(const [type, method, label, sentence, parameters, help] of cameraInstructions) {
+      const condition = ['active','transitioning','finished','inside'].includes(method);
+      const metadata = (condition
+        ? extension.addCondition(type,label,help || cameraHelp,sentence,cameraGroup,cameraIcon,cameraIcon)
+        : extension.addAction(type,label,help || cameraHelp,sentence,cameraGroup,cameraIcon,cameraIcon))
+        .addCodeOnlyParameter('currentScene', '')
+        .addParameter('string', _('Scene camera'), 'sceneCamera');
+      for (const parameter of parameters || []) {
+        if (Array.isArray(parameter))
+          metadata.addParameter(parameter[0], parameter[1], parameter[2] || '');
+        else metadata.addParameter('expression', parameter, '');
+      }
+      metadata.setFunctionName('gdjs.scene3d.director.'+method).setIncludeFile('Extensions/3D/Scene3DTools.js');
+    }
+    /** @type {Array<[string,string,string,boolean?]>} */
+    const cameraExpressions = [
+      ['ActiveCameraName','activeName',_('Active 3D camera name'),true],
+      ['ActiveCameraId','activeId',_('Active 3D camera ID'),true],
+      ['SceneCameraX','x',_('Current 3D view X position')],
+      ['SceneCameraY','y',_('Current 3D view Y position')],
+      ['SceneCameraZ','z',_('Current 3D view Z position')],
+      ['SceneCameraRotationX','rotationX',_('Current 3D view X rotation in degrees')],
+      ['SceneCameraRotationY','rotationY',_('Current 3D view Y rotation in degrees')],
+      ['SceneCameraRotationZ','rotationZ',_('Current 3D view Z rotation in degrees')],
+      ['SceneCameraFov','fieldOfView',_('Current vertical field of view in degrees')],
+      ['CameraProgress','progress',_('Camera transition progress from 0 to 1 (1 when idle)')],
+    ];
+    for (const [type, method, label, string] of cameraExpressions) {
+      const metadata = string
+        ? extension.addStrExpression(type,label,label,cameraGroup,cameraIcon)
+        : extension.addExpression(type,label,label,cameraGroup,cameraIcon);
+      metadata.addCodeOnlyParameter('currentScene','').setFunctionName('gdjs.scene3d.director.'+method).setIncludeFile('Extensions/3D/Scene3DTools.js');
+    }
+
     const environmentGroup = _('3D environment');
     const environmentIcon = 'res/actions/effect_black.svg';
     const environmentHelp = _('Affects all 3D groups in the current scene on this device. 2D layers keep their own effects.');
