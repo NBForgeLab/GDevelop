@@ -47,7 +47,8 @@ describe('Editor effect contracts', function () {
   for (const { name, properties } of descriptors)
     it(name, () => {
       const layerName = name.startsWith('Scene3D::') ? '3d' : '2d';
-      const layer = scene.getLayer(layerName);
+      const spatial = layerName === '3d';
+      const layer = spatial ? scene.getRenderer().getSceneView3D() : scene.getLayer(layerName);
       const effect = {
         name,
         effectType: name,
@@ -112,13 +113,8 @@ describe('Editor effect contracts', function () {
           if (type === 'choice') {
             const states = new Set();
             for (const choice of choices) {
-              actions.setLayerEffectStringParameter(
-                scene,
-                layerName,
-                name,
-                key,
-                choice
-              );
+              if (spatial) actions.setEnvironmentEffectStringParameter(scene, name, key, choice);
+            else actions.setLayerEffectStringParameter(scene, layerName, name, key, choice);
               filter.updatePreRender(layer);
               states.add(JSON.stringify(filter.getNetworkSyncData()));
             }
@@ -126,24 +122,14 @@ describe('Editor effect contracts', function () {
               throw Error(
                 name + '.' + key + ' did not distinguish all choices'
               );
-            actions.setLayerEffectStringParameter(
-              scene,
-              layerName,
-              name,
-              key,
-              value
-            );
+            if (spatial) actions.setEnvironmentEffectStringParameter(scene, name, key, value);
+            else actions.setLayerEffectStringParameter(scene, layerName, name, key, value);
             filter.updatePreRender(layer);
           }
           if (type === 'boolean') {
             for (const next of [value !== 'true', value === 'true']) {
-              actions.setLayerEffectBooleanParameter(
-                scene,
-                layerName,
-                name,
-                key,
-                next
-              );
+              if (spatial) actions.setEnvironmentEffectBooleanParameter(scene, name, key, next);
+            else actions.setLayerEffectBooleanParameter(scene, layerName, name, key, next);
               const actual = filter.pixiFilter
                 ? filter.pixiFilter[key]
                 : filter.getNetworkSyncData()[
@@ -154,26 +140,16 @@ describe('Editor effect contracts', function () {
             }
           }
           if (type === 'color') {
-            actions.setLayerEffectStringParameter(
-              scene,
-              layerName,
-              name,
-              key,
-              '51;102;204'
-            );
+            if (spatial) actions.setEnvironmentEffectStringParameter(scene, name, key, '51;102;204');
+            else actions.setLayerEffectStringParameter(scene, layerName, name, key, '51;102;204');
             const result = filter.getColorParameter(key);
             if (result !== 0x3366cc)
               throw Error(name + '.' + key + ' unexpected RGB ' + result);
           }
         }
         const write = (key, value) => {
-          actions.setLayerEffectDoubleParameter(
-            scene,
-            layerName,
-            name,
-            key,
-            value
-          );
+          if (spatial) actions.setEnvironmentEffectDoubleParameter(scene, name, key, value);
+            else actions.setLayerEffectDoubleParameter(scene, layerName, name, key, value);
           check(key, value);
         };
         // Exercise non-default values as well. A constant or missing getter
@@ -209,20 +185,10 @@ describe('Editor effect contracts', function () {
           const original = p.resources.uMapTexture;
           expect(original === source).to.be(false);
           if (name === 'ColorMap')
-            actions.setLayerEffectBooleanParameter(
-              scene,
-              layerName,
-              name,
-              'nearest',
-              true
-            );
-          actions.setLayerEffectStringParameter(
-            scene,
-            layerName,
-            name,
-            key,
-            'replacement'
-          );
+            if (spatial) actions.setEnvironmentEffectBooleanParameter(scene, name, 'nearest', true);
+            else actions.setLayerEffectBooleanParameter(scene, layerName, name, 'nearest', true);
+          if (spatial) actions.setEnvironmentEffectStringParameter(scene, name, key, 'replacement');
+            else actions.setLayerEffectStringParameter(scene, layerName, name, key, 'replacement');
           expect(original.destroyed).to.be(true);
           lastMap = p.resources.uMapTexture;
           expect(lastMap === source).to.be(false);
@@ -279,9 +245,11 @@ describe('Editor effect contracts', function () {
           expect(p.padding).to.be(base + 6);
           check('padding', 6);
         }
-        actions.enableLayerEffect(scene, layerName, name, false);
+        if (spatial) actions.enableEnvironmentEffect(scene, name, false);
+        else actions.enableLayerEffect(scene, layerName, name, false);
         expect(layer.isEffectEnabled(name)).to.be(false);
-        actions.enableLayerEffect(scene, layerName, name, true);
+        if (spatial) actions.enableEnvironmentEffect(scene, name, true);
+        else actions.enableLayerEffect(scene, layerName, name, true);
         expect(layer.isEffectEnabled(name)).to.be(true);
       } finally {
         layer.removeEffect(name);

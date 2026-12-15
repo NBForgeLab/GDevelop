@@ -442,16 +442,16 @@ describe('3D quality studio', function () {
       ambientLightColorB: 0,
       isLightingLayer: false,
       followBaseLayerCamera: false,
-      effects: [
-        ...lightingEffects,
-        effect(bc, { brightness: 0, contrast: 0 }),
-        effect(hs, { hue: 0, saturation: 0 }),
-      ],
+      effects: [],
     });
-    const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
-    renderer.updatePreRender();
-    const view = renderer.getView3D();
+    const layer = scene.getRenderer().getSceneView3D();
+    layer.initializeEnvironment([
+      ...lightingEffects,
+      effect(bc, { brightness: 0, contrast: 0 }),
+      effect(hs, { hue: 0, saturation: 0 }),
+    ]);
+    layer.updateEnvironment();
+    const view = layer.view;
     view.visible = true;
     view.setSize(width, height);
     return layer;
@@ -490,7 +490,7 @@ describe('3D quality studio', function () {
           layer = createStudioLayer(game, lightingEffects());
           layer.enableEffect(bc, false);
           layer.enableEffect(hs, false);
-          const view = layer.getRenderer().getView3D();
+          const view = layer.view;
           view.setSize(width, height);
           studio = fixture(view);
           studio.courtyard();
@@ -505,7 +505,7 @@ describe('3D quality studio', function () {
           });
         } finally {
           studio?.dispose();
-          layer?.getRenderer().destroy();
+          layer?.getRuntimeScene().removeLayer('');
           game.dispose(true);
           host.remove();
         }
@@ -547,7 +547,7 @@ describe('3D quality studio', function () {
       const pixi = gpuRenderer || game.getRenderer().getPIXIRenderer();
       if (gpuRenderer) verifyStudioDevice(gpuRenderer.gpu.adapter.info?.vendor);
       else studioDevice(pixi.gl);
-      const view = layer.getRenderer().getView3D();
+      const view = layer.view;
       const patches = [
         [0x000000],
         [0x080808],
@@ -788,7 +788,7 @@ describe('3D quality studio', function () {
       chart.destroy({ children: true, material: true });
       geometry.destroy(true);
       target.destroy(true);
-      if (layer) layer.getRenderer().destroy();
+      if (layer) layer.getRuntimeScene().removeLayer('');
       staging?.destroy();
       gpuRenderer?.destroy();
       game.dispose(true);
@@ -807,8 +807,8 @@ describe('3D quality studio', function () {
       try {
         await game.getRenderer().createStandardCanvas(host);
         const layer = createStudioLayer(game, lightingEffects());
-        renderer = layer.getRenderer();
-        const view = renderer.getView3D(),
+        renderer = layer;
+        const view = layer.view,
           pixi = game.getRenderer().getPIXIRenderer();
         studioDevice(pixi.gl);
         studio = fixture(view);
@@ -987,13 +987,13 @@ describe('3D quality studio', function () {
             {
               top: 'Y-',
               color: '255;255;255',
-              shadowQuality: 'medium',
               shadowRenderingMode: 'fittedToCameraView',
             }
           ),
           booleanParameters: { isCastingShadow: true },
         });
-        renderer.updatePreRender();
+        layer.addEffect(effect('ShadowSettings', {}, { shadowQuality: 'medium', shadowFilter: 'pcf' }));
+        layer.updateEnvironment();
         // The studio puts native meshes directly under the view root, outside
         // GDJS's instance container used to detect empty layers.
         view.visible = true;
@@ -1017,27 +1017,24 @@ describe('3D quality studio', function () {
           }
           const sun = 'DirectionalLight';
           const change = (effect, property, value) =>
-            actions.setLayerEffectStringParameter(
+            actions.setEnvironmentEffectStringParameter(
               scene,
-              '',
               effect,
               property,
               value
             );
           const number = (effect, property, value) =>
-            actions.setLayerEffectDoubleParameter(
+            actions.setEnvironmentEffectDoubleParameter(
               scene,
-              '',
               effect,
               property,
               value
             );
           const enabled = (effect, value) =>
-            actions.enableLayerEffect(scene, '', effect, value);
+            actions.enableEnvironmentEffect(scene, effect, value);
           const reference = sample('reference');
-          actions.setLayerEffectBooleanParameter(
-            scene,
-            '',
+          actions.setEnvironmentEffectBooleanParameter(
+              scene,
             sun,
             'isCastingShadow',
             false
@@ -1045,26 +1042,25 @@ describe('3D quality studio', function () {
           expect(
             compare(reference, sample('shadow-off')).changed
           ).to.be.greaterThan(1000);
-          actions.setLayerEffectBooleanParameter(
-            scene,
-            '',
+          actions.setEnvironmentEffectBooleanParameter(
+              scene,
             sun,
             'isCastingShadow',
             true
           );
-          change(sun, 'shadowFilter', 'pcf-high');
+          change('ShadowSettings', 'shadowFilter', 'pcf-high');
           number(sun, 'shadowCascades', 4);
           number(sun, 'shadowLambda', 0.7);
           const high = sample('pcf-high-four');
           expect(compare(reference, high).changed).to.be.greaterThan(100);
-          change(sun, 'shadowQuality', 'ultra');
+          change('ShadowSettings', 'shadowQuality', 'ultra');
           const ultra = sample('ultra');
           expect(view.shadowQuality).to.be('ultra');
           expect(compare(high, ultra).changed).to.be.greaterThan(100);
-          change(sun, 'shadowQuality', 'medium');
+          change('ShadowSettings', 'shadowQuality', 'medium');
           number(sun, 'shadowCascades', 3);
           number(sun, 'shadowLambda', 0.5);
-          change(sun, 'shadowFilter', 'pcf');
+          change('ShadowSettings', 'shadowFilter', 'pcf');
           expect(
             compare(reference, sample('shadow-restored')).max
           ).to.be.lessThan(3);
@@ -1096,7 +1092,7 @@ describe('3D quality studio', function () {
         ).to.be.greaterThan(1000);
       } finally {
         if (studio) studio.dispose();
-        if (renderer) renderer.destroy();
+        if (renderer) renderer.getRuntimeScene().removeLayer('');
         game.dispose(true);
         host.remove();
       }
@@ -1122,7 +1118,7 @@ describe('3D quality studio', function () {
       layer = createStudioLayer(game);
       layer.enableEffect(bc, false);
       layer.enableEffect(hs, false);
-      const view = layer.getRenderer().getView3D();
+      const view = layer.view;
       const pixi = game.getRenderer().getPIXIRenderer();
       view.setSize(w, h);
       studioDevice(pixi.gl);
@@ -1247,7 +1243,7 @@ describe('3D quality studio', function () {
       for (let i = hole; i < hole + 4; i++) expect(sprite[i]).to.be(behind[i]);
     } finally {
       root.destroy(true);
-      if (layer) layer.getRenderer().destroy();
+      if (layer) layer.getRuntimeScene().removeLayer('');
       game.dispose(true);
       host.remove();
     }

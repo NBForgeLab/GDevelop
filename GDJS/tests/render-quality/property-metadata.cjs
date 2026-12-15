@@ -8,7 +8,7 @@ async function main() {
   const gd = await fromEditor('libGD.js-for-tests-only')();
   const effects = [];
   for (const [folder, expected] of [
-    ['3D', 12],
+    ['3D', 13],
     ['Effects', 35],
   ]) {
     const source = require('../../../Extensions/' + folder + '/JsExtension.js');

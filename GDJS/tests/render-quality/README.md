@@ -1,5 +1,30 @@
 # Pixi 3D rendering checks
 
+## Scene ownership checks
+
+Build libGD.js in Binaries/embuild and build GDJS before running the exported-game check from the repository root. It needs Node 22 or newer and Chrome. Set CHROME_BIN if the default executable is unavailable.
+
+```powershell
+node GDJS/tests/render-quality/export-smoke.cjs
+$env:GDJS_TEST_DPR = '2'
+node GDJS/tests/render-quality/export-smoke.cjs
+Remove-Item Env:GDJS_TEST_DPR
+```
+
+The fixture uses a scene with two empty spatial groups, a sun and a HUD. It intentionally has no 3D object definitions. The exporter must still include the 3D runtime. The test serves its temporary output on loopback, probes the live game after startup and checks independent effective and authored lighting values and explicit Storage restoration.
+
+The test repeats scene creation and unload eight times. A flat mesh added by the probe must produce the same exact center pixel before and after WebGL context loss. Separate Chrome launches check each DPR.
+
+From GDJS/tests, run the following command once per hardware adapter. Replace the sample adapter LUID with the value for the current session. Use full instead of quick for longer trials.
+
+```powershell
+node node_modules/karma/bin/karma start render-quality/karma.conf.js --single-run --group-profile quick --both-sizes --hardware-gpu NVIDIA --adapter-luid 0,12345
+```
+
+See [hardware results](shared-world-results.md) for the test conditions and scope.
+
+## Runtime checks
+
 Run in PowerShell from the repository root with dependencies installed in GDJS and GDJS/tests. These tests use the built runtime, including the extension scripts. No command here updates snapshot references.
 
 ```powershell

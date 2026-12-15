@@ -9,6 +9,7 @@ const studioMetrics = (() => {
     return {
       median: (sorted[(n - 1) >> 1] + sorted[n >> 1]) / 2,
       p95: sorted[Math.ceil(n * 0.95) - 1],
+      p99: sorted[Math.ceil(n * 0.99) - 1],
       samples: n,
     };
   }

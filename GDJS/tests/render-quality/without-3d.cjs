@@ -29,6 +29,7 @@ for (const file of [
   'SSAOEffect',
   'ToneMappingEffect',
   'ExposureEffect',
+  'ShadowSettings',
   'DirectionalLight',
   'HemisphereLight',
   'Skybox',

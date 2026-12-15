@@ -27,6 +27,7 @@ module.exports = (config) => {
   }
   if (
     [
+      config.groupProfile,
       config.cubeProfile,
       config.effectProfile,
       config.webgpuProbe,
@@ -36,7 +37,7 @@ module.exports = (config) => {
   ) {
     throw new Error('Choose a single studio mode per run.');
   }
-  const benchmark = config.cubeProfile || config.effectProfile;
+  const benchmark = config.groupProfile || config.cubeProfile || config.effectProfile;
   if (benchmark && !['quick', 'full'].includes(benchmark)) {
     throw new Error('Choose quick or full for the benchmark profile.');
   }
@@ -88,7 +89,7 @@ module.exports = (config) => {
           {
             version: 2,
             time: new Date().toISOString(),
-            mode: config.propertyAudit
+            mode: config.groupProfile ? 'groups' : config.propertyAudit
               ? 'properties'
               : config.courtyard
                 ? 'courtyard'
@@ -147,6 +148,7 @@ module.exports = (config) => {
       profile: benchmark,
       courtyard: config.courtyard,
       effects: !!config.effectProfile,
+      groups: !!config.groupProfile,
       webgpuProbe: !!config.webgpuProbe,
       hardwareGpu: hardware,
       bothSizes: !!config.bothSizes,

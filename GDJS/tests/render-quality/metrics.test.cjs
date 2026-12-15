@@ -2,12 +2,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { summary, measure, compare, requireContent } = require('./metrics.js');
 
-test('median, nearest-rank p95, original order and invalid data', () => {
+test('median, nearest-rank p95 and p99, original order and invalid data', () => {
   const raw = [3, 1, 4, 2];
-  assert.deepEqual(summary(raw), { samples: 4, median: 2.5, p95: 4 });
+  assert.deepEqual(summary(raw), { samples: 4, median: 2.5, p95: 4, p99: 4 });
   assert.deepEqual(raw, [3, 1, 4, 2]);
   assert.equal(summary([3, 2, 1]).median, 2);
   assert.equal(summary(Array.from({ length: 20 }, (_, i) => i)).p95, 18);
+  assert.equal(summary(Array.from({ length: 100 }, (_, i) => i)).p99, 98);
   assert.equal(summary([]), null);
   for (const value of [NaN, Infinity, -1])
     assert.throws(() => summary([value]));

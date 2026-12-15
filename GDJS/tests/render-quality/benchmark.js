@@ -4,8 +4,9 @@ describe('Cube3D rendering', function () {
   this.timeout(900000);
   const full = window.__karma__.config.profile === 'full';
   const effects = window.__karma__.config.effects;
-  const warm = full ? 120 : 8;
-  const frames = full ? 600 : 24;
+  const groups = window.__karma__.config.groups;
+  const warm = full ? 120 : groups ? 40 : 8;
+  const frames = full ? 600 : groups ? 120 : 24;
   const rounds = full ? 5 : 3;
   const faces = ['right', 'left', 'bottom', 'top', 'front', 'back'];
   function createScene(
@@ -77,16 +78,7 @@ describe('Cube3D rendering', function () {
           behaviorsSharedData: [],
           objectsGroups: [],
           usedResources: [{ name: 'albedo' }],
-          layers: [
-            {
-              name: '',
-              visibility: true,
-              renderingType: '3d',
-              cameraType: 'orthographic',
-              isLightingLayer: false,
-              followBaseLayerCamera: false,
-              cameras: [],
-              effects: [
+          environmentEffects: [
                 {
                   name: 'Sun',
                   effectType: 'Scene3D::DirectionalLight',
@@ -103,6 +95,16 @@ describe('Cube3D rendering', function () {
                   booleanParameters: { isCastingShadow: shadows },
                 },
               ],
+          layers: [
+            {
+              name: '',
+              visibility: true,
+              renderingType: '3d',
+              cameraType: 'orthographic',
+              isLightingLayer: false,
+              followBaseLayerCamera: false,
+              cameras: [],
+              effects: [],
             },
           ],
           objects: [
@@ -121,8 +123,8 @@ describe('Cube3D rendering', function () {
     });
   }
   async function profileEffects(scene, measure) {
-    const layer = scene.getLayer('');
-    const view = layer.getRenderer().getView3D();
+    const layer = scene.getRenderer().getSceneView3D();
+    const view = layer.view;
     const names = [
       'BrightnessAndContrast',
       'HueAndSaturation',
@@ -180,7 +182,7 @@ describe('Cube3D rendering', function () {
       repeats,
       shadows,
       materialType = 'StandardWithoutMetalness',
-    ] of effects
+    ] of groups ? [[100, 0, 0, true]] : effects
       ? [[100, 0, 0, false]]
       : full
         ? [100, 1000].flatMap((n) =>
@@ -272,6 +274,75 @@ describe('Cube3D rendering', function () {
                 },
               });
             };
+            if (groups) {
+              const world = scene.getRenderer().getSceneView3D();
+              const data = game.getSceneData('Profile').layers[0];
+              const pixels = new Uint8Array(width * height * 4);
+              let reference;
+              let baseline;
+              // The probe runs outside the measured interval. Restore native GL
+              // methods before sampling CPU and GPU times.
+              function probe() {
+                const counts = { draws: 0, framebufferAllocations: 0 };
+                const methods = ['drawElements', 'drawArrays', 'drawArraysInstanced', 'drawElementsInstanced', 'createFramebuffer'];
+                const originals = methods.map(name => gl[name]);
+                try {
+                  methods.forEach((name, index) => {
+                    gl[name] = function (...args) {
+                      if (name === 'createFramebuffer') ++counts.framebufferAllocations;
+                      else ++counts.draws;
+                      return originals[index].apply(this, args);
+                    };
+                  });
+                  scene.render();
+                } finally {
+                  methods.forEach((name, index) => { gl[name] = originals[index]; });
+                }
+                return counts;
+              }
+              for (let round = 0; round < rounds; ++round) {
+                const order = [1, 4, 16];
+                for (let j = 0; j < 3; ++j) {
+                  const size = order[(round + j) % 3];
+                  while (world.groups.size < size)
+                    scene.addLayer({ ...data, name: 'Group' + world.groups.size });
+                  boxes.forEach((box, index) => {
+                    const group = Math.floor(index * size / boxes.length);
+                    box.setLayer(group === 0 ? '' : 'Group' + group);
+                  });
+                  while (world.groups.size > size)
+                    scene.removeLayer('Group' + (world.groups.size - 1));
+                  expect(world.groups.size).to.be(size);
+                  expect(scene.getRenderer().getSceneView3D()).to.be(world);
+                  expect(scene.getRenderer().getRendererObject().children.filter(
+                    child => child instanceof PIXI3D.View3D)).to.have.length(1);
+                  scene.renderAndStep(1000 / 60);
+                  const counters = probe();
+                  expect(counters.draws).to.be.greaterThan(0);
+                  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+                  expect(gl.getError()).to.be(gl.NO_ERROR);
+                  studioMetrics.requireContent(pixels);
+                  if (!reference) {
+                    reference = pixels.slice();
+                    baseline = counters;
+                  }
+                  const difference = studioMetrics.compare(reference, pixels, width, height);
+                  expect(difference.max).to.be(0);
+                  expect(difference.alphaMax).to.be(0);
+                  expect(counters.draws).to.be(baseline.draws);
+                  expect(counters.framebufferAllocations).to.be(0);
+                  Object.assign(info, counters, {
+                    groupCount: size, views: 1, passes: world.view.passes.length,
+                    sampleCount: gl.getParameter(gl.SAMPLES), shadowQuality: world.view.shadowQuality,
+                    shadowFilter: world.view.shadowFilter, maxChannelDifference: difference.max,
+                  });
+                  await measure('groups-' + size, round);
+                }
+              }
+              scene.unloadScene();
+              expect(scene.getRenderer().getSceneView3D()).to.be(null);
+              return;
+            }
             if (effects) {
               await profileEffects(scene, measure);
               return;
