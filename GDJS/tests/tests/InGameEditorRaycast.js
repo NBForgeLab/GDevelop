@@ -79,7 +79,7 @@ describe('gdjs.InGameEditor.raycast', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '3d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,

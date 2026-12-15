@@ -16,7 +16,7 @@ describe('gdjs.LayerPixiRenderer (2D effects on transparent pixels)', () => {
     ambientLightColorB: 255,
     isLightingLayer: false,
     followBaseLayerCamera: false,
-    renderingType: '',
+    renderingType: '2d',
     camera3DNearPlaneDistance: 3,
     camera3DFarPlaneDistance: 10000,
     camera3DFieldOfView: 45,

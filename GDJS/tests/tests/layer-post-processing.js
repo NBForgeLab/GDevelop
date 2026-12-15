@@ -119,6 +119,11 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
   let runtimeGame = null;
   let gameContainer = null;
 
+  const getWorld = scene => {
+    const world = scene.getRenderer().getSceneView3D();
+    if (!world) throw new Error('Missing 3D world');
+    return world;
+  };
   const makeSceneWithTwoLayers = async (backgroundColor = [0, 0, 255]) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
@@ -145,7 +150,9 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
   const makeSceneWithOverlappingQuads = async () => {
     const runtimeScene = await makeSceneWithTwoLayers();
     addQuad(runtimeScene.getLayer(''), 0xff0000, 200, 300, 400, 4000);
-    addQuad(runtimeScene.getLayer('Top'), 0x00ff00, 100, 100, 100, 100);
+    // Separate the surfaces by depth rather than relying on coplanar draw order.
+    const green = addQuad(runtimeScene.getLayer('Top'), 0x00ff00, 100, 100, 100, 100);
+    green.position.z = 1;
     return runtimeScene;
   };
 
@@ -156,13 +163,75 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     gameContainer = null;
   });
 
-  it('renders the layers on top of each other', async () => {
+  it('depth-tests the groups in one shared view', async () => {
     const runtimeScene = await makeSceneWithOverlappingQuads();
     runtimeScene.renderAndStep(1000 / 60);
 
     expect(readPixel(runtimeGame, 200, 300)).to.eql([255, 0, 0]);
     expect(readPixel(runtimeGame, 100, 100)).to.eql([0, 255, 0]);
     expect(readPixel(runtimeGame, 600, 300)).to.eql([0, 0, 255]);
+  });
+
+  it('excludes 2D lighting from spatial-only frames and hidden layers', async () => {
+    const scene = await makeSceneWithOverlappingQuads();
+    scene.addLayer({
+      ...makeLayerData('Lighting'),
+      renderingType: '2d',
+      isLightingLayer: true,
+      ambientLightColorR: 0,
+    });
+    const lighting = scene.getLayer('Lighting');
+    const renderer = lighting.getRenderer();
+    const renderLights = renderer.renderOnPixiRenderTexture.bind(renderer);
+    let lightingPasses = 0;
+    renderer.renderOnPixiRenderTexture = (pixiRenderer) => {
+      ++lightingPasses;
+      renderLights(pixiRenderer);
+    };
+    const redPixel = () => readPixel(runtimeGame, 200, 300);
+    scene.render();
+    expect(redPixel()).to.eql([0, 0, 0]);
+    expect(lightingPasses).to.be(1);
+
+    scene.render({ spatialOnly: true });
+    expect(redPixel()).to.eql([255, 0, 0]);
+    expect(lighting.isVisible()).to.be(true);
+    expect(lightingPasses).to.be(1);
+
+    scene.render();
+    expect(redPixel()).to.eql([0, 0, 0]);
+    expect(lightingPasses).to.be(2);
+    lighting.show(false);
+    scene.render();
+    expect(redPixel()).to.eql([255, 0, 0]);
+    expect(lightingPasses).to.be(2);
+    lighting.show(true);
+    scene.render();
+    expect(redPixel()).to.eql([0, 0, 0]);
+    expect(lightingPasses).to.be(3);
+  });
+
+  it('keeps depth and color identical while a mesh crosses between groups', async () => {
+    const scene = await makeSceneWithTwoLayers();
+    const base = scene.getLayer('').getRenderer();
+    const top = scene.getLayer('Top').getRenderer();
+    const view = base.getView3D();
+    expect(top.getView3D()).to.be(view);
+    addQuad(scene.getLayer(''), 0xff0000, 400, 300, 150, 150);
+    const moving = addQuad(scene.getLayer('Top'), 0x00ff00, 400, 300, 100, 100);
+    for (const z of [-20, 20, -10, 10]) {
+      moving.position.z = z;
+      scene.renderAndStep(1000 / 60);
+      const split = readPixel(runtimeGame, 400, 300);
+      expect(split).to.eql(z > 0 ? [0, 255, 0] : [255, 0, 0]);
+      top.remove3DRendererObject(moving);
+      base.add3DRendererObject(moving);
+      scene.renderAndStep(1000 / 60);
+      expect(readPixel(runtimeGame, 400, 300)).to.eql(split);
+      expect(base.getView3D()).to.be(view);
+      base.remove3DRendererObject(moving);
+      top.add3DRendererObject(moving);
+    }
   });
 
   [
@@ -176,8 +245,8 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     it(`keeps the layers below visible when a layer has ${name}`, async () => {
       const runtimeScene = await makeSceneWithOverlappingQuads();
       const topLayer = runtimeScene.getLayer('Top');
-      effects.forEach((effectData) => topLayer.addEffect(effectData));
-      expect(topLayer.getRenderer().hasPostProcessingPass()).to.be(true);
+      effects.forEach((effectData) => getWorld(runtimeScene).addEffect(effectData));
+      expect(getWorld(runtimeScene).hasPostProcessingPass()).to.be(true);
 
       // Render twice to check the result does not depend on the state left
       // by the previous frame.
@@ -203,14 +272,15 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       expectedQuadColor: [64, 191, 64],
     },
   ].forEach(({ name, effectData, expectedQuadColor }) => {
-    it(`only changes the ${name} of what is rendered on the layer`, async () => {
+    it(`applies ${name} across both groups of the world`, async () => {
       const runtimeScene = await makeSceneWithOverlappingQuads();
-      runtimeScene.getLayer('Top').addEffect(effectData);
+      getWorld(runtimeScene).addEffect(effectData);
 
       runtimeScene.renderAndStep(1000 / 60);
 
       expect(readPixel(runtimeGame, 100, 100)).to.eql(expectedQuadColor);
-      expect(readPixel(runtimeGame, 200, 300)).to.eql([255, 0, 0]);
+      const [low, high] = expectedQuadColor;
+      expect(readPixel(runtimeGame, 200, 300)).to.eql([high, low, low]);
       expect(readPixel(runtimeGame, 600, 300)).to.eql([0, 0, 255]);
     });
   });
@@ -218,7 +288,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
   it('keeps the background of a layer below visible when a layer has a bloom', async () => {
     const runtimeScene = await makeSceneWithOverlappingQuads();
     runtimeScene.getLayer('').getRenderer().getView3D().background = 0xffff00;
-    runtimeScene.getLayer('Top').addEffect(bloomEffectData);
+    getWorld(runtimeScene).addEffect(bloomEffectData);
 
     runtimeScene.renderAndStep(1000 / 60);
 
@@ -229,7 +299,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
 
   it('renders the background color of the scene on a layer with a post-processing effect', async () => {
     const runtimeScene = await makeSceneWithOverlappingQuads();
-    runtimeScene.getLayer('').addEffect(bloomEffectData);
+    getWorld(runtimeScene).addEffect(bloomEffectData);
 
     runtimeScene.renderAndStep(1000 / 60);
 
@@ -244,7 +314,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
       const runtimeScene = await makeSceneWithTwoLayers([0, 0, 0]);
       const layer = runtimeScene.getLayer(layerName);
       addQuad(layer, 0xffffff, 400, 300, 200, 200);
-      layer.addEffect(
+      getWorld(runtimeScene).addEffect(
         makeEffectData('Scene3D::Bloom', {
           strength,
           radius: 0.5,
@@ -279,7 +349,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     });
     try {
       const runtimeScene = await makeSceneWithOverlappingQuads();
-      runtimeScene.getLayer('Top').addEffect(bloomEffectData);
+      getWorld(runtimeScene).addEffect(bloomEffectData);
 
       // This is done by the game as soon as the game resolution is updated
       // (on startup or when the window is resized).

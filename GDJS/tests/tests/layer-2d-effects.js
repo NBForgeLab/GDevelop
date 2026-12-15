@@ -90,7 +90,7 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
    * a green rectangle.
    */
   const renderLayerWithRectangle = async (
-    renderingType,
+    withWorld,
     rectangle,
     effectData
   ) => {
@@ -103,7 +103,11 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
 
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.loadFromScene({
-      sceneData: makeSceneData([makeLayerData(renderingType)]),
+      sceneData: makeSceneData(
+        withWorld
+          ? [{ ...makeLayerData('3d'), name: 'World' }, makeLayerData('2d')]
+          : [makeLayerData('2d')]
+      ),
       usedExtensionsWithVariablesData: [],
     });
     const layer = runtimeScene.getLayer('');
@@ -173,13 +177,13 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
     { effectName: 'Gaussian blur', effectData: gaussianBlurEffectData },
   ].forEach(({ effectName, effectData }) => {
     [
-      { layerType: '2D', renderingType: '2d' },
-      { layerType: '2D+3D', renderingType: '' },
-    ].forEach(({ layerType, renderingType }) => {
+      { layerType: '2D', withWorld: false },
+      { layerType: '2D HUD above a 3D world', withWorld: true },
+    ].forEach(({ layerType, withWorld }) => {
       describe(`${effectName} on a ${layerType} layer`, () => {
         it('has no seam on the edges of the screen when the layer does not cover the whole screen', async () => {
           await renderLayerWithRectangle(
-            renderingType,
+            withWorld,
             { x: 100, y: 100, width: 1000, height: 800 },
             effectData
           );
@@ -204,7 +208,7 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
         ].forEach(({ name, rectangle }) => {
           it(`has no seam on the edges of the screen when the layer ${name}`, async () => {
             await renderLayerWithRectangle(
-              renderingType,
+              withWorld,
               rectangle,
               effectData
             );
@@ -221,7 +225,7 @@ describe('gdjs.LayerPixiRenderer (2D effects)', () => {
 
         it('blurs the borders of what is inside the screen', async () => {
           await renderLayerWithRectangle(
-            renderingType,
+            withWorld,
             { x: 0, y: 0, width: 400, height: 600 },
             effectData
           );

@@ -263,8 +263,8 @@ import useCreateProject, {
   type UseCreateProjectReturnType,
 } from '../Utils/UseCreateProject';
 import newNameGenerator from '../Utils/NewNameGenerator';
+import { remapSceneCameraLocks } from '../SceneEditor/SceneCameraLocks';
 import { renameLayoutInProject } from '../Utils/Layout';
-import { addDefaultLightToAllLayers } from '../ProjectCreation/CreateProject';
 import { type NewProjectSetup } from '../ProjectCreation/NewProjectSetupDialog';
 import useEditorTabsStateSaving from './EditorTabs/UseEditorTabsStateSaving';
 import PixiResourcesLoader from '../ObjectsRendering/PixiResourcesLoader';
@@ -1694,6 +1694,7 @@ const MainFrame = (props: Props): React.ReactElement => {
     createProjectFromTutorial,
     createProjectFromCourseChapter,
   }: UseCreateProjectReturnType = useCreateProject({
+    initialSceneName: props.i18n._(t`Untitled scene`),
     beforeCreatingProject: () => {
       setIsProjectOpening(true);
     },
@@ -1843,6 +1844,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         Promise.resolve()
       )
       .then(() => {
+        remapCameraPreferences(currentProject, new Map(names.map(name => [name, null])));
         _onProjectItemModified();
         return true;
       });
@@ -2560,6 +2562,18 @@ const MainFrame = (props: Props): React.ReactElement => {
       };
     });
 
+  const remapCameraPreferences = (
+    project: gdProject,
+    changes: ReadonlyMap<string, string | null>
+  ) => {
+    const projectId = project.getProjectUuid();
+    const locks = preferences.getEditorStateForProject(projectId)?.sceneCameraLocks;
+    if (!locks) return;
+    const updated = remapSceneCameraLocks(locks, changes);
+    if (updated !== locks)
+      preferences.setEditorStateForProject(projectId, { sceneCameraLocks: updated });
+  };
+
   const renameLayout = (oldName: string, newName: string) => {
     const { currentProject } = state;
     const { i18n } = props;
@@ -2575,6 +2589,7 @@ const MainFrame = (props: Props): React.ReactElement => {
     );
 
     renameLayoutInProject(currentProject, oldName, uniqueNewName);
+    remapCameraPreferences(currentProject, new Map([[oldName, uniqueNewName]]));
     if (inAppTutorialOrchestratorRef.current) {
       inAppTutorialOrchestratorRef.current.changeData(oldName, uniqueNewName);
     }
@@ -4613,10 +4628,7 @@ const MainFrame = (props: Props): React.ReactElement => {
     [setState]
   );
 
-  // When opening a project, we always open a scene to avoid confusing the user.
-  // If it has no scene (new project), we create one and open it.
-  // If it has one scene, we open it.
-  // If it has more than one scene, we open the first one and we also open the project manager.
+  // A project with no scenes can use the same creation flow in the project manager.
   const openSceneOrProjectManager = React.useCallback(
     (newState: {
       currentProject: gdProject | null | undefined;
@@ -4626,10 +4638,10 @@ const MainFrame = (props: Props): React.ReactElement => {
       if (!currentProject) return;
 
       if (currentProject.getLayoutsCount() === 0) {
-        const layoutName = i18n._(t`Untitled scene`);
-        currentProject.insertNewLayout(layoutName, 0);
-        const layout = currentProject.getLayout(layoutName);
-        addDefaultLightToAllLayers(layout);
+        setIsLoadingProject(false);
+        setLoaderModalProgress(null, null);
+        openProjectManager(true);
+        return;
       }
       openLayout(
         currentProject.getLayoutAt(0).getName(),
@@ -4649,7 +4661,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         openProjectManager(false);
       }
     },
-    [openLayout, i18n]
+    [openLayout]
   );
 
   const getEditorsTabStateWithAllScenes = React.useCallback(

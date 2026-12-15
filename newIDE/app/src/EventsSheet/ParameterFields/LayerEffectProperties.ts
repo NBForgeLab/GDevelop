@@ -13,8 +13,10 @@ const gd: libGDevelop = global.gd;
 function resolveProperties(props: ParameterFieldProps, propertyIndex: number) {
   const { project, scope, instruction, expression } = props;
   const source = scope.layout || scope.eventsBasedObject;
-  if (!source || !project || propertyIndex < 2) return null;
-  const layerValue = getPreviousParameterValue({
+  const environment = props.parameterMetadata?.getExtraInfo() === 'sceneEnvironment' ||
+    instruction?.getType().startsWith('Scene3D::SetEnvironmentEffect');
+  if (!source || !project || propertyIndex < (environment ? 1 : 2)) return null;
+  const layerValue = environment ? '' : getPreviousParameterValue({
     instruction,
     expression,
     parameterIndex: propertyIndex - 1,
@@ -31,8 +33,9 @@ function resolveProperties(props: ParameterFieldProps, propertyIndex: number) {
   );
   if (layerName == null || !effectName) return null;
   const layers = source.getLayers();
-  if (!layers.hasLayerNamed(layerName)) return null;
-  const effects = layers.getLayer(layerName).getEffects();
+  if (!environment && !layers.hasLayerNamed(layerName)) return null;
+  const effects = environment ? scope.layout?.getEnvironmentEffects() : layers.getLayer(layerName).getEffects();
+  if (!effects) return null;
   if (!effects.hasEffectNamed(effectName)) return null;
   const type = effects.getEffect(effectName).getEffectType();
   return gd.MetadataProvider.getEffectMetadata(
@@ -43,10 +46,13 @@ function resolveProperties(props: ParameterFieldProps, propertyIndex: number) {
 
 export function acceptsEffectProperty(action: string, type: string): boolean {
   switch (action) {
+    case 'Scene3D::SetEnvironmentEffectParameter':
     case 'SetLayerEffectParameter':
       return type === 'number' || type === 'numberwithchoices';
+    case 'Scene3D::SetEnvironmentEffectBooleanParameter':
     case 'SetLayerEffectBooleanParameter':
       return type === 'boolean';
+    case 'Scene3D::SetEnvironmentEffectStringParameter':
     case 'SetLayerEffectStringParameter':
       return !['number', 'numberwithchoices', 'boolean'].includes(type);
     default:
@@ -56,7 +62,8 @@ export function acceptsEffectProperty(action: string, type: string): boolean {
 export function getLayerPropertyNames(props: ParameterFieldProps) {
   const properties = resolveProperties(props, props.parameterIndex ?? 0);
   if (!properties) return [];
-  const type = props.instruction?.getType() || '';
+  const type = props.instruction?.getType() ||
+    (props.parameterMetadata?.getExtraInfo() === 'sceneEnvironment' ? 'Scene3D::SetEnvironmentEffectParameter' : '');
   return properties
     .keys()
     .toJSArray()
@@ -69,7 +76,8 @@ export function getLayerPropertyNames(props: ParameterFieldProps) {
 export function getLayerPropertyChoices(props: ParameterFieldProps) {
   const { instruction, parameterIndex } = props;
   if (
-    instruction?.getType() !== 'SetLayerEffectStringParameter' ||
+    (instruction?.getType() !== 'SetLayerEffectStringParameter' &&
+      instruction?.getType() !== 'Scene3D::SetEnvironmentEffectStringParameter') ||
     parameterIndex === undefined
   )
     return null;

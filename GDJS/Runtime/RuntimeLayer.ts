@@ -10,17 +10,19 @@ namespace gdjs {
   export enum RuntimeLayerRenderingType {
     TWO_D,
     THREE_D,
-    TWO_D_PLUS_THREE_D,
   }
 
   const getRenderingTypeFromString = (
-    renderingTypeAsString: string | undefined
-  ) =>
-    renderingTypeAsString === '3d'
-      ? RuntimeLayerRenderingType.THREE_D
-      : renderingTypeAsString === '2d+3d' || renderingTypeAsString === ''
-        ? RuntimeLayerRenderingType.TWO_D_PLUS_THREE_D
-        : RuntimeLayerRenderingType.TWO_D;
+    kind: string | undefined,
+    layerName: string,
+    container: gdjs.RuntimeInstanceContainer
+  ): RuntimeLayerRenderingType => {
+    if (kind === '2d' || kind === undefined) return RuntimeLayerRenderingType.TWO_D;
+    if (kind === '3d') return RuntimeLayerRenderingType.THREE_D;
+    throw new Error(
+      `Invalid layer type "${kind}" for "${layerName}" in scene "${container.getScene().getName()}".`
+    );
+  };
 
   /**
    * @category Core Engine > Layers
@@ -72,7 +74,6 @@ namespace gdjs {
     _initialCamera3DFieldOfView: float;
     _initialCamera3DFarPlaneDistance: float;
     _initialCamera3DNearPlaneDistance: float;
-    _initialCamera2DPlaneMaxDrawingDistance: float;
 
     _runtimeScene: gdjs.RuntimeInstanceContainer;
     _effectsManager: gdjs.EffectsManager;
@@ -93,20 +94,22 @@ namespace gdjs {
       layerData: LayerData,
       instanceContainer: gdjs.RuntimeInstanceContainer
     ) {
+      if (layerData.renderingType === '3d' && layerData.effects.length)
+        throw new Error('3D effects must be defined on the scene environment, not on layer "' + layerData.name + '".');
       this._name = layerData.name;
-      this._renderingType = getRenderingTypeFromString(layerData.renderingType);
+      this._renderingType = getRenderingTypeFromString(
+        layerData.renderingType, layerData.name, instanceContainer
+      );
       this._cameraType = getCameraTypeFromString(layerData.cameraType);
       this._defaultCameraBehavior = getDefaultCameraBehaviorFromString(
         layerData.defaultCameraBehavior || 'top-left-anchored-if-never-moved'
       );
       this._hidden = !layerData.visibility;
-      this._initialCamera3DFieldOfView = layerData.camera3DFieldOfView || 45;
+      this._initialCamera3DFieldOfView = layerData.camera3DFieldOfView ?? 45;
       this._initialCamera3DNearPlaneDistance =
-        layerData.camera3DNearPlaneDistance || 0.1;
+        layerData.camera3DNearPlaneDistance ?? 0.1;
       this._initialCamera3DFarPlaneDistance =
-        layerData.camera3DFarPlaneDistance || 2000;
-      this._initialCamera2DPlaneMaxDrawingDistance =
-        layerData.camera2DPlaneMaxDrawingDistance || 5000;
+        layerData.camera3DFarPlaneDistance ?? 2000;
       this._initialLayerData = layerData;
       this._runtimeScene = instanceContainer;
       this._effectsManager = instanceContainer.getGame().getEffectsManager();
@@ -247,8 +250,19 @@ namespace gdjs {
       return this._renderingType;
     }
 
+    private _getSceneProjection() {
+      return this._renderingType === gdjs.RuntimeLayerRenderingType.THREE_D &&
+        this._runtimeScene === this.getRuntimeScene()
+        ? this.getRuntimeScene().getActiveSceneCamera()
+        : undefined;
+    }
+
     getCameraType(): RuntimeLayerCameraType {
-      return this._cameraType;
+      const camera = this._getSceneProjection();
+      if (!camera) return this._cameraType;
+      return camera.orthographic
+        ? gdjs.RuntimeLayerCameraType.ORTHOGRAPHIC
+        : gdjs.RuntimeLayerCameraType.PERSPECTIVE;
     }
 
     /**
@@ -300,7 +314,6 @@ namespace gdjs {
       if (this._followBaseLayerCamera) {
         this.followBaseLayer();
       }
-      this._renderer.updatePreRender();
       this._effectsManager.updatePreRender(this._rendererEffects, this);
     }
 
@@ -607,28 +620,21 @@ namespace gdjs {
      * Get the camera 3D field of view when the layer was created.
      */
     getInitialCamera3DFieldOfView(): float {
-      return this._initialCamera3DFieldOfView;
+      return this._getSceneProjection()?.fieldOfView ?? this._initialCamera3DFieldOfView;
     }
 
     /**
      * Get the camera 3D near plane distance when the layer was created.
      */
     getInitialCamera3DNearPlaneDistance(): float {
-      return this._initialCamera3DNearPlaneDistance;
+      return this._getSceneProjection()?.nearPlane ?? this._initialCamera3DNearPlaneDistance;
     }
 
     /**
      * Get the camera 3D far plane distance when the layer was created.
      */
     getInitialCamera3DFarPlaneDistance(): float {
-      return this._initialCamera3DFarPlaneDistance;
-    }
-
-    /**
-     * Get the camera 2D plane max drawing distance when the layer was created.
-     */
-    getInitialCamera2DPlaneMaxDrawingDistance(): float {
-      return this._initialCamera2DPlaneMaxDrawingDistance;
+      return this._getSceneProjection()?.farPlane ?? this._initialCamera3DFarPlaneDistance;
     }
 
     /**
@@ -653,13 +659,6 @@ namespace gdjs {
     }
 
     /**
-     * Set the camera 2D plane max drawing distance.
-     */
-    setCamera2DPlaneMaxDrawingDistance(maxDrawingDistance: float): void {
-      this._renderer.set2DPlaneMaxDrawingDistance(maxDrawingDistance);
-    }
-
-    /**
      * Get the camera 3D near plane distance.
      */
     getCamera3DNearPlaneDistance(): float {
@@ -677,13 +676,6 @@ namespace gdjs {
      */
     getCamera3DFieldOfView(): float {
       return this._renderer.getCamera3DFieldOfView();
-    }
-
-    /**
-     * Get the camera 2D plane max drawing distance.
-     */
-    getCamera2DPlaneMaxDrawingDistance(): float {
-      return this._renderer.get2DPlaneMaxDrawingDistance();
     }
 
     /**
@@ -713,8 +705,7 @@ namespace gdjs {
     }
 
     /**
-     * Change the order of the effects, which is the order of the
-     * post-processing passes of 3D layers. Effects not in the list are put
+     * Change the order of the layer effects. Effects not in the list are put
      * after the others.
      * @param effectNames The names of the effects, in their new order.
      */
@@ -731,8 +722,7 @@ namespace gdjs {
         }
       }
       this._rendererEffects = rendererEffects;
-      this._renderer.resolveViewSettings();
-      this._renderer.updatePostProcessingPassesOrder();
+
     }
 
     /**
@@ -874,6 +864,8 @@ namespace gdjs {
      */
     followBaseLayer(): void {
       const baseLayer = this._runtimeScene.getLayer('');
+      if (this._renderingType !== baseLayer.getRenderingType() ||
+          this._renderingType === gdjs.RuntimeLayerRenderingType.THREE_D) return;
       this.setCameraX(baseLayer.getCameraX());
       this.setCameraY(baseLayer.getCameraY());
       this.setCameraRotation(baseLayer.getCameraRotation());

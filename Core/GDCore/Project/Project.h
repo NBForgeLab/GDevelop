@@ -26,6 +26,7 @@
 namespace gd {
 class Platform;
 class Layout;
+struct SceneEnvironment;
 class ExternalEvents;
 class ResourcesContainer;
 class ExternalLayout;
@@ -660,6 +661,16 @@ class GD_CORE_API Project {
    */
   std::size_t GetLayoutsCount() const;
 
+  std::size_t GetEnvironmentCount() const { return environments.size(); }
+  gd::String GetEnvironmentIdAt(std::size_t index) const;
+  gd::String GetEnvironmentName(const gd::String& id) const;
+  bool ShareEnvironment(gd::Layout& scene, const gd::String& name);
+  bool LinkEnvironment(gd::Layout& scene, const gd::String& id);
+  bool RemoveUnusedEnvironment(const gd::String& id);
+  void MaterializeEnvironmentsForExport();
+  gd::SceneEnvironment& GetEnvironmentAt(std::size_t index);
+
+
   /**
    * \brief Add a new empty layout called "name" at the specified
    * position in the layout list.
@@ -1286,6 +1297,7 @@ class GD_CORE_API Project {
               ///< no stored value default to "0"
               ///< at runtime (behavior before
               ///< 5.6.267).
+  std::vector<std::shared_ptr<gd::SceneEnvironment>> environments;
   std::vector<std::unique_ptr<gd::Layout> > scenes;  ///< List of all scenes
   std::unique_ptr<gd::LayoutFolderOrLayout>
       layoutsRootFolder;  ///< Folder structure used to organize the scenes.

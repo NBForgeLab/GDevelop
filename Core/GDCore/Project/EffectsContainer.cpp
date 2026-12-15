@@ -90,6 +90,7 @@ gd::Effect& EffectsContainer::InsertNewEffect(const gd::String& name,
 void EffectsContainer::InsertEffect(const gd::Effect& effect,
                                     std::size_t position) {
   auto newEffect = std::make_shared<gd::Effect>(effect);
+  newEffect->ResetPersistentUuid();
   if (position < effects.size())
     effects.insert(effects.begin() + position, newEffect);
   else

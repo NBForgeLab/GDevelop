@@ -65,10 +65,10 @@ public:
   }
 
   /**
-   * \brief Return true when at least 1 object uses the 3D renderer.
+   * \brief Return true when a spatial layer or an object requires the 3D renderer.
    */
-  bool Has3DObjects() const {
-    return has3DObjects;
+  bool Requires3DRenderer() const {
+    return requires3DRenderer;
   }
 
   void AddUsedExtension(const gd::PlatformExtension& extension);
@@ -80,8 +80,8 @@ public:
     usedInGameEditorResources.push_back(inGameEditorResource);
   }
 
-  void MarkAsHaving3DObjects() {
-    has3DObjects = true;
+  void Require3DRenderer() {
+    requires3DRenderer = true;
   }
 
 private:
@@ -91,7 +91,7 @@ private:
   std::vector<gd::SourceFileMetadata> usedSourceFiles;
   std::set<gd::String> usedInGameEditorIncludeFiles;
   std::vector<gd::InGameEditorResourceMetadata> usedInGameEditorResources;
-  bool has3DObjects = false;
+  bool requires3DRenderer = false;
 };
 
 class GD_CORE_API UsedExtensionsFinder

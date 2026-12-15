@@ -1341,6 +1341,7 @@ namespace gdjs {
 
         // The standard game loop
         let lastFrameSceneName: string | null = null;
+        let lastFrameCameraId = '';
         let accumulatedElapsedTime = 0;
         this._hasJustResumed = false;
         this._renderer.startGameLoop((lastCallElapsedTime: number) => {
@@ -1352,9 +1353,11 @@ namespace gdjs {
               ).getCurrentScene();
               if (
                 currentScene &&
-                currentScene.getName() !== lastFrameSceneName
+                (currentScene.getName() !== lastFrameSceneName ||
+                  currentScene.getActiveSceneCameraId() !== lastFrameCameraId)
               ) {
                 lastFrameSceneName = currentScene.getName();
+                lastFrameCameraId = currentScene.getActiveSceneCameraId();
                 this._debuggerClient.sendRuntimeGameStatus();
               }
             }

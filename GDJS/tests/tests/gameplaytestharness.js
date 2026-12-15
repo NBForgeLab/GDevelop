@@ -2100,6 +2100,7 @@ describe('gdjs.gameplayTests', () => {
     const makeRuntimeGameWithCustomObjects = () => {
       registerCustomObjectClasses();
       const sceneData = createSceneData('Scene 1');
+      sceneData.layers.push({ ...sceneData.layers[0], name: 'World', renderingType: '3d' });
       sceneData.layers.push({
         name: 'UI',
         visibility: true,

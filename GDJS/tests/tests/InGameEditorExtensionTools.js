@@ -42,7 +42,7 @@ describe('Tools of extensions in the in-game editor', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '2d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,

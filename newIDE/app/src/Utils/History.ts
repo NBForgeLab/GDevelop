@@ -123,6 +123,22 @@ export const undo = <TContext = unknown>(
   serializableObject: gdSerializable,
   project: gdProject | null | undefined = undefined
 ): HistoryState<TContext> => {
+  const next = undoSnapshot(history);
+  if (next !== history) {
+    unserializeFromJSObject(
+      serializableObject,
+      next.currentValue,
+      'unserializeFrom',
+      project
+    );
+  }
+  return next;
+};
+
+/** Move the cursor without reloading objects owned by a different editor. */
+export const undoSnapshot = <TContext = unknown>(
+  history: HistoryState<TContext>
+): HistoryState<TContext> => {
   if (!history.previousActions.length) {
     return history;
   }
@@ -132,12 +148,6 @@ export const undo = <TContext = unknown>(
   const previousAction =
     history.previousActions[history.previousActions.length - 1];
   const newCurrentValue = previousAction.valueBeforeChange;
-  unserializeFromJSObject(
-    serializableObject,
-    newCurrentValue,
-    'unserializeFrom',
-    project
-  );
 
   const newPreviousActions = history.previousActions.slice(0, -1);
   const newFutureActions: Array<RedoAction<TContext>> = [
@@ -167,6 +177,22 @@ export const redo = <TContext = unknown>(
   serializableObject: gdSerializable,
   project: gdProject | null | undefined = undefined
 ): HistoryState<TContext> => {
+  const next = redoSnapshot(history);
+  if (next !== history) {
+    unserializeFromJSObject(
+      serializableObject,
+      next.currentValue,
+      'unserializeFrom',
+      project
+    );
+  }
+  return next;
+};
+
+/** Move the cursor without reloading objects owned by a different editor. */
+export const redoSnapshot = <TContext = unknown>(
+  history: HistoryState<TContext>
+): HistoryState<TContext> => {
   if (!history.futureActions.length) {
     return history;
   }
@@ -175,12 +201,6 @@ export const redo = <TContext = unknown>(
   // move the future action to the previous actions to allow undo.
   const futureAction = history.futureActions[history.futureActions.length - 1];
   const newCurrentValue = futureAction.valueAfterChange;
-  unserializeFromJSObject(
-    serializableObject,
-    newCurrentValue,
-    'unserializeFrom',
-    project
-  );
 
   const newPreviousActions = [
     ...history.previousActions,

@@ -166,7 +166,8 @@ describe('Pixi migration - models and extensions', function () {
       behaviorsSharedData: [],
       usedResources: resources.map((r) => ({ name: r.name })),
       objectsGroups: [],
-      layers,
+      environmentEffects: layers.reduce((effects, layer) => layer.renderingType === '3d' ? effects.concat(layer.effects) : effects, /** @type {EffectData[]} */ ([])),
+      layers: layers.map(layer => layer.renderingType === '3d' ? { ...layer, effects: [] } : layer),
       objects,
       instances,
       uiSettings: /** @type {any} */ ({
@@ -262,8 +263,9 @@ describe('Pixi migration - models and extensions', function () {
     ];
 
     const { scene } = await createLoadedScene(resources, layers, []);
-    const layer = scene.getLayer('');
-    const view3D = layer.getRenderer().getView3D();
+    const layer = scene.getRenderer().getSceneView3D();
+    if (!layer) throw new Error('Missing world');
+    const view3D = layer.view;
     expect(view3D).to.be.ok();
     if (!view3D) throw new Error('Expected View3D');
 

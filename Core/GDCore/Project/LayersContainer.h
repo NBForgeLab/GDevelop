@@ -106,7 +106,8 @@ class GD_CORE_API LayersContainer {
   /**
    * \brief Unserialize the layers.
    */
-  void UnserializeLayersFrom(const SerializerElement& element);
+  bool UnserializeLayersFrom(const SerializerElement& element,
+                             const gd::String& owner = "");
 
  private:
   static gd::Layer badLayer;  ///< Null object, returned when GetLayer can not

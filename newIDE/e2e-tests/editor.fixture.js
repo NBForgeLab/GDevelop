@@ -60,20 +60,19 @@ const test = base.extend({
           recursive: true,
         });
 
-      const app = await electron.launch({
+      const launch = file => electron.launch({
         executablePath,
         args: [
           path.join(desktopDirectory, 'app'),
           `--user-data-dir=${testInfo.outputPath('profile')}`,
           '--disable-update-check',
-          ...(projectFile
-            ? [path.join(projectDirectory, path.basename(projectFile))]
-            : []),
+          '--disable-extensions',
+          ...(file ? [path.join(projectDirectory, path.basename(file))] : []),
         ],
         cwd: desktopDirectory,
         env: { ...process.env, GDEVELOP_DEV_SERVER_URL: baseURL },
       });
-      try {
+      const getEditorPage = async app => {
         // The development build opens DevTools, which can appear before the editor.
         const isEditorWindow = (page) => page.url().startsWith(`${baseURL}/`);
         const page =
@@ -83,20 +82,39 @@ const test = base.extend({
             timeout: 60_000,
           }));
         const browserWindow = await app.browserWindow(page);
-        await browserWindow.evaluate((window) =>
-          window.webContents.closeDevTools()
-        );
+        await browserWindow.evaluate(window => {
+          // Playwright waits for animation frames even when the test window
+          // is covered by another application on the desktop.
+          window.webContents.setBackgroundThrottling(false);
+          window.webContents.closeDevTools();
+        });
         await browserWindow.dispose();
-        await use({ page, projectDirectory });
+        return page;
+      };
+      let app = await launch(projectFile);
+      try {
+        await use({
+          page: await getEditorPage(app),
+          projectDirectory,
+          reopen: async file => {
+            await app.close();
+            app = await launch(file);
+            return getEditorPage(app);
+          },
+        });
       } finally {
         await app.close();
       }
       return;
     }
 
-    const browser = await playwright.chromium.launch({ headless });
+    // Opt into the full installed browser for hardware-backed WebGL runs.
+    const browser = await playwright.chromium.launch({
+      headless,
+      channel: process.env.GDEVELOP_TEST_BROWSER_CHANNEL || undefined,
+    });
     try {
-      const context = await browser.newContext({ baseURL, locale });
+      let context = await browser.newContext({ baseURL, locale });
       let projectServer;
       try {
         const page = await context.newPage();
@@ -106,7 +124,19 @@ const test = base.extend({
           editorUrl.searchParams.set('project', projectServer.url);
         }
         await page.goto(editorUrl.href, { waitUntil: 'domcontentloaded' });
-        await use({ page });
+        await use({
+          page,
+          reopen: async file => {
+            await context.close();
+            await projectServer?.close();
+            projectServer = await serveProject(file);
+            context = await browser.newContext({ baseURL, locale });
+            const reopened = await context.newPage();
+            editorUrl.searchParams.set('project', projectServer.url);
+            await reopened.goto(editorUrl.href, { waitUntil: 'domcontentloaded' });
+            return reopened;
+          },
+        });
       } finally {
         try {
           await context.close();

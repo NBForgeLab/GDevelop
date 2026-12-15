@@ -26,6 +26,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
   const createSceneWithLayer = (runtimeGame) => {
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.addLayer({
+      renderingType: '3d',
       name: '',
       visibility: true,
       cameras: [],
@@ -69,8 +70,8 @@ describe('gdjs.CustomRuntimeObject3D', function () {
     return customObject;
   };
 
-  it('updates a child model winding in the same frame as a parent flip', async () => {
-    const { runtimeScene, customObject } = await makeCustomObject3D();
+  /** @param {gdjs.CustomRuntimeObject3D} customObject */
+  const addChildModel = (customObject) => {
     const children = customObject.getChildrenContainer();
     const model = new gdjs.Model3DRuntimeObject(children, {
       name: 'ChildModel', type: 'Scene3D::Model3DObject', variables: [], behaviors: [], effects: [],
@@ -82,6 +83,12 @@ describe('gdjs.CustomRuntimeObject3D', function () {
       },
     });
     children.addObject(model);
+    return model;
+  };
+
+  it('updates a child model winding in the same frame as a parent flip', async () => {
+    const { runtimeScene, customObject } = await makeCustomObject3D();
+    const model = addChildModel(customObject);
     try {
       customObject.updatePreRender(runtimeScene);
       /** @type {PIXI3D.Mesh3D[]} */
@@ -102,7 +109,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
       expect(mesh.material.state.clockwiseFrontFace).to.be(initialWinding);
     } finally {
       model.deleteFromScene();
-      children._cacheOrClearRemovedInstances();
+      customObject.getChildrenContainer()._cacheOrClearRemovedInstances();
     }
   });
 
@@ -837,9 +844,7 @@ describe('gdjs.CustomRuntimeObject3D', function () {
 
     it('is not built again when a child of an object with an area of its own moves', async () => {
       const customObject = await makeTransformedCustomObject3D();
-      const child = customObject
-        .getChildrenContainer()
-        .getInstancesOf('MySprite')[0];
+      const child = addChildModel(customObject);
       const beforeX = customObject.toParentX(10, 20, 30);
       const beforeZ = customObject.toParentZ(10, 20, 30);
       const beforeBounds = JSON.stringify(customObject.getAABB());

@@ -36,6 +36,7 @@ describe('Objects of unknown types in the in-game editor', function () {
     await runtimeGame.getRenderer().createStandardCanvas(gameContainer);
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.addLayer({
+      renderingType: isInGameEdition ? '3d' : '2d',
       name: '',
       visibility: true,
       cameras: [],

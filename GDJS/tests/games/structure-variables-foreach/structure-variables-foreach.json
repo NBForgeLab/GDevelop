@@ -1153,7 +1153,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [
             {
@@ -1167,23 +1167,7 @@
               "width": 0
             }
           ],
-          "effects": [
-            {
-              "effectType": "Scene3D::HemisphereLight",
-              "name": "3D Light",
-              "doubleParameters": {
-                "elevation": 45,
-                "intensity": 1,
-                "rotation": 0
-              },
-              "stringParameters": {
-                "groundColor": "64;64;64",
-                "skyColor": "255;255;255",
-                "top": "Y-"
-              },
-              "booleanParameters": {}
-            }
-          ]
+          "effects": []
         }
       ],
       "behaviorsSharedData": [

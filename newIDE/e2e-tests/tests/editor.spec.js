@@ -4,54 +4,7 @@ const { test, expect } = require('../editor.fixture');
 const { analyzeProfile, formatReport } = require('../profile-analysis');
 const { collectFrames, recordPreviewTrace } = require('../preview-trace');
 
-const startProject = async ({ page }) => {
-  const createTab = page.locator('#home-create-tab');
-  await expect(createTab).toBeVisible({ timeout: 75_000 });
-  await expect(
-    page.getByRole('heading', { name: 'Unable to open the project' })
-  ).toBeHidden();
-  await createTab.click();
-  await page.locator('#home-create-project-button').click();
-  return page.locator('#project-pre-creation-dialog');
-};
-
-const selectProjectStorage = async (editor, dialog) => {
-  const storage = dialog.getByRole('combobox', {
-    name: 'Where to store this project',
-  });
-  if (editor.projectDirectory) {
-    await storage.selectOption({ label: 'Your computer' });
-    const folder = dialog.getByPlaceholder('Choose a folder for the new game');
-    await folder.fill(editor.projectDirectory);
-    await folder.blur();
-  } else {
-    await storage.selectOption({ label: "Don't save this project now" });
-  }
-};
-
-const createButton = (dialog) =>
-  dialog.getByRole('button', { name: 'Create new game', exact: true });
-
-const expectSceneEditor = async ({ page }, dialog) => {
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.locator('#scene-editor[data-active="true"] #objects-list')
-  ).toBeVisible();
-};
-
-const createEmptyProject = async (editor, name) => {
-  const dialog = await startProject(editor);
-  await dialog.locator('#empty-project-tile').click();
-  const portraitSize = dialog.getByRole('button', {
-    name: 'Mobile portrait 720x1280',
-  });
-  await portraitSize.click();
-  await expect(portraitSize).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('textbox', { name: 'Project name' }).fill(name);
-  await selectProjectStorage(editor, dialog);
-  await createButton(dialog).click();
-  await expectSceneEditor(editor, dialog);
-};
+const { startProject, selectProjectStorage, createButton, expectSceneEditor, createEmptyProject } = require('../create-project');
 
 const addEventButton = (page) =>
   page.getByRole('button', { name: '+ Add a new event', exact: true });
@@ -80,7 +33,7 @@ test('creates an empty project with an editable scene', async ({ editor }) => {
   if (editor.projectDirectory) {
     // The editor adds the default scene after the initial project file is created.
     const projectPath = path.join(editor.projectDirectory, `${name}.json`);
-    await editor.page.getByRole('button', { name: 'Save project' }).click();
+    await editor.page.locator('#toolbar-save-button').click();
     await expect(async () => {
       const project = JSON.parse(await readFile(projectPath, 'utf8'));
       expect(project.properties).toMatchObject({
@@ -89,8 +42,105 @@ test('creates an empty project with an editable scene', async ({ editor }) => {
         windowHeight: 1280,
       });
       expect(project.layouts).toHaveLength(1);
+      expect(project.layouts[0].layers.map(layer => layer.renderingType)).toEqual(['2d']);
+      expect(project.layouts[0].environmentEffects || []).toHaveLength(0);
     }).toPass({ timeout: 15_000 });
   }
+});
+
+test('creates a 3D scene, shares its environment and detaches a local copy', async ({ editor }) => {
+  test.setTimeout(240_000);
+  const { projectDirectory } = editor;
+  let page = editor.page;
+  const name = 'Playwright Shared World';
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await createEmptyProject(editor, name, '3D');
+  const preview = page.frameLocator('iframe[title="Game Preview"]').first();
+  await expect(preview.locator('canvas').first()).toBeVisible({timeout: 60000});
+  const share = () => page.getByRole('button', { name: 'Share this environment', exact: true });
+  const shadows = page.getByRole('checkbox', { name: 'Enable scene shadows' });
+  await expect(shadows).toHaveCount(1);
+  await expect(shadows).toBeChecked();
+  await expect(page.getByText('Lights casting shadows: 1 of 1')).toBeVisible();
+  await shadows.focus();
+  await shadows.press('Space');
+  await expect(page.getByText('Lights casting shadows: 0 of 1')).toBeVisible();
+  await shadows.press('Space');
+  await page.getByRole('button', {name: '3D Sun Light (casting)'}).click();
+  await expect(page.getByRole('button', {name: '3D Sun Light', exact: true})).toBeFocused();
+  await expect(page.getByText('Shadow box size', {exact: true})).toBeHidden();
+  await expect(page.getByText('Shadow normal bias', {exact: true})).toBeHidden();
+  await share().click();
+  await page.getByRole('textbox', { name: 'Environment name' }).fill('Daylight');
+  await page.getByRole('button', { name: 'Create shared environment', exact: true }).click();
+  const detach = () => page.getByRole('button', { name: 'Make independent copy', exact: true });
+  await expect(detach()).toBeVisible();
+  let cameraFixture;
+  const verifySave = async linked => {
+    if (!projectDirectory) return;
+    await page.locator('#toolbar-save-button').click();
+    await expect(async () => {
+      const project = JSON.parse(await readFile(path.join(projectDirectory, name + '.json'), 'utf8'));
+      const scene = project.layouts[0];
+      expect(scene.layers.map(layer => layer.renderingType)).toEqual(['3d']);
+      expect(scene.sceneCameras).toHaveLength(linked ? 1 : 2);
+      if (linked) {
+        const [camera] = scene.sceneCameras;
+        expect(camera.persistentUuid).toBe(scene.activeSceneCameraId);
+        expect(camera.zoom).toBe(1);
+        expect(camera.orthographicExtent).toBeGreaterThan(0);
+        expect(camera.y).toBeCloseTo(camera.orthographicExtent / 2, 4);
+        expect(camera.z).toBeCloseTo(
+          camera.y / Math.tan((camera.fieldOfView * Math.PI) / 360), 3
+        );
+      } else {
+        expect(scene.sceneCameras).toEqual(cameraFixture);
+        expect(scene.activeSceneCameraId).toBe(cameraFixture[1].persistentUuid);
+      }
+      expect(project.environments).toHaveLength(1);
+      const source = project.environments[0];
+      expect(source.name).toBe('Daylight');
+      expect(source.effects).toHaveLength(4);
+      if (linked) {
+        expect(scene.environmentId).toBe(source.id);
+        expect(scene.environmentEffects).toBeUndefined();
+      } else {
+        expect(scene.environmentId).toBeUndefined();
+        expect(scene.environmentEffects).toEqual(source.effects);
+      }
+    }).toPass({ timeout: 15000 });
+  };
+  await verifySave(true);
+  if (projectDirectory) {
+    // Import a second camera into the disposable project, then exercise a
+    // real restart, environment detach and save without touching either pose.
+    const file = path.join(projectDirectory, name + '.json');
+    const project = JSON.parse(await readFile(file, 'utf8'));
+    const scene = project.layouts[0];
+    const [camera] = scene.sceneCameras;
+    scene.sceneCameras.push({
+      ...camera,
+      persistentUuid: require('node:crypto').randomUUID(),
+      name: 'Survey',
+      x: 23, y: -8, z: 120,
+      rotationX: 15, rotationY: -5, rotationZ: 90,
+      orthographic: true, zoom: 2, orthographicExtent: 450,
+      fieldOfView: 72, nearPlane: 1, farPlane: 9000,
+    });
+    cameraFixture = scene.sceneCameras;
+    scene.activeSceneCameraId = cameraFixture[1].persistentUuid;
+    await writeFile(file, JSON.stringify(project));
+    page = await editor.reopen(name + '.json');
+    page.on('pageerror', error => errors.push(error.message));
+    await expect(detach()).toBeVisible({ timeout: 75_000 });
+    await expect(page.frameLocator('iframe[title="Game Preview"]').first().locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+  }
+  await detach().click();
+  await expect(share()).toBeVisible();
+  await verifySave(false);
+  await expect(page.getByRole('heading', {name: 'The 3D editor or the game crashed'})).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
 test('adds a standard event and keeps it when switching editor tabs', async ({

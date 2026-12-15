@@ -1,6 +1,29 @@
 // @ts-check
 
 describe('gdjs.scene3d.camera', () => {
+  it('SceneCamera separates spatial Z actions from optical zoom', () => {
+    const scene = new gdjs.RuntimeScene(gdjs.getPixiRuntimeGame());
+    scene.addLayer({
+      name: '',
+      renderingType: '3d',
+      visibility: true,
+      effects: [],
+      cameras: [],
+      ambientLightColorR: 0,
+      ambientLightColorG: 0,
+      ambientLightColorB: 0,
+      isLightingLayer: false,
+      followBaseLayerCamera: false,
+    });
+    const layer = scene.getLayer('');
+    layer.setCameraZoom(1.5);
+    gdjs.scene3d.camera.setCameraZ(scene, 120, '', 0);
+    expect(layer.getCameraZoom()).to.be(1.5);
+    layer.setCameraZoom(3);
+    expect(gdjs.scene3d.camera.getCameraZ(scene, '', 0)).to.be(120);
+    scene.unloadScene();
+  });
+
   it('uses the depth of a camera target with a read-only Z coordinate', () => {
     const runtimeGame = gdjs.getPixiRuntimeGame();
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);

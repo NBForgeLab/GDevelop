@@ -336,6 +336,68 @@ void Project::SwapLayouts(std::size_t first, std::size_t second) {
   std::iter_swap(scenes.begin() + first, scenes.begin() + second);
 }
 
+gd::SceneEnvironment& Project::GetEnvironmentAt(std::size_t index) {
+  return *environments.at(index);
+}
+
+gd::String Project::GetEnvironmentIdAt(std::size_t index) const {
+  return index < environments.size() ? environments[index]->id : gd::String();
+}
+
+gd::String Project::GetEnvironmentName(const gd::String& id) const {
+  for (const auto& entry : environments)
+    if (entry->id == id) return entry->name;
+  return {};
+}
+
+bool Project::ShareEnvironment(gd::Layout& scene, const gd::String& name) {
+  if (name.empty() || scene.environment ||
+      std::none_of(scenes.begin(), scenes.end(),
+                   [&](const std::unique_ptr<Layout>& item) { return item.get() == &scene; }))
+    return false;
+  for (const auto& entry : environments)
+    if (entry->name == name) return false;
+  auto entry = std::make_shared<SceneEnvironment>();
+  entry->id = UUID::MakeUuid4();
+  entry->name = name;
+  entry->effects = scene.environmentEffects;
+  environments.push_back(entry);
+  scene.environment = entry;
+  scene.environmentEffects.Clear();
+  return true;
+}
+
+bool Project::LinkEnvironment(gd::Layout& scene, const gd::String& id) {
+  if (std::none_of(scenes.begin(), scenes.end(),
+                   [&](const std::unique_ptr<Layout>& item) { return item.get() == &scene; }))
+    return false;
+  for (const auto& entry : environments) {
+    if (entry->id == id) {
+      scene.environment = entry;
+      scene.environmentEffects.Clear();
+      return true;
+    }
+  }
+  return false;
+}
+
+bool Project::RemoveUnusedEnvironment(const gd::String& id) {
+  for (const auto& scene : scenes)
+    if (scene->GetEnvironmentId() == id) return false;
+  for (auto it = environments.begin(); it != environments.end(); ++it) {
+    if ((*it)->id == id) {
+      environments.erase(it);
+      return true;
+    }
+  }
+  return false;
+}
+
+void Project::MaterializeEnvironmentsForExport() {
+  for (auto& scene : scenes) scene->MakeEnvironmentLocal();
+  environments.clear();
+}
+
 gd::Layout& Project::InsertNewLayout(const gd::String& name,
                                      std::size_t position) {
   gd::Layout& newlyInsertedLayout = *(*(scenes.emplace(
@@ -1006,6 +1068,24 @@ void Project::UnserializeFrom(const SerializerElement& element) {
   GetVariables().UnserializeFrom(element.GetChild("variables", 0, "Variables"));
 
   scenes.clear();
+  environments.clear();
+  if (element.HasChild("environments")) {
+    const auto& definitions = element.GetChild("environments");
+    definitions.ConsiderAsArrayOf("environment");
+    for (std::size_t i = 0; i < definitions.GetChildrenCount(); ++i) {
+      const auto& data = definitions.GetChild(i);
+      auto entry = std::make_shared<SceneEnvironment>();
+      entry->id = data.GetStringAttribute("id");
+      entry->name = data.GetStringAttribute("name");
+      if (entry->id.empty() || entry->name.empty() ||
+          !GetEnvironmentName(entry->id).empty()) {
+        gd::LogError("Invalid environment definition: " + entry->name);
+        continue;
+      }
+      entry->effects.UnserializeFrom(data.GetChild("effects"));
+      environments.push_back(entry);
+    }
+  }
   // Clear the folder structure too: it points to the layouts being destroyed.
   layoutsRootFolder->Clear();
   const SerializerElement& layoutsElement =
@@ -1345,10 +1425,20 @@ void Project::SerializeTo(SerializerElement& element) const {
   if (!previewLayout.empty()) {
     element.SetAttribute("previewLayout", previewLayout);
   }
+  if (!environments.empty()) {
+    auto& definitions = element.AddChild("environments");
+    definitions.ConsiderAsArrayOf("environment");
+    for (const auto& entry : environments) {
+      auto& data = definitions.AddChild("environment");
+      data.SetStringAttribute("id", entry->id);
+      data.SetStringAttribute("name", entry->name);
+      entry->effects.SerializeTo(data.AddChild("effects"));
+    }
+  }
   gd::SerializerElement& layoutsElement = element.AddChild("layouts");
   layoutsElement.ConsiderAsArrayOf("layout");
   for (std::size_t i = 0; i < GetLayoutsCount(); i++)
-    GetLayout(i).SerializeTo(layoutsElement.AddChild("layout"));
+    GetLayout(i).SerializeTo(layoutsElement.AddChild("layout"), true);
 
   layoutsRootFolder->SerializeTo(element.AddChild("layoutsFolderStructure"));
 
@@ -1495,6 +1585,12 @@ void Project::Init(const gd::Project& game) {
   objectsContainer = game.objectsContainer;
 
   scenes = gd::Clone(game.scenes);
+  environments.clear();
+  for (const auto& entry : game.environments)
+    environments.push_back(std::make_shared<SceneEnvironment>(*entry));
+  for (std::size_t i = 0; i < scenes.size(); ++i)
+    if (game.scenes[i]->environment)
+      LinkEnvironment(*scenes[i], game.scenes[i]->GetEnvironmentId());
 
   // The folder structures are not copied (they point to the items of the
   // other project). It's not an issue because the UI uses the serialization

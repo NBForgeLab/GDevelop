@@ -10,6 +10,8 @@
 #include "GDCore/IDE/Events/ExpressionTypeFinder.h"
 #include "GDCore/Project/Behavior.h"
 #include "GDCore/Project/EventsFunctionsExtension.h"
+#include "GDCore/Project/Layer.h"
+#include "GDCore/Project/Layout.h"
 #include "GDCore/Project/Object.h"
 #include "GDCore/Project/Project.h"
 
@@ -44,6 +46,17 @@ void UsedExtensionsResult::AddUsedBuiltinExtension(const gd::Project& project, c
 const UsedExtensionsResult UsedExtensionsFinder::ScanProject(gd::Project& project) {
   UsedExtensionsFinder worker(project);
   worker.result.AddUsedBuiltinExtension(project, "BuiltinObject");
+  // A spatial layer creates a view even in an empty or procedural scene.
+  for (std::size_t i = 0; i < project.GetLayoutsCount() &&
+                          !worker.result.Requires3DRenderer(); ++i) {
+    const auto& layout = project.GetLayout(i);
+    for (std::size_t j = 0; j < layout.GetLayersCount(); ++j) {
+      if (layout.GetLayer(j).GetRenderingType() == "3d") {
+        worker.result.Require3DRenderer();
+        break;
+      }
+    }
+  }
   gd::ProjectBrowserHelper::ExposeProjectObjects(project, worker);
   gd::ProjectBrowserHelper::ExposeProjectEvents(project, worker);
   return worker.result;
@@ -90,7 +103,7 @@ void UsedExtensionsFinder::DoVisitObject(gd::Object &object) {
   auto metadata = gd::MetadataProvider::GetExtensionAndObjectMetadata(
       project.GetCurrentPlatform(), object.GetType());
   if (metadata.GetMetadata().IsRenderedIn3D()) {
-    result.MarkAsHaving3DObjects();
+    result.Require3DRenderer();
   }
   result.AddUsedExtension(metadata.GetExtension());
   for (auto &&includeFile : metadata.GetMetadata().includeFiles) {

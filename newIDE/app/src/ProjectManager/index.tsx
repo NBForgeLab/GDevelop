@@ -24,7 +24,7 @@ import { type HotReloadPreviewButtonProps } from '../HotReload/HotReloadPreviewB
 import { type GamesList } from '../GameDashboard/UseGamesList';
 import { type ResourceManagementProps } from '../ResourcesList/ResourceSource';
 import InstalledExtensionDetails from './InstalledExtensionDetails';
-import { addDefaultLightToAllLayers } from '../ProjectCreation/CreateProject';
+import { chooseSceneKind, createBlankScene } from '../ProjectCreation/CreateProject';
 import ErrorBoundary from '../UI/ErrorBoundary';
 import useForceUpdate from '../Utils/UseForceUpdate';
 import AuthenticatedUserContext from '../Profile/AuthenticatedUserContext';
@@ -655,7 +655,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
     );
     const forceUpdate = useForceUpdate();
     const { isMobile } = useResponsiveWindowSize();
-    const { showDeleteConfirmation } = useAlertDialog();
+    const { showDeleteConfirmation, showYesNoCancel } = useAlertDialog();
     const { fetchGames } = gamesList;
     const { navigateToRoute } = React.useContext(RouterContext);
 
@@ -909,16 +909,15 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
     );
 
     const addNewScene = React.useCallback(
-      (index: number, i18n: I18nType, folder?: ProjectItemFolderOrItem) => {
+      async (index: number, i18n: I18nType, folder?: ProjectItemFolderOrItem) => {
         if (!project) return;
+        const kind = await chooseSceneKind(showYesNoCancel);
+        if (!kind) return;
 
         const newName = newNameGenerator(i18n._(t`Untitled scene`), (name) =>
           project.hasLayoutNamed(name)
         );
-        const newScene = project.insertNewLayout(newName, index + 1);
-        newScene.setName(newName);
-        newScene.updateBehaviorsSharedData(project);
-        addDefaultLightToAllLayers(newScene);
+        const newScene = createBlankScene(project, newName, index + 1, kind);
 
         onSceneAdded();
 
@@ -946,6 +945,7 @@ const ProjectManager = React.forwardRef<ProjectManagerInterface, Props>(
         editName,
         scrollToItem,
         onSceneAdded,
+        showYesNoCancel,
         placeNewItemInFolder,
       ]
     );

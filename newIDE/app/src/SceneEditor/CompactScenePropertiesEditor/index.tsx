@@ -1,3 +1,6 @@
+import { SceneCameraSelection } from '../SceneCameraSelection';
+import type { PreviewDebuggerServer } from '../../ExportAndShare/PreviewLauncher';
+import type { SceneCameraChange } from '../SceneCameraHistory';
 import { type I18n as I18nType } from '@lingui/core';
 import * as React from 'react';
 import { type UnsavedChanges } from '../../MainFrame/UnsavedChangesContext';
@@ -10,7 +13,7 @@ import ErrorBoundary from '../../UI/ErrorBoundary';
 import ScrollView, { type ScrollViewInterface } from '../../UI/ScrollView';
 import { Column, LargeSpacer, Line, marginsSize } from '../../UI/Grid';
 import Text from '../../UI/Text';
-import { Trans } from '@lingui/macro';
+import { Trans, t } from '@lingui/macro';
 import IconButton from '../../UI/IconButton';
 import EventsRootVariablesFinder from '../../Utils/EventsRootVariablesFinder';
 import { CompactBehaviorSharedDataPropertiesEditor } from './CompactBehaviorSharedDataPropertiesEditor';
@@ -20,6 +23,9 @@ import { type ResourceManagementProps } from '../../ResourcesList/ResourceSource
 import { ColumnStackLayout, LineStackLayout } from '../../UI/Layout';
 import { IconContainer } from '../../UI/IconContainer';
 import useForceUpdate from '../../Utils/UseForceUpdate';
+import { CompactEffectsListEditor } from '../../LayersList/CompactLayerPropertiesEditor/CompactEffectsListEditor';
+import { SceneCameraProperties } from './SceneCameraProperties';
+import { EnvironmentSource } from './EnvironmentSource';
 import SceneIcon from '../../UI/CustomSvgIcons/Scene';
 import { usePersistedScrollPosition } from '../../Utils/UsePersistedScrollPosition';
 import { usePersistedCollapsedSection } from '../../Utils/UsePersistedCollapsedSection';
@@ -69,6 +75,10 @@ type Props = {
   scene: gdLayout;
   resourceManagementProps: ResourceManagementProps;
   openSceneVariables: () => void;
+  previewDebuggerServer: PreviewDebuggerServer | null | undefined;
+  onSceneCamerasChanged: (change: SceneCameraChange) => void;
+  onEnvironmentChanged: () => void;
+  onEffectAdded: () => void;
   onBackgroundColorChanged: () => void;
   onRenderer3DWorldScaleFieldChanged: () => void;
   projectScopedContainersAccessor: ProjectScopedContainersAccessor;
@@ -82,6 +92,10 @@ export const CompactScenePropertiesEditor = ({
   resourceManagementProps,
   scene,
   openSceneVariables,
+  previewDebuggerServer,
+  onSceneCamerasChanged,
+  onEnvironmentChanged,
+  onEffectAdded,
   onBackgroundColorChanged,
   onRenderer3DWorldScaleFieldChanged,
   projectScopedContainersAccessor,
@@ -92,6 +106,18 @@ export const CompactScenePropertiesEditor = ({
   const forceUpdate = useForceUpdate();
   const variablesListRef = React.useRef<VariablesListInterface | null>(null);
 
+  let hasWorld = false;
+  for (let i = 0; i < scene.getLayersCount(); ++i) {
+    if (scene.getLayerAt(i).getRenderingType() === '3d') {
+      hasWorld = true;
+      break;
+    }
+  }
+  const commitEnvironment = () => {
+    unsavedChanges?.triggerUnsavedChanges();
+    forceUpdate();
+    onEnvironmentChanged();
+  };
   const allVisibleBehaviors = scene
     .getAllBehaviorSharedDataNames()
     .toJSArray()
@@ -116,6 +142,7 @@ export const CompactScenePropertiesEditor = ({
     persistedPanelStateId,
     persistedPanelStateType: 'scene',
   });
+  const cameraPick = React.useContext(SceneCameraSelection)?.picked;
   const { isSectionFolded, setSectionFolded, toggleSectionFolded } =
     usePersistedCollapsedSection({
       project,
@@ -123,6 +150,13 @@ export const CompactScenePropertiesEditor = ({
       persistedPanelStateType: 'scene',
       foldedByDefault: true,
     });
+  const previousCameraPick = React.useRef(0);
+  React.useEffect(() => {
+    if (cameraPick && previousCameraPick.current !== cameraPick) {
+      previousCameraPick.current = cameraPick;
+      setSectionFolded('camera3d', false);
+    }
+  }, [cameraPick, setSectionFolded]);
 
   // Variable refactoring: snapshot on mount, apply on unmount/scene change.
   const { onVariablesUpdated } = useVariablesContainerRefactoring({
@@ -210,6 +244,52 @@ export const CompactScenePropertiesEditor = ({
               </ColumnStackLayout>
             )}
           />
+          {hasWorld && (
+            <>
+              <TopLevelCollapsibleSection
+                title={<Trans>3D cameras</Trans>}
+                toggleLabel={i18n._(t`3D cameras`)}
+                isFolded={isSectionFolded('camera3d')}
+                toggleFolded={() => toggleSectionFolded('camera3d')}
+                renderContent={() => (
+                  <SceneCameraProperties
+                    i18n={i18n}
+                    key={scene.ptr}
+                    project={project}
+                    server={previewDebuggerServer}
+                    scene={scene}
+                    onChanged={change => {
+                      unsavedChanges?.triggerUnsavedChanges();
+                      forceUpdate();
+                      onSceneCamerasChanged(change);
+                    }}
+                  />
+                )}
+              />
+              <EnvironmentSource
+                project={project}
+                scene={scene}
+                onChanged={() => {
+                  commitEnvironment();
+                  onEffectAdded();
+                }}
+              />
+              <CompactEffectsListEditor
+                key={scene.getEnvironmentId() || 'local'}
+                layerRenderingType="3d"
+                target="layer"
+                project={project}
+                resourceManagementProps={resourceManagementProps}
+                projectScopedContainersAccessor={projectScopedContainersAccessor}
+                unsavedChanges={unsavedChanges}
+                i18n={i18n}
+                effectsContainer={scene.getEnvironmentEffects()}
+                onEffectsUpdated={commitEnvironment}
+                onEffectAdded={onEffectAdded}
+                persistedPanelStateId={persistedPanelStateId}
+              />
+            </>
+          )}
           <TopLevelCollapsibleSection
             title={<Trans>Behaviors</Trans>}
             isFolded={isSectionFolded('behaviors')}

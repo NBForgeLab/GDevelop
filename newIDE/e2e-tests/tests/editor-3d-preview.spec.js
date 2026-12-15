@@ -26,6 +26,7 @@ const makeCopiedFixture = (customizeProject) =>
       );
       const project = JSON.parse(await readFile(copiedProjectFile, 'utf8'));
       project.firstLayout = 'Untitled scene';
+      require('../spatial-fixture').prepareSpatialFixture(project);
       if (customizeProject) {
         customizeProject(project);
       }
@@ -42,8 +43,9 @@ const testEffectsProject = makeCopiedFixture((project) => {
     return;
   }
   const baseLayer = layout.layers[0];
-  baseLayer.renderingType = '2d+3d';
-  baseLayer.effects = [
+  baseLayer.renderingType = '3d';
+  baseLayer.effects = [];
+  layout.environmentEffects = [
     {
       name: 'AmbientLight',
       effectType: 'Scene3D::AmbientLight',

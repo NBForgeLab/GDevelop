@@ -45,7 +45,7 @@ namespace gdjs {
     _isGdjsEditorHelper?: boolean;
   };
 
-  type DummyTransform3D = {
+  export type DummyTransform3D = {
     position: PIXI3D.Vector3;
     quaternion: PIXI3D.Quaternion;
     eulerZYX: [float, float, float];
@@ -208,7 +208,9 @@ namespace gdjs {
    * Positioned and oriented in 3D world units inside `view3D.root`, synchronized
    * with a `DummyTransform3D` in GDevelop scene units.
    */
-  class TransformGizmo3D {
+  export class TransformGizmo3D {
+    moved = false;
+    private _activePointer: number | null = null;
     private _helperRoot: PIXI3D.Container3D;
     private _modeContainers: Record<
       'translate' | 'rotate' | 'scale',
@@ -253,7 +255,8 @@ namespace gdjs {
       camera: PIXI3D.Camera3D,
       domElement: HTMLElement | undefined,
       worldScale: float,
-      inverseWorldScale: float
+      inverseWorldScale: float,
+      private readonly _captureHelperPointer = false
     ) {
       this._camera = camera;
       this._domElement = domElement;
@@ -279,12 +282,16 @@ namespace gdjs {
 
       this._onPointerDownBound = (event) => this._handlePointerDown(event);
       this._onPointerMoveBound = (event) => this._handlePointerMove(event);
-      this._onPointerUpBound = () => this._handlePointerUp();
+      this._onPointerUpBound = event => {
+        if (this._captureHelperPointer && event.pointerId !== this._activePointer) return;
+        this._activePointer = null;
+        this._handlePointerUp();
+      };
 
       if (this._domElement) {
         this._domElement.addEventListener(
           'pointerdown',
-          this._onPointerDownBound
+          this._onPointerDownBound, this._captureHelperPointer
         );
         window.addEventListener('pointermove', this._onPointerMoveBound);
         window.addEventListener('pointerup', this._onPointerUpBound);
@@ -489,14 +496,15 @@ namespace gdjs {
       this._addHandleMesh('translate', 'XYZ', centerGeo, xyzColor, 0.6, () => {});
       this._addHandleMesh('scale', 'XYZ', boxTipGeo, xyzColor, 0.85, () => {});
 
-      // Rotate rings (Torus lies in XY plane around Z)
+      // Pixi TorusGeometry lies in XZ. Align its normal with the axis
+      // used by the rotation constraint and the pointer intersection plane.
       this._addHandleMesh('rotate', 'X', ringGeo, xColor, 0.9, (m) => {
-        m.rotation.set(0, Math.PI / 2, 0);
+        m.rotation.set(0, 0, Math.PI / 2);
       });
-      this._addHandleMesh('rotate', 'Y', ringGeo, yColor, 0.9, (m) => {
+      this._addHandleMesh('rotate', 'Y', ringGeo, yColor, 0.9, () => {});
+      this._addHandleMesh('rotate', 'Z', ringGeo, zColor, 0.9, (m) => {
         m.rotation.set(Math.PI / 2, 0, 0);
       });
-      this._addHandleMesh('rotate', 'Z', ringGeo, zColor, 0.9, () => {});
     }
 
     private _refreshHighlight(): void {
@@ -578,6 +586,13 @@ namespace gdjs {
       const picked = this._pickAxis();
       if (!picked) return;
 
+      if (this._captureHelperPointer) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this._activePointer = event.pointerId;
+        this._domElement?.setPointerCapture(event.pointerId);
+      }
+      this.moved = false;
       this.axis = picked;
       this._emitChange();
       this.dragging = true;
@@ -633,6 +648,7 @@ namespace gdjs {
     }
 
     private _handlePointerMove(event: PointerEvent): void {
+      if (this._activePointer !== null && this._activePointer !== event.pointerId) return;
       if (!this._target) return;
       if (!this._computeRayFromEvent(event)) return;
 
@@ -648,6 +664,7 @@ namespace gdjs {
       const currentWorldPoint = new PIXI3D.Vector3();
       if (!this._intersectDragPlane(currentWorldPoint)) return;
 
+      this.moved = true;
       const deltaWorld = currentWorldPoint
         .clone()
         .subtract(this._dragStartWorldPoint);
@@ -743,9 +760,12 @@ namespace gdjs {
     dispose(): void {
       this.detach();
       if (this._domElement) {
+        if (this._activePointer !== null && this._domElement.hasPointerCapture(this._activePointer))
+          this._domElement.releasePointerCapture(this._activePointer);
+        this._activePointer = null;
         this._domElement.removeEventListener(
           'pointerdown',
-          this._onPointerDownBound
+          this._onPointerDownBound, this._captureHelperPointer
         );
         window.removeEventListener('pointermove', this._onPointerMoveBound);
         window.removeEventListener('pointerup', this._onPointerUpBound);
@@ -2171,6 +2191,12 @@ namespace gdjs {
       maxX: 1,
       maxY: 1,
     };
+    private _cameraNavigation: gdjs.CameraNavigation3D | null = null;
+    private _wasSelectionHidden = false;
+    private _cameraHelpers: gdjs.CameraHelpers3D | null = null;
+    private _cameraHelperSettings: gdjs.CameraHelperSettings | null = null;
+    private _worldGrid: gdjs.WorldGrid3D | null = null;
+    private _gridWorld: gdjs.SceneView3D | null = null;
     private _innerAreaOutline: BoxWireframeHelper3D | null = null;
     private _windowMaskOutline: BoxWireframeHelper3D | null = null;
     private _unregisterContextLostListener: (() => void) | null = null;
@@ -2331,6 +2357,9 @@ namespace gdjs {
         this._unregisterContextLostListener();
         this._unregisterContextLostListener = null;
       }
+      this.exitCameraNavigation(false);
+      this._cameraHelpers?.dispose();
+      this._cameraHelpers = null;
       this._renderExtensionToolbars(null);
     }
 
@@ -2401,22 +2430,12 @@ namespace gdjs {
       areEffectsHiddenInEditor: boolean
     ): void {
       for (const layerData of layersData) {
-        // Camera controls don't work in orthographic.
-        if (layerData.cameraType === 'orthographic') {
-          layerData.cameraType = 'perspective';
-        }
-        layerData.camera3DFieldOfView = editorCameraFov;
-        // Force 2D and 3D objects to be visible on any layer.
-        layerData.renderingType = '2d+3d';
-        if (areEffectsHiddenInEditor) {
-          if (layerData.effects !== defaultEffectsData) {
-            layerData._hiddenEffects = layerData.effects;
-            layerData.effects = defaultEffectsData;
-          }
-        } else {
-          if (layerData._hiddenEffects) {
-            layerData.effects = layerData._hiddenEffects;
-          }
+        if (areEffectsHiddenInEditor && !layerData._hiddenEffects) {
+          layerData._hiddenEffects = layerData.effects;
+          layerData.effects = [];
+        } else if (!areEffectsHiddenInEditor && layerData._hiddenEffects) {
+          layerData.effects = layerData._hiddenEffects;
+          delete layerData._hiddenEffects;
         }
       }
     }
@@ -2432,6 +2451,13 @@ namespace gdjs {
         areEffectsHiddenInEditor;
       for (const layoutData of projectData.layouts) {
         this.onLayersDataChange(layoutData.layers, areEffectsHiddenInEditor);
+        if (areEffectsHiddenInEditor && !layoutData._hiddenEnvironmentEffects) {
+          layoutData._hiddenEnvironmentEffects = layoutData.environmentEffects || [];
+          layoutData.environmentEffects = defaultEffectsData;
+        } else if (!areEffectsHiddenInEditor && layoutData._hiddenEnvironmentEffects) {
+          layoutData.environmentEffects = layoutData._hiddenEnvironmentEffects;
+          delete layoutData._hiddenEnvironmentEffects;
+        }
       }
     }
 
@@ -2465,6 +2491,7 @@ namespace gdjs {
      * @see getEditorLayer
      */
     _getCameraLayer(layerName: string): gdjs.RuntimeLayer | null {
+      if (this.getEditorMode() === '3d-editor') return this.getTopVisibleLayer();
       // When the edited container is a custom object,
       // only a base layer exists and `getLayer` falls back on it.
       return this._currentScene ? this._currentScene.getLayer(layerName) : null;
@@ -2480,7 +2507,8 @@ namespace gdjs {
         : null;
     }
 
-    getTopVisibleLayer(): gdjs.RuntimeLayer | null {
+    getTopVisibleLayer(requireSpatial = false): gdjs.RuntimeLayer | null {
+      const spatialOnly = requireSpatial || this.getEditorMode() === '3d-editor';
       const currentScene = this._currentScene;
       if (!currentScene) {
         return null;
@@ -2491,11 +2519,11 @@ namespace gdjs {
         index--
       ) {
         const layer = currentScene._orderedLayers[index];
-        if (layer.isVisible()) {
+        if (layer.isVisible() && (!spatialOnly ||
+            layer.getRenderingType() === gdjs.RuntimeLayerRenderingType.THREE_D)) {
           return layer;
         }
       }
-      // This won't happen because the editor always keeps 1 layer visible.
       return null;
     }
 
@@ -2520,7 +2548,17 @@ namespace gdjs {
       editorCameraState: EditorCameraState | null
     ) {
       if (this._currentScene) {
+        this.exitCameraNavigation(false);
+        this._cameraHelpers?.dispose();
+        this._cameraHelpers = null;
+        // Re-entering the same tab rebuilds the world, but keeps its local
+        // selection and locks. Never carry them to another editing target.
+        if (editorId !== this.getEditorId() || sceneName !== this._cameraHelperSettings?.scene ||
+            eventsBasedObjectType || externalLayoutName) this._cameraHelperSettings = null;
+        this._detachWorldGrid();
+        this._worldGrid = null;
         this._currentScene.unloadScene();
+        this._navigation = null;
         this._currentScene = null;
       }
       this._editedLocation = null;
@@ -2649,6 +2687,7 @@ namespace gdjs {
           : null,
       };
       this._editorId = editorId || '';
+      if (this._currentScene) this._bindNavigation(this._currentScene);
       if (editorCameraState) {
         this.restoreCameraState(editorCameraState);
       } else {
@@ -2711,6 +2750,9 @@ namespace gdjs {
         return null;
       }
 
+      const isSpatial = gdjs.Base3DHandler.is3D(
+        gdjs.getObjectConstructor(eventsBasedObjectType).prototype
+      );
       const editedCustomObjectData: EditedCustomObjectData = {
         name: 'Object',
         type: eventsBasedObjectType,
@@ -2776,6 +2818,7 @@ namespace gdjs {
             },
           ],
           objects: [editedCustomObjectData],
+          environmentEffects: isSpatial ? defaultEffectsData : [],
           objectsGroups: [],
           layers: [
             {
@@ -2788,7 +2831,7 @@ namespace gdjs {
               followBaseLayerCamera: false,
               isLightingLayer: false,
               name: '',
-              renderingType: '2d+3d',
+              renderingType: isSpatial ? '3d' : '2d',
               visibility: true,
               cameras: [
                 {
@@ -2802,23 +2845,7 @@ namespace gdjs {
                   width: 0,
                 },
               ],
-              effects: [
-                {
-                  effectType: 'Scene3D::HemisphereLight',
-                  name: '3D Light',
-                  doubleParameters: {
-                    elevation: 45,
-                    intensity: 1,
-                    rotation: 90,
-                  },
-                  stringParameters: {
-                    groundColor: '64;64;64',
-                    skyColor: '255;255;255',
-                    top: 'Z+',
-                  },
-                  booleanParameters: {},
-                },
-              ],
+              effects: [],
             },
           ],
           r: 32,
@@ -2888,6 +2915,7 @@ namespace gdjs {
     setInstancesEditorSettings(
       instancesEditorSettings: InstancesEditorSettings
     ) {
+      if (instancesEditorSettings.editorMode !== '3d-editor') this.exitCameraNavigation(false);
       this._instancesEditorSettings = instancesEditorSettings;
       this.applyInstancesEditorSettings();
     }
@@ -2923,7 +2951,11 @@ namespace gdjs {
           : '3d-editor';
       }
       // end of compatibility code
+      if (this._currentScene) this._bindNavigation(this._currentScene);
       if (this._instancesEditorSettings.editorMode === '3d-editor') {
+        for (const object of this._selection.getSelectedObjects().slice()) {
+          if (!is3D(object)) this._selection.remove(object);
+        }
         this._selectionControls2D.remove();
         this._selectionControls = this._selectionControls3D;
       } else {
@@ -3004,7 +3036,8 @@ namespace gdjs {
       if (!editedInstanceContainer) return;
 
       this.zoomToFitObjects(
-        editedInstanceContainer.getAdhocListOfAllInstances(),
+        editedInstanceContainer.getAdhocListOfAllInstances().filter(object =>
+          this.getEditorMode() !== '3d-editor' || is3D(object)),
         visibleScreenArea,
         0.01
       );
@@ -3230,6 +3263,7 @@ namespace gdjs {
       for (const object of editedInstanceContainer.getAdhocListOfAllInstances()) {
         if (
           object.persistentUuid &&
+          (this.getEditorMode() !== '3d-editor' || is3D(object)) &&
           persistentUuidsSet.has(object.persistentUuid)
         ) {
           // We can't add the object to the selection directly because they
@@ -3283,6 +3317,10 @@ namespace gdjs {
     }
 
     private _focusOnSelection() {
+      if (this._cameraHelpers?.selectedId && this._currentScene && !this.getSelectedObjects().length) {
+        this.getNavigationPose(this._currentScene.getName(), this._cameraHelpers.selectedId);
+        return;
+      }
       const selectedObjects = this._selection.getSelectedObjects();
       if (selectedObjects.length === 0) {
         return;
@@ -3292,6 +3330,42 @@ namespace gdjs {
         this._visibleScreenArea,
         0.1
       );
+    }
+
+    private _navigation: {
+      world: gdjs.SceneView3D;
+      camera: PIXI3D.Camera3D;
+      orbit: gdjs.SceneCamera3D;
+      topDown: gdjs.SceneCamera3D;
+    } | null = null;
+
+    private _bindNavigation(scene: RuntimeScene) {
+      const world = scene.getRenderer().getSceneView3D();
+      if (this._navigation && this._navigation.world !== world) {
+        const previous = this._navigation;
+        if (!previous.camera.destroyed) {
+          previous.world.restoreGameCamera();
+          previous.camera.destroy();
+        }
+        this._navigation = null;
+      }
+      if (!world) return;
+      if (!this._navigation) {
+        const lens = {
+          persistentUuid: '', name: '', orthographic: false,
+          fieldOfView: editorCameraFov, nearPlane: 3, farPlane: 100000,
+        };
+        this._navigation = {
+          world,
+          camera: new PIXI3D.Camera3D(),
+          orbit: new gdjs.SceneCamera3D(scene, lens),
+          topDown: new gdjs.SceneCamera3D(scene, { ...lens, orthographic: true }),
+        };
+      }
+      const { camera, orbit, topDown } = this._navigation;
+      const state = this.getEditorMode() === '3d-editor' ? orbit : topDown;
+      if (world.view.camera !== camera || scene.camera3D !== state)
+        world.bindOutput(camera, state);
     }
 
     private _handleCameraMovement() {
@@ -3317,15 +3391,17 @@ namespace gdjs {
         this._getEditorCamera().switchToFreeCamera();
       }
 
+      this._bindNavigation(currentScene);
       this._getEditorCamera().step();
 
-      const layerNames: string[] = [];
-      currentScene.getAllLayerNames(layerNames);
-      layerNames.forEach((layerName) => {
-        const layer = currentScene.getLayer(layerName);
-
-        this._getEditorCamera().updateCamera(currentScene, layer);
-      });
+      if (this.getEditorMode() === '3d-editor') {
+        const worldLayer = this.getTopVisibleLayer();
+        if (worldLayer) this._getEditorCamera().updateCamera(currentScene, worldLayer);
+      } else {
+        for (const layer of currentScene._orderedLayers) {
+          this._getEditorCamera().updateCamera(currentScene, layer);
+        }
+      }
     }
 
     moveSelectionUnderCursor() {
@@ -3554,7 +3630,7 @@ namespace gdjs {
 
           for (const object of editedInstanceContainer.getAdhocListOfAllInstances()) {
             if (!is3D(object)) {
-              if (isAABBInsidePolygon(projectedSelectionBox, object.getAABB())) {
+              if (this.getEditorMode() === '2d-editor' && isAABBInsidePolygon(projectedSelectionBox, object.getAABB())) {
                 objects.add(object);
               }
             } else {
@@ -3606,13 +3682,7 @@ namespace gdjs {
             this._selection.clear();
           }
           for (const object of objects) {
-            const layer = this.getEditorLayer(object.getLayer());
-            if (
-              layer &&
-              layer.isVisible() &&
-              !layer._initialLayerData.isLocked &&
-              !this.isInstanceSealed(object)
-            ) {
+            if (this._isInstanceSelectable(object)) {
               this._selection.add(object);
             }
           }
@@ -3719,6 +3789,7 @@ namespace gdjs {
         for (const object of editedInstanceContainer.getAdhocListOfAllInstances()) {
           if (!object.persistentUuid) continue;
           const instanceData = this._getInstanceData(object.persistentUuid);
+          if (this.getEditorMode() === '3d-editor' && !is3D(object)) continue;
           if (!instanceData || !instanceData.hidden) continue;
 
           const objectLayer = this.getEditorLayer(object.getLayer());
@@ -3892,6 +3963,7 @@ namespace gdjs {
       if (enable) {
         // Nothing to do.
       } else {
+        this.exitCameraNavigation(false);
         this._runtimeGame.getSoundManager().unmuteEverything('in-game-editor');
         this._selectionControls.remove();
         this._renderExtensionToolbars(null);
@@ -4117,14 +4189,42 @@ namespace gdjs {
       }
     }
 
+    private _detachWorldGrid(): void {
+      if (this._gridWorld && this._worldGrid && !this._gridWorld.view.destroyed)
+        this._gridWorld.removePostProcessingPass(this._worldGrid);
+      this._editorGrid.detach();
+      this._gridWorld = null;
+    }
+
+    private _updateWorldGrid(scene: gdjs.RuntimeScene): void {
+      const settings = this._instancesEditorSettings;
+      const world = settings && settings.worldGridVisible !== false &&
+        this.getEditorMode() === '3d-editor'
+        ? scene.getRenderer().getSceneView3D() : null;
+      if (this._gridWorld !== world) this._detachWorldGrid();
+      if (!world || !settings) return;
+      const grid = this._worldGrid ??= new gdjs.WorldGrid3D();
+      if (!this._gridWorld) {
+        // Pixi skips the entire view, including post effects, when no mesh
+        // belongs to it. Keep the actual drag guide mounted for the lifetime
+        // of the grid. Its visibility stays under the drag controls.
+        this._editorGrid.setParentContainer3D(world.root);
+        world.addPostProcessingPass(grid, null);
+        this._gridWorld = world;
+      }
+      grid.sync(world.view.camera, settings, scene.getRenderer3DInverseWorldScale());
+    }
+
     private _updateInnerAreaOutline(): void {
       if (!this._currentScene) return;
 
-      // In 3D, we want to avoid the outline to be too much visible because its
-      // only use is to show something for empty scenes.
+      if (this.getEditorMode() === '3d-editor' && !this._innerArea) {
+        this._innerAreaOutline?.removeFromParent();
+        return;
+      }
       const layer =
         this.getEditorMode() === '2d-editor'
-          ? this.getTopVisibleLayer()
+          ? this.getTopVisibleLayer(true)
           : this._getCameraLayer('');
       if (!layer) {
         return;
@@ -4175,12 +4275,12 @@ namespace gdjs {
     private _updateWindowMaskOutline(): void {
       if (!this._currentScene) return;
 
-      if (this._windowMaskOutline && this.getEditorMode() === '3d-editor') {
-        this._windowMaskOutline.removeFromParent();
+      if (this.getEditorMode() === '3d-editor') {
+        this._windowMaskOutline?.removeFromParent();
         return;
       }
 
-      const layer = this.getTopVisibleLayer();
+      const layer = this.getTopVisibleLayer(true);
       if (!layer) {
         return;
       }
@@ -4520,14 +4620,13 @@ namespace gdjs {
               cursorZ = 0;
             }
 
-            const cursorDistance = Math.hypot(
-              cursorX - cameraX,
-              cursorY - cameraY,
-              cursorZ - cameraZ
-            );
+            const depth =
+              (cursorX - cameraX) * selectedLayer.getCameraForwardX() +
+              (cursorY - cameraY) * selectedLayer.getCameraForwardY() +
+              (cursorZ - cameraZ) * selectedLayer.getCameraForwardZ();
             if (
-              cursorDistance >
-              selectedLayer.getInitialCamera3DFarPlaneDistance()
+              depth < selectedLayer.getCamera3DNearPlaneDistance() ||
+              depth > selectedLayer.getCamera3DFarPlaneDistance()
             ) {
               // Avoid to create an object outside of the rendered area.
               this.cancelDragNewInstance();
@@ -4710,6 +4809,7 @@ namespace gdjs {
     }
 
     private _isInstanceSelectable(object: gdjs.RuntimeObject): boolean {
+      if (this.getEditorMode() === '3d-editor' && !is3D(object)) return false;
       const layer = this.getEditorLayer(object.getLayer());
       return (
         !!layer &&
@@ -5079,6 +5179,7 @@ namespace gdjs {
         ignoreUnselectableInstances: true,
       });
       if (!closestIntersect) {
+        if (this.getEditorMode() === '3d-editor') return null;
         const editedInstanceContainer = this.getEditedInstanceContainer();
         if (!editedInstanceContainer) {
           return null;
@@ -5166,7 +5267,7 @@ namespace gdjs {
       ];
       cameraCenter = this._getProjectedPoint(cameraCenter);
       // Allow a stable grid divisions count when orbitting the camera in 3D.
-      const cameraZ = gdjs.scene3d.camera.getCameraZ(currentScene, '', 0);
+      const cameraZ = topVisibleLayer.getCameraZ(null);
       const cameraDistance = cameraCenter
         ? Math.hypot(
             topVisibleLayer.getCameraX() - cameraCenter[0],
@@ -5222,6 +5323,7 @@ namespace gdjs {
     updateTargetFramerate(elapsedTime: float) {
       const inputManager = this._runtimeGame.getInputManager();
       if (
+        this._cameraNavigation?.mode === 'pilot' ||
         inputManager.anyKeyPressed() ||
         inputManager.anyMouseButtonPressed() ||
         inputManager.getAllTouchIdentifiers().length > 0 ||
@@ -5262,6 +5364,7 @@ namespace gdjs {
         this._setupWebGLContextLostListener();
       }
       this.setCursorIcon('');
+      if (this._cameraNavigation && this._stepCameraNavigation()) return;
 
       const topVisibleLayer = this.getTopVisibleLayer();
       this._hasTopVisibleLayerChanged =
@@ -5313,6 +5416,7 @@ namespace gdjs {
       }
 
       this._capturedLeftMouseButton.update(inputManager);
+      if (this._cameraHelpers?.dragging) this._isLeftMouseButtonCaptured = true;
       this._handleTransformControlsMode();
       this._handleCameraMovement();
       if (!this._isSelectionHidden) {
@@ -5340,7 +5444,7 @@ namespace gdjs {
         .getRenderer()
         .getDomElementContainer();
       if (domElementContainer) {
-        this._toolbar.render(domElementContainer);
+        this._toolbar.render(domElementContainer, !!this._cameraHelpers?.selectedId && !this.getSelectedObjects().length);
       }
 
       // Prepare state of the mouse/cursor for the next frame.
@@ -5364,11 +5468,129 @@ namespace gdjs {
             });
           }
         }
-        this._currentScene.render();
+        this._updateWorldGrid(this._currentScene);
+        this._updateCameraHelpers(this._currentScene, domElementContainer);
+        this._currentScene.render({ spatialOnly: this.getEditorMode() === '3d-editor' });
       }
       this._renderExtensionToolbars(domElementContainer);
 
       this._isFirstFrame = false;
+    }
+
+    enterCameraNavigation(id: string, mode: gdjs.CameraNavigationMode,
+      labels: gdjs.CameraNavigationLabels = {look:'Look through', pilot:'Pilot', apply:'Apply', cancel:'Cancel', exit:'Exit'}): boolean {
+      const scene = this._currentScene;
+      const data = scene?.getSceneCameras().get(id);
+      const renderer = this._runtimeGame.getRenderer();
+      const canvas = renderer.getCanvas();
+      const parent = renderer.getDomElementContainer();
+      if (!scene || !data || !canvas || !parent || this.getEditorMode() !== '3d-editor' ||
+        (mode !== 'look' && mode !== 'pilot') ||
+        (mode === 'pilot' && this._cameraHelperSettings?.locked.includes(id))) return false;
+      this.exitCameraNavigation(false);
+      this._bindNavigation(scene);
+      if (!this._navigation) return false;
+      this._wasSelectionHidden = this._isSelectionHidden;
+      this.setSelectionVisible(false);
+      this._detachWorldGrid();
+      this._cameraHelpers?.dispose();
+      this._cameraHelpers = null;
+      this._hiddenInstanceMarkers.forEach(marker => marker.visible = false);
+      this._toolbar.setHidden(true);
+      this._renderExtensionToolbars(null);
+      this._cameraNavigation = new gdjs.CameraNavigation3D(scene, data, mode, parent, canvas, labels,
+        apply => this.exitCameraNavigation(apply));
+      return true;
+    }
+
+    private _stepCameraNavigation(): boolean {
+      const session = this._cameraNavigation;
+      const scene = this._currentScene;
+      const navigation = this._navigation;
+      if (!session || !scene || !navigation ||
+        scene.getRenderer().getSceneView3D() !== navigation.world ||
+        scene.getSceneCameras().get(session.data.persistentUuid) !== session.data) {
+        this.exitCameraNavigation(false);
+        return false;
+      }
+      const settings = this._cameraHelperSettings;
+      session.step(this._visibleScreenArea, settings?.width || this._runtimeGame.getOriginalWidth(),
+        settings?.height || this._runtimeGame.getOriginalHeight());
+      navigation.world.bindOutput(navigation.camera, session.pose);
+      scene._updateObjectsForInGameEditor();
+      scene.render({ spatialOnly: true });
+      return true;
+    }
+
+    exitCameraNavigation(apply:boolean) {
+      const session = this._cameraNavigation;
+      if (!session) return;
+      this._cameraNavigation = null;
+      const edit = session.finish(apply);
+      const scene = this._currentScene;
+      if (scene) this._bindNavigation(scene);
+      this.setSelectionVisible(!this._wasSelectionHidden);
+      this._toolbar.setHidden(false);
+      this._hiddenInstanceMarkers.forEach(marker => marker.visible = true);
+      this._runtimeGame.getInputManager().releaseAllPressedKeys();
+      if (edit && scene?.getSceneCameras().get(session.data.persistentUuid) === session.data &&
+          !this._cameraHelperSettings?.locked.includes(session.data.persistentUuid))
+        this._runtimeGame._debuggerClient?.sendSceneCameraEdit(session.data.persistentUuid,edit,true);
+    }
+
+    setCameraHelpers(settings: gdjs.CameraHelperSettings) {
+      if (this._currentScene?.getName() !== settings.scene) return;
+      this._cameraHelperSettings = settings;
+      const session = this._cameraNavigation;
+      if (!session) return;
+      const selected = settings.selected || this._currentScene.getActiveSceneCameraId();
+      if (
+        selected !== session.data.persistentUuid ||
+        (session.mode === 'pilot' && settings.locked.includes(selected))
+      ) this.exitCameraNavigation(false);
+    }
+
+    getCameraTransformMode(): 'translate' | 'rotate' {
+      return this._selectionControls.getTransformControlsMode() === 'rotate' ? 'rotate' : 'translate';
+    }
+
+    private _updateCameraHelpers(scene: RuntimeScene, parent: HTMLElement | null) {
+      const world = scene.getRenderer().getSceneView3D();
+      if (!parent || !world || this.getEditorMode() !== '3d-editor' ||
+          !scene.getSceneCameras().size || this._cameraHelperSettings?.visible === false) {
+        this._cameraHelpers?.dispose();
+        this._cameraHelpers = null;
+        return;
+      }
+      const properties = this._runtimeGame.getGameData().properties;
+      const settings = this._cameraHelperSettings ??= {
+        scene: scene.getName(), selected: '', locked: [], visible: true,
+        exact: false, width: properties.windowWidth, height: properties.windowHeight,
+      };
+      const helpers = this._cameraHelpers ??= new gdjs.CameraHelpers3D(this,scene,parent,settings);
+      helpers.update(settings,world);
+    }
+
+    /** Camera commands are scoped to this scene, including after a tab change. */
+    getNavigationPose(sceneName: string, focusId?: string) {
+      const scene = this._currentScene;
+      if (!scene || scene.getName() !== sceneName || this.getEditorMode() !== '3d-editor')
+        return null;
+      if (focusId) {
+        const data = scene.getSceneCameras().get(focusId);
+        if (!data) return null;
+        // Focusing an inactive camera must not create a Pixi camera, switch
+        // the output, or depend on whether it was ever rendered.
+        const pose = new gdjs.SceneCamera3D(scene, data);
+        this._editorCamera.switchToOrbitAroundPosition(pose.x, pose.y, pose.z);
+      }
+      const state = scene.camera3D;
+      return state ? {
+        x: state.x, y: state.y, z: state.z,
+        rotationX: gdjs.toDegrees(state.tilt.x),
+        rotationY: gdjs.toDegrees(state.tilt.y),
+        rotationZ: state.rotation,
+      } : null;
     }
 
     _getEditorCamera(): EditorCamera {
@@ -5574,7 +5796,11 @@ namespace gdjs {
       this.addOrUpdateToolbarStyle();
     }
 
-    render(parent: HTMLElement) {
+    setHidden(hidden: boolean) {
+      if (this._renderedElements) this._renderedElements.container.style.visibility = hidden ? 'hidden' : '';
+    }
+
+    render(parent: HTMLElement, cameraSelected = false) {
       if (this._renderedElements && this._parent !== parent) {
         this._renderedElements.container.remove();
         this._renderedElements = null;
@@ -5678,7 +5904,7 @@ namespace gdjs {
       }
 
       const displayed =
-        this._hasSelectionControlsShown() &&
+        (cameraSelected || this._hasSelectionControlsShown()) &&
         this._getEditorMode() !== '2d-editor';
 
       this._renderedElements.container.tabIndex = displayed ? 0 : -1;
@@ -5686,7 +5912,9 @@ namespace gdjs {
         ? 'translateY(0)'
         : 'translateY(-50px)';
 
-      const transformControlsMode = this._getTransformControlsMode();
+      this._renderedElements.scaleButton.style.display = cameraSelected ? 'none' : '';
+      const requestedMode = this._getTransformControlsMode();
+      const transformControlsMode = cameraSelected && requestedMode === 'scale' ? 'translate' : requestedMode;
       this._renderedElements.freeCameraButton.classList.toggle(
         'InGameEditor-Toolbar-Button-Active',
         this._isFreeCamera()
@@ -5928,6 +6156,8 @@ namespace gdjs {
     divisionsCount = 10;
     editorMode: '3d-editor' | '2d-editor' = '2d-editor';
 
+    rotationSnapDegrees = ROTATION_SNAP_DEGREES;
+    scaleSnapPercent = 0;
     isForcefullyHidden = true;
     gridWidth: float = 32;
     gridHeight: float = 32;
@@ -5965,6 +6195,8 @@ namespace gdjs {
     }
 
     setSettings(instancesEditorSettings: InstancesEditorSettings): void {
+      this.rotationSnapDegrees = instancesEditorSettings.rotationSnapDegrees ?? ROTATION_SNAP_DEGREES;
+      this.scaleSnapPercent = instancesEditorSettings.scaleSnapPercent ?? 0;
       this.isForcefullyHidden = !instancesEditorSettings.grid;
       this.gridWidth = instancesEditorSettings.gridWidth || 32;
       this.gridHeight = instancesEditorSettings.gridHeight || 32;
@@ -6055,6 +6287,11 @@ namespace gdjs {
         this.gridMesh.scale.set(gridWidth, 1, gridHeight);
         this.gridMesh.position.set(this.getSnappedX(x), this.getSnappedY(y), z);
       }
+    }
+
+    detach(): void {
+      this.gridMesh.removeFromParent();
+      this.parentContainer3D = null;
     }
 
     setParentContainer3D(container3D: PIXI3D.Container3D): void {
@@ -6304,7 +6541,7 @@ namespace gdjs {
       this.onHasCameraChanged();
     }
 
-    private switchToOrbitAroundPosition(
+    switchToOrbitAroundPosition(
       targetX: float,
       targetY: float,
       targetZ: float
@@ -8337,83 +8574,91 @@ namespace gdjs {
                 transformGizmo.axis &&
                 editorGrid.isSnappingEnabled(inputManager)
               ) {
-                const { pointStart, pointEnd } = transformGizmo;
-                scaleDragWorldQuaternion
-                  .copyFrom(transformGizmo.getHelper().quaternion)
-                  .inverse();
-                scaleDragLocalStart
-                  .copyFrom(pointStart)
-                  .applyQuaternion(scaleDragWorldQuaternion)
-                  .multiplyScalar(worldScale);
-                scaleDragLocalEnd
-                  .copyFrom(pointEnd)
-                  .applyQuaternion(scaleDragWorldQuaternion)
-                  .multiplyScalar(worldScale);
-                const getSizeDelta = (start: float, end: float) =>
-                  (end - start) * (start < 0 ? -1 : 1);
-                const uniformSizeDelta =
-                  (pointEnd.magnitude() - pointStart.magnitude()) * worldScale;
-                const isUniform = transformGizmo.axis === 'XYZ';
-
-                const getSnappedScaleX = () =>
-                  getScaleSnappedOnGrid(
-                    initialObjectX,
-                    initialObjectWidth,
-                    isUniform
-                      ? uniformSizeDelta
-                      : getSizeDelta(
-                          scaleDragLocalStart.x,
-                          scaleDragLocalEnd.x
-                        ),
-                    editorGrid.gridWidth,
-                    (x) => editorGrid.getSnappedX(x)
-                  );
-                const getSnappedScaleY = () =>
-                  getScaleSnappedOnGrid(
-                    initialObjectY,
-                    initialObjectHeight,
-                    isUniform
-                      ? uniformSizeDelta
-                      : getSizeDelta(
-                          scaleDragLocalStart.y,
-                          scaleDragLocalEnd.y
-                        ),
-                    editorGrid.gridHeight,
-                    (y) => editorGrid.getSnappedY(y)
-                  );
-                const getSnappedScaleZ = () =>
-                  getScaleSnappedOnGrid(
-                    initialObjectZ,
-                    initialObjectDepth,
-                    isUniform
-                      ? uniformSizeDelta
-                      : getSizeDelta(
-                          scaleDragLocalStart.z,
-                          scaleDragLocalEnd.z
-                        ),
-                    editorGrid.gridDepth,
-                    (z) => editorGrid.getSnappedZ(z)
-                  );
-                if (isUniform) {
-                  const uniformScale =
-                    initialObjectWidth >= initialObjectHeight &&
-                    initialObjectWidth >= initialObjectDepth
-                      ? getSnappedScaleX()
-                      : initialObjectHeight >= initialObjectDepth
-                        ? getSnappedScaleY()
-                        : getSnappedScaleZ();
-                  scaleX = uniformScale;
-                  scaleY = uniformScale;
-                  scaleZ = uniformScale;
+                if (editorGrid.scaleSnapPercent > 0) {
+                  const step = editorGrid.scaleSnapPercent / 100;
+                  const quantize = (value: number) => Math.max(0.001, snap(value, step, 1));
+                  if (transformGizmo.axis.includes('X')) scaleX = quantize(scaleX);
+                  if (transformGizmo.axis.includes('Y')) scaleY = quantize(scaleY);
+                  if (transformGizmo.axis.includes('Z')) scaleZ = quantize(scaleZ);
                 } else {
-                  if (transformGizmo.axis.includes('X')) {
-                    scaleX = getSnappedScaleX();
-                  }
-                  if (transformGizmo.axis.includes('Y')) {
-                    scaleY = getSnappedScaleY();
-                  }
-                  if (transformGizmo.axis.includes('Z')) {
-                    scaleZ = getSnappedScaleZ();
+                  const { pointStart, pointEnd } = transformGizmo;
+                  scaleDragWorldQuaternion
+                    .copyFrom(transformGizmo.getHelper().quaternion)
+                    .inverse();
+                  scaleDragLocalStart
+                    .copyFrom(pointStart)
+                    .applyQuaternion(scaleDragWorldQuaternion)
+                    .multiplyScalar(worldScale);
+                  scaleDragLocalEnd
+                    .copyFrom(pointEnd)
+                    .applyQuaternion(scaleDragWorldQuaternion)
+                    .multiplyScalar(worldScale);
+                  const getSizeDelta = (start: float, end: float) =>
+                    (end - start) * (start < 0 ? -1 : 1);
+                  const uniformSizeDelta =
+                    (pointEnd.magnitude() - pointStart.magnitude()) * worldScale;
+                  const isUniform = transformGizmo.axis === 'XYZ';
+
+                  const getSnappedScaleX = () =>
+                    getScaleSnappedOnGrid(
+                      initialObjectX,
+                      initialObjectWidth,
+                      isUniform
+                        ? uniformSizeDelta
+                        : getSizeDelta(
+                            scaleDragLocalStart.x,
+                            scaleDragLocalEnd.x
+                          ),
+                      editorGrid.gridWidth,
+                      (x) => editorGrid.getSnappedX(x)
+                    );
+                  const getSnappedScaleY = () =>
+                    getScaleSnappedOnGrid(
+                      initialObjectY,
+                      initialObjectHeight,
+                      isUniform
+                        ? uniformSizeDelta
+                        : getSizeDelta(
+                            scaleDragLocalStart.y,
+                            scaleDragLocalEnd.y
+                          ),
+                      editorGrid.gridHeight,
+                      (y) => editorGrid.getSnappedY(y)
+                    );
+                  const getSnappedScaleZ = () =>
+                    getScaleSnappedOnGrid(
+                      initialObjectZ,
+                      initialObjectDepth,
+                      isUniform
+                        ? uniformSizeDelta
+                        : getSizeDelta(
+                            scaleDragLocalStart.z,
+                            scaleDragLocalEnd.z
+                          ),
+                      editorGrid.gridDepth,
+                      (z) => editorGrid.getSnappedZ(z)
+                    );
+                  if (isUniform) {
+                    const uniformScale =
+                      initialObjectWidth >= initialObjectHeight &&
+                      initialObjectWidth >= initialObjectDepth
+                        ? getSnappedScaleX()
+                        : initialObjectHeight >= initialObjectDepth
+                          ? getSnappedScaleY()
+                          : getSnappedScaleZ();
+                    scaleX = uniformScale;
+                    scaleY = uniformScale;
+                    scaleZ = uniformScale;
+                  } else {
+                    if (transformGizmo.axis.includes('X')) {
+                      scaleX = getSnappedScaleX();
+                    }
+                    if (transformGizmo.axis.includes('Y')) {
+                      scaleY = getSnappedScaleY();
+                    }
+                    if (transformGizmo.axis.includes('Z')) {
+                      scaleZ = getSnappedScaleZ();
+                    }
                   }
                 }
               }
@@ -8481,7 +8726,7 @@ namespace gdjs {
           this._transformControlsMode === 'rotate' &&
           isAltPressed(inputManager);
         const rotationSnap = shouldSnap
-          ? gdjs.toRad(ROTATION_SNAP_DEGREES)
+          ? gdjs.toRad(this.editor.getEditorGrid().rotationSnapDegrees)
           : null;
 
         this.transformGizmo.setRotationSnap(rotationSnap);

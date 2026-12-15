@@ -6,11 +6,6 @@ export {
   prepareSkinnedModelSource,
 } from '../Pixi3D/Model3DTextures';
 export {
-  PLANE_2D_OPAQUE_ALPHA_CUTOFF,
-  createPlane2DOpaqueMaterial,
-  createPlane2DBlendMaterial,
-} from '../Pixi3D/Plane2DMaterials';
-export {
   BloomEffect,
   BloomEffectOptions,
   SsaoEffect,

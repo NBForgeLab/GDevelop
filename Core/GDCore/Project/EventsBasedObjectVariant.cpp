@@ -62,7 +62,8 @@ void EventsBasedObjectVariant::UnserializeFrom(
       element.GetChild("objectsGroups"));
 
   if (element.HasChild("layers")) {
-    layers.UnserializeLayersFrom(element.GetChild("layers"));
+    if (!layers.UnserializeLayersFrom(element.GetChild("layers"), GetName()))
+      return;
   } else {
     layers.Reset();
   }

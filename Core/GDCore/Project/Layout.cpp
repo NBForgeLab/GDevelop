@@ -7,6 +7,9 @@
 #include "Layout.h"
 
 #include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <set>
 #include <vector>
 
 #include "GDCore/CommonTools.h"
@@ -20,6 +23,7 @@
 #include "GDCore/Project/CustomBehaviorsSharedData.h"
 #include "GDCore/Project/InitialInstance.h"
 #include "GDCore/Project/Layer.h"
+#include "GDCore/Tools/UUID/UUID.h"
 #include "GDCore/Project/Object.h"
 #include "GDCore/Project/ObjectGroup.h"
 #include "GDCore/Project/ObjectGroupsContainer.h"
@@ -34,6 +38,211 @@ using namespace std;
 namespace gd {
 
 gd::BehaviorsSharedData Layout::badBehaviorSharedData("", "");
+
+SceneCamera3D::SceneCamera3D(const gd::String& name)
+    : persistentUuid(UUID::MakeUuid4()), name(name) {}
+
+bool SceneCamera3D::SetPose(double x, double y, double z, double rotationX,
+                            double rotationY, double rotationZ) {
+  if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z) ||
+      !std::isfinite(rotationX) || !std::isfinite(rotationY) ||
+      !std::isfinite(rotationZ))
+    return false;
+  this->x = x;
+  this->y = y;
+  this->z = z;
+  this->rotationX = rotationX;
+  this->rotationY = rotationY;
+  this->rotationZ = rotationZ;
+  hasPose = true;
+  return true;
+}
+
+bool SceneCamera3D::SetOptics(double zoom, double orthographicExtent) {
+  if (!std::isfinite(zoom) || zoom <= 0 ||
+      !std::isfinite(orthographicExtent) || orthographicExtent <= 0)
+    return false;
+  this->zoom = zoom;
+  this->orthographicExtent = orthographicExtent;
+  return true;
+}
+
+bool SceneCamera3D::SetProjection(bool useOrthographic, double fov,
+                                  double nearDistance, double farDistance) {
+  if (!std::isfinite(fov) || fov <= 0 || fov >= 180 ||
+      !std::isfinite(nearDistance) || nearDistance <= 0 ||
+      !std::isfinite(farDistance) || farDistance <= nearDistance)
+    return false;
+  orthographic = useOrthographic;
+  fieldOfView = fov;
+  nearPlane = nearDistance;
+  farPlane = farDistance;
+  return true;
+}
+
+SceneCamera3D& Layout::AddSceneCamera(const gd::String& name) {
+  sceneCameras.emplace_back(name);
+  if (sceneCameras.size() == 1)
+    activeSceneCameraId = sceneCameras.front().GetPersistentUuid();
+  return sceneCameras.back();
+}
+
+bool Layout::EnsureSceneCamera(double width, double height) {
+  if (!sceneCameras.empty() || !std::isfinite(width) || width <= 0 ||
+      !std::isfinite(height) || height <= 0)
+    return false;
+  for (std::size_t i = 0; i < GetLayersCount(); ++i) {
+    if (GetLayer(i).GetRenderingType() != "3d") continue;
+    auto& camera = AddSceneCamera("Main");
+    const double distance = height / (2 * std::tan(camera.GetFieldOfView() *
+                                                  std::acos(-1.0) / 360));
+    camera.SetPose(width / 2, height / 2, distance, 0, 0, 0);
+    camera.SetOptics(1, height);
+    return true;
+  }
+  return false;
+}
+
+bool Layout::RenameSceneCamera(const gd::String& id, const gd::String& name) {
+  auto* target = FindSceneCamera(id);
+  const auto trimmed = gd::String(name).Trim();
+  if (!target || trimmed.empty()) return false;
+  for (const auto& camera : sceneCameras)
+    if (&camera != target && camera.GetName() == trimmed) return false;
+  target->SetName(trimmed);
+  return true;
+}
+
+SceneCamera3D* Layout::DuplicateSceneCamera(const gd::String& id,
+                                            const gd::String& name) {
+  auto* source = FindSceneCamera(id);
+  const auto trimmed = gd::String(name).Trim();
+  if (!source || trimmed.empty()) return nullptr;
+  for (const auto& camera : sceneCameras)
+    if (camera.GetName() == trimmed) return nullptr;
+  sceneCameras.push_back(*source);
+  auto& copy = sceneCameras.back();
+  copy.persistentUuid = UUID::MakeUuid4();
+  copy.SetName(trimmed);
+  return &copy;
+}
+
+SceneCamera3D* Layout::FindSceneCamera(const gd::String& id) {
+  for (auto& camera : sceneCameras)
+    if (camera.GetPersistentUuid() == id) return &camera;
+  return nullptr;
+}
+
+SceneCamera3D* Layout::GetSceneCameraAt(std::size_t index) {
+  if (index >= sceneCameras.size()) return nullptr;
+  return &*std::next(sceneCameras.begin(), index);
+}
+
+void Layout::SerializeSceneCamerasTo(SerializerElement& element) const {
+  if (!sceneCameras.empty()) {
+    element.SetStringAttribute("activeSceneCameraId", activeSceneCameraId);
+    auto& cameras = element.AddChild("sceneCameras");
+    cameras.ConsiderAsArrayOf("camera");
+    for (const auto& camera : sceneCameras) {
+      auto& data = cameras.AddChild("camera");
+      data.SetStringAttribute("persistentUuid", camera.GetPersistentUuid());
+      data.SetStringAttribute("name", camera.GetName());
+      data.SetAttribute("orthographic", camera.IsOrthographic());
+      data.SetAttribute("fieldOfView", camera.GetFieldOfView());
+      data.SetAttribute("nearPlane", camera.GetNearPlane());
+      data.SetAttribute("farPlane", camera.GetFarPlane());
+      if (camera.HasPose()) {
+        data.SetAttribute("x", camera.GetX());
+        data.SetAttribute("y", camera.GetY());
+        data.SetAttribute("z", camera.GetZ());
+        data.SetAttribute("rotationX", camera.GetRotationX());
+        data.SetAttribute("rotationY", camera.GetRotationY());
+        data.SetAttribute("rotationZ", camera.GetRotationZ());
+      }
+      data.SetAttribute("zoom", camera.GetZoom());
+      if (camera.GetOrthographicExtent() > 0)
+        data.SetAttribute("orthographicExtent", camera.GetOrthographicExtent());
+    }
+  }
+}
+
+bool Layout::UnserializeSceneCamerasFrom(const SerializerElement& element) {
+  // Parse the whole snapshot before replacing any live camera or reference.
+  std::list<SceneCamera3D> parsed;
+  std::set<gd::String> ids;
+  std::set<gd::String> names;
+  const auto start = element.GetStringAttribute("activeSceneCameraId");
+  if (element.HasChild("sceneCameras")) {
+    const auto& cameras = element.GetChild("sceneCameras");
+    cameras.ConsiderAsArrayOf("camera");
+    for (std::size_t i = 0; i < cameras.GetChildrenCount(); ++i) {
+      const auto& data = cameras.GetChild(i);
+      const auto id = data.GetStringAttribute("persistentUuid");
+      const auto name = gd::String(data.GetStringAttribute("name")).Trim();
+      if (id.empty() || !ids.insert(id).second || name.empty() ||
+          !names.insert(name).second)
+        return false;
+      parsed.emplace_back(name);
+      auto& camera = parsed.back();
+      camera.persistentUuid = id;
+      if (!camera.SetProjection(data.GetBoolAttribute("orthographic", false),
+                                data.GetDoubleAttribute("fieldOfView", 45),
+                                data.GetDoubleAttribute("nearPlane", 3),
+                                data.GetDoubleAttribute("farPlane", 10000)))
+        return false;
+      const double zoom = data.GetDoubleAttribute("zoom", 1);
+      if (!std::isfinite(zoom) || zoom <= 0) return false;
+      camera.zoom = zoom;
+      // Native snapshots use attributes. JSON primitives are child values.
+      const auto has = [&data](const gd::String& key) {
+        return data.HasAttribute(key) || data.HasChild(key);
+      };
+      if (has("orthographicExtent") &&
+          !camera.SetOptics(zoom, data.GetDoubleAttribute("orthographicExtent")))
+        return false;
+      unsigned int components = 0;
+      for (const char* key : {"x", "y", "z", "rotationX", "rotationY", "rotationZ"})
+        if (has(key)) ++components;
+      if (components && (components != 6 ||
+          !camera.SetPose(data.GetDoubleAttribute("x"), data.GetDoubleAttribute("y"),
+                          data.GetDoubleAttribute("z"), data.GetDoubleAttribute("rotationX"),
+                          data.GetDoubleAttribute("rotationY"), data.GetDoubleAttribute("rotationZ"))))
+        return false;
+    }
+  }
+  if (parsed.empty()) {
+    if (!start.empty()) return false;
+    for (std::size_t i = 0; i < GetLayersCount(); ++i)
+      if (GetLayer(i).GetRenderingType() == "3d") return false;
+  } else if (!ids.count(start)) {
+    return false;
+  }
+  sceneCameras.swap(parsed);
+  activeSceneCameraId = start;
+  return true;
+}
+
+bool Layout::SetActiveSceneCameraId(const gd::String& id) {
+  if (!FindSceneCamera(id)) return false;
+  activeSceneCameraId = id;
+  return true;
+}
+
+bool Layout::RemoveSceneCamera(const gd::String& id) {
+  if (sceneCameras.size() == 1) {
+    for (std::size_t i = 0; i < GetLayersCount(); ++i)
+      if (GetLayer(i).GetRenderingType() == "3d") return false;
+  }
+  auto target = std::find_if(sceneCameras.begin(), sceneCameras.end(),
+      [&id](const SceneCamera3D& camera) { return camera.GetPersistentUuid() == id; });
+  if (target == sceneCameras.end()) return false;
+  if (activeSceneCameraId == id) {
+    auto fallback = target == sceneCameras.begin() ? std::next(target) : sceneCameras.begin();
+    activeSceneCameraId = fallback == sceneCameras.end() ? gd::String() : fallback->GetPersistentUuid();
+  }
+  sceneCameras.erase(target);
+  return true;
+}
 
 Layout::Layout(const Layout& other)
     : objectsContainer(gd::ObjectsContainer::SourceType::Scene) {
@@ -236,7 +445,13 @@ std::unique_ptr<gd::BehaviorsSharedData> Layout::CreateBehaviorsSharedData(
   return std::unique_ptr<gd::BehaviorsSharedData>(sharedData);
 }
 
-void Layout::SerializeTo(SerializerElement& element) const {
+void Layout::MakeEnvironmentLocal() {
+  if (!environment) return;
+  environmentEffects = environment->effects;
+  environment.reset();
+}
+
+void Layout::SerializeTo(SerializerElement& element, bool asProjectMember) const {
   element.SetAttribute("name", GetName());
   element.SetAttribute("mangledName", GetMangledName());
   element.SetAttribute("r", (int)GetBackgroundColorRed());
@@ -266,6 +481,12 @@ void Layout::SerializeTo(SerializerElement& element) const {
                                                  element.AddChild("events"));
 
   layers.SerializeLayersTo(element.AddChild("layers"));
+  // Standalone layout copies must remain portable across projects.
+  if (environment && asProjectMember)
+    element.SetStringAttribute("environmentId", environment->id);
+  else if (GetEnvironmentEffects().GetEffectsCount())
+    GetEnvironmentEffects().SerializeTo(element.AddChild("environmentEffects"));
+  SerializeSceneCamerasTo(element);
 
   SerializerElement& behaviorDatasElement =
       element.AddChild("behaviorsSharedData");
@@ -292,6 +513,9 @@ void Layout::SerializeTo(SerializerElement& element) const {
 
 void Layout::UnserializeFrom(gd::Project& project,
                              const SerializerElement& element) {
+  if (!layers.UnserializeLayersFrom(element.GetChild("layers", 0, "Layers"),
+                                    element.GetStringAttribute("name", GetName())))
+    return;
   SetBackgroundColor(element.GetIntAttribute("r"),
                      element.GetIntAttribute("v"),
                      element.GetIntAttribute("b"));
@@ -328,7 +552,21 @@ void Layout::UnserializeFrom(gd::Project& project,
       project, element.GetChild("instances", 0, "Positions"));
   variables.UnserializeFrom(element.GetChild("variables", 0, "Variables"));
 
-  layers.UnserializeLayersFrom(element.GetChild("layers", 0, "Layers"));
+  environment.reset();
+  environmentEffects.Clear();
+  if (element.HasChild("environmentId")) {
+    const auto id = element.GetStringAttribute("environmentId");
+    if (!project.LinkEnvironment(*this, id))
+      gd::LogError("Unresolved environment " + id + " in scene " + GetName());
+  } else if (element.HasChild("environmentEffects"))
+    environmentEffects.UnserializeFrom(element.GetChild("environmentEffects"));
+
+  sceneCameras.clear();
+  activeSceneCameraId.clear();
+  if (!UnserializeSceneCamerasFrom(element) && element.HasChild("sceneCameras"))
+    gd::LogError("Invalid camera list in scene " + GetName());
+  EnsureSceneCamera(project.GetGameResolutionWidth(),
+                    project.GetGameResolutionHeight());
 
   // Compatibility with GD <= 4
   gd::String deprecatedTag1 = "automatismsSharedData";
@@ -384,6 +622,10 @@ void Layout::Init(const Layout& other) {
   renderer3DWorldScale = other.renderer3DWorldScale;
   initialInstances = other.initialInstances;
   layers = other.layers;
+  environment.reset();
+  environmentEffects = other.GetEnvironmentEffects();
+  sceneCameras = other.sceneCameras;
+  activeSceneCameraId = other.activeSceneCameraId;
   variables = other.GetVariables();
 
   objectsContainer = other.objectsContainer;

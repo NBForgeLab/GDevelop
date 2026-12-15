@@ -9,16 +9,12 @@ namespace gdjs {
    * @category Core Engine > Layers
    */
   export class Layer extends gdjs.RuntimeLayer {
-    _cameraRotation: float = 0;
-    /** The camera zoom factor strictly greater than 0. */
-    _zoomFactor: float = 1;
-    _cameraX: float;
-    _cameraY: float;
-    _cameraZ: float = 0;
-    /**
-     * `_cameraZ` is dirty when the zoom factor is set last.
-     */
-    _isCameraZDirty: boolean = true;
+    private readonly _screenPose: LayerCameraPose | null;
+    private _deriveScreenZ = true;
+
+    private get _pose(): LayerCameraPose {
+      return this._screenPose || this.getRuntimeScene().camera3D;
+    }
 
     /**
      * @param layerData The data used to initialize the layer
@@ -29,27 +25,32 @@ namespace gdjs {
       instanceContainer: gdjs.RuntimeInstanceContainer
     ) {
       super(layerData, instanceContainer);
+      this._screenPose = this._renderer.getView3D() ? null : new gdjs.LayerCameraPose();
+      if (!this._screenPose) {
+        this._renderer.onCreated();
+        return;
+      }
 
       if (
         this._defaultCameraBehavior ===
         gdjs.RuntimeLayerDefaultCameraBehavior.TOP_LEFT_ANCHORED_IF_NEVER_MOVED
       ) {
         // If top-left must stay in the top-left corner, this means we center the camera on the current size.
-        this._cameraX = this._runtimeScene.getViewportOriginX();
-        this._cameraY = this._runtimeScene.getViewportOriginY();
+        this._pose.x = this._runtimeScene.getViewportOriginX();
+        this._pose.y = this._runtimeScene.getViewportOriginY();
       } else {
         // Otherwise, the default camera position is the center of the initial viewport.
-        this._cameraX =
+        this._pose.x =
           (this._runtimeScene.getInitialUnrotatedViewportMinX() +
             this._runtimeScene.getInitialUnrotatedViewportMaxX()) /
           2;
-        this._cameraY =
+        this._pose.y =
           (this._runtimeScene.getInitialUnrotatedViewportMinY() +
             this._runtimeScene.getInitialUnrotatedViewportMaxY()) /
           2;
       }
       if (this.getCameraType() === gdjs.RuntimeLayerCameraType.ORTHOGRAPHIC) {
-        this._cameraZ =
+        this._pose.z =
           (this._initialCamera3DFarPlaneDistance +
             this._initialCamera3DNearPlaneDistance) /
           2;
@@ -75,17 +76,18 @@ namespace gdjs {
       //
       // Note that anchor behavior is usually a better choice for UIs.
       if (
+        this._screenPose &&
         this._defaultCameraBehavior ===
           gdjs.RuntimeLayerDefaultCameraBehavior
             .TOP_LEFT_ANCHORED_IF_NEVER_MOVED &&
         // Have a safety margin of 1 pixel to avoid rounding errors.
-        Math.abs(this._cameraX - oldGameResolutionOriginX) < 1 &&
-        Math.abs(this._cameraY - oldGameResolutionOriginY) < 1 &&
-        this._zoomFactor === 1
+        Math.abs(this._pose.x - oldGameResolutionOriginX) < 1 &&
+        Math.abs(this._pose.y - oldGameResolutionOriginY) < 1 &&
+        this._pose.zoom === 1
       ) {
-        this._cameraX +=
+        this._pose.x +=
           this._runtimeScene.getViewportOriginX() - oldGameResolutionOriginX;
-        this._cameraY +=
+        this._pose.y +=
           this._runtimeScene.getViewportOriginY() - oldGameResolutionOriginY;
       }
 
@@ -101,7 +103,7 @@ namespace gdjs {
      */
     override getCameraX(cameraId?: integer): float {
       this._forceDimensionUpdate();
-      return this._cameraX;
+      return this._pose.x;
     }
 
     /**
@@ -112,7 +114,7 @@ namespace gdjs {
      */
     override getCameraY(cameraId?: integer): float {
       this._forceDimensionUpdate();
-      return this._cameraY;
+      return this._pose.y;
     }
 
     /**
@@ -122,8 +124,9 @@ namespace gdjs {
      * @param cameraId The camera number. Currently ignored.
      */
     override setCameraX(x: float, cameraId?: integer): void {
+      if (!this._screenPose && !Number.isFinite(x)) return;
       this._forceDimensionUpdate();
-      this._cameraX = x;
+      this._pose.x = x;
       this._renderer.updatePosition();
     }
 
@@ -134,8 +137,9 @@ namespace gdjs {
      * @param cameraId The camera number. Currently ignored.
      */
     override setCameraY(y: float, cameraId?: integer): void {
+      if (!this._screenPose && !Number.isFinite(y)) return;
       this._forceDimensionUpdate();
-      this._cameraY = y;
+      this._pose.y = y;
       this._renderer.updatePosition();
     }
 
@@ -147,7 +151,7 @@ namespace gdjs {
      * @return The width of the camera
      */
     override getCameraWidth(cameraId?: integer): float {
-      return this.getWidth() / this._zoomFactor;
+      return this.getWidth() / this._pose.zoom;
     }
 
     /**
@@ -158,7 +162,7 @@ namespace gdjs {
      * @return The height of the camera
      */
     override getCameraHeight(cameraId?: integer): float {
-      return this.getHeight() / this._zoomFactor;
+      return this.getHeight() / this._pose.zoom;
     }
 
     /**
@@ -168,11 +172,11 @@ namespace gdjs {
      * @param cameraId The camera number. Currently ignored.
      */
     override setCameraZoom(newZoom: float, cameraId?: integer): void {
-      if (newZoom <= 0) {
+      if (!Number.isFinite(newZoom) || newZoom <= 0) {
         return;
       }
-      this._zoomFactor = newZoom;
-      this._isCameraZDirty = true;
+      this._pose.zoom = newZoom;
+      this._deriveScreenZ = true;
       this._renderer.updatePosition();
     }
 
@@ -183,18 +187,19 @@ namespace gdjs {
      * @return The zoom.
      */
     override getCameraZoom(cameraId?: integer): float {
-      return this._zoomFactor;
+      return this._pose.zoom;
     }
 
     /**
      * Set the camera center Z position.
      *
-     * @param z The new y position.
+     * @param z The new Z position in game units.
      * @param fov The field of view.
      * @param cameraId The camera number. Currently ignored.
      */
     override setCameraZ(z: float, fov: float | null, cameraId?: integer): void {
-      if (fov) {
+      if (!Number.isFinite(z)) return;
+      if (this._screenPose && fov) {
         const cameraFovInRadians = gdjs.toRad(fov);
 
         // The zoom factor is capped to a not too big value to avoid infinity.
@@ -205,12 +210,13 @@ namespace gdjs {
         );
 
         if (zoomFactor > 0) {
-          this._zoomFactor = zoomFactor;
+          this._pose.zoom = zoomFactor;
         }
       }
 
-      this._cameraZ = z;
-      this._isCameraZDirty = false;
+      this._pose.z = z;
+      this._deriveScreenZ = false;
+      if (!this._screenPose) this.getRuntimeScene().camera3D.placed = true;
       this._renderer.updatePosition();
     }
 
@@ -222,8 +228,8 @@ namespace gdjs {
      * @return The z position of the camera
      */
     override getCameraZ(fov: float | null, cameraId?: integer): float {
-      if (!this._isCameraZDirty || !fov) {
-        return this._cameraZ;
+      if (!this._screenPose || !this._deriveScreenZ || !fov) {
+        return this._pose.z;
       }
 
       // Set the camera so that it displays the whole PixiJS plane, as if it was a 2D rendering.
@@ -245,7 +251,7 @@ namespace gdjs {
      * @return The rotation, in degrees.
      */
     override getCameraRotation(cameraId?: integer): float {
-      return this._cameraRotation;
+      return this._pose.rotation;
     }
 
     /**
@@ -256,7 +262,8 @@ namespace gdjs {
      * @param cameraId The camera number. Currently ignored.
      */
     override setCameraRotation(rotation: float, cameraId?: integer): void {
-      this._cameraRotation = rotation;
+      if (!this._screenPose && !Number.isFinite(rotation)) return;
+      this._pose.rotation = rotation;
       this._renderer.updatePosition();
       this._renderer.invalidateRotation();
     }
@@ -266,6 +273,7 @@ namespace gdjs {
     }
 
     override setCameraRotationY(rotationY: float, cameraId?: integer): void {
+      if (!this._screenPose && !Number.isFinite(rotationY)) return;
       this._renderer.setCameraRotationY(rotationY);
     }
 
@@ -274,6 +282,7 @@ namespace gdjs {
     }
 
     override setCameraRotationX(rotationX: float, cameraId?: integer): void {
+      if (!this._screenPose && !Number.isFinite(rotationX)) return;
       this._renderer.setCameraRotationX(rotationX);
     }
 
@@ -335,17 +344,17 @@ namespace gdjs {
       // The result parameter used to be optional.
       let position = result || [0, 0];
 
-      if (this._renderer.isCameraRotatedIn3D()) {
-        return this._renderer.transformTo3DWorld(x, y, 0, cameraId, result);
+      if (!this._screenPose) {
+        return this._renderer.transformTo3DWorld(x, y, 0, cameraId, position);
       }
 
       x -= this.getRuntimeScene()._cachedGameResolutionWidth / 2;
       y -= this.getRuntimeScene()._cachedGameResolutionHeight / 2;
-      x /= this._zoomFactor;
-      y /= this._zoomFactor;
+      x /= this._pose.zoom;
+      y /= this._pose.zoom;
 
       // Only compute angle and cos/sin once (allow heavy optimization from JS engines).
-      const angleInRadians = (this._cameraRotation / 180) * Math.PI;
+      const angleInRadians = (this._pose.rotation / 180) * Math.PI;
       const tmp = x;
       const cosValue = Math.cos(angleInRadians);
       const sinValue = Math.sin(angleInRadians);
@@ -378,11 +387,11 @@ namespace gdjs {
     ): FloatPoint {
       x -= this._runtimeScene.getViewportOriginX();
       y -= this._runtimeScene.getViewportOriginY();
-      x /= this._zoomFactor;
-      y /= this._zoomFactor;
+      x /= this._pose.zoom;
+      y /= this._pose.zoom;
 
       // Only compute angle and cos/sin once (allow heavy optimization from JS engines).
-      const angleInRadians = (this._cameraRotation / 180) * Math.PI;
+      const angleInRadians = (this._pose.rotation / 180) * Math.PI;
       const tmp = x;
       const cosValue = Math.cos(angleInRadians);
       const sinValue = Math.sin(angleInRadians);
@@ -398,7 +407,7 @@ namespace gdjs {
      * Convert a point from the container coordinates (for example,
      * an object position) to the canvas coordinates.
      *
-     * This method doesn't handle 3D rotations.
+     * Spatial layers use the scene plane at Z = 0.
      *
      * @param x The x position, in container coordinates.
      * @param y The y position, in container coordinates.
@@ -414,19 +423,21 @@ namespace gdjs {
       // This code duplicates applyLayerTransformation for performance reasons;
 
       // The result parameter used to be optional.
-      let position = result || [0, 0];
+      const position = result || [0, 0];
+      if (!this._screenPose)
+        return this._renderer.projectScenePoint(x, y, 0, position);
       x -= this.getCameraX(cameraId);
       y -= this.getCameraY(cameraId);
 
       // Only compute angle and cos/sin once (allow heavy optimization from JS engines).
-      const angleInRadians = (this._cameraRotation / 180) * Math.PI;
+      const angleInRadians = (this._pose.rotation / 180) * Math.PI;
       const tmp = x;
       const cosValue = Math.cos(-angleInRadians);
       const sinValue = Math.sin(-angleInRadians);
       x = cosValue * x - sinValue * y;
       y = sinValue * tmp + cosValue * y;
-      x *= this._zoomFactor;
-      y *= this._zoomFactor;
+      x *= this._pose.zoom;
+      y *= this._pose.zoom;
       position[0] = x + this.getRuntimeScene()._cachedGameResolutionWidth / 2;
       position[1] = y + this.getRuntimeScene()._cachedGameResolutionHeight / 2;
 
@@ -456,14 +467,14 @@ namespace gdjs {
       y -= this.getCameraY(cameraId);
 
       // Only compute angle and cos/sin once (allow heavy optimization from JS engines).
-      const angleInRadians = (this._cameraRotation / 180) * Math.PI;
+      const angleInRadians = (this._pose.rotation / 180) * Math.PI;
       const tmp = x;
       const cosValue = Math.cos(-angleInRadians);
       const sinValue = Math.sin(-angleInRadians);
       x = cosValue * x - sinValue * y;
       y = sinValue * tmp + cosValue * y;
-      x *= this._zoomFactor;
-      y *= this._zoomFactor;
+      x *= this._pose.zoom;
+      y *= this._pose.zoom;
       x += this._runtimeScene.getViewportOriginX();
       y += this._runtimeScene.getViewportOriginY();
 

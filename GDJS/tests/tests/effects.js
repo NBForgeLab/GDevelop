@@ -171,7 +171,7 @@ describe('gdjs.EffectsManager', () => {
     expect(runtimeLayer.isEffectEnabled('AddedKawaseBlurEffect')).to.be(true);
     expect(runtimeLayer.isEffectEnabled('InitialKawaseBlurEffect')).to.be(true);
   });
-  describe('post-processing passes of a 3D layer', () => {
+  describe('post-processing passes of the scene environment', () => {
     /** @type {Map<PIXI3D.Pass3D, string>} */
     const effectNamesByPass = new Map();
 
@@ -187,16 +187,14 @@ describe('gdjs.EffectsManager', () => {
           setEnabled: (target, enabled) =>
             enabled ? filter.applyEffect(target) : filter.removeEffect(target),
           applyEffect: (target) => {
-            if (!(target instanceof gdjs.Layer)) return false;
-            target
-              .getRenderer()
-              .addPostProcessingPass(pass, effectData.name);
+            if (!(target instanceof gdjs.SceneView3D)) return false;
+            target.addPostProcessingPass(pass, effectData.name);
             isEnabled = true;
             return true;
           },
           removeEffect: (target) => {
-            if (!(target instanceof gdjs.Layer)) return false;
-            target.getRenderer().removePostProcessingPass(pass);
+            if (!(target instanceof gdjs.SceneView3D)) return false;
+            target.removePostProcessingPass(pass);
             isEnabled = false;
             return true;
           },
@@ -234,7 +232,7 @@ describe('gdjs.EffectsManager', () => {
 
     /**
      * @param {EffectData[]} effects
-     * @returns {Promise<gdjs.Layer>}
+     * @returns {Promise<gdjs.SceneView3D>}
      */
     const make3DLayerWithEffects = async (effects) => {
       const runtimeGame = gdjs.getPixiRuntimeGame();
@@ -244,12 +242,13 @@ describe('gdjs.EffectsManager', () => {
       const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
       runtimeScene.loadFromScene({
         sceneData: {
+          environmentEffects: effects,
           layers: [
             {
               name: '',
               renderingType: '3d',
               visibility: true,
-              effects,
+              effects: [],
               cameras: [],
               ambientLightColorR: 0,
               ambientLightColorG: 0,
@@ -289,16 +288,17 @@ describe('gdjs.EffectsManager', () => {
         },
         usedExtensionsWithVariablesData: [],
       });
-      // @ts-ignore - The base layer is a gdjs.Layer.
-      return runtimeScene.getLayer('');
+      const world = runtimeScene.getRenderer().getSceneView3D();
+      if (!world) throw new Error('Missing scene view');
+      return world;
     };
 
     /**
-     * @param {gdjs.Layer} layer
+     * @param {gdjs.SceneView3D} layer
      * @returns {string[]} The names of the passes on the layer's View3D.
      */
     const getPostProcessingPassNames = (layer) => {
-      const view3D = layer.getRenderer().getView3D();
+      const view3D = layer.view;
       if (!view3D) throw new Error('The layer has no View3D.');
       return view3D.passes
         .filter((pass) => effectNamesByPass.has(pass))
@@ -348,7 +348,7 @@ describe('gdjs.EffectsManager', () => {
       layer.removeEffect('Third');
       layer.removeEffect('AddedLater');
       expect(getPostProcessingPassNames(layer)).to.eql([]);
-      expect(layer.getRenderer().hasPostProcessingPass()).to.be(false);
+      expect(layer.hasPostProcessingPass()).to.be(false);
     });
   });
 });

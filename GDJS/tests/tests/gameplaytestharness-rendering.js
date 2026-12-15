@@ -59,7 +59,7 @@ describe('gdjs.gameplayTests rendering', () => {
 
   /**
    * @param {string} name
-   * @param {'2d+3d' | '2d'} renderingType
+   * @param {'3d' | '2d'} renderingType
    * @returns {LayerData}
    */
   const createLayerData = (name, renderingType) => ({
@@ -98,7 +98,7 @@ describe('gdjs.gameplayTests rendering', () => {
       behaviorsSharedData: [],
       usedResources: [],
       objectsGroups: [],
-      layers: [createLayerData('', '2d+3d'), createLayerData('UI', '2d')],
+      layers: [createLayerData('', '3d'), createLayerData('UI', '2d')],
       objects: [
         createCubeObjectData('Ground', {
           width: 1000,

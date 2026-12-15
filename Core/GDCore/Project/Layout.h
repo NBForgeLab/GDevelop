@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <list>
 #include <map>
 #include <memory>
 #include <vector>
@@ -32,6 +33,55 @@ class BaseProfiler;
 #undef GetObject  // Disable an annoying macro
 
 namespace gd {
+
+/** A project-owned environment. Each runtime scene instantiates its own effects. */
+struct SceneEnvironment {
+  gd::String id;
+  gd::String name;
+  gd::EffectsContainer effects;
+};
+
+/** Authored camera defaults. Positions and vertical extent use game units.
+ * Rotations and vertical field of view use degrees. */
+class GD_CORE_API SceneCamera3D {
+ public:
+  explicit SceneCamera3D(const gd::String& name);
+  const gd::String& GetPersistentUuid() const { return persistentUuid; }
+  const gd::String& GetName() const { return name; }
+  void SetName(const gd::String& value) { name = value; }
+  bool HasPose() const { return hasPose; }
+  double GetX() const { return x; }
+  double GetY() const { return y; }
+  double GetZ() const { return z; }
+  double GetRotationX() const { return rotationX; }
+  double GetRotationY() const { return rotationY; }
+  double GetRotationZ() const { return rotationZ; }
+  double GetZoom() const { return zoom; }
+  double GetOrthographicExtent() const { return orthographicExtent; }
+  bool SetPose(double x, double y, double z, double rotationX,
+               double rotationY, double rotationZ);
+  bool SetOptics(double zoom, double orthographicExtent);
+  bool IsOrthographic() const { return orthographic; }
+  double GetFieldOfView() const { return fieldOfView; }
+  double GetNearPlane() const { return nearPlane; }
+  double GetFarPlane() const { return farPlane; }
+  bool SetProjection(bool orthographic, double fov, double near, double far);
+
+ private:
+  friend class Layout;
+  gd::String persistentUuid;
+  gd::String name;
+  bool hasPose = false;
+  double x = 0, y = 0, z = 0;
+  double rotationX = 0, rotationY = 0, rotationZ = 0;
+  double zoom = 1;
+  // Zero is internal only for a lens without an authored vertical extent.
+  double orthographicExtent = 0;
+  bool orthographic = false;
+  double fieldOfView = 45;
+  double nearPlane = 3;
+  double farPlane = 10000;
+};
 
 /**
  * \brief Represent a layout ( also called a scene ) of a project.
@@ -197,6 +247,30 @@ class GD_CORE_API Layout {
    * \brief Get the layers of the scene.
    */
   gd::LayersContainer& GetLayers() { return layers; }
+
+  gd::EffectsContainer& GetEnvironmentEffects() {
+    return environment ? environment->effects : environmentEffects;
+  }
+  const gd::EffectsContainer& GetEnvironmentEffects() const {
+    return environment ? environment->effects : environmentEffects;
+  }
+  gd::String GetEnvironmentId() const {
+    return environment ? environment->id : gd::String();
+  }
+  void MakeEnvironmentLocal();
+  gd::SceneCamera3D& AddSceneCamera(const gd::String& name);
+  bool EnsureSceneCamera(double width, double height);
+  gd::SceneCamera3D* DuplicateSceneCamera(const gd::String& id,
+                                         const gd::String& name);
+  bool RenameSceneCamera(const gd::String& id, const gd::String& name);
+  void SerializeSceneCamerasTo(SerializerElement& element) const;
+  bool UnserializeSceneCamerasFrom(const SerializerElement& element);
+  gd::SceneCamera3D* FindSceneCamera(const gd::String& id);
+  std::size_t GetSceneCamerasCount() const { return sceneCameras.size(); }
+  gd::SceneCamera3D* GetSceneCameraAt(std::size_t index);
+  const gd::String& GetActiveSceneCameraId() const { return activeSceneCameraId; }
+  bool SetActiveSceneCameraId(const gd::String& id);
+  bool RemoveSceneCamera(const gd::String& id);
 
   /**
    * @deprecated
@@ -401,7 +475,7 @@ class GD_CORE_API Layout {
   /**
    * \brief Serialize the layout.
    */
-  void SerializeTo(SerializerElement& element) const;
+  void SerializeTo(SerializerElement& element, bool asProjectMember = false) const;
 
   /**
    * \brief Unserialize the layout.
@@ -422,6 +496,12 @@ class GD_CORE_API Layout {
   gd::ObjectsContainer objectsContainer;
   gd::InitialInstancesContainer initialInstances;  ///< Initial instances
   gd::LayersContainer layers;
+  friend class Project;
+  std::shared_ptr<gd::SceneEnvironment> environment;
+  gd::EffectsContainer environmentEffects;
+  // Stable references for the editor while inserting and deleting cameras.
+  std::list<gd::SceneCamera3D> sceneCameras;
+  gd::String activeSceneCameraId;
   std::map<gd::String, std::unique_ptr<gd::BehaviorsSharedData>>
       behaviorsSharedData;   ///< Initial shared datas of behaviors
   bool stopSoundsOnStartup = true;  ///< True to make the scene stop all sounds at

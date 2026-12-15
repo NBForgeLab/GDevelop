@@ -25,19 +25,21 @@ namespace gd {
 
 namespace {
 
+void ExposeEffects(gd::Project &project,
+                   gd::EffectsContainer &effects,
+                   gd::ArbitraryResourceWorker &worker) {
+  for (std::size_t i = 0; i < effects.GetEffectsCount(); ++i)
+    gd::ResourceExposer::ExposeEffectResources(
+        project.GetCurrentPlatform(), effects.GetEffect(i), worker);
+}
+
 void ExposeLayersEffectResources(gd::Project &project,
                                  gd::LayersContainer &layers,
                                  gd::ArbitraryResourceWorker &worker) {
   for (std::size_t layerIndex = 0; layerIndex < layers.GetLayersCount();
        layerIndex++) {
     auto &layer = layers.GetLayer(layerIndex);
-    auto &effects = layer.GetEffects();
-    for (std::size_t effectIndex = 0; effectIndex < effects.GetEffectsCount();
-         effectIndex++) {
-      auto &effect = effects.GetEffect(effectIndex);
-      gd::ResourceExposer::ExposeEffectResources(project.GetCurrentPlatform(),
-                                                 effect, worker);
-    }
+    ExposeEffects(project, layer.GetEffects(), worker);
   }
 }
 
@@ -64,11 +66,16 @@ void ResourceExposer::ExposeWholeProjectResources(
   auto objectWorker = gd::GetResourceWorkerOnObjects(project, worker);
   gd::ProjectBrowserHelper::ExposeProjectObjects(project, objectWorker);
 
+  for (std::size_t i = 0; i < project.GetEnvironmentCount(); ++i)
+    ExposeEffects(project, project.GetEnvironmentAt(i).effects, worker);
+
   // Expose layer effect resources (scenes and custom object variants)
   for (std::size_t layoutIndex = 0; layoutIndex < project.GetLayoutsCount();
        layoutIndex++) {
-    ExposeLayersEffectResources(
-        project, project.GetLayout(layoutIndex).GetLayers(), worker);
+    auto &layout = project.GetLayout(layoutIndex);
+    if (layout.GetEnvironmentId().empty())
+      ExposeEffects(project, layout.GetEnvironmentEffects(), worker);
+    ExposeLayersEffectResources(project, layout.GetLayers(), worker);
   }
   for (std::size_t e = 0; e < project.GetEventsFunctionsExtensionsCount();
        e++) {
@@ -132,7 +139,8 @@ void ResourceExposer::ExposeLayoutResources(
   auto objectWorker = gd::GetResourceWorkerOnObjects(project, worker, shouldCheckObject);
   gd::ProjectBrowserHelper::ExposeLayoutObjects(layout, objectWorker);
 
-  // Expose layer effect resources
+  // Include the scene environment in per-scene preloading.
+  ExposeEffects(project, layout.GetEnvironmentEffects(), worker);
   ExposeLayersEffectResources(project, layout.GetLayers(), worker);
 
   // Expose event resources

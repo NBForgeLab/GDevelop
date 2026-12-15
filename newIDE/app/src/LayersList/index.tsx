@@ -43,7 +43,7 @@ import { type HTMLDataset } from '../Utils/HTMLDataset';
 import LightbulbIconOn from '../UI/CustomSvgIcons/LightbulbOn';
 import LightbulbIconOff from '../UI/CustomSvgIcons/LightbulbOff';
 import { mapReverseFor } from '../Utils/MapFor';
-import { addDefaultLightToLayer } from '../ProjectCreation/CreateProject';
+import { insertSceneLayer } from '../ProjectCreation/CreateProject';
 
 const gd: libGDevelop = global.gd;
 
@@ -315,7 +315,7 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
     );
     const forceUpdate = useForceUpdate();
     const { isMobile } = useResponsiveWindowSize();
-    const { showDeleteConfirmation } = useAlertDialog();
+    const { showDeleteConfirmation, showYesNoCancel } = useAlertDialog();
 
     const forceUpdateList = React.useCallback(() => {
       forceUpdate();
@@ -486,13 +486,34 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
       forceUpdate();
     }, [forceUpdate, onLayersModified, triggerUnsavedChanges]);
 
-    const addLayer = React.useCallback(() => {
+    const addLayer = React.useCallback(async () => {
+      const choice = layout && !eventsBasedObject
+        ? await showYesNoCancel({
+            title: t`Add a layer`,
+            message: t`Choose 2D for sprites and interfaces, or 3D to join the scene world.`,
+            yesButtonLabel: t`2D layer`,
+            noButtonLabel: t`3D layer`,
+            cancelButtonLabel: t`Cancel`,
+          })
+        : null;
+      if (choice !== null && choice !== 0 && choice !== 1) return;
       const name = newNameGenerator('Layer', (name) =>
         layersContainer.hasLayerNamed(name)
       );
-      layersContainer.insertNewLayer(name, layersContainer.getLayersCount());
+      const position = layersContainer.getLayersCount();
+      if (layout && choice !== null) {
+        insertSceneLayer(
+          project,
+          layout,
+          name,
+          position,
+          choice === 1 ? '3d' : '2d'
+        );
+      } else {
+        layersContainer.insertNewLayer(name, position);
+        layersContainer.getLayer(name).setRenderingType(layersContainer.getLayerAt(0).getRenderingType());
+      }
       const newLayer = layersContainer.getLayer(name);
-      addDefaultLightToLayer(newLayer);
       onCreateLayer();
       onLayerModified();
 
@@ -509,6 +530,10 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
       editName,
       forceUpdateList,
       layersContainer,
+      layout,
+      project,
+      eventsBasedObject,
+      showYesNoCancel,
       onCreateLayer,
       onLayerModified,
       onSelectLayer,

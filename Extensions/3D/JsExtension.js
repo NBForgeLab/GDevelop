@@ -2200,6 +2200,52 @@ module.exports = {
       .setGetter('gdjs.scene3d.camera.getFov')
       .setIncludeFile('Extensions/3D/Scene3DTools.js');
 
+    const environmentGroup = _('3D environment');
+    const environmentIcon = 'res/actions/effect_black.svg';
+    const environmentHelp = _('Affects all 3D groups in the current scene on this device. 2D layers keep their own effects.');
+    for (const [suffix, label, valueType, method] of [
+      ['Parameter', _('Scene effect property (number)'), 'expression', 'setEnvironmentEffectDoubleParameter'],
+      ['StringParameter', _('Scene effect property (text or choice)'), 'string', 'setEnvironmentEffectStringParameter'],
+      ['BooleanParameter', _('Scene effect property (boolean)'), 'yesorno', 'setEnvironmentEffectBooleanParameter'],
+    ]) {
+      extension.addAction(
+        'SetEnvironmentEffect' + suffix, label, environmentHelp,
+        _('Set _PARAM2_ to _PARAM3_ for scene effect _PARAM1_'),
+        environmentGroup, environmentIcon, environmentIcon
+      )
+        .addCodeOnlyParameter('currentScene', '')
+        .addParameter('layerEffectName', _('Scene effect or light'), 'sceneEnvironment')
+        .addParameter('layerEffectParameterName', _('Property'), 'sceneEnvironment')
+        .addParameter(valueType, _('New value'), '')
+        .setFunctionName('gdjs.evtTools.camera.' + method);
+    }
+    extension.addAction(
+      'EnableEnvironmentEffect', _('Enable or disable a scene effect'), environmentHelp,
+      _('Enable scene effect _PARAM1_ (yes or no) _PARAM2_'),
+      environmentGroup, environmentIcon, environmentIcon
+    )
+      .addCodeOnlyParameter('currentScene', '')
+      .addParameter('layerEffectName', _('Scene effect or light'), 'sceneEnvironment')
+      .addParameter('yesorno', _('Enable'), '')
+      .setFunctionName('gdjs.evtTools.camera.enableEnvironmentEffect');
+    extension.addCondition(
+      'EnvironmentEffectEnabled', _('Scene effect is enabled'), environmentHelp,
+      _('Scene effect _PARAM1_ is enabled'), environmentGroup, environmentIcon, environmentIcon
+    )
+      .addCodeOnlyParameter('currentScene', '')
+      .addParameter('layerEffectName', _('Scene effect or light'), 'sceneEnvironment')
+      .setFunctionName('gdjs.evtTools.camera.isEnvironmentEffectEnabled');
+    for (const [name, label, method] of [
+      ['EnvironmentEffectNumber', _('Current scene effect property'), 'getEnvironmentEffectNumber'],
+      ['AuthoredEnvironmentEffectNumber', _('Initial scene effect property'), 'getAuthoredEnvironmentEffectNumber'],
+    ]) {
+      extension.addExpression(name, label, environmentHelp, environmentGroup, environmentIcon)
+        .addCodeOnlyParameter('currentScene', '')
+        .addParameter('layerEffectName', _('Scene effect or light'), 'sceneEnvironment')
+        .addParameter('layerEffectParameterName', _('Numeric property'), 'sceneEnvironment')
+        .setFunctionName('gdjs.evtTools.camera.' + method);
+    }
+
     {
       const effect = extension
         .addEffect('LinearFog')
@@ -2284,6 +2330,50 @@ module.exports = {
     }
     {
       const effect = extension
+        .addEffect('ShadowSettings')
+        .setFullName(_('Scene shadows'))
+        .setDescription(_('Set shadow resolution and filtering for all lights in the scene.'))
+        .markAsNotWorkingForObjects()
+        .markAsOnlyWorkingFor3D()
+        .addIncludeFile('Extensions/3D/ShadowSettings.js');
+      const properties = effect.getProperties();
+      properties
+        .getOrCreate('shadowsEnabled')
+        .setValue('true')
+        .setType('boolean')
+        .setLabel(_('Enable scene shadows'));
+      properties
+        .getOrCreate('shadowQuality')
+        .setValue('medium')
+        .addChoice('low', _('Low quality (512)'))
+        .addChoice('medium', _('Medium quality (1024)'))
+        .addChoice('high', _('High quality (2048)'))
+        .addChoice('ultra', _('Ultra (4096, high memory use)'))
+        .setLabel(_('Shadow quality'))
+        .setDescription(
+          _(
+            'Resolution for all shadow maps in the scene.'
+          )
+        )
+        .setType('choice')
+        .setGroup(_('Shadows'));
+      properties
+        .getOrCreate('shadowFilter')
+        .setValue('pcf')
+        .setType('choice')
+        .addChoice('hard', _('Hard edges'))
+        .addChoice('pcf', _('PCF (4 samples)'))
+        .addChoice('pcf-high', _('PCF High (9 samples)'))
+        .setLabel(_('Shadow filter'))
+        .setDescription(
+          _(
+            'Filtering for all scene shadows. Changing this setting can recompile materials.'
+          )
+        )
+        .setGroup(_('Shadows'));
+    }
+    {
+      const effect = extension
         .addEffect('DirectionalLight')
         .setFullName(_('Directional light'))
         .setDescription(
@@ -2336,21 +2426,6 @@ module.exports = {
         .setType('boolean')
         .setGroup(_('Shadows'));
       properties
-        .getOrCreate('shadowQuality')
-        .setValue('medium')
-        .addChoice('low', _('Low quality (512)'))
-        .addChoice('medium', _('Medium quality (1024)'))
-        .addChoice('high', _('High quality (2048)'))
-        .addChoice('ultra', _('Ultra (4096, high memory use)'))
-        .setLabel(_('Shadow quality'))
-        .setDescription(
-          _(
-            'Applies to all shadow maps in this layer. The last enabled directional light sets the quality.'
-          )
-        )
-        .setType('choice')
-        .setGroup(_('Shadows'));
-      properties
         .getOrCreate('shadowRenderingMode')
         .setValue('fittedToCameraView')
         .addChoice('fittedToCameraView', _('Camera cascades'))
@@ -2375,8 +2450,7 @@ module.exports = {
         )
         .setType('number')
         .setMeasurementUnit(gd.MeasurementUnit.getPixel())
-        .setGroup(_('Shadows'))
-        .setAdvanced(true);
+        .setGroup(_('Shadows'));
       properties
         .getOrCreate('shadowCascades')
         .setValue('3')
@@ -2398,8 +2472,7 @@ module.exports = {
             'From 0 for equal distances to 1 for more detail near the camera. Applies to multiple camera cascades only.'
           )
         )
-        .setGroup(_('Shadows'))
-        .setAdvanced(true);
+        .setGroup(_('Shadows'));
       properties
         .getOrCreate('shadowDistance')
         .setValue('2000')
@@ -2413,18 +2486,12 @@ module.exports = {
         .setMeasurementUnit(gd.MeasurementUnit.getPixel())
         .setGroup(_('Shadows'));
       properties
-        .getOrCreate('shadowFilter')
-        .setValue('pcf')
+        .getOrCreate('shadowBiasMode')
+        .setValue('automatic')
+        .addChoice('automatic', _('Automatic'))
+        .addChoice('manual', _('Manual'))
         .setType('choice')
-        .addChoice('hard', _('Hard edges'))
-        .addChoice('pcf', _('PCF (4 samples)'))
-        .addChoice('pcf-high', _('PCF High (9 samples)'))
-        .setLabel(_('Shadow filter'))
-        .setDescription(
-          _(
-            'Applies to all shadows in this layer. The last enabled directional light sets the filter. Changing it can recompile materials.'
-          )
-        )
+        .setLabel(_('Shadow bias mode'))
         .setGroup(_('Shadows'));
       properties
         .getOrCreate('minimumShadowBias')
@@ -2432,12 +2499,11 @@ module.exports = {
         .setLabel(_('Shadow bias'))
         .setDescription(
           _(
-            'Fraction of the shadow depth range. Zero uses the default (0.001). Increase slightly to remove stripes. Excessive bias detaches shadows.'
+            'Fraction of the shadow depth range. In manual mode zero applies no depth offset. Increase slightly to remove stripes. Excessive bias detaches shadows.'
           )
         )
         .setType('number')
-        .setGroup(_('Shadows'))
-        .setAdvanced(true);
+        .setGroup(_('Shadows'));
       properties
         .getOrCreate('shadowNormalBias')
         .setValue('0')
@@ -2445,7 +2511,7 @@ module.exports = {
         .setMeasurementUnit(gd.MeasurementUnit.getPixel())
         .setDescription(
           _(
-            'Offset along the surface normal, in scene pixels. Zero automatically adjusts to the shadow resolution and each cascade.'
+            'Offset along the surface normal, in scene pixels. In manual mode zero applies no normal offset.'
           )
         )
         .setType('number')

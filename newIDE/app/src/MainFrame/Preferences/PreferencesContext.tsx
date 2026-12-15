@@ -1,3 +1,4 @@
+import type { SceneCameraLocks } from '../../SceneEditor/SceneCameraLocks';
 import { Trans } from '@lingui/macro';
 import * as React from 'react';
 import type {
@@ -186,6 +187,7 @@ export type EditorStateForPropertyPanel = {
  * preference dialog.
  */
 export type EditorStateForProject = {
+  sceneCameraLocks?: SceneCameraLocks;
   editorTabs: EditorTabsPersistedState | null;
   propertiesPanel: {
     [key: string]: {

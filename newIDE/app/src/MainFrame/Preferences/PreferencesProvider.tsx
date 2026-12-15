@@ -1225,6 +1225,7 @@ export default class PreferencesProvider extends React.Component<Props, State> {
       editorTabs:
         editorState.editorTabs == null ? null : editorState.editorTabs,
       propertiesPanel: editorState.propertiesPanel || {},
+      sceneCameraLocks: editorState.sceneCameraLocks,
     };
   }
 

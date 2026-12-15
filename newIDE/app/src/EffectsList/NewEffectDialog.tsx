@@ -1,3 +1,4 @@
+import { canAddEnvironmentEffect } from './EnvironmentEffects';
 import { t, Trans } from '@lingui/macro';
 import * as React from 'react';
 import ButtonBase from '@material-ui/core/ButtonBase';
@@ -182,9 +183,10 @@ const NewEffectFromScratch = ({
   const availableEffectMetadata = React.useMemo(
     () =>
       enumerateEffectsMetadata(project).filter((effectMetadata) =>
-        isEffectWorkingFor(effectMetadata, { target, layerRenderingType })
+        isEffectWorkingFor(effectMetadata, { target, layerRenderingType }) &&
+          canAddEnvironmentEffect(effectsContainer, effectMetadata.type)
       ),
-    [project, target, layerRenderingType]
+    [project, target, layerRenderingType, effectsContainer]
   );
 
   // Only offer to filter by 2D/3D when both kinds can be added.
@@ -307,10 +309,11 @@ function NewEffectDialog({
     () =>
       enumerateEffectsMetadata(project)
         .filter((effectMetadata) =>
-          isEffectWorkingFor(effectMetadata, { target, layerRenderingType })
+          isEffectWorkingFor(effectMetadata, { target, layerRenderingType }) &&
+          canAddEnvironmentEffect(effectsContainer, effectMetadata.type)
         )
         .map((effectMetadata) => effectMetadata.type),
-    [project, target, layerRenderingType]
+    [project, target, layerRenderingType, effectsContainer]
   );
   const shopNavigationState = React.useContext(AssetStoreNavigatorContext);
   const { openedAssetShortHeader } = shopNavigationState.getCurrentPage();

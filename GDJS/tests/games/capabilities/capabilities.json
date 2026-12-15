@@ -1185,7 +1185,7 @@
           "customSize": true,
           "depth": 126.62093638441864,
           "height": 157,
-          "layer": "",
+          "layer": "World",
           "name": "FemalWitch",
           "persistentUuid": "533a81d2-282a-4b64-b419-073f83f54fdb",
           "width": 42.08072282741785,
@@ -6749,8 +6749,8 @@
           "followBaseLayerCamera": false,
           "isLightingLayer": false,
           "isLocked": false,
-          "name": "",
-          "renderingType": "",
+          "name": "World",
+          "renderingType": "3d",
           "visibility": true,
           "cameras": [
             {
@@ -6764,23 +6764,36 @@
               "width": 0
             }
           ],
-          "effects": [
+          "effects": [],
+          "persistentUuid": "c56e605b-68bb-4434-a4ea-0847c0954ea2"
+        },
+        {
+          "ambientLightColorB": 200,
+          "ambientLightColorG": 200,
+          "ambientLightColorR": 200,
+          "camera3DFarPlaneDistance": 10000,
+          "camera3DFieldOfView": 45,
+          "camera3DNearPlaneDistance": 0.1,
+          "cameraType": "perspective",
+          "followBaseLayerCamera": false,
+          "isLightingLayer": false,
+          "isLocked": false,
+          "name": "",
+          "renderingType": "2d",
+          "visibility": true,
+          "cameras": [
             {
-              "effectType": "Scene3D::HemisphereLight",
-              "name": "3D Light",
-              "doubleParameters": {
-                "elevation": 45,
-                "intensity": 1,
-                "rotation": 0
-              },
-              "stringParameters": {
-                "groundColor": "64;64;64",
-                "skyColor": "255;255;255",
-                "top": "Y-"
-              },
-              "booleanParameters": {}
+              "defaultSize": true,
+              "defaultViewport": true,
+              "height": 0,
+              "viewportBottom": 1,
+              "viewportLeft": 0,
+              "viewportRight": 1,
+              "viewportTop": 0,
+              "width": 0
             }
-          ]
+          ],
+          "effects": []
         }
       ],
       "behaviorsSharedData": [
@@ -6820,6 +6833,35 @@
           "name": "Text",
           "type": "TextContainerCapability::TextContainerBehavior"
         }
+      ],
+      "sceneCameras": [
+        {
+          "persistentUuid": "e84dbc5a-1986-407a-9562-17ca3b4dec75",
+          "name": "Main",
+          "orthographic": false,
+          "fieldOfView": 45,
+          "nearPlane": 0.1,
+          "farPlane": 10000
+        }
+      ],
+      "activeSceneCameraId": "e84dbc5a-1986-407a-9562-17ca3b4dec75",
+      "environmentEffects": [
+        {
+          "effectType": "Scene3D::HemisphereLight",
+          "name": "3D Light",
+          "doubleParameters": {
+            "elevation": 45,
+            "intensity": 1,
+            "rotation": 0
+          },
+          "stringParameters": {
+            "groundColor": "64;64;64",
+            "skyColor": "255;255;255",
+            "top": "Y-"
+          },
+          "booleanParameters": {},
+          "persistentUuid": "206b1b4d-fec0-4391-93eb-692b2569fb93"
+        }
       ]
     },
     {
@@ -6853,7 +6895,7 @@
           "customSize": true,
           "depth": 126.62093638441864,
           "height": 157,
-          "layer": "",
+          "layer": "World",
           "name": "FemalWitch",
           "persistentUuid": "0338c35f-1cee-48cf-a8f9-7efa2884bff5",
           "width": 42.08072282741785,
@@ -8907,8 +8949,8 @@
           "followBaseLayerCamera": false,
           "isLightingLayer": false,
           "isLocked": false,
-          "name": "",
-          "renderingType": "",
+          "name": "World",
+          "renderingType": "3d",
           "visibility": true,
           "cameras": [
             {
@@ -8922,23 +8964,36 @@
               "width": 0
             }
           ],
-          "effects": [
+          "effects": [],
+          "persistentUuid": "93f72f64-2187-4e5d-9e19-7d5f71e330b1"
+        },
+        {
+          "ambientLightColorB": 200,
+          "ambientLightColorG": 200,
+          "ambientLightColorR": 200,
+          "camera3DFarPlaneDistance": 10000,
+          "camera3DFieldOfView": 45,
+          "camera3DNearPlaneDistance": 0.1,
+          "cameraType": "perspective",
+          "followBaseLayerCamera": false,
+          "isLightingLayer": false,
+          "isLocked": false,
+          "name": "",
+          "renderingType": "2d",
+          "visibility": true,
+          "cameras": [
             {
-              "effectType": "Scene3D::HemisphereLight",
-              "name": "3D Light",
-              "doubleParameters": {
-                "elevation": 45,
-                "intensity": 1,
-                "rotation": 0
-              },
-              "stringParameters": {
-                "groundColor": "64;64;64",
-                "skyColor": "255;255;255",
-                "top": "Y-"
-              },
-              "booleanParameters": {}
+              "defaultSize": true,
+              "defaultViewport": true,
+              "height": 0,
+              "viewportBottom": 1,
+              "viewportLeft": 0,
+              "viewportRight": 1,
+              "viewportTop": 0,
+              "width": 0
             }
-          ]
+          ],
+          "effects": []
         }
       ],
       "behaviorsSharedData": [
@@ -8969,6 +9024,35 @@
         {
           "name": "Scale",
           "type": "ScalableCapability::ScalableBehavior"
+        }
+      ],
+      "sceneCameras": [
+        {
+          "persistentUuid": "d91e3a3b-1eb7-45c6-aa57-ea361b336c57",
+          "name": "Main",
+          "orthographic": false,
+          "fieldOfView": 45,
+          "nearPlane": 0.1,
+          "farPlane": 10000
+        }
+      ],
+      "activeSceneCameraId": "d91e3a3b-1eb7-45c6-aa57-ea361b336c57",
+      "environmentEffects": [
+        {
+          "effectType": "Scene3D::HemisphereLight",
+          "name": "3D Light",
+          "doubleParameters": {
+            "elevation": 45,
+            "intensity": 1,
+            "rotation": 0
+          },
+          "stringParameters": {
+            "groundColor": "64;64;64",
+            "skyColor": "255;255;255",
+            "top": "Y-"
+          },
+          "booleanParameters": {},
+          "persistentUuid": "87ab6ce4-9a89-4c32-9567-da85293c039d"
         }
       ]
     },
@@ -9316,7 +9400,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [
             {
@@ -9330,23 +9414,7 @@
               "width": 0
             }
           ],
-          "effects": [
-            {
-              "effectType": "Scene3D::HemisphereLight",
-              "name": "3D Light",
-              "doubleParameters": {
-                "elevation": 45,
-                "intensity": 1,
-                "rotation": 0
-              },
-              "stringParameters": {
-                "groundColor": "64;64;64",
-                "skyColor": "255;255;255",
-                "top": "Y-"
-              },
-              "booleanParameters": {}
-            }
-          ]
+          "effects": []
         }
       ],
       "behaviorsSharedData": [
@@ -12123,7 +12191,7 @@
               "isLightingLayer": false,
               "isLocked": false,
               "name": "",
-              "renderingType": "",
+              "renderingType": "2d",
               "visibility": true,
               "cameras": [
                 {
@@ -15974,7 +16042,7 @@
               "isLightingLayer": false,
               "isLocked": false,
               "name": "",
-              "renderingType": "",
+              "renderingType": "2d",
               "visibility": true,
               "cameras": [
                 {
@@ -18710,7 +18778,7 @@
               "isLightingLayer": false,
               "isLocked": false,
               "name": "",
-              "renderingType": "",
+              "renderingType": "2d",
               "visibility": true,
               "cameras": [
                 {

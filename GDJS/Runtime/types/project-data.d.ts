@@ -307,7 +307,30 @@ declare interface InstanceContainerData {
   layers: LayerData[];
 }
 
+declare interface SceneCamera3DData {
+  persistentUuid: string;
+  name: string;
+  /** Omit the whole pose to fit the game area. Rotations are in degrees. */
+  x?: number;
+  y?: number;
+  z?: number;
+  rotationX?: number;
+  rotationY?: number;
+  rotationZ?: number;
+  zoom?: number;
+  /** Vertical span in game units at zoom 1. Defaults to viewport height. */
+  orthographicExtent?: number;
+  orthographic: boolean;
+  fieldOfView: number;
+  nearPlane: number;
+  farPlane: number;
+}
+
 declare interface LayoutData extends InstanceContainerData {
+  sceneCameras?: SceneCamera3DData[];
+  activeSceneCameraId?: string;
+  environmentEffects?: EffectData[];
+  _hiddenEnvironmentEffects?: EffectData[];
   r: number;
   v: number;
   b: number;
@@ -326,7 +349,14 @@ declare interface LayoutData extends InstanceContainerData {
 declare interface InstancesEditorSettings {
   editorMode?: '2d-editor' | '3d-editor';
   gameEditorMode?: 'instances-editor' | 'embedded-game';
-  /** `true` if the grid is shown. */
+  /** Independent visibility for the spatial reference plane. */
+  worldGridVisible?: boolean;
+  worldGridPlane?: 'XY' | 'XZ' | 'YZ';
+  worldGridAxes?: boolean;
+  worldGridAdaptive?: boolean;
+  worldGridMajor?: number;
+  rotationSnapDegrees?: number;
+  scaleSnapPercent?: number;
   grid: boolean;
   gridType: 'rectangular' | 'isometric';
   gridWidth: float;
@@ -502,7 +532,8 @@ declare interface InstanceStringProperty {
 
 declare interface LayerData {
   name: string;
-  renderingType?: '' | '2d' | '3d' | '2d+3d';
+  persistentUuid?: string;
+  renderingType?: '2d' | '3d';
   cameraType?: 'perspective' | 'orthographic';
   defaultCameraBehavior?: 'top-left-anchored-if-never-moved' | 'do-nothing';
   visibility: boolean;
@@ -516,7 +547,6 @@ declare interface LayerData {
   camera3DFieldOfView?: float;
   camera3DFarPlaneDistance?: float;
   camera3DNearPlaneDistance?: float;
-  camera2DPlaneMaxDrawingDistance?: float;
   isLightingLayer: boolean;
   followBaseLayerCamera: boolean;
   isLocked?: boolean;
@@ -534,6 +564,7 @@ declare interface CameraData {
 }
 
 declare interface EffectData {
+  persistentUuid?: string;
   effectType: string;
   name: string;
   disabled?: boolean;

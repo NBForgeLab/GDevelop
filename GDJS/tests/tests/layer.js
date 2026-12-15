@@ -189,14 +189,14 @@ describe('gdjs.Layer', () => {
 		});
 	});
 
-	it('composes View3D and 2D Pixi container inside a 2D+3D layer', async () => {
+	it('renders a spatial layer through its scene view without a 2D projection', async () => {
 		const runtimeGameWithCanvas = gdjs.getPixiRuntimeGame();
 		await runtimeGameWithCanvas
 			.getRenderer()
 			.createStandardCanvas(document.createElement('div'));
 		const runtimeSceneWithCanvas = new gdjs.RuntimeScene(runtimeGameWithCanvas);
 		const layer = new gdjs.Layer(
-			{ name: 'My layer', renderingType: '2d+3d', visibility: true, effects: [] },
+			{ name: 'My layer', renderingType: '3d', visibility: true, effects: [] },
 			runtimeSceneWithCanvas
 		);
 		const layerRenderer = layer.getRenderer();
@@ -205,7 +205,10 @@ describe('gdjs.Layer', () => {
 		const layerContainer = layerRenderer.getRendererObject();
 		const view3D = layerRenderer.getView3D();
 		expect(view3D).to.not.be(null);
-		expect(layerContainer.children.length).to.be(2);
-		expect(layerContainer.children[0]).to.be(view3D);
+		expect(layerContainer.children.length).to.be(0);
+		expect(view3D.parent).to.be(runtimeSceneWithCanvas.getRenderer().getRendererObject());
+		layerRenderer.onSceneUnloaded();
+		expect(view3D.destroyed).to.be(true);
+		runtimeGameWithCanvas.dispose(true);
 	});
 });

@@ -208,6 +208,9 @@ const renderEventsUsageSecondaryText = (
 };
 
 const getOtherUsageKey = (usage: ResourceOtherUsage): string => {
+  if (usage.kind === 'scene-environment') {
+    return JSON.stringify([usage.kind, usage.sceneName, usage.effectName]);
+  }
   if (usage.kind === 'layer-effect') {
     return `layer-effect:${usage.sceneName}:${usage.layerName}:${usage.effectName}`;
   }
@@ -224,6 +227,7 @@ const renderOtherUsagePrimaryText = (
   usage: ResourceOtherUsage
 ): React.ReactNode => {
   if (
+    usage.kind === 'scene-environment' ||
     usage.kind === 'layer-effect' ||
     usage.kind === 'custom-object-layer-effect'
   ) {
@@ -249,6 +253,10 @@ const renderOtherUsageIcon = (usage: ResourceOtherUsage): React.ReactNode =>
 const renderOtherUsageSecondaryText = (
   usage: ResourceOtherUsage
 ): React.ReactNode => {
+  if (usage.kind === 'scene-environment') {
+    const { sceneName } = usage;
+    return <Trans>Environment of the scene {sceneName}</Trans>;
+  }
   if (usage.kind === 'layer-effect') {
     const { sceneName, layerName } = usage;
     if (!layerName) {
@@ -383,7 +391,7 @@ const ResourceUsages = ({
   const getOpenOtherUsageHandler = (
     usage: ResourceOtherUsage
   ): (() => void) | null => {
-    if (usage.kind === 'layer-effect') {
+    if (usage.kind === 'layer-effect' || usage.kind === 'scene-environment') {
       return getOpenSceneHandler(usage.sceneName);
     }
     if (usage.kind === 'custom-object-layer-effect') {

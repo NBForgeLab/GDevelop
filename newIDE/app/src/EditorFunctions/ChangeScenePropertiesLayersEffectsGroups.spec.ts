@@ -738,7 +738,44 @@ describe('change_scene_properties_layers_effects_groups', () => {
     expect(testScene.getLayers().hasLayerNamed('HUD')).toBe(true);
   });
 
-  it('changes the 3D camera of a layer', async () => {
+  it('frames the first scripted spatial group using the project resolution', async () => {
+    project.setGameResolutionSize(1366, 768);
+    await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction({
+      ...makeFakeLaunchFunctionOptionsWithProject(project),
+      args: {
+        scene_name: 'TestScene',
+        changed_layers: [
+          { layer_name: 'Geometry', new_rendering_type: '3d' },
+          { layer_name: 'Props', new_rendering_type: '3d' },
+        ],
+      },
+    });
+    expect(testScene.getSceneCamerasCount()).toBe(1);
+    const camera = testScene.findSceneCamera(testScene.getActiveSceneCameraId());
+    expect([camera.getX(), camera.getY()]).toEqual([683, 384]);
+  });
+
+  it('edits the addressed inactive camera without falling back on a stale ID', async () => {
+    testScene.getLayer('').setRenderingType('3d');
+    testScene.ensureSceneCamera(1366, 768);
+    const main = testScene.findSceneCamera(testScene.getActiveSceneCameraId());
+    const original = main.getFieldOfView();
+    const inactive = testScene.duplicateSceneCamera(main.getPersistentUuid(), 'Survey');
+    await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction({
+      ...makeFakeLaunchFunctionOptionsWithProject(project),
+      args: {
+        scene_name: 'TestScene',
+        changed_layers: [
+          { layer_name: '', scene_camera_id: inactive.getPersistentUuid(), new_camera_3d_field_of_view: 72 },
+          { layer_name: '', scene_camera_id: 'stale', new_camera_3d_field_of_view: 33 },
+        ],
+      },
+    });
+    expect(main.getFieldOfView()).toBe(original);
+    expect(inactive.getFieldOfView()).toBe(72);
+  });
+
+  it('updates one active scene camera through two spatial groups', async () => {
     const result: EditorFunctionGenericOutput =
       await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction(
         {
@@ -748,12 +785,14 @@ describe('change_scene_properties_layers_effects_groups', () => {
             changed_layers: [
               {
                 layer_name: '',
+                new_rendering_type: '3d',
                 new_camera_3d_near_plane_distance: 8,
                 new_camera_3d_far_plane_distance: 110000,
                 new_camera_3d_field_of_view: 58,
               },
               {
                 layer_name: 'Far',
+                new_rendering_type: '3d',
                 new_camera_3d_far_plane_distance: 50000,
               },
             ],
@@ -762,23 +801,21 @@ describe('change_scene_properties_layers_effects_groups', () => {
       );
 
     expect(result.success).toBe(true);
-    const baseLayer = testScene.getLayers().getLayer('');
-    expect(baseLayer.getCamera3DNearPlaneDistance()).toBe(8);
-    expect(baseLayer.getCamera3DFarPlaneDistance()).toBe(110000);
-    expect(baseLayer.getCamera3DFieldOfView()).toBe(58);
-    expect(result.message).toContain(
-      'Set the 3D camera of layer "" for scene "TestScene": near plane distance 8, far plane distance 110000, field of view 58°.'
-    );
-    expect(
-      testScene.getLayers().getLayer('Far').getCamera3DFarPlaneDistance()
-    ).toBe(50000);
+    const camera = testScene.findSceneCamera(testScene.getActiveSceneCameraId());
+    expect(testScene.getSceneCamerasCount()).toBe(1);
+    expect(camera.getNearPlane()).toBe(8);
+    expect(camera.getFarPlane()).toBe(50000);
+    expect(camera.getFieldOfView()).toBe(58);
+    expect(result.message).toContain('Updated the active scene camera');
   });
 
   it('refuses values the 3D camera of a layer cannot have', async () => {
     const baseLayer = testScene.getLayers().getLayer('');
-    const initialNearPlaneDistance = baseLayer.getCamera3DNearPlaneDistance();
-    const initialFarPlaneDistance = baseLayer.getCamera3DFarPlaneDistance();
-    const initialFieldOfView = baseLayer.getCamera3DFieldOfView();
+    baseLayer.setRenderingType('3d');
+    const camera = testScene.addSceneCamera('Main');
+    const initialNearPlaneDistance = camera.getNearPlane();
+    const initialFarPlaneDistance = camera.getFarPlane();
+    const initialFieldOfView = camera.getFieldOfView();
 
     const result: EditorFunctionGenericOutput =
       await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction(
@@ -797,19 +834,10 @@ describe('change_scene_properties_layers_effects_groups', () => {
         }
       );
 
-    expect(baseLayer.getCamera3DNearPlaneDistance()).toBe(
-      initialNearPlaneDistance
-    );
-    expect(baseLayer.getCamera3DFarPlaneDistance()).toBe(
-      initialFarPlaneDistance
-    );
-    expect(baseLayer.getCamera3DFieldOfView()).toBe(initialFieldOfView);
-    expect(result.warnings).toContain(
-      'The near plane distance of the 3D camera must be greater than 0 and lower than the far plane distance'
-    );
-    expect(result.warnings).toContain(
-      'The field of view of the 3D camera must be greater than 0° and at most 180°'
-    );
+    expect(camera.getNearPlane()).toBe(initialNearPlaneDistance);
+    expect(camera.getFarPlane()).toBe(initialFarPlaneDistance);
+    expect(camera.getFieldOfView()).toBe(initialFieldOfView);
+    expect(result.warnings).toContain('Projection unchanged.');
   });
 
   it('changes the rendering type, the camera type and the default camera behavior of a layer', async () => {
@@ -824,7 +852,7 @@ describe('change_scene_properties_layers_effects_groups', () => {
                 layer_name: '',
                 new_rendering_type: '3d',
                 new_camera_type: 'orthographic',
-                new_camera_3d_near_plane_distance: 0,
+                new_camera_3d_near_plane_distance: 0.5,
               },
               {
                 layer_name: 'UI',
@@ -839,9 +867,9 @@ describe('change_scene_properties_layers_effects_groups', () => {
     expect(result.success).toBe(true);
     const baseLayer = testScene.getLayers().getLayer('');
     expect(baseLayer.getRenderingType()).toBe('3d');
-    expect(baseLayer.getCameraType()).toBe('orthographic');
-    // Allowed with an orthographic camera only.
-    expect(baseLayer.getCamera3DNearPlaneDistance()).toBe(0);
+    const camera = testScene.findSceneCamera(testScene.getActiveSceneCameraId());
+    expect(camera.isOrthographic()).toBe(true);
+    expect(camera.getNearPlane()).toBe(0.5);
     const uiLayer = testScene.getLayers().getLayer('UI');
     expect(uiLayer.getRenderingType()).toBe('2d');
     expect(uiLayer.getDefaultCameraBehavior()).toBe(
@@ -851,7 +879,7 @@ describe('change_scene_properties_layers_effects_groups', () => {
       'Set the rendering type of layer "" to "3d" for scene "TestScene".'
     );
     expect(result.message).toContain(
-      'Set the camera type of layer "" to "orthographic" for scene "TestScene".'
+      'Updated the active scene camera shared by all 3D layers.'
     );
     expect(result.message).toContain(
       'Set the default camera behavior of layer "UI" to "top-left-anchored-if-never-moved" for scene "TestScene".'
@@ -860,8 +888,8 @@ describe('change_scene_properties_layers_effects_groups', () => {
 
   it('refuses values the rendering type, the camera type and the default camera behavior cannot have', async () => {
     const baseLayer = testScene.getLayers().getLayer('');
-    baseLayer.setCameraType('orthographic');
-    baseLayer.setCamera3DNearPlaneDistance(0);
+    const camera = testScene.addSceneCamera('Main');
+    camera.setProjection(true, 45, 1, 1000);
     const initialRenderingType = baseLayer.getRenderingType();
     const initialDefaultCameraBehavior = baseLayer.getDefaultCameraBehavior();
 
@@ -884,15 +912,15 @@ describe('change_scene_properties_layers_effects_groups', () => {
       );
 
     expect(baseLayer.getRenderingType()).toBe(initialRenderingType);
-    expect(baseLayer.getCameraType()).toBe('orthographic');
+    expect(camera.isOrthographic()).toBe(true);
     expect(baseLayer.getDefaultCameraBehavior()).toBe(
       initialDefaultCameraBehavior
     );
     expect(result.warnings).toContain(
-      'Unknown rendering type "isometric" for layer "": use "" (2D and 3D objects, the default), "2d", "3d" or "2d+3d".'
+      'Unknown rendering type "isometric" for layer "" in scene "TestScene": use "2d" or "3d".'
     );
     expect(result.warnings).toContain(
-      'The camera of layer "" was not changed to "perspective": its near plane distance (0) must be greater than 0 with a perspective camera. Set `new_camera_3d_near_plane_distance` too.'
+      'Choose a 3D layer to edit the shared scene camera.'
     );
     expect(result.warnings).toContain(
       'Unknown default camera behavior "follow-player" for layer "": use "do-nothing" (the camera stays centered) or "top-left-anchored-if-never-moved".'

@@ -1,3 +1,4 @@
+const { projectHandleToViewport } = require('../project-gizmo');
 const fs = require('node:fs');
 const path = require('node:path');
 const { cp, mkdir, readFile, writeFile } = require('node:fs/promises');
@@ -24,6 +25,16 @@ const test = baseTest.extend({
     );
     const project = JSON.parse(await readFile(copiedProjectFile, 'utf8'));
     project.firstLayout = 'Untitled scene';
+    require('../spatial-fixture').prepareSpatialFixture(project);
+    // Use a reproducible non-uniform box regardless of edits to the local project.
+    const model = project.layouts
+      .find(scene => scene.name === project.firstLayout)
+      .instances.find(instance => instance.persistentUuid === '83f88afe-52e8-43dc-b938-de0435381c01');
+    if (!model || model.name !== 'New3DModel') throw new Error('Missing gizmo fixture model');
+    Object.assign(model, {
+      x: 392, y: 298, z: 0, customSize: true, width: 21, height: 100, depth: 93,
+      angle: 0, rotationX: 0, rotationY: 0,
+    });
     await writeFile(copiedProjectFile, JSON.stringify(project, null, 2));
     await use(copiedProjectFile);
   },
@@ -111,71 +122,6 @@ const readSelectedObjectState = async (frame, objectName) =>
     };
   }, objectName);
 
-const projectHandleToViewport = async (page, frame, localOffset) => {
-  const iframeBox = await page
-    .locator('iframe[title="Game Preview"]')
-    .first()
-    .boundingBox();
-  if (!iframeBox) throw new Error('Expected Game Preview iframe boundingBox.');
-
-  const clientPoint = await frame.evaluate((offset) => {
-    const editor = window.__testInGameEditor;
-    const gizmo = editor._selectionControls3D.transformGizmo;
-    gizmo.syncTransform();
-    const helper = gizmo.getHelper();
-    const PIXI3D = window.PIXI3D;
-    const worldPoint = new PIXI3D.Vector3(offset[0], offset[1], offset[2])
-      .applyQuaternion(helper.quaternion)
-      .multiplyScalar(helper.scale.x)
-      .add(helper.position);
-
-    const camera3D = editor
-      .getCurrentScene()
-      .getLayer('')
-      .getRenderer()
-      .getCamera3D();
-    const mat = new PIXI3D.Matrix4().compose(
-      camera3D.position,
-      camera3D.quaternion,
-      camera3D.scale
-    );
-    const m = mat.elements;
-    const delta = new PIXI3D.Vector3()
-      .copyFrom(worldPoint)
-      .subtract(camera3D.position);
-    const xCam = delta.x * m[0] + delta.y * m[1] + delta.z * m[2];
-    const yCam = delta.x * m[4] + delta.y * m[5] + delta.z * m[6];
-    const zForward = -(delta.x * m[8] + delta.y * m[9] + delta.z * m[10]);
-
-    const canvas = editor.getRuntimeGame().getRenderer().getCanvas();
-    const rect = canvas.getBoundingClientRect();
-    const aspect = rect.width / rect.height;
-    const zoom = camera3D.zoom || 1;
-    let nx, ny;
-    if (camera3D.mode === 'orthographic') {
-      const halfW = camera3D.orthographicSize / zoom;
-      const halfH = halfW / aspect;
-      nx = xCam / halfW;
-      ny = yCam / halfH;
-    } else {
-      const tanHalfY = Math.tan(((camera3D.fov * Math.PI) / 180) * 0.5) / zoom;
-      const tanHalfX = tanHalfY * aspect;
-      nx = xCam / zForward / tanHalfX;
-      ny = yCam / zForward / tanHalfY;
-    }
-
-    return {
-      x: rect.left + (nx + 1) * 0.5 * rect.width,
-      y: rect.top + (1 - ny) * 0.5 * rect.height,
-    };
-  }, localOffset);
-
-  return {
-    x: iframeBox.x + clientPoint.x,
-    y: iframeBox.y + clientPoint.y,
-  };
-};
-
 const dragHandleWithRealMouse = async (
   page,
   frame,
@@ -185,10 +131,22 @@ const dragHandleWithRealMouse = async (
   const start = await projectHandleToViewport(page, frame, localOffset);
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
+  await frame.waitForFunction(() =>
+    window.__testInGameEditor._selectionControls3D.transformGizmo?.dragging
+  );
   // Wait longer than ObjectMover3D's 150ms anti-misclick threshold before completing drag.
   await page.waitForTimeout(holdMs);
   await page.mouse.move(start.x + dx, start.y + dy, { steps: 8 });
-  await page.waitForTimeout(100);
+  // The editor consumes the queued delta at the next step, which may be
+  // later than a fixed delay under load. Wait for that actual step.
+  await frame.evaluate(() => new Promise(resolve => {
+    const callbacks = window.gdjs.callbacksInGameEditorPostStep;
+    const done = () => {
+      callbacks.splice(callbacks.indexOf(done), 1);
+      resolve();
+    };
+    callbacks.push(done);
+  }));
   await page.mouse.up();
   await page.waitForTimeout(150);
 };
@@ -224,7 +182,10 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
 
   // Select New3DModel from the Instances List panel.
   await page.locator('#toolbar-open-instances-list-panel-button').click();
-  await page.getByText('New3DModel').last().click();
+  await page.getByRole('gridcell', { name: 'New3DModel', exact: true }).click();
+  await frame.waitForFunction(() =>
+    Boolean(window.__testInGameEditor._selectionControls3D.transformGizmo)
+  );
 
   // Verify Properties panel displays New3DModel initial values (no crash).
   await selectInstanceAndFrameCamera(
@@ -295,8 +256,11 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
   await expect
     .poll(async () => (await readSelectedObjectState(frame, 'New3DModel')).mode)
     .toBe('rotate');
-  await dragHandleWithRealMouse(page, frame, [0, -0.95, 0], { dx: 50, dy: 20 });
+  // A diagonal point on the Z ring avoids the two axis intersections.
+  const r = 0.95 / Math.sqrt(2);
+  await dragHandleWithRealMouse(page, frame, [r, -r, 0], { dx: 50, dy: 20 });
   const afterRotate = await readSelectedObjectState(frame, 'New3DModel');
+  expect(afterRotate.angle).not.toBe(afterScaleX.angle);
   expect(afterRotate.width).toBe(afterScaleX.width);
   expect(afterRotate.height).toBe(100);
   expect(afterRotate.depth).toBe(93);

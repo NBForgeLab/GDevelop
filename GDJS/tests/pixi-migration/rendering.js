@@ -36,7 +36,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       behaviorsSharedData: [],
       usedResources: resources.map((r) => ({ name: r.name })),
       objectsGroups: [],
-      layers,
+      environmentEffects: layers.reduce((effects, layer) => layer.renderingType === '3d' ? effects.concat(layer.effects) : effects, /** @type {EffectData[]} */ ([])),
+      layers: layers.map(layer => layer.renderingType === '3d' ? { ...layer, effects: [] } : layer),
       objects,
       instances,
       uiSettings: /** @type {any} */ ({
@@ -81,7 +82,70 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     return { game, scene };
   };
 
-  it('renders 2d+3d layers combining Cube3D (with tint and hidden face) and 2D Sprite without blank frames', async () => {
+  /** @param {string} name @returns {LayerData} */
+  const createScreenLayer = name => ({
+    name,
+    renderingType: '2d',
+    visibility: true,
+    cameras: [],
+    effects: [],
+    ambientLightColorR: 255,
+    ambientLightColorG: 255,
+    ambientLightColorB: 255,
+    isLightingLayer: false,
+    followBaseLayerCamera: false,
+  });
+
+  it('allocates no 3D view for a pure 2D scene', async () => {
+    const { scene } = await createRenderedScene([], [createScreenLayer('')], [], []);
+    scene.renderAndStep(1000 / 60);
+    expect(scene.getLayer('').getRenderer().getView3D()).to.be(null);
+  });
+
+  it('shares a single world across 16 groups and releases it with the last group', async () => {
+    const { scene } = await createRenderedScene([], [createScreenLayer('')], [], []);
+    const renderer = scene.getRenderer();
+    const stage = renderer.getRendererObject();
+    const countViews = () =>
+      stage.children.filter(child => child instanceof PIXI3D.View3D).length;
+    expect(countViews()).to.be(0);
+    const names = Array.from({ length: 16 }, (_, index) => 'World ' + index);
+    for (const name of names) {
+      scene.addLayer({ ...createScreenLayer(name), renderingType: '3d' });
+      expect(countViews()).to.be(1);
+    }
+    const first = scene.getLayer(names[0]);
+    const last = scene.getLayer(names[15]);
+    const world = renderer.getSceneView3D();
+    if (!world) throw new Error('No world');
+    expect(world.groups.size).to.be(16);
+    expect(first.getRenderer().getView3D()).to.be(last.getRenderer().getView3D());
+    first.setCameraX(700, 0);
+    const forward = last.getRenderer().getCameraForwardY();
+    first.setCameraRotationX(23);
+    expect(last.getRenderer().getCameraForwardY()).not.to.be(forward);
+    expect(last.getRenderer().getCameraForwardY()).to.be(first.getRenderer().getCameraForwardY());
+    expect(last.getCameraX()).to.be(700);
+    expect(last.getCameraRotationX()).to.be.within(22.99, 23.01);
+    scene.addLayer(createScreenLayer('HUD'));
+    expect(scene.getLayer('HUD').getRenderer().getView3D()).to.be(null);
+    expect(scene.getLayer('HUD').getCameraX()).not.to.be(700);
+    for (const name of names.slice(0, -1)) {
+      scene.removeLayer(name);
+      expect(renderer.getSceneView3D()).to.be(world);
+      expect(countViews()).to.be(1);
+    }
+    expect(world.groups.size).to.be(1);
+    scene.removeLayer(names[15]);
+    expect(countViews()).to.be(0);
+    expect(world.view.destroyed).to.be(true);
+    expect(renderer.getSceneView3D()).to.be(null);
+    scene.addLayer({ ...createScreenLayer('Restored'), renderingType: '3d' });
+    expect(countViews()).to.be(1);
+    expect(renderer.getSceneView3D()).not.to.be(world);
+  });
+
+  it('composes separated layers containing Cube3D (with tint and hidden face) and 2D Sprite without blank frames', async () => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -104,7 +168,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '3d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,
@@ -209,7 +273,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         angle: 0,
         rotationX: 0,
         rotationY: 0,
-        layer: '',
+        layer: 'HUD',
         zOrder: 2,
         customSize: true,
         width: 48,
@@ -222,6 +286,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
+    layers.push(createScreenLayer('HUD'));
     const { game, scene } = await createRenderedScene(
       resources,
       layers,
@@ -311,7 +376,6 @@ describe('Pixi migration - 2D and 3D rendering', function () {
             stringParameters: {
               color: '255;240;220',
               top: 'Y-',
-              shadowQuality: 'medium',
             },
             booleanParameters: { isCastingShadow: true },
           },
@@ -552,7 +616,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '3d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,
@@ -625,7 +689,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         angle: 0,
         rotationX: 0,
         rotationY: 0,
-        layer: '',
+        layer: 'HUD',
         zOrder: 10,
         customSize: false,
         width: 0,
@@ -658,6 +722,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
+    layers.push(createScreenLayer('HUD'));
     const { game, scene } = await createRenderedScene(
       resources,
       layers,
@@ -708,1310 +773,122 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[1]).to.be.lessThan(80);
   });
 
-  it('projects 2d+3d layer onto Z=0 plane with depth occlusion, upright orientation, and 2DPlaneMaxDrawingDistance clamping', async () => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 10000,
-        camera3DFieldOfView: 45,
-        cameraType: 'perspective',
-      },
-    ];
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      /** @type {any} */ ({
-        name: 'FrontRedCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 60,
-          height: 60,
-          depth: 60,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '255;0;0',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
+  for (const projection of /** @type {const} */ (['perspective', 'orthographic'])) {
+    it(`keeps HUD pixels fixed through ${projection} tilt, rotation and resize`, async () => {
+      const { game, scene } = await createRenderedScene([], [
+        createScreenLayer('Background'),
+        {
+          ...createScreenLayer(''),
+          renderingType: '3d',
+          cameraType: projection,
+          camera3DNearPlaneDistance: 3,
+          camera3DFarPlaneDistance: 5000,
+          camera3DFieldOfView: 45,
         },
-      }),
-      /** @type {any} */ ({
-        name: 'BackBlueCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 140,
-          height: 80,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '0;0;255',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: '',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 0.08,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    hasCustomCollisionMask: false,
-                    points: [],
-                    originPoint: { name: 'origine', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'centre',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      // Mid 2D sprite (Z=0): green rectangle at [110..370, 65..205].
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'mid-sprite',
-        x: 110,
-        y: 65,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 260,
-        height: 140,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      // Top-left 2D sprite (Z=0): red square at [20..80, 20..80] to verify upright flipV.
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'topleft-sprite',
-        x: 20,
-        y: 20,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 2,
-        customSize: true,
-        width: 60,
-        height: 60,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      // Front red cube at z = +20..+80 (in front of Z=0 plane), covering around x=170, y=135.
-      {
-        name: 'FrontRedCube',
-        persistentUuid: 'front-red',
-        x: 140,
-        y: 105,
-        z: 20,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 60,
-        height: 60,
-        depth: 60,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      // Back blue cube at z = -120..-80 (behind Z=0 plane), spanning y = 25..105 (top peeks above y=65!).
-      {
-        name: 'BackBlueCube',
-        persistentUuid: 'back-blue',
-        x: 240,
-        y: 25,
-        z: -120,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 140,
-        height: 80,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
+        createScreenLayer('HUD'),
+      ], [], []);
+      const layer = scene.getLayer('');
+      const renderer = layer.getRenderer();
+      const camera3D = renderer.getCamera3D();
+      const view = renderer.getView3D();
+      if (!view || !camera3D) throw new Error('Missing world view or camera');
+      const hud = scene.getLayer('HUD').getRenderer();
+      const background = scene.getLayer('Background').getRenderer();
+      expect(hud.getView3D()).to.be(null);
+      expect(background.getView3D()).to.be(null);
+      const marker = new PIXI.Graphics().rect(32, 24, 48, 48).fill(0x00ff00);
+      hud.addRendererObject(marker, 1);
+      const pixiRenderer = game.getRenderer().getPIXIRenderer();
+      const gl = /** @type {any} */ (pixiRenderer).gl;
+      const pixel = new Uint8Array(4);
+      if (projection === 'orthographic') {
+        expect(layer.getCameraZ(null)).to.be.within(2501, 2502);
+        const worldScale = scene.getRenderer3DWorldScale();
+        const aspect = 480 / 270;
+        const hitMid = gdjs.LayerPixiRenderer.projectNDCToZ0(
+          camera3D,
+          aspect,
+          0,
+          0
+        );
+        expect(hitMid).to.be.ok();
+        const hitCorner = gdjs.LayerPixiRenderer.projectNDCToZ0(
+          camera3D,
+          aspect,
+          -1,
+          -1
+        );
+        expect(hitCorner).to.be.ok();
+        if (hitMid && hitCorner) {
+          expect(hitMid.x * worldScale).to.be.within(239.9, 240.1);
+          expect(-hitMid.y * worldScale).to.be.within(134.9, 135.1);
+          expect(hitCorner.x * worldScale).to.be.within(-0.1, 0.1);
+          expect(-hitCorner.y * worldScale).to.be.within(269.9, 270.1);
+        }
+        layer.setCameraZ(500, null);
+        layer.setCameraRotationX(-25);
+        const [frontHalfX, frontHalfY] = layer.convertCoords(240, 135, 0, [0, 0]);
+        const frontHalfCenterHit = gdjs.LayerPixiRenderer.projectNDCToZ0(
+          camera3D,
+          aspect,
+          0,
+          0
+        );
+        expect(frontHalfCenterHit).to.be.ok();
+        if (frontHalfCenterHit) {
+          expect(frontHalfCenterHit.x * worldScale).to.be.within(
+            frontHalfX - 1,
+            frontHalfX + 1
+          );
+          expect(-frontHalfCenterHit.y * worldScale).to.be.within(
+            frontHalfY - 1,
+            frontHalfY + 1
+          );
+        }
+      }
+      for (const [x, y, z] of [[0, 0, 45], [-65, 0, 0], [25, 55, 0], [25, 0, 0]]) {
+        layer.setCameraRotationX(x);
+        layer.setCameraRotationY(y);
+        layer.setCameraRotation(z, 0);
+        for (let frame = 0; frame < 3; frame++) {
+          scene.renderAndStep(1000 / 60);
+          expect(renderer.getView3D()).to.be(view);
+          expect(renderer.getCamera3D()).to.be(camera3D);
+          for (const value of [camera3D.position.x, camera3D.position.y, camera3D.position.z])
+            expect(Number.isFinite(value)).to.be(true);
+          gl.readPixels(48, 270 - 48, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          expect(pixel[1]).to.be.greaterThan(230);
+          expect(pixel[0]).to.be.lessThan(15);
+        }
+      }
+      game.setGameResolutionSize(640, 360);
+      scene.onGameResolutionResized();
+      renderer.updateResolution();
+      expect(view.width).to.be(640);
+      expect(view.height).to.be(360);
+      if (projection === 'orthographic') {
+        const halfWidth = 320 * scene.getRenderer3DInverseWorldScale();
+        expect(camera3D.orthographicSize).to.be.within(halfWidth - 0.001, halfWidth + 0.001);
+      }
+      hud.removeRendererObject(marker);
+      marker.destroy();
+    });
+  }
 
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-
-    const sprites = /** @type {Array<gdjs.SpriteRuntimeObject>} */ (
-      scene.getInstancesOf('Mid2DSprite')
-    );
-    expect(sprites.length).to.be(2);
-    sprites[0].setColor('0;255;0');
-    sprites[1].setColor('255;0;0');
-
-    scene.renderAndStep(1000 / 60);
-
-    const pixiRenderer = game.getRenderer().getPIXIRenderer();
-    const gl = /** @type {any} */ (pixiRenderer).gl;
-    const pixel = new Uint8Array(4);
-
-    // 1. Front red cube (Z > 0) must occlude green 2D sprite (Z = 0) at (170, 135).
-    gl.readPixels(170, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[1]).to.be.lessThan(40);
-
-    // 2. Green 2D sprite (Z = 0) must occlude back blue cube (Z < 0) at (290, 90 -> gl y = 180).
-    gl.readPixels(290, 180, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-    expect(pixel[2]).to.be.lessThan(40);
-
-    // 3. Transparent 2D area above green sprite at (290, 50 -> gl y = 220) must reveal back blue cube.
-    gl.readPixels(290, 220, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[2]).to.be.greaterThan(180);
-    expect(pixel[1]).to.be.lessThan(60);
-
-    // 4. Upright orientation: top-left red sprite at (50, 50 -> gl y = 220) must be red (not flipped to bottom).
-    gl.readPixels(50, 220, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[2]).to.be.lessThan(40);
-    gl.readPixels(50, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.lessThan(40);
-
-    // 5. Tilted camera projection & 2DPlaneMaxDrawingDistance clamping.
+  it('validates camera clipping distances and tracks 2D light texture resolution', async () => {
+    const { game, scene } = await createRenderedScene([], [
+      { ...createScreenLayer(''), renderingType: '3d' },
+    ], [], []);
     const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
-    const planeMesh = renderer.get2DPlaneMesh3D();
-    expect(planeMesh).to.be.ok();
-    if (!planeMesh) throw new Error('Expected 2D plane Mesh3D');
-
-    layer.setCameraRotationX(35);
-    layer.setCamera2DPlaneMaxDrawingDistance(5000);
-    scene.renderAndStep(1000 / 60);
-    const largePlaneScaleY = planeMesh.scale.y;
-    expect(largePlaneScaleY).to.be.greaterThan(270);
-
-    layer.setCamera2DPlaneMaxDrawingDistance(200);
-    scene.renderAndStep(1000 / 60);
-    expect(planeMesh.scale.y).to.be.lessThan(largePlaneScaleY);
-    expect(planeMesh.scale.y).to.be.within(150, 210);
-  });
-
-  it('projects orthographic 2d+3d layer (including tilted/offset at default cameraZ) with depth occlusion and updateResolution()', async () => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 5000,
-        camera3DFieldOfView: 45,
-        cameraType: 'orthographic',
-      },
-    ];
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      /** @type {any} */ ({
-        name: 'FrontRedCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 60,
-          height: 100,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '255;0;0',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'BackBlueCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 80,
-          height: 160,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '0;0;255',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: '',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 0.08,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    hasCustomCollisionMask: false,
-                    points: [],
-                    originPoint: { name: 'origine', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'centre',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'ortho-mid-sprite',
-        x: 140,
-        y: 85,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 200,
-        height: 100,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'FrontRedCube',
-        persistentUuid: 'ortho-front-red',
-        x: 150,
-        y: 85,
-        z: 20,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 60,
-        height: 100,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'BackBlueCube',
-        persistentUuid: 'ortho-back-blue',
-        x: 200,
-        y: 35,
-        z: -120,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 80,
-        height: 160,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
-
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-
-    const sprite = /** @type {gdjs.SpriteRuntimeObject} */ (
-      scene.getInstancesOf('Mid2DSprite')[0]
-    );
-    sprite.setColor('0;255;0');
-    const frontCube = scene.getInstancesOf('FrontRedCube')[0];
-    const backCube = scene.getInstancesOf('BackBlueCube')[0];
-
-    const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
-    const planeMesh = renderer.get2DPlaneMesh3D();
-    const camera3D = renderer.getCamera3D();
-    expect(planeMesh).to.be.ok();
-    expect(camera3D).to.be.ok();
-    if (!planeMesh || !camera3D)
-      throw new Error('Expected 2D plane and Camera3D');
-
-    // Default orthographic cameraZ = (far + near) / 2.
-    expect(layer.getCameraZ(null)).to.be.within(2501, 2502);
-    expect(Number.isFinite(camera3D.position.x)).to.be(true);
-    expect(Number.isFinite(camera3D.position.y)).to.be(true);
-    expect(Number.isFinite(camera3D.position.z)).to.be(true);
-    expect(Number.isFinite(planeMesh.scale.x)).to.be(true);
-    expect(Number.isFinite(planeMesh.scale.y)).to.be(true);
-
-    // Direct verification of LayerPixiRenderer.projectNDCToZ0 for orthographic
-    // camera at default cameraZ = (far + near) / 2 and front-half cameraZ = 500.
-    const worldScale = scene.getRenderer3DWorldScale();
-    const aspect = 480 / 270;
-    const hitMid = gdjs.LayerPixiRenderer.projectNDCToZ0(
-      camera3D,
-      aspect,
-      0,
-      0
-    );
-    expect(hitMid).to.be.ok();
-    const hitCorner = gdjs.LayerPixiRenderer.projectNDCToZ0(
-      camera3D,
-      aspect,
-      -1,
-      -1
-    );
-    expect(hitCorner).to.be.ok();
-    if (hitMid && hitCorner) {
-      expect(hitMid.x * worldScale).to.be.within(239.9, 240.1);
-      expect(-hitMid.y * worldScale).to.be.within(134.9, 135.1);
-      expect(hitCorner.x * worldScale).to.be.within(-0.1, 0.1);
-      expect(-hitCorner.y * worldScale).to.be.within(269.9, 270.1);
-    }
-
-    scene.renderAndStep(1000 / 60);
-    expect(planeMesh.scale.x).to.be.within(479.5, 480.5);
-    expect(planeMesh.scale.y).to.be.within(269.5, 270.5);
-
+    const camera3D = layer.getRenderer().getCamera3D();
+    if (!camera3D) throw new Error('Missing camera');
     const pixiRenderer = game.getRenderer().getPIXIRenderer();
-    const gl = /** @type {any} */ (pixiRenderer).gl;
-    const pixel = new Uint8Array(4);
-
-    // Un-tilted orthographic occlusion checks.
-    gl.readPixels(180, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[1]).to.be.lessThan(40);
-
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-    expect(pixel[2]).to.be.lessThan(40);
-
-    gl.readPixels(240, 210, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[2]).to.be.greaterThan(180);
-    expect(pixel[1]).to.be.lessThan(60);
-
-    // Front-half orthographic cameraZ = 500 (< (far + near) / 2) tilted (-25 deg):
-    // previously rays in nz = 0 had origin.z < 0 and projectNDCToZ0 returned null.
-    layer.setCameraZ(500, null);
-    layer.setCameraRotationX(-25);
-    const [frontHalfX, frontHalfY] = layer.convertCoords(240, 135, 0, [0, 0]);
-    const frontHalfCenterHit = gdjs.LayerPixiRenderer.projectNDCToZ0(
-      camera3D,
-      aspect,
-      0,
-      0
-    );
-    expect(frontHalfCenterHit).to.be.ok();
-    if (frontHalfCenterHit) {
-      expect(frontHalfCenterHit.x * worldScale).to.be.within(
-        frontHalfX - 1,
-        frontHalfX + 1
-      );
-      expect(-frontHalfCenterHit.y * worldScale).to.be.within(
-        frontHalfY - 1,
-        frontHalfY + 1
-      );
-    }
-    sprite.setPosition(frontHalfX - 100, frontHalfY - 50);
-    frontCube.hide(true);
-    backCube.hide(true);
-    scene.renderAndStep(1000 / 60);
-    expect(planeMesh.visible).to.be(true);
-    expect(planeMesh.position.x).to.be.within(frontHalfX - 2, frontHalfX + 2);
-    expect(planeMesh.position.y).to.be.within(frontHalfY - 2, frontHalfY + 2);
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-
-    // updateResolution() must refresh View3D size, orthographicSize, and 2D plane bounds.
-    layer.setCameraRotationX(0);
-    layer.setCameraX(400);
-    layer.setCameraY(225);
-    game.setGameResolutionSize(640, 360);
-    scene.onGameResolutionResized();
-    // Also verify calling renderer.updateResolution() directly updates camera & plane:
-    /** @type {any} */ (scene)._cachedGameResolutionWidth = 800;
-    /** @type {any} */ (scene)._cachedGameResolutionHeight = 450;
-    renderer.updateResolution();
-    const view3D = renderer.getView3D();
-    expect(view3D).to.be.ok();
-    if (!view3D) throw new Error('Expected View3D');
-    expect(view3D.width).to.be(800);
-    expect(view3D.height).to.be(450);
-    expect(camera3D.orthographicSize).to.be.within(
-      400 * scene.getRenderer3DInverseWorldScale() - 0.001,
-      400 * scene.getRenderer3DInverseWorldScale() + 0.001
-    );
-    expect(planeMesh.scale.x).to.be.within(799.5, 800.5);
-    expect(planeMesh.scale.y).to.be.within(449.5, 450.5);
-  });
-
-  it('renders offset and tilted orthographic 2d+3d layer at default cameraZ = (far + near) / 2 with depth occlusion', async () => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 5000,
-        camera3DFieldOfView: 45,
-        cameraType: 'orthographic',
-      },
-    ];
-    /**
-     * @param {string} name
-     * @param {number} height
-     * @param {string} tint
-     */
-    const makeCubeObject = (name, height, tint) =>
-      /** @type {any} */ ({
-        name,
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 80,
-          height,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint,
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      });
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      makeCubeObject('FrontRedCube', 100, '255;0;0'),
-      makeCubeObject('BackBlueCube', 160, '0;0;255'),
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: '',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 0.08,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    hasCustomCollisionMask: false,
-                    points: [],
-                    originPoint: { name: 'origine', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'centre',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'ortho-tilt-mid-sprite',
-        x: 140,
-        y: 85,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 200,
-        height: 100,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'FrontRedCube',
-        persistentUuid: 'ortho-tilt-front-red',
-        x: 150,
-        y: 85,
-        z: 20,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 60,
-        height: 100,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'BackBlueCube',
-        persistentUuid: 'ortho-tilt-back-blue',
-        x: 200,
-        y: 35,
-        z: -120,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 80,
-        height: 160,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
-
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-
-    const sprite = /** @type {gdjs.SpriteRuntimeObject} */ (
-      scene.getInstancesOf('Mid2DSprite')[0]
-    );
-    sprite.setColor('0;255;0');
-    const frontCube = scene.getInstancesOf('FrontRedCube')[0];
-    const backCube = scene.getInstancesOf('BackBlueCube')[0];
-
-    const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
-    const planeMesh = renderer.get2DPlaneMesh3D();
-    const camera3D = renderer.getCamera3D();
-    expect(planeMesh).to.be.ok();
-    expect(camera3D).to.be.ok();
-    if (!planeMesh || !camera3D)
-      throw new Error('Expected 2D plane and Camera3D');
-
-    layer.setCameraX(320);
-    layer.setCameraY(210);
-    layer.setCameraRotationX(25);
-
-    const [targetX, targetY] = layer.convertCoords(240, 135, 0, [0, 0]);
-    expect(targetX).to.be.within(319.9, 320.1);
-    expect(targetY).to.be.lessThan(-900);
-
-    sprite.setPosition(targetX - 100, targetY - 50);
-    frontCube.setPosition(targetX - 90, targetY - 50);
-    backCube.setPosition(targetX - 40, targetY - 160);
-
-    scene.renderAndStep(1000 / 60);
-    expect(planeMesh.visible).to.be(true);
-    expect(planeMesh.position.x).to.be.within(targetX - 2, targetX + 2);
-    expect(planeMesh.position.y).to.be.within(targetY - 2, targetY + 2);
-
-    const pixiRenderer = game.getRenderer().getPIXIRenderer();
-    const gl = /** @type {any} */ (pixiRenderer).gl;
-    const pixel = new Uint8Array(4);
-
-    // Screen center shows green 2D sprite (occluding back blue cube).
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-    expect(pixel[2]).to.be.lessThan(40);
-
-    // Front red cube at screen (180, 135) occludes green 2D sprite.
-    gl.readPixels(180, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[1]).to.be.lessThan(40);
-
-    // Back blue cube peeks above green sprite at screen (240, 65 -> glY = 205).
-    gl.readPixels(240, 205, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[2]).to.be.greaterThan(180);
-    expect(pixel[1]).to.be.lessThan(60);
-  });
-
-  it('computes tight oriented Z=0 plane bounds and accurate alignment under 45 deg Z-rotation and zoom', async () => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 10000,
-        camera3DFieldOfView: 45,
-        cameraType: 'perspective',
-      },
-    ];
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      /** @type {any} */ ({
-        name: 'BackBlueCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 120,
-          height: 120,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '0;0;255',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: '',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 0.08,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    hasCustomCollisionMask: false,
-                    points: [],
-                    originPoint: { name: 'origine', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'centre',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'rot-center-green',
-        x: 200,
-        y: 95,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 80,
-        height: 80,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'rot-offset-red',
-        x: 285,
-        y: 120,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 2,
-        customSize: true,
-        width: 30,
-        height: 30,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'BackBlueCube',
-        persistentUuid: 'rot-back-blue',
-        x: 160,
-        y: 55,
-        z: -120,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 160,
-        height: 160,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
-
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-
-    const sprites = /** @type {Array<gdjs.SpriteRuntimeObject>} */ (
-      scene.getInstancesOf('Mid2DSprite')
-    );
-    sprites[0].setColor('0;255;0');
-    sprites[1].setColor('255;0;0');
-
-    const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
-    const planeMesh = renderer.get2DPlaneMesh3D();
-    expect(planeMesh).to.be.ok();
-    if (!planeMesh) throw new Error('Expected 2D plane Mesh3D');
-
-    layer.setCameraRotation(45);
-    scene.renderAndStep(1000 / 60);
-
-    // Oriented bounds must match 480x270 tightly without sqrt(2) AABB bloat.
-    expect(planeMesh.scale.x).to.be.within(479.5, 480.5);
-    expect(planeMesh.scale.y).to.be.within(269.5, 270.5);
-
-    const pixiRenderer = game.getRenderer().getPIXIRenderer();
-    const gl = /** @type {any} */ (pixiRenderer).gl;
-    const pixel = new Uint8Array(4);
-
-    // Center green sprite at (240, 135).
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-    expect(pixel[2]).to.be.lessThan(40);
-
-    // Red sprite at (240 + 60, 135) rotates by -45 deg on screen to (282, 93 -> glY = 177).
-    gl.readPixels(282, 177, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[1]).to.be.lessThan(40);
-
-    // Opposite quadrant (282, 93) must be clear background, not red sprite.
-    gl.readPixels(282, 93, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.lessThan(60);
-
-    // Back blue cube peeking past green sprite at (dx = 0, dy = -50) -> rotated (205, 100 -> glY = 170).
-    gl.readPixels(205, 170, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[2]).to.be.greaterThan(180);
-    expect(pixel[1]).to.be.lessThan(60);
-
-    // Zoom 2x while rotated 45 deg: plane bounds shrink tightly to 240x135.
-    layer.setCameraZoom(2);
-    scene.renderAndStep(1000 / 60);
-    expect(planeMesh.scale.x).to.be.within(239.5, 240.5);
-    expect(planeMesh.scale.y).to.be.within(134.5, 135.5);
-
-    // At 2x zoom, red sprite at (dx = +60, dy = 0) moves to (240 + 85, 135 - 85) = (325, 50 -> glY = 220).
-    gl.readPixels(325, 220, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[1]).to.be.lessThan(40);
-  });
-
-  it('handles tilted perspective occlusion, asymmetric null bottom-corner fallback, and near/far clip plane invariants', async () => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 5000,
-        camera3DFieldOfView: 45,
-        cameraType: 'perspective',
-      },
-    ];
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      /** @type {any} */ ({
-        name: 'FrontRedCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 60,
-          height: 100,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '255;0;0',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'BackBlueCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 80,
-          height: 160,
-          depth: 40,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '0;0;255',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: '',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 0.08,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    hasCustomCollisionMask: false,
-                    points: [],
-                    originPoint: { name: 'origine', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'centre',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'persp-mid-sprite',
-        x: 140,
-        y: 85,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 200,
-        height: 100,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'FrontRedCube',
-        persistentUuid: 'persp-front-red',
-        x: 150,
-        y: 85,
-        z: 20,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 60,
-        height: 100,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'BackBlueCube',
-        persistentUuid: 'persp-back-blue',
-        x: 200,
-        y: 35,
-        z: -120,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 80,
-        height: 220,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
-
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-
-    const sprite = /** @type {gdjs.SpriteRuntimeObject} */ (
-      scene.getInstancesOf('Mid2DSprite')[0]
-    );
-    sprite.setColor('0;255;0');
-    const frontCube = scene.getInstancesOf('FrontRedCube')[0];
-    const backCube = scene.getInstancesOf('BackBlueCube')[0];
-
-    const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
-    const planeMesh = renderer.get2DPlaneMesh3D();
-    const camera3D = renderer.getCamera3D();
-    expect(planeMesh).to.be.ok();
-    expect(camera3D).to.be.ok();
-    if (!planeMesh || !camera3D)
-      throw new Error('Expected 2D plane and Camera3D');
-
-    const pixiRenderer = game.getRenderer().getPIXIRenderer();
-    const gl = /** @type {any} */ (pixiRenderer).gl;
-    const pixel = new Uint8Array(4);
-
-    // 1. Tilted perspective 2d+3d occlusion & alignment.
-    layer.setCameraRotationX(25);
-    const [tiltX, tiltY] = layer.convertCoords(240, 135, 0, [0, 0]);
-    sprite.setPosition(tiltX - 100, tiltY - 30);
-    sprite.setHeight(60);
-    frontCube.setPosition(tiltX - 95, tiltY - 50);
-    backCube.setPosition(tiltX - 40, tiltY - 170);
-
-    scene.renderAndStep(1000 / 60);
-    expect(planeMesh.visible).to.be(true);
-
-    // Center shows green 2D sprite (occluding back blue cube).
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-    expect(pixel[2]).to.be.lessThan(40);
-
-    // Front red cube at left of center occludes green 2D sprite.
-    gl.readPixels(175, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[0]).to.be.greaterThan(200);
-    expect(pixel[1]).to.be.lessThan(40);
-
-    // Back blue cube peeks above green sprite at (240, 85 -> glY = 185).
-    gl.readPixels(240, 185, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[2]).to.be.greaterThan(180);
-    expect(pixel[1]).to.be.lessThan(60);
-
-    // 2. near < far invariant in setCamera3DNearPlaneDistance / setCamera3DFarPlaneDistance.
-    layer.setCameraRotationX(0);
-    layer.setCameraRotationY(0);
     layer.setCamera3DNearPlaneDistance(50000);
     expect(camera3D.near).to.be.greaterThan(0);
     expect(camera3D.far).to.be.greaterThan(camera3D.near);
     expect(layer.getCamera3DNearPlaneDistance()).to.be.lessThan(
       layer.getCamera3DFarPlaneDistance()
     );
-    expect(Number.isFinite(planeMesh.scale.x)).to.be(true);
 
     layer.setCamera3DFarPlaneDistance(0);
     expect(camera3D.near).to.be.greaterThan(0);
@@ -2025,7 +902,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(camera3D.near).to.be.greaterThan(0);
     expect(camera3D.far).to.be.greaterThan(camera3D.near);
 
-    // 3. Lighting layer renderOnPixiRenderTexture tracks pixiRenderer.resolution.
+    // Lighting layer renderOnPixiRenderTexture tracks pixiRenderer.resolution.
     scene.addLayer({
       name: 'Lighting',
       visibility: true,
@@ -2053,215 +930,6 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     } finally {
       pixiRenderer.resolution = prevResolution;
     }
-  });
-
-  /**
-   * Create a minimal perspective 2d+3d scene with one green 2D Sprite for
-   * testing extreme/asymmetric tilted camera frustum projection at first frame.
-   * @param {number} spriteWidth
-   * @param {number} spriteHeight
-   */
-  const createTiltedPerspectiveSpriteScene = async (
-    spriteWidth,
-    spriteHeight
-  ) => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 5000,
-        camera3DFieldOfView: 45,
-        cameraType: 'perspective',
-      },
-    ];
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      /** @type {any} */ ({
-        name: 'Anchor3DCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 10,
-          height: 10,
-          depth: 10,
-          enableTextureTransparency: false,
-          facesOrientation: 'Y',
-          frontFaceResourceName: 'tex-white',
-          backFaceResourceName: 'tex-white',
-          leftFaceResourceName: 'tex-white',
-          rightFaceResourceName: 'tex-white',
-          topFaceResourceName: 'tex-white',
-          bottomFaceResourceName: 'tex-white',
-          frontFaceVisible: true,
-          backFaceVisible: true,
-          leftFaceVisible: true,
-          rightFaceVisible: true,
-          topFaceVisible: true,
-          bottomFaceVisible: true,
-          tint: '0;0;255',
-          isCastingShadow: false,
-          isReceivingShadow: false,
-          materialType: 'Basic',
-        },
-      }),
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: '',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 0.08,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    hasCustomCollisionMask: false,
-                    points: [],
-                    originPoint: { name: 'origine', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'centre',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'tilted-persp-sprite',
-        x: 140,
-        y: 85,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: spriteWidth,
-        height: spriteHeight,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'Anchor3DCube',
-        persistentUuid: 'tilted-persp-anchor',
-        x: -500,
-        y: -500,
-        z: -200,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 10,
-        height: 10,
-        depth: 10,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-    const sprite = /** @type {gdjs.SpriteRuntimeObject} */ (
-      scene.getInstancesOf('Mid2DSprite')[0]
-    );
-    sprite.setColor('0;255;0');
-    const layer = scene.getLayer('');
-    const planeMesh = layer.getRenderer().get2DPlaneMesh3D();
-    expect(planeMesh).to.be.ok();
-    if (!planeMesh) throw new Error('Expected 2D plane Mesh3D');
-    return { game, scene, sprite, layer, planeMesh };
-  };
-
-  it('clamps steep tilt where both bottom corners miss Z=0 (rotationX = -65)', async () => {
-    const { game, scene, sprite, layer, planeMesh } =
-      await createTiltedPerspectiveSpriteScene(200, 60);
-
-    layer.setCameraRotationX(-65);
-    const [downX, downY] = layer.convertCoords(240, 135, 0, [0, 0]);
-    sprite.setPosition(downX - 100, downY - 30);
-    scene.renderAndStep(1000 / 60);
-
-    expect(planeMesh.visible).to.be(true);
-    expect(Number.isFinite(planeMesh.scale.x)).to.be(true);
-    expect(Number.isFinite(planeMesh.scale.y)).to.be(true);
-    expect(Number.isFinite(planeMesh.position.x)).to.be(true);
-    expect(Number.isFinite(planeMesh.position.y)).to.be(true);
-
-    const gl = /** @type {any} */ (game.getRenderer().getPIXIRenderer()).gl;
-    const pixel = new Uint8Array(4);
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
-  });
-
-  it('handles asymmetric tilt where one bottom corner misses Z=0 (rotationX = 25, rotationY = 55)', async () => {
-    const { game, scene, sprite, layer, planeMesh } =
-      await createTiltedPerspectiveSpriteScene(240, 120);
-
-    layer.setCameraRotationX(25);
-    layer.setCameraRotationY(55);
-    const [asymX, asymY] = layer.convertCoords(240, 135, 0, [0, 0]);
-    sprite.setPosition(asymX - 120, asymY - 60);
-    scene.renderAndStep(1000 / 60);
-
-    expect(planeMesh.visible).to.be(true);
-    expect(Number.isFinite(planeMesh.scale.x)).to.be(true);
-    expect(Number.isFinite(planeMesh.scale.y)).to.be(true);
-    expect(Number.isFinite(planeMesh.position.x)).to.be(true);
-    expect(Number.isFinite(planeMesh.position.y)).to.be(true);
-
-    const gl = /** @type {any} */ (game.getRenderer().getPIXIRenderer()).gl;
-    const pixel = new Uint8Array(4);
-    gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.greaterThan(200);
   });
 
   it('renders LoadingScreenRenderer GDevelop splash logo after async decode at proper scale without resizing', async () => {
@@ -3121,9 +1789,9 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       instances
     );
 
-    const layer = scene.getLayer('');
-    const layerRenderer = layer.getRenderer();
-    const view3D = layerRenderer.getView3D();
+    const layerRenderer = scene.getRenderer().getSceneView3D();
+    if (!layerRenderer) throw new Error('Missing world');
+    const view3D = layerRenderer.view;
     expect(view3D).to.be.ok();
     if (!view3D) throw new Error('Expected View3D');
 
@@ -3134,10 +1802,10 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const hemiEnv = /** @type {PIXI3D.Hemisphere} */ (view3D.environment);
     expect(hemiEnv).to.be.ok();
     expect(Math.abs((hemiEnv.intensity ?? 0) - 2)).to.be.lessThan(1e-6);
-    const hemiFilter = layer.getRendererEffects()['SkyLight'];
+    const hemiFilter = layerRenderer.getRendererEffects()['SkyLight'];
     expect(hemiFilter.getDoubleParameter('intensity')).to.be(2);
 
-    layer.setEffectDoubleParameter('SkyLight', 'intensity', 1);
+    layerRenderer.setEffectDoubleParameter('SkyLight', 'intensity', 1);
     expect(Math.abs((hemiEnv.intensity ?? 0) - 1)).to.be.lessThan(1e-6);
     expect(hemiFilter.getDoubleParameter('intensity')).to.be(1);
 
@@ -3151,23 +1819,23 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(view3D.passes[1].enabled).to.be(true);
     expect(layerRenderer.hasPostProcessingPass()).to.be(true);
 
-    layer.enableEffect('BloomFx', false);
+    layerRenderer.enableEffect('BloomFx', false);
     expect(view3D.passes.length).to.be(2);
     expect(view3D.passes[0].enabled).to.be(false);
     expect(view3D.passes[1].enabled).to.be(true);
-    expect(layer.isEffectEnabled('BloomFx')).to.be(false);
+    expect(layerRenderer.isEffectEnabled('BloomFx')).to.be(false);
     expect(layerRenderer.hasPostProcessingPass()).to.be(true);
 
-    layer.enableEffect('Bcfx', false);
+    layerRenderer.enableEffect('Bcfx', false);
     expect(view3D.passes.length).to.be(2);
     expect(view3D.passes[0].enabled).to.be(false);
     expect(view3D.passes[1].enabled).to.be(false);
     expect(layerRenderer.hasPostProcessingPass()).to.be(false);
 
-    layer.enableEffect('BloomFx', true);
+    layerRenderer.enableEffect('BloomFx', true);
     expect(view3D.passes.length).to.be(2);
     expect(view3D.passes[0].enabled).to.be(true);
-    expect(layer.isEffectEnabled('BloomFx')).to.be(true);
+    expect(layerRenderer.isEffectEnabled('BloomFx')).to.be(true);
     expect(layerRenderer.hasPostProcessingPass()).to.be(true);
 
     // Cube still renders with frustum culling active.
@@ -3178,7 +1846,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.greaterThan(150);
 
-    layer.removeEffect('BloomFx');
+    layerRenderer.removeEffect('BloomFx');
     expect(view3D.passes.length).to.be(1);
   });
 
@@ -3268,8 +1936,284 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     emissiveMesh.position.set(240, 135, 0);
     emissiveMesh.scale.set(80, 80, 40);
     renderer.add3DRendererObject(emissiveMesh);
-    return { game, scene, layer, renderer, view3D, resources };
+    const environment = scene.getRenderer().getSceneView3D();
+    if (!environment) throw new Error('Missing scene environment');
+    return { game, scene, layer: environment, renderer, view3D, resources };
   };
+
+  it('keeps the world in the clip range across projection edits on the active camera', async () => {
+    const { scene, game, view3D } = await createHdrBloomScene();
+    const data = game.getSceneData('Main');
+    if (!data) throw new Error('Missing scene');
+    const reload = new gdjs.HotReloader(game);
+    const project = (orthographic = false) => reload.hotReloadSceneRendering(scene, {
+      ...data,
+      sceneCameras: [{ persistentUuid: 'main', name: 'Main', orthographic,
+        nearPlane: 2, farPlane: 2400, fieldOfView: 55 }],
+      activeSceneCameraId: 'main',
+    });
+    project(false);
+    const camera = view3D.camera;
+    const layer = scene.getLayer('');
+    project(true);
+    expect(layer.getCameraZ(null)).to.be(1201);
+    expect(camera.position.z).to.be.greaterThan(camera.near);
+    expect(camera.position.z).to.be.lessThan(camera.far);
+    project(false);
+    layer.setCameraZ(500, 55);
+    project(true);
+    expect(view3D.camera).to.be(camera);
+    expect(layer.getCameraZ(null)).to.be(500);
+    scene.unloadScene();
+  });
+
+  it('SceneCamera authored poses and lenses survive cuts and reload independently', async () => {
+    const { scene, game, view3D } = await createHdrBloomScene();
+    const data = game.getSceneData('Main');
+    if (!data) throw new Error('Missing scene');
+    const main = Object.freeze({
+      persistentUuid: 'a', name: 'Main', orthographic: false,
+      x: 23, y: -8, z: 120, rotationX: 31, rotationY: -12, rotationZ: 64,
+      nearPlane: 1, farPlane: 5000, fieldOfView: 72, zoom: 2,
+    });
+    const map = { ...main, persistentUuid: 'b', name: 'Map', orthographic: true,
+      x: 9, zoom: 3, orthographicExtent: 420 };
+    const project = { ...data, sceneCameras: [main, map], activeSceneCameraId: 'a' };
+    const reload = new gdjs.HotReloader(game);
+    reload.hotReloadSceneRendering(scene, project);
+    const layer = scene.getLayer('');
+    expect(layer.getCameraX()).to.be(23);
+    expect(layer.getCameraY()).to.be(-8);
+    expect(layer.getCameraZ(null)).to.be(120);
+    expect(layer.getCameraRotationX()).to.be.within(30.999, 31.001);
+    expect(layer.getCameraRotationY()).to.be.within(-12.001, -11.999);
+    expect(layer.getCameraRotation()).to.be(64);
+    expect(view3D.camera.zoom).to.be(2);
+    layer.setCameraX(300);
+    layer.setCameraZoom(4);
+    scene.setActiveSceneCameraId('b');
+    expect(layer.getCameraX()).to.be(9);
+    layer.setCameraY(77);
+    layer.setCameraRotationX(-24);
+    scene.setActiveSceneCameraId('a');
+    reload.hotReloadSceneRendering(scene, {
+      ...project, sceneCameras: [{ ...main, name: 'Renamed' },
+        { ...map, x: 85, zoom: 5, orthographicExtent: 240 }],
+    });
+    expect(layer.getCameraX()).to.be(300);
+    expect(view3D.camera.zoom).to.be(4);
+    scene.setActiveSceneCameraId('b');
+    expect(layer.getCameraX()).to.be(85);
+    expect(layer.getCameraY()).to.be(77);
+    expect(layer.getCameraRotationX()).to.be.within(-24.001, -23.999);
+    expect(view3D.camera.zoom).to.be(5);
+    const halfWidth = 120 * layer.getWidth() / layer.getHeight() *
+      scene.getRenderer3DInverseWorldScale();
+    expect(view3D.camera.orthographicSize).to.be.within(halfWidth - 1e-5, halfWidth + 1e-5);
+    expect(main.x).to.be(23);
+    expect(main.zoom).to.be(2);
+    scene.unloadScene();
+  });
+
+  it('SceneCamera authored data rejects invalid inactive cameras atomically', async () => {
+    const { scene, game, view3D } = await createHdrBloomScene();
+    const data = game.getSceneData('Main');
+    if (!data) throw new Error('Missing scene');
+    const main = { persistentUuid: 'a', name: 'Main', orthographic: false,
+      nearPlane: 1, farPlane: 5000, fieldOfView: 72 };
+    const project = { ...data, sceneCameras: [main], activeSceneCameraId: 'a' };
+    scene.updateSceneRenderingData(project);
+    const camera = view3D.camera;
+    for (const invalid of [
+      { persistentUuid: 'a' }, { persistentUuid: '' }, { name: 'Main' }, { name: ' ' }, { x: 1 }, { rotationY: Infinity },
+      { nearPlane: 0 }, { farPlane: 1 }, { fieldOfView: 180 }, { fieldOfView: NaN },
+      { zoom: -1 }, { orthographicExtent: 0 },
+    ]) {
+      expect(() => scene.updateSceneRenderingData({
+        ...project, sceneCameras: [main, { ...main, persistentUuid: 'b', name: 'Map', ...invalid }],
+      })).to.throwError();
+      expect(scene.setActiveSceneCameraId('b')).to.be(false);
+      expect(view3D.camera).to.be(camera);
+    }
+    scene.unloadScene();
+  });
+
+  it('SceneCamera rejects non-finite position and orientation writes', async () => {
+    const { scene, view3D } = await createHdrBloomScene();
+    const layer = scene.getLayer('');
+    layer.setCameraX(23);
+    layer.setCameraY(-8);
+    layer.setCameraZ(120, null);
+    layer.setCameraRotationX(20);
+    layer.setCameraRotationY(30);
+    layer.setCameraRotation(50);
+    const transform = new PIXI3D.Matrix4();
+    view3D.camera.getGlobalTransform(transform);
+    for (const value of [Infinity, NaN, -Infinity]) {
+      layer.setCameraX(value);
+      layer.setCameraY(value);
+      layer.setCameraZ(value, null);
+      layer.setCameraRotationX(value);
+      layer.setCameraRotationY(value);
+      layer.setCameraRotation(value);
+      expect(layer.getCameraX()).to.be(23);
+      expect(layer.getCameraY()).to.be(-8);
+      expect(layer.getCameraZ(null)).to.be(120);
+      expect(layer.getCameraRotation()).to.be(50);
+      expect(view3D.camera.getGlobalTransform(new PIXI3D.Matrix4()).equals(transform)).to.be(true);
+    }
+    scene.unloadScene();
+  });
+
+  it('SceneCamera keeps a placed pose through optical changes and repeated cuts', async () => {
+    const { scene, game, view3D } = await createHdrBloomScene();
+    const data = game.getSceneData('Main');
+    if (!data) throw new Error('Missing scene');
+    const main = { persistentUuid: 'a', name: 'Main', orthographic: false,
+      nearPlane: 1, farPlane: 5000, fieldOfView: 45 };
+    const map = { ...main, persistentUuid: 'b', name: 'Map', orthographic: true };
+    const reload = new gdjs.HotReloader(game);
+    const project = (orthographic = false) => reload.hotReloadSceneRendering(scene, {
+      ...data, sceneCameras: [{ ...main, orthographic }, map], activeSceneCameraId: 'a',
+    });
+    project();
+    const layer = scene.getLayer('');
+    const camera = view3D.camera;
+    const checkPosition = () => {
+      const scale = scene.getRenderer3DInverseWorldScale();
+      expect(layer.getCameraX()).to.be(23);
+      expect(layer.getCameraY()).to.be(-8);
+      expect(layer.getCameraZ(72)).to.be(120);
+      expect(camera.position.x).to.be.within(23 * scale - 1e-5, 23 * scale + 1e-5);
+      expect(camera.position.y).to.be.within(8 * scale - 1e-5, 8 * scale + 1e-5);
+      expect(camera.position.z).to.be.within(120 * scale - 1e-5, 120 * scale + 1e-5);
+    };
+    layer.setCameraX(23);
+    layer.setCameraY(-8);
+    layer.setCameraZ(120, 45);
+    expect(layer.getCameraZoom()).to.be(1);
+    layer.setCamera3DFieldOfView(72);
+    layer.setCameraZoom(2);
+    checkPosition();
+    expect(camera.zoom).to.be(2);
+    game.setGameResolutionSize(360, 640);
+    scene.onGameResolutionResized();
+    checkPosition();
+    const target = layer.convertCoords(270, 320, 0, [0, 0]);
+    const expectedX = 23 + 120 * Math.tan(Math.PI / 5) * 90 / 640;
+    expect(target[0]).to.be.within(expectedX - 0.001, expectedX + 0.001);
+    expect(target[1]).to.be.within(-8.001, -7.999);
+    const pixel = layer.convertInverseCoords(target[0], target[1], 0, [0, 0]);
+    expect(pixel[0]).to.be.within(269.999, 270.001);
+    expect(pixel[1]).to.be.within(319.999, 320.001);
+    project(true);
+    checkPosition();
+    project();
+    checkPosition();
+    const world = scene.getRenderer().getSceneView3D();
+    if (!world) throw new Error('Missing spatial world');
+    const gameState = scene.camera3D;
+    const navigation = new gdjs.SceneCamera3D(scene, main);
+    const editorCamera = new PIXI3D.Camera3D();
+    world.bindOutput(editorCamera, navigation);
+    layer.setCameraX(-200);
+    layer.setCameraRotationX(67);
+    layer.setCameraZ(1, null);
+    expect(gameState.x).to.be(23);
+    expect(gameState.z).to.be(120);
+    expect(gameState.tilt.x).to.be(0);
+    expect(view3D.camera).to.be(editorCamera);
+    world.restoreGameCamera();
+    checkPosition();
+    scene.setActiveSceneCameraId('b');
+    const other = view3D.camera;
+    layer.setCameraX(-70);
+    scene.setActiveSceneCameraId('a');
+    const mapState = scene.cameraStates.get('b');
+    for (let i = 0; i < 100; ++i) {
+      expect(scene.setActiveSceneCameraId('b')).to.be(true);
+      expect(view3D.camera).to.be(other);
+      expect(scene.camera3D).to.be(mapState);
+      expect(layer.getCameraX()).to.be(-70);
+      expect(scene.setActiveSceneCameraId('a')).to.be(true);
+      expect(layer.getRenderer().getView3D()).to.be(view3D);
+      expect(view3D.camera).to.be(camera);
+      expect(scene.camera3D).to.be(gameState);
+      checkPosition();
+    }
+    expect(world.cameras.size).to.be(2);
+    game.setGameResolutionSize(800, 600);
+    scene.onGameResolutionResized();
+    scene.setRenderer3DWorldScale(250);
+    scene.setActiveSceneCameraId('b');
+    expect(other.orthographicSize).to.be.within(1.59999, 1.60001);
+    expect(other.position.x).to.be.within(-0.28001, -0.27999);
+    scene.setActiveSceneCameraId('a');
+    checkPosition();
+    scene.unloadScene();
+    expect(editorCamera.destroyed).to.be(true);
+    expect(scene.cameraStates.size).to.be(0);
+  });
+
+  it('keeps one environment and restores camera poses across switches and group removal', async () => {
+    const { scene, game, layer: world, view3D } = await createHdrBloomScene();
+    const data = game.getSceneData('Main');
+    if (!data) throw new Error('No scene');
+    const main = { persistentUuid: 'main', name: 'Main', orthographic: false,
+      nearPlane: 3, farPlane: 2400, fieldOfView: 55 };
+    const alternate = { ...main, persistentUuid: 'map', name: 'Overhead', orthographic: true };
+    const updated = { ...data, sceneCameras: [main, alternate], activeSceneCameraId: 'main' };
+    const reloader = new gdjs.HotReloader(game);
+    reloader.hotReloadSceneRendering(scene, updated);
+    const camera = view3D.camera;
+    const pass = view3D.passes[0];
+    const first = scene.getLayer('');
+    scene.addLayer({ ...createScreenLayer('Props'), renderingType: '3d' });
+    first.setCameraX(700, 0);
+    first.setCameraRotationX(28);
+    first.setCamera3DFieldOfView(64);
+    expect(scene.setActiveSceneCameraId('invalid')).to.be(false);
+    expect(view3D.camera).to.be(camera);
+    expect(scene.setActiveSceneCameraId('map')).to.be(true);
+    expect(view3D.camera.mode).to.be('orthographic');
+    const second = view3D.camera;
+    first.setCameraX(17, 0);
+    reloader.hotReloadSceneRendering(scene, updated);
+    expect(scene.getActiveSceneCameraId()).to.be('map');
+    expect(view3D.camera).to.be(second);
+    expect(scene.setActiveSceneCameraId('main')).to.be(true);
+    expect(view3D.camera).to.be(camera);
+    expect(first.getCameraX()).to.be(700);
+    expect(first.getCameraRotationX()).to.be.within(27.99, 28.01);
+    expect(first.getCamera3DFieldOfView()).to.be(64);
+    scene.removeLayer('');
+    expect(scene.getRenderer().getSceneView3D()).to.be(world);
+    expect(view3D.passes[0]).to.be(pass);
+    expect(scene.setActiveSceneCameraId('map')).to.be(true);
+    expect(view3D.camera).to.be(second);
+    expect(scene.getLayer('Props').getCameraX()).to.be(17);
+    reloader.hotReloadSceneRendering(scene, { ...updated, sceneCameras: [main] });
+    expect(scene.getActiveSceneCameraId()).to.be('main');
+    expect(world.cameras.size).to.be(1);
+    expect(view3D.camera).to.be(camera);
+    expect(view3D.passes[0]).to.be(pass);
+    scene.unloadScene();
+    expect(world.cameras.size).to.be(0);
+  });
+
+  it('updates the scene effect once per frame with sixteen groups', async () => {
+    const { scene, layer: world } = await createHdrBloomScene();
+    for (let i = 1; i < 16; i++)
+      scene.addLayer({ ...createScreenLayer('Group ' + i), renderingType: '3d' });
+    const filter = world.getRendererEffects().BloomFx;
+    let count = 0;
+    const original = filter.updatePreRender.bind(filter);
+    filter.updatePreRender = target => { ++count; original(target); };
+    scene.render();
+    expect(count).to.be(1);
+    scene.render({ skipDrawing: true });
+    expect(count).to.be(2);
+  });
 
   const explicitExposure = {
     name: 'Exposure',
@@ -3337,12 +2281,16 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       await createHdrBloomScene();
     const data = game.getSceneAndExtensionsData('Main');
     if (!data) throw new Error('Expected scene data');
-    scene.addLayer({
+    const secondScene = new gdjs.RuntimeScene(game);
+    secondScene.addLayer({
       ...data.sceneData.layers[0],
-      name: 'Other',
-      effects: [toneMapping],
+      name: '',
+      effects: [],
     });
-    const otherRenderer = scene.getLayer('Other').getRenderer();
+    const secondWorld = secondScene.getRenderer().getSceneView3D();
+    if (!secondWorld) throw new Error('No second world');
+    secondWorld.addEffect(toneMapping);
+    const otherRenderer = secondScene.getLayer('').getRenderer();
     const otherView = otherRenderer.getView3D();
     if (!otherView) throw new Error('Expected a second View3D');
     layer.addEffect(explicitExposure);
@@ -3361,6 +2309,8 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(otherView.exposure).to.be(2);
     scene.unloadScene();
     expect(renderer.getView3D()).to.be(null);
+    expect(otherRenderer.getView3D()).to.be(otherView);
+    secondScene.removeLayer('');
     expect(otherRenderer.getView3D()).to.be(null);
   });
 
@@ -3420,9 +2370,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const manager = /** @type {any} */ (game.getImageManager());
     const before = manager._loadedCubeTextures.size;
     for (const face of Object.keys(skybox.stringParameters))
-      gdjs.evtTools.camera.setLayerEffectStringParameter(
-        scene,
-        '',
+      layer.setEffectStringParameter(
         'Sky',
         face,
         'tex-second-sky'
@@ -3542,25 +2490,26 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(bloom.pass.resolution).to.be(0.5);
   });
 
-  it('resolves view shadow quality and filter when a directional light leaves', async () => {
-    const { layer, view3D } = await createHdrBloomScene();
+  it('keeps scene shadow settings when lights are reordered, disabled or removed', async () => {
+    const { layer: world, view3D } = await createHdrBloomScene();
     const first = {
-      name: 'First',
-      effectType: 'Scene3D::DirectionalLight',
-      doubleParameters: {},
-      stringParameters: { shadowQuality: 'low', shadowFilter: 'hard' },
-      booleanParameters: { isCastingShadow: true },
+      name: 'First', effectType: 'Scene3D::DirectionalLight',
+      doubleParameters: {}, stringParameters: {}, booleanParameters: { isCastingShadow: true },
     };
-    layer.addEffect(first);
-    layer.addEffect({
-      ...first,
-      name: 'Second',
-      doubleParameters: {},
+    world.addEffect(first);
+    world.addEffect({ ...first, name: 'Second' });
+    world.addEffect({
+      name: 'Shadows', effectType: 'Scene3D::ShadowSettings',
+      doubleParameters: {}, booleanParameters: {},
       stringParameters: { shadowQuality: 'high', shadowFilter: 'pcf-high' },
     });
+    world.setEffectsOrder(['Second', 'First']);
+    world.enableEffect('First', false);
+    world.removeEffect('Second');
     expect(view3D.shadowQuality).to.be('high');
     expect(view3D.shadowFilter).to.be('pcf-high');
-    layer.removeEffect('Second');
+    world.setEffectStringParameter('Shadows', 'shadowQuality', 'low');
+    world.setEffectStringParameter('Shadows', 'shadowFilter', 'hard');
     expect(view3D.shadowQuality).to.be('low');
     expect(view3D.shadowFilter).to.be('hard');
   });
@@ -3643,15 +2592,17 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const project = game.getSceneAndExtensionsData('Main');
     if (!project) throw new Error('Expected scene data');
     const template = project.sceneData.layers[0];
-    scene.addLayer({ ...template, name: 'Other', effects: [] });
+    const secondScene = new gdjs.RuntimeScene(game);
+    secondScene.addLayer({ ...template, name: '', effects: [] });
     scene.addLayer({
       ...template,
       name: 'HUD',
       effects: [],
       renderingType: '2d',
     });
-    const other = scene.getLayer('Other');
-    const otherView = other.getRenderer().getView3D();
+    const other = secondScene.getRenderer().getSceneView3D();
+    if (!other) throw new Error('Missing second environment');
+    const otherView = other.view;
     if (!otherView) throw new Error('Expected a second View3D');
     for (const [name, effectType] of [
       ['HueFx', 'Scene3D::HueAndSaturation'],
@@ -3682,6 +2633,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       expect(otherView.passes.length).to.be(0);
       expect(filter.applyEffect(layer)).to.be(false);
     }
+    secondScene.removeLayer('');
   });
 
   it('owns each post pass until retirement and rejects invalid layer targets', async () => {
@@ -4136,9 +3088,10 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       standaloneInstances
     );
     standalone.scene.setBackgroundColor(0, 0, 0);
-    const baseLayer = standalone.scene.getLayer('');
+    const baseLayer = standalone.scene.getRenderer().getSceneView3D();
+    if (!baseLayer) throw new Error('Missing environment');
     const hemiFilter = baseLayer.getRendererEffects()['SkyLight'];
-    const baseView = baseLayer.getRenderer().getView3D();
+    const baseView = baseLayer.view;
     if (!baseView) throw new Error('Expected base View3D');
     const hemiEnv = /** @type {PIXI3D.Hemisphere} */ (baseView.environment);
     const gl2 = /** @type {any} */ (
@@ -4146,7 +3099,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     ).gl;
 
     standalone.scene.renderAndStep(1000 / 60);
-    // PBR box on base layer is lit by HemisphereLight and unaffected by Top layer's effects.
+    // The PBR box and the red box share the world lighting and grading.
     gl2.readPixels(140, 135, 1, 1, gl2.RGBA, gl2.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.greaterThan(100);
     expect(pixel[1]).to.be.greaterThan(100);
@@ -4167,6 +3120,11 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(hemiFilter.getDoubleParameter('intensity')).to.be(0);
     expect(hemiEnv.intensity).to.be(0);
 
+    standalone.scene.renderAndStep(1000 / 60);
+    gl2.readPixels(140, 135, 1, 1, gl2.RGBA, gl2.UNSIGNED_BYTE, pixel);
+    // Black plus the scene brightness offset (0.25 * 255).
+    expect(pixel[0]).to.be.within(63, 65);
+    baseLayer.enableEffect('TopBc', false);
     standalone.scene.renderAndStep(1000 / 60);
     gl2.readPixels(140, 135, 1, 1, gl2.RGBA, gl2.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.lessThan(10);
@@ -4853,7 +3811,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[2]).to.be.lessThan(30);
   });
 
-  it('keeps 2D objects on tilted 2d+3d orthographic layers visible across multiple frames and culls off-plane objects', async () => {
+  it('composites an opaque HUD over transparent 3D geometry at any depth', async () => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -4876,268 +3834,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
-        camera3DNearPlaneDistance: 3,
-        camera3DFarPlaneDistance: 10000,
-        camera3DFieldOfView: 45,
-        cameraType: 'orthographic',
-      },
-    ];
-    /** @type {Array<ObjectData>} */
-    const objects = [
-      /** @type {any} */ ({
-        name: 'Mid2DSprite',
-        type: 'Sprite',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        animations: [
-          {
-            name: 'idle',
-            useMultipleDirections: false,
-            directions: [
-              {
-                looping: false,
-                timeBetweenFrames: 1,
-                sprites: [
-                  {
-                    image: 'tex-white',
-                    points: [],
-                    originPoint: { name: 'Origin', x: 0, y: 0 },
-                    centerPoint: {
-                      name: 'Center',
-                      x: 8,
-                      y: 8,
-                      automatic: true,
-                    },
-                    hasCustomCollisionMask: false,
-                    customCollisionMask: [],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-        updateIfNotVisible: false,
-      }),
-      /** @type {any} */ ({
-        name: 'AnchorCube',
-        type: 'Scene3D::Cube3DObject',
-        variables: [],
-        behaviors: [],
-        effects: [],
-        content: {
-          width: 40,
-          height: 40,
-          depth: 40,
-          materialType: 'Basic',
-          frontFaceResourceName: '',
-          backFaceResourceName: '',
-          leftFaceResourceName: '',
-          rightFaceResourceName: '',
-          topFaceResourceName: '',
-          bottomFaceResourceName: '',
-          enableHotspots: false,
-        },
-      }),
-    ];
-    /** @type {Array<InstanceData>} */
-    const instances = [
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'ortho-multi-visible-sprite',
-        x: 0,
-        y: 0,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 200,
-        height: 100,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'Mid2DSprite',
-        persistentUuid: 'ortho-multi-offplane-sprite',
-        x: 50000,
-        y: 50000,
-        z: 0,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 1,
-        customSize: true,
-        width: 50,
-        height: 50,
-        depth: 0,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-      {
-        name: 'AnchorCube',
-        persistentUuid: 'ortho-multi-anchor-cube',
-        x: 0,
-        y: 0,
-        z: 500,
-        angle: 0,
-        rotationX: 0,
-        rotationY: 0,
-        layer: '',
-        zOrder: 2,
-        customSize: true,
-        width: 40,
-        height: 40,
-        depth: 40,
-        locked: false,
-        numberProperties: [],
-        stringProperties: [],
-        initialVariables: [],
-      },
-    ];
-
-    const { game, scene } = await createRenderedScene(
-      resources,
-      layers,
-      objects,
-      instances
-    );
-
-    const sprites = /** @type {Array<gdjs.SpriteRuntimeObject>} */ (
-      scene.getInstancesOf('Mid2DSprite')
-    );
-    const visibleSprite = sprites[0];
-    const offPlaneSprite = sprites[1];
-    visibleSprite.setColor('0;255;0');
-
-    const layer = scene.getLayer('');
-    layer.setCameraX(320);
-    layer.setCameraY(210);
-    layer.setCameraRotationX(25);
-
-    const [targetX, targetY] = layer.convertCoords(240, 135, 0, [0, 0]);
-    expect(targetY).to.be.lessThan(-900);
-    visibleSprite.setPosition(targetX - 100, targetY - 50);
-
-    const gl = /** @type {any} */ (game.getRenderer().getPIXIRenderer()).gl;
-    const pixel = new Uint8Array(4);
-
-    // Step across frames 1..4 so RuntimeScene._updateObjectsPreRender runs post-first-frame culling.
-    for (let frame = 0; frame < 4; frame++) {
-      scene.renderAndStep(1000 / 60);
-      expect(visibleSprite.getRendererObject().visible).to.be(true);
-      if (frame >= 1) {
-        expect(offPlaneSprite.getRendererObject().visible).to.be(false);
-      }
-      gl.readPixels(240, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-      expect(pixel[1]).to.be.greaterThan(200);
-    }
-  });
-
-  it('keeps 2D objects on tilted 2d+3d perspective layers visible across multiple frames and handles non-intersecting Z=0 planes', async () => {
-    const steep = await createTiltedPerspectiveSpriteScene(200, 60);
-    steep.layer.setCameraRotationX(-65);
-    const [downX, downY] = steep.layer.convertCoords(240, 135, 0, [0, 0]);
-    steep.sprite.setPosition(downX - 100, downY - 30);
-
-    const steepGl = /** @type {any} */ (
-      steep.game.getRenderer().getPIXIRenderer()
-    ).gl;
-    const pixel = new Uint8Array(4);
-    for (let frame = 0; frame < 3; frame++) {
-      steep.scene.renderAndStep(1000 / 60);
-      expect(steep.sprite.getRendererObject().visible).to.be(true);
-      steepGl.readPixels(
-        240,
-        135,
-        1,
-        1,
-        steepGl.RGBA,
-        steepGl.UNSIGNED_BYTE,
-        pixel
-      );
-      expect(pixel[1]).to.be.greaterThan(200);
-    }
-
-    // Asymmetric tilt across multiple frames.
-    if (runtimeGame) runtimeGame.dispose(true);
-    if (gameContainer) gameContainer.remove();
-    runtimeGame = null;
-    gameContainer = null;
-
-    const asym = await createTiltedPerspectiveSpriteScene(240, 120);
-    asym.layer.setCameraRotationX(25);
-    asym.layer.setCameraRotationY(55);
-    const [asymX, asymY] = asym.layer.convertCoords(240, 135, 0, [0, 0]);
-    asym.sprite.setPosition(asymX - 120, asymY - 60);
-
-    const asymGl = /** @type {any} */ (
-      asym.game.getRenderer().getPIXIRenderer()
-    ).gl;
-    for (let frame = 0; frame < 3; frame++) {
-      asym.scene.renderAndStep(1000 / 60);
-      expect(asym.sprite.getRendererObject().visible).to.be(true);
-      asymGl.readPixels(
-        240,
-        135,
-        1,
-        1,
-        asymGl.RGBA,
-        asymGl.UNSIGNED_BYTE,
-        pixel
-      );
-      expect(pixel[1]).to.be.greaterThan(200);
-    }
-
-    // Tilting completely away from Z=0 misses the plane on frame N -> object is culled,
-    // then recovers cleanly when tilted back to see Z=0.
-    asym.layer.setCameraRotationX(180);
-    asym.layer.setCameraRotationY(0);
-    asym.scene.renderAndStep(1000 / 60);
-    expect(asym.planeMesh.visible).to.be(false);
-    expect(asym.sprite.getRendererObject().visible).to.be(false);
-
-    asym.layer.setCameraRotationX(0);
-    asym.layer.setCameraRotationY(0);
-    asym.sprite.setPosition(120, 75);
-    asym.scene.renderAndStep(1000 / 60);
-    expect(asym.planeMesh.visible).to.be(true);
-    expect(asym.sprite.getRendererObject().visible).to.be(true);
-  });
-
-  it('occludes behind-Z=0 transparent 3D meshes behind opaque 2D sprites and blends front-Z=0 corner transparent 3D meshes on top', async () => {
-    /** @type {Array<ResourceData>} */
-    const resources = [
-      {
-        kind: 'image',
-        name: 'tex-white',
-        file: 'base/GDJS/tests/tests-utils/assets/white-16x16.jpg',
-        metadata: '',
-        userAdded: false,
-      },
-    ];
-    /** @type {Array<LayerData>} */
-    const layers = [
-      {
-        name: '',
-        visibility: true,
-        cameras: [],
-        effects: [],
-        ambientLightColorR: 255,
-        ambientLightColorG: 255,
-        ambientLightColorB: 255,
-        isLightingLayer: false,
-        followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '3d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,
@@ -5253,7 +3950,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         angle: 0,
         rotationX: 0,
         rotationY: 0,
-        layer: '',
+        layer: 'HUD',
         zOrder: 1,
         customSize: true,
         width: 440,
@@ -5310,6 +4007,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
+    layers.push(createScreenLayer('HUD'));
     const { game, scene } = await createRenderedScene(
       resources,
       layers,
@@ -5328,10 +4026,14 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     const gl = /** @type {any} */ (pixiRenderer).gl;
     const pixel = new Uint8Array(4);
 
-    // Part A: Un-tilted camera — off-center corner transparent 3D mesh (z > 0) is farther in
-    // Euclidean distance from camera than Z=0 plane center, yet MUST draw on top of opaque 2D sprite!
+    const hud = scene.getLayer('HUD');
+    hud.show(false);
     const frontCube = scene.getInstancesOf('FrontCornerTransparentCube')[0];
     const backCube = scene.getInstancesOf('BackTransparentCube')[0];
+    sprite.setLayer('');
+    frontCube.setLayer('HUD');
+    expect(sprite.getLayer()).to.be('HUD');
+    expect(frontCube.getLayer()).to.be('');
     backCube.hide(true);
     scene.renderAndStep(1000 / 60);
 
@@ -5340,7 +4042,11 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[0]).to.be.greaterThan(200);
     expect(pixel[1]).to.be.lessThan(40);
 
-    // Also verify a Sprite3D with alphaMode: 'blend' at Z > 0 near screen corner blends on top of green 2D sprite.
+    hud.show(true);
+    scene.renderAndStep(1000 / 60);
+    gl.readPixels(430, 230, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[1]).to.be.greaterThan(200);
+    expect(pixel[0]).to.be.lessThan(40);
     const cornerSpriteTex = new PIXI.Texture({
       source: new PIXI.BufferImageSource({
         resource: new Uint8Array([0, 0, 128, 128]),
@@ -5360,24 +4066,18 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     });
     renderer.add3DRendererObject(frontSprite3D);
     scene.renderAndStep(1000 / 60);
-    // Screen (60, 230) -> glY = 40: 50% blue Sprite3D over opaque green 2D sprite => G~128, B~128.
     gl.readPixels(60, 40, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    expect(pixel[1]).to.be.within(90, 165);
-    expect(pixel[2]).to.be.within(90, 165);
-
-    // Part B: Tilted camera (rotationX = 30) where backCube (z = -40..-10) is closer in Euclidean
-    // distance to camera than plane center, yet MUST be occluded by opaque green 2D sprite at Z=0!
+    expect(pixel[1]).to.be.greaterThan(200);
+    expect(pixel[2]).to.be.lessThan(40);
     frontCube.hide(true);
     renderer.remove3DRendererObject(frontSprite3D);
     frontSprite3D.destroy({ material: true });
     cornerSpriteTex.destroy(true);
 
     backCube.hide(false);
-    // Place opaque green sprite at [180..300, 35..100] (screen center area when tilted 30 deg up)
-    // and backCube at [200..280, 10..100, z=-40..-10] so top peeks above sprite y=35!
     layer.setCameraRotationX(30);
     const [cx, cy] = layer.convertCoords(240, 135, 0, [0, 0]);
-    sprite.setPosition(cx - 80, cy - 30);
+    sprite.setPosition(160, 105);
     sprite.setWidth(160);
     sprite.setHeight(60);
     backCube.setPosition(cx - 40, cy - 110);
@@ -5433,7 +4133,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '3d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,
@@ -5497,14 +4197,14 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
+    layers.push(createScreenLayer('HUD'));
     const { game, scene } = await createRenderedScene(
       [],
       layers,
       objects,
       instances
     );
-    const layer = scene.getLayer('');
-    const renderer = layer.getRenderer();
+    const renderer = scene.getLayer('HUD').getRenderer();
 
     // 1. Pure additive texel (r=255, g=0, b=0, a=0) over blue 3D background => (255, 0, 255).
     const addZeroAlphaTex = new PIXI.Texture({
@@ -5578,7 +4278,9 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[2]).to.be.within(110, 145);
 
     // Verify linearFramesColorSpaceBit path with Scene3D::Bloom (threshold > 1) preserves additive & blend!
-    layer.addEffect({
+    const world = scene.getRenderer().getSceneView3D();
+    if (!world) throw new Error('Missing scene environment');
+    world.addEffect({
       name: 'BloomFx',
       effectType: 'Scene3D::Bloom',
       booleanParameters: {},
@@ -5595,7 +4297,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     semiGreenTex.destroy(true);
   });
 
-  it('preserves 2D sprite colors under Scene3D::Exposure and Scene3D::Bloom/SSAO, and syncs show2DRenderingPlane + cleanup', async () => {
+  it('preserves 2D sprite colors under Scene3D::Exposure and Scene3D::Bloom/SSAO on a separate HUD', async () => {
     /** @type {Array<ResourceData>} */
     const resources = [
       {
@@ -5626,7 +4328,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         ambientLightColorB: 255,
         isLightingLayer: false,
         followBaseLayerCamera: false,
-        renderingType: '2d+3d',
+        renderingType: '3d',
         camera3DNearPlaneDistance: 3,
         camera3DFarPlaneDistance: 10000,
         camera3DFieldOfView: 45,
@@ -5731,7 +4433,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
         angle: 0,
         rotationX: 0,
         rotationY: 0,
-        layer: '',
+        layer: 'HUD',
         zOrder: 1,
         customSize: true,
         width: 120,
@@ -5744,6 +4446,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
       },
     ];
 
+    layers.push(createScreenLayer('HUD'));
     const { game, scene } = await createRenderedScene(
       resources,
       layers,
@@ -5771,7 +4474,9 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[2]).to.be.within(124, 132);
 
     // 2. exposure = 0.25 darkens 3D cube (<80) while 2D sprite stays ~128.
-    layer.setEffectDoubleParameter('ExposureFx', 'exposure', 0.25);
+    const environment = scene.getRenderer().getSceneView3D();
+    if (!environment) throw new Error('Expected environment');
+    environment.setEffectDoubleParameter('ExposureFx', 'exposure', 0.25);
     scene.renderAndStep(1000 / 60);
     gl.readPixels(120, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.lessThan(85);
@@ -5779,7 +4484,7 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[0]).to.be.within(124, 132);
 
     // 3. exposure = 0.0 turns 3D cube black (0) while 2D sprite STILL stays ~128!
-    layer.setEffectDoubleParameter('ExposureFx', 'exposure', 0);
+    environment.setEffectDoubleParameter('ExposureFx', 'exposure', 0);
     scene.renderAndStep(1000 / 60);
     gl.readPixels(120, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.lessThan(5);
@@ -5787,15 +4492,15 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[0]).to.be.within(124, 132);
 
     // 4. exposure = 2.0 + Scene3D::Bloom + Scene3D::SSAO (beforeToneMapping linear path) keeps 2D sprite ~128!
-    layer.setEffectDoubleParameter('ExposureFx', 'exposure', 2.0);
-    layer.addEffect({
+    environment.setEffectDoubleParameter('ExposureFx', 'exposure', 2.0);
+    environment.addEffect({
       name: 'BloomFx',
       effectType: 'Scene3D::Bloom',
       booleanParameters: {},
       doubleParameters: { strength: 1, radius: 0, threshold: 2 },
       stringParameters: {},
     });
-    layer.addEffect({
+    environment.addEffect({
       name: 'AoFx',
       effectType: 'Scene3D::SSAO',
       booleanParameters: {},
@@ -5807,48 +4512,17 @@ describe('Pixi migration - 2D and 3D rendering', function () {
     expect(pixel[0]).to.be.within(120, 136);
     expect(pixel[1]).to.be.within(120, 136);
     expect(pixel[2]).to.be.within(120, 136);
-
-    // 5. show2DRenderingPlane(false) hides both blend and opaque meshes; true restores both.
-    const planeMesh = renderer.get2DPlaneMesh3D();
-    const opaqueMesh = renderer.get2DPlaneOpaqueMesh3D();
-    expect(planeMesh).to.be.ok();
-    expect(opaqueMesh).to.be.ok();
-    if (!planeMesh || !opaqueMesh)
-      throw new Error('Expected both 2D plane meshes');
-    expect(opaqueMesh.parent).to.be(planeMesh);
-    expect(planeMesh.visible).to.be(true);
-    expect(opaqueMesh.visible).to.be(true);
-
-    renderer.show2DRenderingPlane(false);
-    expect(planeMesh.visible).to.be(false);
-    expect(opaqueMesh.visible).to.be(false);
-
+    const hud = scene.getLayer('HUD');
+    hud.show(false);
     scene.renderAndStep(1000 / 60);
-    // 2D sprite is hidden -> background color (25, 45, 85) shows at (300, 135).
     gl.readPixels(300, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
     expect(pixel[0]).to.be.lessThan(40);
-    expect(pixel[2]).to.be.within(70, 100);
-
-    renderer.show2DRenderingPlane(true);
+    hud.show(true);
     scene.renderAndStep(1000 / 60);
-    expect(planeMesh.visible).to.be(true);
-    expect(opaqueMesh.visible).to.be(true);
-
-    // 6. onSceneUnloaded() / destroy() cleans up both meshes/materials & shared geometry once.
-    const sharedGeo = planeMesh.geometry;
-    const planeMat = planeMesh.material;
-    const opaqueMat = opaqueMesh.material;
-    const geoDestroySpy = sinon.spy(sharedGeo, 'destroy');
-
-    renderer.onSceneUnloaded();
-    renderer.destroy();
-    expect(planeMesh.destroyed).to.be(true);
-    expect(opaqueMesh.destroyed).to.be(true);
-    expect(planeMat.destroyed).to.be(true);
-    expect(opaqueMat.destroyed).to.be(true);
-    expect(geoDestroySpy.callCount).to.be(1);
-    expect(renderer.get2DPlaneMesh3D()).to.be(null);
-    expect(renderer.get2DPlaneOpaqueMesh3D()).to.be(null);
+    gl.readPixels(300, 135, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(pixel[0]).to.be.within(120, 136);
+    expect(hud.getRenderer().getView3D()).to.be(null);
+    expect(renderer.getView3D()).to.be.ok();
   });
 
   it('destroys AccessibilitySystem on initialization so mobile touch-hook buttons never leak into document.body and dispose() does not throw', async () => {

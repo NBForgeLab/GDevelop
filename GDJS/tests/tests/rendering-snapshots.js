@@ -91,6 +91,12 @@ if (!isComparingRenderingSnapshots) {
     let runtimeGames = [];
     /** @type {Array<HTMLElement>} */
     let gameContainers = [];
+
+    // These snapshots construct games directly, bypassing the loader that
+    // normally waits for extension libraries before scene lifecycle callbacks.
+    before(async () => {
+      await gdjs.getAllAsynchronouslyLoadingLibraryPromise();
+    });
     afterEach(() => {
       for (const runtimeGame of runtimeGames) runtimeGame.dispose(true);
       for (const gameContainer of gameContainers) gameContainer.remove();
@@ -114,7 +120,7 @@ if (!isComparingRenderingSnapshots) {
 
     /**
      * @param {string} name
-     * @param {'' | '2d' | '3d' | '2d+3d'} renderingType
+     * @param {'2d' | '3d'} renderingType
      * @param {EffectData[]} effects
      * @returns {LayerData}
      */
@@ -295,7 +301,8 @@ if (!isComparingRenderingSnapshots) {
           { name: whiteTextureResourceName },
         ],
         objectsGroups: [],
-        layers,
+        environmentEffects: layers.reduce((effects, layer) => layer.renderingType === '3d' ? effects.concat(layer.effects) : effects, /** @type {EffectData[]} */ ([])),
+        layers: layers.map(layer => layer.renderingType === '3d' ? { ...layer, effects: [] } : layer),
         objects,
         instances,
       });
@@ -368,7 +375,6 @@ if (!isComparingRenderingSnapshots) {
       stringParameters: {
         color: '255;245;230',
         top: 'Z+',
-        shadowQuality: 'high',
         shadowRenderingMode: 'cameraBox',
       },
       booleanParameters: { isCastingShadow: true },
@@ -381,7 +387,10 @@ if (!isComparingRenderingSnapshots) {
         top: 'Z+',
       },
     });
-    const lights = [sun, skyLight];
+    const shadows = createEffectData('Shadows', 'Scene3D::ShadowSettings', {
+      stringParameters: { shadowQuality: 'high', shadowFilter: 'pcf' },
+    });
+    const lights = [sun, skyLight, shadows];
     const ambientOcclusion = createEffectData(
       'Ambient occlusion',
       'Scene3D::SSAO',
@@ -533,6 +542,17 @@ if (!isComparingRenderingSnapshots) {
      * @param {string} pngBase64
      */
     const expectToMatchSnapshot = async (snapshotName, pngBase64) => {
+      const actual = await decodePng(pngBase64);
+      if (snapshotName.startsWith('hud-over-world')) {
+        // Probe both the overlap with the raised box and an unobstructed pixel.
+        // The HUD's authored color must survive every world post-processing pass.
+        for (const [x, y] of [[160, 74], [199, 42]]) {
+          const index = (actual.width * y + x) * 4;
+          expect(Array.from(actual.data.slice(index, index + 4))).to.eql([
+            255, 200, 0, 255,
+          ]);
+        }
+      }
       const disabled = snapshotName === '3d-disabled-effects';
       if (renderingSnapshotsConfig.update && !disabled) {
         await writeImage('baseline', snapshotName, pngBase64);
@@ -550,7 +570,6 @@ if (!isComparingRenderingSnapshots) {
       const expected = await decodePng(
         await readBlobAsBase64(await response.blob())
       );
-      const actual = await decodePng(pngBase64);
       if (
         actual.width !== expected.width ||
         actual.height !== expected.height
@@ -728,8 +747,8 @@ if (!isComparingRenderingSnapshots) {
           ),
           source: `
             ${lookAtBoxesSource}
-            const layer = harness.getCurrentRuntimeScene().getLayer('');
-            const view = layer.getRenderer().getView3D();
+            const layer = harness.getCurrentRuntimeScene().getRenderer().getSceneView3D();
+            const view = layer.view;
             const [exposure, bc, hs] = ${JSON.stringify(colorAdjustments.map((effect) => effect.name))};
             layer.setEffectDoubleParameter('Sun', 'intensity', 2.75);
             layer.setEffectDoubleParameter('Sky light', 'intensity', 0.7);
@@ -857,7 +876,7 @@ if (!isComparingRenderingSnapshots) {
             groundAndBoxesInstances
           ),
           source: `
-          const layer = harness.getCurrentRuntimeScene().getLayer('');
+          const layer = harness.getCurrentRuntimeScene().getRenderer().getSceneView3D();
           for (const effectName of ${JSON.stringify(
             allPostProcessingEffects.map((effect) => effect.name)
           )}) layer.enableEffect(effectName, false);
@@ -872,35 +891,40 @@ if (!isComparingRenderingSnapshots) {
     describe('2D and 3D together', () => {
       const spritesAndBoxesScene = (/** @type {EffectData[]} */ effects) =>
         createSceneData(
-          [createLayerData('', '2d+3d', [...lights, ...effects])],
+          [
+            createLayerData('', '3d', [...lights, ...effects]),
+            createLayerData('HUD', '2d'),
+          ],
           [
             ...groundAndBoxesObjects,
             createSpriteObjectData('Sprite', woodTextureResourceName),
             createShapePainterObjectData('Shape'),
           ],
           [
-            // The ground is lowered under the plane where the 2D objects are drawn.
+            // Preserve the original world geometry for comparison.
             createInstanceData('Ground', { x: -800, y: -800, z: -60 }),
             ...groundAndBoxesInstances.filter(
               (instance) => instance.name !== 'Ground'
             ),
             createInstanceData('Sprite', {
+              layer: 'HUD',
               x: 20,
               y: 20,
               width: 96,
               height: 96,
             }),
             createInstanceData('Sprite', {
+              layer: 'HUD',
               x: 360,
               y: 150,
               angle: 20,
               width: 64,
               height: 64,
             }),
-            createInstanceData('Shape', { x: 0, y: 0 }),
+            createInstanceData('Shape', { layer: 'HUD', x: 0, y: 0 }),
           ]
         );
-      // Shapes drawn in the 2D plane, to see colors and transparency.
+      // Shapes drawn on the HUD, to see colors and transparency.
       const drawShapesSource = `
       const shape = harness.getRuntimeObject('Shape');
       shape.drawRectangle(150, 20, 230, 80);
@@ -910,24 +934,22 @@ if (!isComparingRenderingSnapshots) {
       await harness.stepFrames(1);
     `;
 
-      it('composites 2D at Z=0 behind the raised box and above the floor', async () => {
+      it('composites the 2D HUD above the 3D world', async () => {
         await expectScreenshotsToMatchSnapshots({
           scene: spritesAndBoxesScene([]),
           source: `
           ${drawShapesSource}
-          ${takeScreenshotSource('2d-and-3d-layer')}
+          ${takeScreenshotSource('hud-over-world')}
         `,
         });
       });
 
-      // Mixed-layer sprites participate in the scene's bloom and tone curve.
-      // The separate HUD test below checks ungraded overlay colors.
-      it('draws the 2D objects of a 2D+3D layer with post-processing effects', async () => {
+      it('keeps the HUD independent of world post-processing effects', async () => {
         await expectScreenshotsToMatchSnapshots({
           scene: spritesAndBoxesScene([ambientOcclusion, bloom, toneMapping]),
           source: `
           ${drawShapesSource}
-          ${takeScreenshotSource('2d-and-3d-layer-with-effects')}
+          ${takeScreenshotSource('hud-over-world-with-effects')}
         `,
         });
       });
@@ -994,7 +1016,26 @@ if (!isComparingRenderingSnapshots) {
         });
       });
 
-      it('draws 2D layers above a 3D layer with post-processing effects', async () => {
+      it('matches a single world when shadow casters and receivers are in separate groups', async () => {
+        await expectScreenshotsToMatchSnapshots({
+          scene: createSceneData(
+            [
+              createLayerData('', '3d', [...lights, ...allPostProcessingEffects]),
+              createLayerData('Casters', '3d'),
+            ],
+            groundAndBoxesObjects,
+            groundAndBoxesInstances.map(instance =>
+              instance.name === 'Ground' ? instance : { ...instance, layer: 'Casters' }
+            )
+          ),
+          source: `
+            ${lookAtBoxesSource}
+            ${takeScreenshotSource('3d-all-effects')}
+          `,
+        });
+      });
+
+      it('draws a 2D HUD above two spatial groups sharing post-processing', async () => {
         await expectScreenshotsToMatchSnapshots({
           scene: createSceneData(
             [
@@ -1002,24 +1043,14 @@ if (!isComparingRenderingSnapshots) {
                 ...lights,
                 ...allPostProcessingEffects,
               ]),
-              createLayerData('Overlay 3D', '3d', [
-                createEffectData('Overlay light', 'Scene3D::AmbientLight', {
-                  doubleParameters: { intensity: 1 },
-                  stringParameters: { color: '255;255;255' },
-                }),
-                toneMapping,
-              ]),
+              createLayerData('Props', '3d'),
               createLayerData('UI', '2d'),
             ],
             [...groundAndBoxesObjects, createShapePainterObjectData('Shape')],
             [
-              ...groundAndBoxesInstances,
-              createInstanceData('FlatBlueBox', {
-                x: 140,
-                y: 40,
-                z: 0,
-                layer: 'Overlay 3D',
-              }),
+              ...groundAndBoxesInstances.map(instance =>
+                instance.name === 'FlatBlueBox' ? { ...instance, layer: 'Props' } : instance
+              ),
               createInstanceData('Shape', { x: 0, y: 0, layer: 'UI' }),
             ]
           ),
@@ -1030,7 +1061,7 @@ if (!isComparingRenderingSnapshots) {
           shape.drawCircle(440, 230, 30);
           await harness.stepFrames(1);
           ${lookAtBoxesSource}
-          ${takeScreenshotSource('3d-layers-and-2d-layer-above')}
+          ${takeScreenshotSource('shared-world-groups-and-hud')}
         `,
         });
       });

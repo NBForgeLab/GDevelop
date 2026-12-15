@@ -366,7 +366,7 @@ function createNewWindow(windowArgs = args) {
       });
   });
 
-  if (isDev)
+  if (isDev && !app.commandLine.hasSwitch('disable-extensions'))
     newWindow.webContents.session.extensions.loadExtension(
       path.join(__dirname, 'extensions/ReactDeveloperTools/4.24.3_0/')
     );

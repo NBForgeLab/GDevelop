@@ -1,3 +1,5 @@
+import SelectField from '../UI/SelectField';
+import SelectOption from '../UI/SelectOption';
 import { Trans } from '@lingui/macro';
 import * as React from 'react';
 import FlatButton from '../UI/FlatButton';
@@ -32,18 +34,11 @@ export default function SetupGridDialog(props: Props): React.ReactNode {
     cloneInstancesEditorSettings(props.instancesEditorSettings)
   );
 
+  const settings = props.instancesEditorSettings;
+  const update = (patch: Partial<InstancesEditorSettings>) =>
+    props.onChangeInstancesEditorSettings({ ...settings, ...patch });
   const onCancel = () => {
-    props.onChangeInstancesEditorSettings({
-      ...props.instancesEditorSettings,
-      gridWidth: previousOptions.gridWidth,
-      gridHeight: previousOptions.gridHeight,
-      gridDepth: previousOptions.gridDepth,
-      gridOffsetX: previousOptions.gridOffsetX,
-      gridOffsetY: previousOptions.gridOffsetY,
-      gridOffsetZ: previousOptions.gridOffsetZ,
-      gridColor: previousOptions.gridColor,
-      gridType: previousOptions.gridType,
-    });
+    props.onChangeInstancesEditorSettings(previousOptions);
     props.onCancel();
   };
 
@@ -165,18 +160,109 @@ export default function SetupGridDialog(props: Props): React.ReactNode {
             }
           />
         </ResponsiveLineStackLayout>
-        <ResponsiveLineStackLayout noMargin expand noResponsiveLandscape>
-          <Checkbox
-            checked={props.instancesEditorSettings.gridType === 'isometric'}
-            label={<Trans>Isometric</Trans>}
-            onCheck={(e, check) =>
-              props.onChangeInstancesEditorSettings({
-                ...props.instancesEditorSettings,
-                gridType: check ? 'isometric' : 'rectangular',
-              })
-            }
-          />
-        </ResponsiveLineStackLayout>
+        {settings.editorMode === '3d-editor' ? (
+          <>
+            <ResponsiveLineStackLayout noMargin expand noResponsiveLandscape>
+              <Checkbox
+                label={<Trans>World grid</Trans>}
+                checked={settings.worldGridVisible !== false}
+                onCheck={(_, value) => update({ worldGridVisible: value })}
+              />
+              <Checkbox
+                label={<Trans>Colored axes</Trans>}
+                checked={settings.worldGridAxes !== false}
+                onCheck={(_, value) => update({ worldGridAxes: value })}
+              />
+              <Checkbox
+                label={<Trans>Adaptive spacing</Trans>}
+                checked={settings.worldGridAdaptive !== false}
+                onCheck={(_, value) => update({ worldGridAdaptive: value })}
+              />
+            </ResponsiveLineStackLayout>
+            <ResponsiveLineStackLayout noMargin expand noResponsiveLandscape>
+              <SelectField
+                fullWidth
+                id="world-grid-plane"
+                floatingLabelText={<Trans>Grid plane</Trans>}
+                value={settings.worldGridPlane || 'XY'}
+                onChange={(_, __, value) => {
+                  if (value === 'XY' || value === 'XZ' || value === 'YZ')
+                    update({ worldGridPlane: value });
+                }}
+              >
+                <SelectOption
+                  value="XY"
+                  label={<Trans>XY at Z offset</Trans>}
+                />
+                <SelectOption
+                  value="XZ"
+                  label={<Trans>XZ at Y offset</Trans>}
+                />
+                <SelectOption
+                  value="YZ"
+                  label={<Trans>YZ at X offset</Trans>}
+                />
+              </SelectField>
+              <TextField
+                fullWidth
+                type="number"
+                floatingLabelText={<Trans>Major line every (2–10 cells)</Trans>}
+                value={settings.worldGridMajor ?? 5}
+                onChange={(_, value) =>
+                  update({
+                    worldGridMajor: Math.max(
+                      2,
+                      Math.min(10, Math.round(Number(value)))
+                    ),
+                  })
+                }
+              />
+            </ResponsiveLineStackLayout>
+            <ResponsiveLineStackLayout noMargin expand noResponsiveLandscape>
+              <Checkbox
+                label={<Trans>Snap to grid</Trans>}
+                checked={settings.snap}
+                onCheck={(_, value) => update({ snap: value })}
+              />
+              <TextField
+                fullWidth
+                type="number"
+                floatingLabelText={<Trans>Rotation step (degrees, Alt)</Trans>}
+                value={settings.rotationSnapDegrees ?? 45}
+                onChange={(_, value) =>
+                  update({
+                    rotationSnapDegrees: Math.max(
+                      0,
+                      Math.min(180, Number(value))
+                    ),
+                  })
+                }
+              />
+              <TextField
+                fullWidth
+                type="number"
+                floatingLabelText={<Trans>Scale step (%, 0 uses grid)</Trans>}
+                value={settings.scaleSnapPercent ?? 0}
+                onChange={(_, value) =>
+                  update({ scaleSnapPercent: Math.max(0, Number(value)) })
+                }
+              />
+            </ResponsiveLineStackLayout>
+          </>
+        ) : (
+          <ResponsiveLineStackLayout noMargin expand noResponsiveLandscape>
+            <Checkbox
+              checked={props.instancesEditorSettings.gridType === 'isometric'}
+              label={<Trans>Isometric</Trans>}
+              onCheck={(e, check) =>
+                props.onChangeInstancesEditorSettings({
+                  ...props.instancesEditorSettings,
+                  gridType: check ? 'isometric' : 'rectangular',
+                })
+              }
+            />
+          </ResponsiveLineStackLayout>
+        )}
       </ColumnStackLayout>
     </Dialog>
   );

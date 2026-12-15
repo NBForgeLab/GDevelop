@@ -930,7 +930,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Background",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": []
@@ -947,7 +947,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [
             {
@@ -975,7 +975,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "MobileControls",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": []
@@ -1153,7 +1153,7 @@
           "depth": 111,
           "height": 122,
           "keepRatio": true,
-          "layer": "",
+          "layer": "World",
           "name": "Tractor_Shovel",
           "persistentUuid": "35b767df-8402-469e-b2a6-b9183ea18f1a",
           "rotationX": 45,
@@ -1462,8 +1462,8 @@
           "followBaseLayerCamera": false,
           "isLightingLayer": false,
           "isLocked": false,
-          "name": "",
-          "renderingType": "",
+          "name": "World",
+          "renderingType": "3d",
           "visibility": true,
           "cameras": [
             {
@@ -1477,23 +1477,36 @@
               "width": 0
             }
           ],
-          "effects": [
+          "effects": [],
+          "persistentUuid": "6951685b-3861-434a-b7a6-0fe53b7f8b83"
+        },
+        {
+          "ambientLightColorB": 200,
+          "ambientLightColorG": 200,
+          "ambientLightColorR": 200,
+          "camera3DFarPlaneDistance": 10000,
+          "camera3DFieldOfView": 45,
+          "camera3DNearPlaneDistance": 3,
+          "cameraType": "",
+          "followBaseLayerCamera": false,
+          "isLightingLayer": false,
+          "isLocked": false,
+          "name": "",
+          "renderingType": "2d",
+          "visibility": true,
+          "cameras": [
             {
-              "effectType": "Scene3D::HemisphereLight",
-              "name": "3D Light",
-              "doubleParameters": {
-                "elevation": 45,
-                "intensity": 1,
-                "rotation": 0
-              },
-              "stringParameters": {
-                "groundColor": "64;64;64",
-                "skyColor": "255;255;255",
-                "top": "Y-"
-              },
-              "booleanParameters": {}
+              "defaultSize": true,
+              "defaultViewport": true,
+              "height": 0,
+              "viewportBottom": 1,
+              "viewportLeft": 0,
+              "viewportRight": 1,
+              "viewportTop": 0,
+              "width": 0
             }
-          ]
+          ],
+          "effects": []
         }
       ],
       "behaviorsSharedData": [
@@ -1520,6 +1533,35 @@
         {
           "name": "Scale",
           "type": "ScalableCapability::ScalableBehavior"
+        }
+      ],
+      "sceneCameras": [
+        {
+          "persistentUuid": "8fd8b7da-a837-4df5-957a-78d657dbc78f",
+          "name": "Main",
+          "orthographic": false,
+          "fieldOfView": 45,
+          "nearPlane": 3,
+          "farPlane": 10000
+        }
+      ],
+      "activeSceneCameraId": "8fd8b7da-a837-4df5-957a-78d657dbc78f",
+      "environmentEffects": [
+        {
+          "effectType": "Scene3D::HemisphereLight",
+          "name": "3D Light",
+          "doubleParameters": {
+            "elevation": 45,
+            "intensity": 1,
+            "rotation": 0
+          },
+          "stringParameters": {
+            "groundColor": "64;64;64",
+            "skyColor": "255;255;255",
+            "top": "Y-"
+          },
+          "booleanParameters": {},
+          "persistentUuid": "a4e3b987-1db4-42e8-8e8d-63bc53396990"
         }
       ]
     },
@@ -1860,7 +1902,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [
             {
@@ -1874,23 +1916,7 @@
               "width": 0
             }
           ],
-          "effects": [
-            {
-              "effectType": "Scene3D::HemisphereLight",
-              "name": "3D Light",
-              "doubleParameters": {
-                "elevation": 45,
-                "intensity": 1,
-                "rotation": 0
-              },
-              "stringParameters": {
-                "groundColor": "64;64;64",
-                "skyColor": "255;255;255",
-                "top": "Y-"
-              },
-              "booleanParameters": {}
-            }
-          ]
+          "effects": []
         }
       ],
       "behaviorsSharedData": [
@@ -11736,7 +11762,7 @@
               "isLightingLayer": false,
               "isLocked": false,
               "name": "",
-              "renderingType": "",
+              "renderingType": "2d",
               "visibility": true,
               "cameras": [
                 {

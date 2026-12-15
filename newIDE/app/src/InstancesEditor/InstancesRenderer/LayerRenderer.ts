@@ -1,17 +1,11 @@
 import panable, { type PanMoveEvent } from '../../Utils/PixiSimpleGesture/pan';
 import ObjectsRenderingService from '../../ObjectsRendering/ObjectsRenderingService';
-import { setupDefault3DPreviewLighting } from '../../ObjectsRendering/Default3DPreviewLighting';
-import { default3DLighting } from '../../ProjectCreation/Default3DLighting';
 import RenderedInstance from '../../ObjectsRendering/Renderers/RenderedInstance';
 import getObjectByName from '../../Utils/GetObjectByName';
 import ViewPosition from '../ViewPosition';
 
 import * as PIXI from 'pixi.js';
 import * as PIXI3D from '@pixi/3d';
-import {
-  createPlane2DBlendMaterial,
-  createPlane2DOpaqueMaterial,
-} from '../../../../../GDJS/Runtime/Pixi3D/Plane2DMaterials';
 import { shouldBeHandledByPinch } from '../PinchHandler';
 import { makeDoubleClickable } from './PixiDoubleClickEvent';
 import Rectangle from '../../Utils/Rectangle';
@@ -27,6 +21,8 @@ import {
   makeBasicProfilingCounters,
   resetBasicProfilingCounters,
 } from './BasicProfilingCounters';
+export type EditorWorld3D = { view: PIXI3D.View3D; root: PIXI3D.Container3D };
+
 const gd: libGDevelop = global.gd;
 
 export default class LayerRenderer {
@@ -90,30 +86,8 @@ export default class LayerRenderer {
     [0, 0],
   ];
 
-  /**
-   * The render texture where the whole 2D layer is rendered.
-   * The render texture is then used for lighting (if it's a light layer)
-   * or to be rendered in a 3D scene (for a 2D+3D layer).
-   */
-  _renderTexture: PIXI.RenderTexture | null = null;
-
-  // Width, height and resolution are tracked when a render texture is used.
-  _oldWidth: number | null = null;
-  _oldHeight: number | null = null;
-  _oldResolution: number | null = null;
-
-  // For a 3D (or 2D+3D) layer:
-  _view3D: PIXI3D.View3D | null = null;
-  _camera3D: PIXI3D.Camera3D | null = null;
-  _scene3DContainer: PIXI3D.Container3D | null = null;
+  private _world: EditorWorld3D | null;
   _container3D: PIXI3D.Container3D | null = null;
-  _planeGeometry3D: PIXI3D.PlaneGeometry | null = null;
-  _planeMaterial3D: PIXI3D.BaseMaterial3D | null = null;
-  _planeOpaqueMaterial3D: PIXI3D.BaseMaterial3D | null = null;
-  _planeMesh3D: PIXI3D.Mesh3D | null = null;
-  _planeOpaqueMesh3D: PIXI3D.Mesh3D | null = null;
-
-  _showObjectInstancesIn3D: boolean;
 
   _basicProfilingCounters: BasicProfilingCounters =
     makeBasicProfilingCounters();
@@ -134,8 +108,7 @@ export default class LayerRenderer {
     onMoveInstanceEnd,
     onDownInstance,
     onUpInstance,
-    pixiRenderer,
-    showObjectInstancesIn3D,
+    world,
   }: {
     project: gdProject;
     instances: gdInitialInstancesContainer;
@@ -169,8 +142,7 @@ export default class LayerRenderer {
       arg1: number,
       arg2: number
     ) => void;
-    pixiRenderer: PIXI.Renderer;
-    showObjectInstancesIn3D: boolean;
+    world: EditorWorld3D | null;
   }) {
     this.project = project;
     this.instances = instances;
@@ -197,7 +169,11 @@ export default class LayerRenderer {
     this.pixiContainer.sortableChildren = true;
     this.layerContainer.addChild(this.pixiContainer);
 
-    this._showObjectInstancesIn3D = showObjectInstancesIn3D;
+    this._world = world;
+    if (world) {
+      this._container3D = new PIXI3D.Container3D();
+      world.root.addChild(this._container3D);
+    }
 
     // Functor used to render an instance
     this.instancesRenderer = new gd.InitialInstanceJSFunctor();
@@ -275,10 +251,6 @@ export default class LayerRenderer {
       }
     };
 
-    // TODO (3D) Should it handle preference changes without needing to reopen tabs?
-    if (this._showObjectInstancesIn3D) {
-      this._setup3dRendering(pixiRenderer);
-    }
   }
 
   getLayerContainer(): PIXI.Container {
@@ -290,23 +262,15 @@ export default class LayerRenderer {
   }
 
   getView3D(): PIXI3D.View3D | null {
-    return this._view3D;
+    return this._world?.view ?? null;
   }
 
   getCamera3D(): PIXI3D.Camera3D | null {
-    return this._camera3D;
+    return this._world?.view.camera ?? null;
   }
 
   getContainer3D(): PIXI3D.Container3D | null {
     return this._container3D;
-  }
-
-  getPlaneMesh3D(): PIXI3D.Mesh3D | null {
-    return this._planeMesh3D;
-  }
-
-  getPlaneOpaqueMesh3D(): PIXI3D.Mesh3D | null {
-    return this._planeOpaqueMesh3D;
   }
 
   getRendererOfInstance(
@@ -658,185 +622,18 @@ export default class LayerRenderer {
     );
     this._updateVisibility();
     this._destroyUnusedInstanceRenderers();
-    // Even a 2D-only HUD is projected onto a plane in the editor. Keep its
-    // colors unchanged unless this layer also contains 3D instances.
-    if (this._view3D && this._container3D) {
-      const toneMapping =
-        this._container3D.children.length &&
-        this.layer.getRenderingType() !== '2d'
-          ? default3DLighting.toneMapping
-          : 'none';
-      if (this._view3D.toneMapping !== toneMapping) {
-        this._view3D.toneMapping = toneMapping;
-      }
-    }
   }
 
   getBasicProfilingCounters(): BasicProfilingCounters {
     return this._basicProfilingCounters;
   }
 
-  /**
-   * Create @pixi/3d objects for 3D rendering of this layer.
-   */
-  _setup3dRendering(pixiRenderer: PIXI.Renderer): void {
-    if (this._view3D || this._container3D || this._camera3D) {
-      throw new Error(
-        'Tried to setup 3D rendering for a layer that is already set up.'
-      );
-    }
-
-    const camera3D = new PIXI3D.Camera3D({
-      fov: 45,
-      near: 3,
-      far: 2000,
-    });
-    this._camera3D = camera3D;
-
-    const view3D = new PIXI3D.View3D({
-      width: pixiRenderer.screen.width || 100,
-      height: pixiRenderer.screen.height || 100,
-      camera: camera3D,
-    });
-    setupDefault3DPreviewLighting(view3D, 'Z+');
-    // Keep 2D instance picking working over the full-screen View3D.
-    view3D.eventMode = 'none';
-    this._view3D = view3D;
-    this.layerContainer.addChildAt(view3D, 0);
-
-    // Mirror Y axis to match 2D PixiJS coordinates (Y down). Keep `_container3D`
-    // at unit scale under `_scene3DContainer` alongside the 2D-in-3D plane mesh.
-    const scene3DContainer = new PIXI3D.Container3D();
-    scene3DContainer.scale.y = -1;
-    view3D.root.addChild(scene3DContainer);
-    this._scene3DContainer = scene3DContainer;
-
-    const container3D = new PIXI3D.Container3D();
-    scene3DContainer.addChild(container3D);
-    this._container3D = container3D;
-
-    this._createPixiRenderTexture(pixiRenderer);
-
-    const baseColorTexture = this._renderTexture || PIXI.Texture.EMPTY;
-    const planeGeometry3D = new PIXI3D.PlaneGeometry({
-      width: 1,
-      height: 1,
-      flipV: false,
-    });
-    const planeMaterial3D = createPlane2DBlendMaterial(PIXI3D, {
-      baseColorTexture,
-    });
-    const planeOpaqueMaterial3D = createPlane2DOpaqueMaterial(PIXI3D, {
-      baseColorTexture,
-    });
-    const planeMesh3D = new PIXI3D.Mesh3D({
-      geometry: planeGeometry3D,
-      material: planeMaterial3D,
-      castShadow: false,
-      receiveShadow: false,
-    });
-    const planeOpaqueMesh3D = new PIXI3D.Mesh3D({
-      geometry: planeGeometry3D,
-      material: planeOpaqueMaterial3D,
-      castShadow: false,
-      receiveShadow: false,
-    });
-    planeMesh3D.addChild(planeOpaqueMesh3D);
-    scene3DContainer.addChild(planeMesh3D);
-    this._planeGeometry3D = planeGeometry3D;
-    this._planeMaterial3D = planeMaterial3D;
-    this._planeOpaqueMaterial3D = planeOpaqueMaterial3D;
-    this._planeMesh3D = planeMesh3D;
-    this._planeOpaqueMesh3D = planeOpaqueMesh3D;
-  }
-
-  /**
-   * Create the PixiJS RenderTexture used to render the 2D layer into 3D.
-   */
-  _createPixiRenderTexture(pixiRenderer: PIXI.Renderer | null): void {
-    if (!pixiRenderer || pixiRenderer.type !== PIXI.RendererType.WEBGL) {
-      return;
-    }
-    if (this._renderTexture) {
-      console.error(
-        'Tried to create a PixiJS RenderTexture for a layer that already has one.'
-      );
-      return;
-    }
-
-    this._oldWidth = pixiRenderer.screen.width;
-    this._oldHeight = pixiRenderer.screen.height;
-    const width = this._oldWidth;
-    const height = this._oldHeight;
-    const resolution = pixiRenderer.resolution;
-    this._oldResolution = resolution;
-    this._renderTexture = PIXI.RenderTexture.create({
-      // A size of 0 is forbidden by Pixi.
-      width: width || 100,
-      height: height || 100,
-      resolution,
-      scaleMode:
-        this.project.getScaleMode() === 'nearest' ? 'nearest' : 'linear',
-      dynamic: true,
-    });
-  }
-
-  /**
-   * Render the layer on the PixiJS RenderTexture.
-   */
-  renderOnPixiRenderTexture(pixiRenderer: PIXI.Renderer) {
-    if (pixiRenderer.type !== PIXI.RendererType.WEBGL) {
-      return;
-    }
-    if (!this._renderTexture) {
-      this._createPixiRenderTexture(pixiRenderer);
-      if (this._renderTexture) {
-        if (this._planeMaterial3D) {
-          this._planeMaterial3D.textures.baseColor = this._renderTexture;
-        }
-        if (this._planeOpaqueMaterial3D) {
-          this._planeOpaqueMaterial3D.textures.baseColor = this._renderTexture;
-        }
-      }
-    }
-    if (!this._renderTexture) {
-      return;
-    }
-    const targetWidth = pixiRenderer.screen.width || 100;
-    const targetHeight = pixiRenderer.screen.height || 100;
-    const resolution = pixiRenderer.resolution;
-    if (
-      this._oldWidth !== targetWidth ||
-      this._oldHeight !== targetHeight ||
-      this._oldResolution !== resolution
-    ) {
-      // A size of 0 is forbidden by Pixi.
-      this._renderTexture.resize(targetWidth, targetHeight, resolution);
-      this._oldWidth = targetWidth;
-      this._oldHeight = targetHeight;
-      this._oldResolution = resolution;
-    }
-
-    const wasVisible = this.pixiContainer.visible;
-    const prevAlpha = this.pixiContainer.alpha;
-    this.pixiContainer.visible = true;
-    this.pixiContainer.alpha = 1;
-    pixiRenderer.render({
-      container: this.pixiContainer,
-      target: this._renderTexture,
-      clear: true,
-      clearColor: [0, 0, 0, 0],
-    });
-    this.pixiContainer.alpha = prevAlpha;
-    this.pixiContainer.visible = wasVisible;
-  }
-
   _updateVisibility() {
     const isVisible = this.layer.getVisibility();
     this.layerContainer.visible = isVisible;
     this.pixiContainer.visible = isVisible;
-    if (this._view3D) {
-      this._view3D.visible = isVisible;
+    if (this._container3D) {
+      this._container3D.visible = isVisible;
     }
   }
 
@@ -904,52 +701,10 @@ export default class LayerRenderer {
     }
     this.renderedInstances = {};
 
-    // Destroy 3D planes and view before destroying `_renderTexture` so
-    // `_planeMaterial3D`, `_planeOpaqueMaterial3D` and `_view3D` never
-    // reference a destroyed texture.
-    if (this._planeOpaqueMesh3D) {
-      this._planeOpaqueMesh3D.destroy({
-        geometry: false,
-        material: true,
-        texture: false,
-      });
-      this._planeOpaqueMesh3D = null;
-      this._planeOpaqueMaterial3D = null;
-    } else if (this._planeOpaqueMaterial3D) {
-      this._planeOpaqueMaterial3D.destroy();
-      this._planeOpaqueMaterial3D = null;
-    }
-    if (this._planeMesh3D) {
-      this._planeMesh3D.destroy({
-        geometry: true,
-        material: true,
-        texture: false,
-      });
-      this._planeMesh3D = null;
-      this._planeGeometry3D = null;
-      this._planeMaterial3D = null;
-    } else {
-      if (this._planeGeometry3D) {
-        this._planeGeometry3D.destroy(true);
-        this._planeGeometry3D = null;
-      }
-      if (this._planeMaterial3D) {
-        this._planeMaterial3D.destroy();
-        this._planeMaterial3D = null;
-      }
-    }
-    if (this._view3D) {
-      this._view3D.destroy({ children: true });
-      this._view3D = null;
-      this._scene3DContainer = null;
-      this._container3D = null;
-    }
-    this._camera3D = null;
-    if (this._renderTexture) {
-      this._renderTexture.destroy(true);
-      this._renderTexture = null;
-    }
 
+    this._container3D?.destroy({ children: true });
+    this._container3D = null;
+    this._world = null;
     // Destroy 2D containers and any leftover Graphics contexts without
     // destroying shared object textures.
     if (!this.pixiContainer.destroyed) {

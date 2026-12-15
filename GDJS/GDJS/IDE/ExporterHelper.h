@@ -583,7 +583,7 @@ class ExporterHelper {
    * the game, but not included with a script tag).
    */
   void AddLibsInclude(bool pixiRenderers,
-                      bool pixiInThreeRenderers,
+                      bool includePixi3D,
                       bool isInGameEdition,
                       bool includeWebsocketDebuggerClient,
                       bool includeWindowMessageDebuggerClient,

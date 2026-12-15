@@ -27,6 +27,25 @@ describe('create_scene', () => {
     expect(project.hasLayoutNamed('Level1')).toBe(true);
     // Only the base layer is created.
     expect(project.getLayout('Level1').getLayersCount()).toBe(1);
+    expect(project.getLayout('Level1').getSceneCamerasCount()).toBe(0);
+  });
+
+  it('frames a scripted 3D scene once and keeps its start camera on retry', async () => {
+    project.setGameResolutionSize(1920, 1080);
+    const create = () =>
+      editorFunctions.create_scene.launchFunction({
+        ...makeFakeLaunchFunctionOptionsWithProject(project),
+        args: { scene_name: 'World', scene_kind: '3d', include_ui_layer: true },
+      });
+    await create();
+    const scene = project.getLayout('World');
+    const id = scene.getActiveSceneCameraId();
+    const camera = scene.findSceneCamera(id);
+    expect([camera.getX(), camera.getY()]).toEqual([960, 540]);
+    expect(scene.getLayer('UI').getRenderingType()).toBe('2d');
+    await create();
+    expect(scene.getSceneCamerasCount()).toBe(1);
+    expect(scene.getActiveSceneCameraId()).toBe(id);
   });
 
   it('creates a new scene with a UI layer', async () => {

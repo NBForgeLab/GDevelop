@@ -1,3 +1,7 @@
+import { CameraHelperBridge } from './CameraHelperBridge';
+import { SceneCameraSelection } from './SceneCameraSelection';
+import AlertDialog from '../UI/Alert/AlertDialog';
+import { restoreCameraChange } from './SceneCameraCommands';
 import { Trans } from '@lingui/macro';
 import { I18n } from '@lingui/react';
 import { type I18n as I18nType } from '@lingui/core';
@@ -34,9 +38,16 @@ import UseSceneEditorCommands from './UseSceneEditorCommands';
 import { type InstancesEditorSettings } from '../InstancesEditor/InstancesEditorSettings';
 import { type ResourceManagementProps } from '../ResourcesList/ResourceSource';
 import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
+import {
+  captureSceneCameras,
+  type SceneCameraChange,
+} from './SceneCameraHistory';
+import { captureEnvironment, restoreEnvironment, observeEnvironment, notifyEnvironment, type EnvironmentChange } from './EnvironmentHistory';
 import EditSceneIcon from '../UI/CustomSvgIcons/EditScene';
 import {
   type HistoryState,
+  undoSnapshot,
+  redoSnapshot,
   undo,
   redo,
   canUndo,
@@ -304,6 +315,11 @@ type Props = {
 };
 
 type State = {
+  selectedSceneCameraId: string;
+  cameraPick: number;
+  showCameraHelpers: boolean;
+  exactCameraFrustum: boolean;
+  cameraHistoryConflict: boolean;
   setupGridOpen: boolean;
   scenePropertiesDialogOpen: boolean;
   layersListOpen: boolean;
@@ -325,6 +341,7 @@ type State = {
   editedObjectInitialTab: ObjectEditorTab | null | undefined;
   variablesEditedInstance: gdInitialInstance | null | undefined;
   newObjectInstanceSceneCoordinates: [number, number] | null | undefined;
+  missingLayerKind: '2d' | '3d' | null;
   invisibleLayerOnWhichInstancesHaveJustBeenAdded: string | null;
   extractAsExternalLayoutDialogOpen: boolean;
   extractAsCustomObjectDialogOpen: boolean;
@@ -332,7 +349,7 @@ type State = {
   isCreatingNewGroup: boolean;
   editedGroupInitialTab: ObjectGroupEditorTab | null;
   instancesEditorSettings: InstancesEditorSettings;
-  history: HistoryState;
+  history: HistoryState<EnvironmentChange | SceneCameraChange>;
   layoutVariablesDialogOpen: boolean;
   showAdditionalWorkInfoBar: boolean;
   additionalWorkInfoBar: InfoBarDetails;
@@ -353,6 +370,10 @@ type CopyCutPasteOptions = {
 const editSceneIconReactNode = <EditSceneIcon />;
 
 export default class SceneEditor extends React.Component<Props, State> {
+  private _lastEnvironment = this.props.layout && !this.props.eventsBasedObject
+    ? captureEnvironment(this.props.layout)
+    : null;
+
   instancesSelection: InstancesSelection;
   contextMenu:
     | ContextMenuInterface<{ ignoreSelectedObjectsForContextMenu?: boolean }>
@@ -375,6 +396,11 @@ export default class SceneEditor extends React.Component<Props, State> {
       props.getInitialInstancesEditorSettings();
 
     this.state = {
+      selectedSceneCameraId: '',
+      cameraPick: 0,
+      showCameraHelpers: true,
+      exactCameraFrustum: false,
+      cameraHistoryConflict: false,
       setupGridOpen: false,
       scenePropertiesDialogOpen: false,
       layersListOpen: false,
@@ -414,6 +440,7 @@ export default class SceneEditor extends React.Component<Props, State> {
         initialInstancesEditorSettings.selectedLayer || BASE_LAYER_NAME,
       selectedLayer: null,
       selectedObjectGroup: null,
+      missingLayerKind: null,
       invisibleLayerOnWhichInstancesHaveJustBeenAdded: null,
 
       lastSelectionType: 'instance',
@@ -434,6 +461,7 @@ export default class SceneEditor extends React.Component<Props, State> {
   }
 
   componentDidMount() {
+    this._stopObservingEnvironment = observeEnvironment(this.props.project, this._refreshSharedEnvironment);
     // Sync the saved gameEditorMode from instancesEditorSettings to MainFrame.
     if (
       this.props.isActive &&
@@ -542,6 +570,7 @@ export default class SceneEditor extends React.Component<Props, State> {
   }
 
   componentWillUnmount() {
+    this._stopObservingEnvironment?.();
     unregisterOnResourceExternallyChangedCallback(
       this.resourceExternallyChangedCallbackId
     );
@@ -933,7 +962,7 @@ export default class SceneEditor extends React.Component<Props, State> {
           toggleWindowMask={this.toggleWindowMask}
           isWindowMaskShown={!!this.state.instancesEditorSettings.windowMask}
           toggleGrid={this.toggleGrid}
-          isGridShown={!!this.state.instancesEditorSettings.grid}
+          isGridShown={this.isGridShown()}
           openSetupGrid={this.openSetupGrid}
           setZoomFactor={this.setZoomFactor}
           getContextMenuZoomItems={this.getContextMenuZoomItems}
@@ -963,7 +992,7 @@ export default class SceneEditor extends React.Component<Props, State> {
           toggleWindowMask={this.toggleWindowMask}
           isWindowMaskShown={!!this.state.instancesEditorSettings.windowMask}
           toggleGrid={this.toggleGrid}
-          isGridShown={!!this.state.instancesEditorSettings.grid}
+          isGridShown={this.isGridShown()}
           openSetupGrid={this.openSetupGrid}
           setZoomFactor={this.setZoomFactor}
           getContextMenuZoomItems={this.getContextMenuZoomItems}
@@ -1053,7 +1082,22 @@ export default class SceneEditor extends React.Component<Props, State> {
     });
   };
 
+  isGridShown = () => {
+    const settings = this.state.instancesEditorSettings;
+    return settings.editorMode === '3d-editor'
+      ? settings.worldGridVisible !== false
+      : settings.grid;
+  };
+
   toggleGrid = () => {
+    const settings = this.state.instancesEditorSettings;
+    if (settings.editorMode === '3d-editor') {
+      this.setInstancesEditorSettings({
+        ...settings,
+        worldGridVisible: !this.isGridShown(),
+      });
+      return;
+    }
     this.setInstancesEditorSettings({
       ...this.state.instancesEditorSettings,
       grid: !this.state.instancesEditorSettings.grid,
@@ -1364,7 +1408,118 @@ export default class SceneEditor extends React.Component<Props, State> {
     { leading: false, trailing: true }
   );
 
+  _stopObservingEnvironment: (() => void) | null = null;
+
+  _refreshSharedEnvironment = (changedId: string) => {
+    const { layout, project, eventsBasedObject } = this.props;
+    if (!layout || eventsBasedObject) return;
+    const affectsCurrent = !!changedId && layout.getEnvironmentId() === changedId;
+    if (affectsCurrent) this._lastEnvironment = captureEnvironment(layout);
+    const keep = ({ changeContext }: { changeContext?: EnvironmentChange | SceneCameraChange }) => {
+      if (!changeContext || changeContext.kind === 'cameras') return true;
+      const { before, after } = changeContext;
+      if (before.environmentId !== after.environmentId)
+        return [before, after].every(entry => !entry.environmentId || !!project.getEnvironmentName(entry.environmentId));
+      return !changedId || before.environmentId !== changedId ||
+        JSON.stringify(before.effects) === JSON.stringify(after.effects);
+    };
+    this.setState(({ history }) => ({
+      history: {
+        ...history,
+        previousActions: history.previousActions.filter(keep),
+        futureActions: history.futureActions.filter(keep),
+      },
+    }), () => {
+      this.updateToolbar();
+      this.forceUpdatePropertiesEditor();
+    });
+  };
+
+  _pickSceneCamera = (id: string) => {
+    this.deselectAll();
+    this.setState(({cameraPick}) => ({
+      selectedSceneCameraId: id,
+      cameraPick: cameraPick + 1,
+    }));
+  };
+
+  _selectSceneCamera = (id: string) => {
+    const { layout } = this.props;
+    if (layout && layout.findSceneCamera(id)?.ptr)
+      this.setState({ selectedSceneCameraId: id });
+  };
+
+  _saveSceneChange = (change: SceneCameraChange | EnvironmentChange) => {
+    this.setState(
+      ({ history }) => ({
+        history: saveSnapshotToHistory(history, history.currentValue, 'EDIT', change),
+      }),
+      () => {
+        this.updateToolbar();
+        if (change.kind === 'cameras') this.forceUpdatePropertiesEditor();
+      }
+    );
+    this._sendHotReloadLayers();
+  };
+
+  _onEnvironmentChanged = () => {
+    const { layout } = this.props;
+    if (!layout || this.props.eventsBasedObject) return;
+    const before = this._lastEnvironment;
+    const after = captureEnvironment(layout);
+    this._lastEnvironment = after;
+    if (before && before.environmentId !== after.environmentId)
+      notifyEnvironment(this.props.project, '', this._refreshSharedEnvironment);
+    else if (before && after.environmentId && JSON.stringify(before.effects) !== JSON.stringify(after.effects))
+      notifyEnvironment(this.props.project, after.environmentId, this._refreshSharedEnvironment);
+    else if (before && JSON.stringify(before) === JSON.stringify(after)) {
+      this._refreshSharedEnvironment('');
+      notifyEnvironment(this.props.project, '', this._refreshSharedEnvironment);
+    }
+    if (before && JSON.stringify(before) !== JSON.stringify(after)) {
+      this._saveSceneChange({ kind: 'environment', before, after });
+    } else {
+      this._sendHotReloadLayers();
+    }
+  };
+
+  _restoreSceneChange = (direction: 'undo' | 'redo') => {
+    const { layout } = this.props;
+    const { history } = this.state;
+    const actions = direction === 'undo' ? history.previousActions : history.futureActions;
+    const change = actions[actions.length - 1]?.changeContext;
+    if (!change || !layout) return false;
+    const isCameraChange = change.kind === 'cameras';
+    if (isCameraChange) {
+      if (!restoreCameraChange(this.props.project, layout, change, direction)) {
+        this.setState({ cameraHistoryConflict: true });
+        return true;
+      }
+    } else {
+      const snapshot = direction === 'undo' ? change.before : change.after;
+      const previous = direction === 'undo' ? change.after : change.before;
+      restoreEnvironment(layout, snapshot, this.props.project, previous);
+      this._lastEnvironment = captureEnvironment(layout);
+      if (previous.environmentId !== snapshot.environmentId)
+        notifyEnvironment(this.props.project, '', this._refreshSharedEnvironment);
+      else if (snapshot.environmentId && JSON.stringify(previous.effects) !== JSON.stringify(snapshot.effects))
+        notifyEnvironment(this.props.project, snapshot.environmentId, this._refreshSharedEnvironment);
+    }
+    this.setState({
+      selectedSceneCameraId: isCameraChange && !layout.findSceneCamera(this.state.selectedSceneCameraId)?.ptr
+        ? layout.getActiveSceneCameraId() : this.state.selectedSceneCameraId,
+      history: direction === 'undo' ? undoSnapshot(history) : redoSnapshot(history),
+    }, () => {
+      this.updateToolbar();
+      this.forceUpdatePropertiesEditor();
+      if (isCameraChange) this._sendHotReloadLayers();
+      else this.props.onEffectAdded();
+    });
+    return true;
+  };
+
   undo = () => {
+    if (this._restoreSceneChange('undo')) return;
     // /!\ Drop the selection to avoid keeping any references to deleted instances.
     // This could be avoided if the selection used something like UUID to address instances.
     this.instancesSelection.clearSelection();
@@ -1388,6 +1543,7 @@ export default class SceneEditor extends React.Component<Props, State> {
   };
 
   redo = () => {
+    if (this._restoreSceneChange('redo')) return;
     // /!\ Drop the selection to avoid keeping any references to deleted instances.
     // This could be avoided if the selection used something like UUID to address instances.
     this.instancesSelection.clearSelection();
@@ -1508,6 +1664,21 @@ export default class SceneEditor extends React.Component<Props, State> {
       [objectName],
       this.state.chosenLayer
     );
+    if (!instances.length) {
+      const { globalObjectsContainer, objectsContainer, project } = this.props;
+      const object = getObjectByName(globalObjectsContainer, objectsContainer, objectName);
+      if (object) {
+        const metadata = gd.MetadataProvider.getObjectMetadata(
+          project.getCurrentPlatform(),
+          object.getType()
+        );
+        this.setState({
+          missingLayerKind: metadata.isRenderedIn3D() ? '3d' : '2d',
+          invisibleLayerOnWhichInstancesHaveJustBeenAdded: null,
+        });
+      }
+      return;
+    }
     this._onInstancesAddedAndSendToEditor3D(instances);
   };
 
@@ -1519,6 +1690,8 @@ export default class SceneEditor extends React.Component<Props, State> {
   };
 
   _onInstancesAdded = (instances: Array<gdInitialInstance>) => {
+    if (!instances.length) return;
+    if (this.state.missingLayerKind) this.setState({ missingLayerKind: null });
     let invisibleLayerOnWhichInstancesHaveJustBeenAdded: string | null = null;
     instances.forEach((instance) => {
       if (invisibleLayerOnWhichInstancesHaveJustBeenAdded === null) {
@@ -1599,8 +1772,6 @@ export default class SceneEditor extends React.Component<Props, State> {
   };
 
   _onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!shouldCloseOrCancel(event)) return;
-
     const { target } = event;
     const targetElement = target as Partial<Element>;
     if (
@@ -1611,6 +1782,23 @@ export default class SceneEditor extends React.Component<Props, State> {
     }
     if (isDialogOpen(targetElement.ownerDocument || undefined)) return;
 
+    if (
+      !event.defaultPrevented &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      targetElement.closest?.('[data-scene-camera-properties]')
+    ) {
+      const key = event.key.toLowerCase();
+      if (key === 'z' || key === 'y') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (key === 'y' || event.shiftKey) {
+          if (canRedo(this.state.history)) this.redo();
+        } else if (canUndo(this.state.history)) this.undo();
+        return;
+      }
+    }
+    if (!shouldCloseOrCancel(event)) return;
     // Escape first cancels what is in progress, then deselects everything.
     const { editorDisplay } = this;
     if (
@@ -2053,7 +2241,12 @@ export default class SceneEditor extends React.Component<Props, State> {
   };
 
   _sendHotReloadLayers = () => {
-    const { previewDebuggerServer, layersContainer, project } = this.props;
+    const { previewDebuggerServer, layersContainer, project, layout } = this.props;
+    const rendering = layout && !this.props.eventsBasedObject ? {
+      ...captureSceneCameras(layout),
+      environmentEffects: mapFor(0, layout.getEnvironmentEffects().getEffectsCount(), i =>
+        serializeToJSObject(layout.getEnvironmentEffects().getEffectAt(i))),
+    } : undefined;
     const layers = mapFor(0, layersContainer.getLayersCount(), (i) => {
       const layer = layersContainer.getLayerAt(i);
       return serializeToJSObject(layer);
@@ -2066,6 +2259,7 @@ export default class SceneEditor extends React.Component<Props, State> {
             command: 'hotReloadLayers',
             payload: {
               layers,
+              rendering,
               areEffectsHidden: project.areEffectsHiddenInEditor(),
             },
           });
@@ -2120,7 +2314,8 @@ export default class SceneEditor extends React.Component<Props, State> {
   };
 
   _onLayersModified = (hasAnyEffectBeenAdded: boolean) => {
-    const { onEffectAdded } = this.props;
+    const { onEffectAdded, layout } = this.props;
+    if (layout && !this.props.eventsBasedObject) this._lastEnvironment = captureEnvironment(layout);
     if (hasAnyEffectBeenAdded) {
       // This triggers a full hot-reload. We don't need to reload layers specifically.
       onEffectAdded();
@@ -3028,6 +3223,7 @@ export default class SceneEditor extends React.Component<Props, State> {
       .map((instance) => serializeToJSObject(instance));
 
     const newInstances = addSerializedInstances({
+      placement: this.props,
       project: this.props.project,
       instancesContainer: this.props.initialInstances,
       copyReferential: [-2 * MOVEMENT_BIG_DELTA, -2 * MOVEMENT_BIG_DELTA],
@@ -3068,6 +3264,7 @@ export default class SceneEditor extends React.Component<Props, State> {
     if (x === null || y === null || instancesContent === null) return;
 
     const newInstances = addSerializedInstances({
+      placement: this.props,
       project: this.props.project,
       instancesContainer: this.props.initialInstances,
       copyReferential: [x, y],
@@ -3078,8 +3275,6 @@ export default class SceneEditor extends React.Component<Props, State> {
           .get()
           .getObjectsContainersList()
           .hasObjectNamed(objectName),
-      doesLayerExistInContext: (layerName) =>
-        this.props.layersContainer.hasLayerNamed(layerName),
     });
 
     if (this._isGameEditorEmbedded()) {
@@ -3402,7 +3597,11 @@ export default class SceneEditor extends React.Component<Props, State> {
     // line breaks.
     // prettier-ignore
     const infoBarMessage =
-      this.state.invisibleLayerOnWhichInstancesHaveJustBeenAdded !== null ? (
+      this.state.missingLayerKind === '2d' ? (
+        <Trans>Add a 2D layer in the Layers panel before placing this object.</Trans>
+      ) : this.state.missingLayerKind === '3d' ? (
+        <Trans>Add a 3D layer in the Layers panel before placing this object.</Trans>
+      ) : this.state.invisibleLayerOnWhichInstancesHaveJustBeenAdded !== null ? (
         <Trans>
           You just added an instance to a hidden layer
           ("{this.state.invisibleLayerOnWhichInstancesHaveJustBeenAdded || (
@@ -3444,6 +3643,34 @@ export default class SceneEditor extends React.Component<Props, State> {
                     onEditLayerEffects={this.editLayerEffects}
                     onEditLayer={this.editLayer}
                   />
+                  {this.state.cameraHistoryConflict && (
+                    <AlertDialog
+                      open
+                      title={t`Camera references changed`}
+                      message={t`Restore the edited camera references in the events sheet before retrying. No cameras or events were changed.`}
+                      onDismiss={() => this.setState({ cameraHistoryConflict: false })}
+                    />
+                  )}
+                  <SceneCameraSelection.Provider value={{
+                    selected: this.state.selectedSceneCameraId,
+                    setSelected: this._selectSceneCamera,
+                    picked: this.state.cameraPick,
+                    visible: this.state.showCameraHelpers,
+                    exact: this.state.exactCameraFrustum,
+                    setVisible: showCameraHelpers => this.setState({ showCameraHelpers }),
+                    setExact: exactCameraFrustum => this.setState({ exactCameraFrustum }),
+                  }}>
+                  {isActive && this.props.layout && !this.props.eventsBasedObject &&
+                    this.props.layout.getSceneCamerasCount() > 0 && this.props.previewDebuggerServer && (
+                      <CameraHelperBridge
+                        project={project}
+                        scene={this.props.layout}
+                        editorId={this.props.editorId}
+                        server={this.props.previewDebuggerServer}
+                        onPick={this._pickSceneCamera}
+                        onChanged={this._saveSceneChange}
+                      />
+                    )}
                   <EditorsDisplay
                     ref={(ref) => (this.editorDisplay = ref)}
                     gameEditorMode={
@@ -3531,6 +3758,8 @@ export default class SceneEditor extends React.Component<Props, State> {
                     onObjectEdited={this._onObjectEdited}
                     onObjectsModified={this._onObjectsModified}
                     onEffectAdded={this.props.onEffectAdded}
+                    onSceneCamerasChanged={this._saveSceneChange}
+                    onEnvironmentChanged={this._onEnvironmentChanged}
                     onObjectFolderOrObjectsWithContextSelected={
                       this._onObjectFolderOrObjectsWithContextSelected
                     }
@@ -3603,6 +3832,7 @@ export default class SceneEditor extends React.Component<Props, State> {
                     openSceneVariables={this.openSceneVariables}
                     previewDebuggerServer={this.props.previewDebuggerServer}
                   />
+                  </SceneCameraSelection.Provider>
                   <React.Fragment>
                     {editedObjectWithContext && (
                       <ObjectEditorDialog
@@ -4023,7 +4253,10 @@ export default class SceneEditor extends React.Component<Props, State> {
                     message={infoBarMessage}
                     duration={7000}
                     visible={!!infoBarMessage}
-                    hide={() => this.onInstanceAddedOnInvisibleLayer(null)}
+                    hide={() => this.setState({
+                      missingLayerKind: null,
+                      invisibleLayerOnWhichInstancesHaveJustBeenAdded: null,
+                    })}
                   />
                 </div>
               );

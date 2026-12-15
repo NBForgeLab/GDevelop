@@ -112,6 +112,7 @@ export type TitleBarButton = {
 };
 
 export const CollapsibleSubPanel = ({
+  toggleId,
   renderContent,
   isFolded,
   toggleFolded,
@@ -124,6 +125,7 @@ export const CollapsibleSubPanel = ({
   toggleFolded: () => void;
   titleIcon?: React.ReactNode | null;
   title: string;
+  toggleId?: string;
   titleBarButtons?: Array<TitleBarButton>;
 }): React.ReactNode => (
   <Paper background="medium">
@@ -131,7 +133,7 @@ export const CollapsibleSubPanel = ({
       <ColumnStackLayout noMargin expand noOverflowParent>
         <LineStackLayout noMargin justifyContent="space-between">
           <Line noMargin alignItems="center">
-            <IconButton onClick={toggleFolded} size="small">
+            <IconButton id={toggleId} aria-label={title} onClick={toggleFolded} size="small">
               {isFolded ? (
                 <ChevronArrowRight style={styles.icon} />
               ) : (

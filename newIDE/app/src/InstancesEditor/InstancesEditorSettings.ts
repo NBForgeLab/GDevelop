@@ -2,6 +2,13 @@ import { rgbToHexNumber } from '../Utils/ColorTransformer';
 
 export type InstancesEditorSettings = {
   /** Is grid shown? */
+  worldGridVisible?: boolean;
+  worldGridPlane?: 'XY' | 'XZ' | 'YZ';
+  worldGridAxes?: boolean;
+  worldGridAdaptive?: boolean;
+  worldGridMajor?: number;
+  rotationSnapDegrees?: number;
+  scaleSnapPercent?: number;
   grid: boolean;
   gridType: 'isometric' | 'rectangular';
   gridWidth: number;
@@ -38,6 +45,25 @@ export const prepareInstancesEditorSettings = (
   projectLargestResolutionSizeInPixels: number
 ): InstancesEditorSettings => {
   return {
+    worldGridVisible: object.worldGridVisible !== false,
+    worldGridPlane:
+      object.worldGridPlane === 'XZ' || object.worldGridPlane === 'YZ'
+        ? object.worldGridPlane
+        : 'XY',
+    worldGridAxes: object.worldGridAxes !== false,
+    worldGridAdaptive: object.worldGridAdaptive !== false,
+    worldGridMajor:
+      typeof object.worldGridMajor === 'number'
+        ? Math.max(2, Math.min(10, Math.round(object.worldGridMajor)))
+        : 5,
+    rotationSnapDegrees:
+      typeof object.rotationSnapDegrees === 'number'
+        ? Math.max(0, Math.min(180, object.rotationSnapDegrees))
+        : 45,
+    scaleSnapPercent:
+      typeof object.scaleSnapPercent === 'number'
+        ? Math.max(0, object.scaleSnapPercent)
+        : 0,
     grid: typeof object.grid === 'boolean' ? object.grid : false,
     gridType:
       object.gridType === 'isometric' || object.gridType === 'rectangular'
@@ -95,23 +121,6 @@ export const prepareInstancesEditorSettings = (
 
 export const cloneInstancesEditorSettings = (
   instancesEditorSettings: InstancesEditorSettings
-): {
-  gameEditorMode: 'embedded-game' | 'instances-editor';
-  editorMode: '2d-editor' | '3d-editor';
-  grid: boolean;
-  gridAlpha: number;
-  gridColor: number;
-  gridDepth: number;
-  gridHeight: number;
-  gridOffsetX: number;
-  gridOffsetY: number;
-  gridOffsetZ: number;
-  gridType: 'isometric' | 'rectangular';
-  gridWidth: number;
-  selectedLayer: string;
-  snap: boolean;
-  windowMask: boolean;
-  zoomFactor: number;
-} => {
+): InstancesEditorSettings => {
   return { ...instancesEditorSettings };
 };

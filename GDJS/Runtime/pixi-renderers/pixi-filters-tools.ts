@@ -142,12 +142,14 @@ namespace gdjs {
         | 'shadowFilter'
       >
     > & {
+      shadowsEnabled?: boolean;
       toneExposure?: number;
       skyEnvironment?: PIXI.CubeTexture;
     };
 
     export interface Filter {
       getViewSettings?(): ViewSettings;
+      isViewSettingsAttached?(target: EffectsTarget): boolean;
       /**
        * Check if an effect is enabled.
        * @return true if the filter is enabled
@@ -396,7 +398,7 @@ namespace gdjs {
     export abstract class PostProcessingFilter<
       T extends PIXI3D.Pass3D,
     > implements Filter {
-      private _layer: gdjs.Layer | null = null;
+      private _world: gdjs.SceneView3D | null = null;
       private _retired = false;
 
       constructor(
@@ -419,7 +421,7 @@ namespace gdjs {
         }
         next.enabled = previous.enabled;
         try {
-          this._layer?.getRenderer().replacePostProcessingPass(previous, next);
+          this._world?.replacePostProcessingPass(previous, next);
         } catch (error) {
           next.destroy();
           throw error;
@@ -428,16 +430,16 @@ namespace gdjs {
         previous.destroy();
       }
       isEnabled(target: EffectsTarget): boolean {
-        return this._layer === target && this.pass.enabled;
+        return this._world === target && this.pass.enabled;
       }
       setEnabled(target: EffectsTarget, enabled: boolean): boolean {
-        if (target !== this._layer)
+        if (target !== this._world)
           return enabled ? this.applyEffect(target) : false;
         if (this.pass.enabled !== enabled) {
           this.pass.enabled = enabled;
           // @pixi/3d 0.1.0 tracks enabled flags with a 32-bit mask.
           // Above that limit a change can alias another enabled pass.
-          const view = this._layer?.getRenderer().getView3D();
+          const view = this._world?.view;
           if (view && view.passes.length > 32) view.passes = [...view.passes];
         }
         return true;
@@ -445,29 +447,28 @@ namespace gdjs {
       applyEffect(target: EffectsTarget): boolean {
         if (
           this._retired ||
-          !(target instanceof gdjs.Layer) ||
-          !target.getRenderer().getView3D()
+          !(target instanceof gdjs.SceneView3D)
         )
           return false;
-        if (this._layer === target) return this.setEnabled(target, true);
-        if (this._layer) this.removeEffect(this._layer);
+        if (this._world === target) return this.setEnabled(target, true);
+        if (this._world) this.removeEffect(this._world);
         this._target = target;
-        this._layer = target;
+        this._world = target;
         this.pass.enabled = true;
-        target.getRenderer().addPostProcessingPass(this.pass, this._name);
+        target.addPostProcessingPass(this.pass, this._name);
         return true;
       }
       removeEffect(target: EffectsTarget): boolean {
-        if (!this._layer) return true;
-        if (target !== this._layer) return false;
-        this._layer.getRenderer().removePostProcessingPass(this.pass);
-        this._layer = null;
+        if (!this._world) return true;
+        if (target !== this._world) return false;
+        this._world.removePostProcessingPass(this.pass);
+        this._world = null;
         this.pass.enabled = false;
         return true;
       }
       destroy(): void {
         if (this._retired) return;
-        if (this._layer) this.removeEffect(this._layer);
+        if (this._world) this.removeEffect(this._world);
         this.pass.destroy();
         this._retired = true;
       }
@@ -486,13 +487,16 @@ namespace gdjs {
 
     /** A setting belongs to the layer view. Resolve competing owners on changes only. */
     export abstract class ViewSettingsFilter implements Filter {
-      private _layer: gdjs.Layer | null = null;
+      private _world: gdjs.SceneView3D | null = null;
       protected refreshView(): void {
-        this._layer?.getRenderer().resolveViewSettings();
+        this._world?.resolveViewSettings();
       }
       abstract getViewSettings(): ViewSettings;
+      isViewSettingsAttached(target: EffectsTarget): boolean {
+        return target === this._world;
+      }
       isEnabled(target: EffectsTarget): boolean {
-        return target === this._layer;
+        return target === this._world;
       }
       setEnabled(target: EffectsTarget, enabled: boolean): boolean {
         if (this.isEnabled(target) === enabled) return true;
@@ -500,21 +504,20 @@ namespace gdjs {
       }
       applyEffect(target: EffectsTarget): boolean {
         if (
-          !(target instanceof gdjs.Layer) ||
-          !target.getRenderer().getView3D()
+          !(target instanceof gdjs.SceneView3D)
         )
           return false;
-        if (this._layer && this._layer !== target)
-          this.removeEffect(this._layer);
-        this._layer = target;
+        if (this._world && this._world !== target)
+          this.removeEffect(this._world);
+        this._world = target;
         this.refreshView();
         return true;
       }
       removeEffect(target: EffectsTarget): boolean {
-        if (!this._layer) return true;
-        if (target !== this._layer) return false;
-        const renderer = this._layer.getRenderer();
-        this._layer = null;
+        if (!this._world) return true;
+        if (target !== this._world) return false;
+        const renderer = this._world;
+        this._world = null;
         renderer.resolveViewSettings();
         return true;
       }

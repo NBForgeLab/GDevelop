@@ -1,8 +1,35 @@
+import getObjectByName from '../Utils/GetObjectByName';
 import { roundPositionsToGrid } from '../Utils/GridHelpers';
 import { unserializeFromJSObject } from '../Utils/Serializer';
 import { type InstancesEditorSettings } from './InstancesEditorSettings';
 
 const gd: libGDevelop = global.gd;
+
+type PlacementContext = {
+  project: gdProject;
+  layersContainer: gdLayersContainer;
+  objectsContainer: gdObjectsContainer;
+  globalObjectsContainer: gdObjectsContainer | null;
+};
+
+export const resolveInstanceLayer = (
+  context: PlacementContext,
+  objectName: string,
+  preferred: string
+): string | null => {
+  const { project, layersContainer, objectsContainer, globalObjectsContainer } = context;
+  const object = getObjectByName(globalObjectsContainer, objectsContainer, objectName);
+  if (!object) return null;
+  const metadata = gd.MetadataProvider.getObjectMetadata(project.getCurrentPlatform(), object.getType());
+  const kind = metadata.isRenderedIn3D() ? '3d' : '2d';
+  if (layersContainer.hasLayerNamed(preferred) &&
+      layersContainer.getLayer(preferred).getRenderingType() === kind) return preferred;
+  for (let index = 0; index < layersContainer.getLayersCount(); ++index) {
+    const layer = layersContainer.getLayerAt(index);
+    if (!layer.isLightingLayer() && layer.getRenderingType() === kind) return layer.getName();
+  }
+  return null;
+};
 
 export const addSerializedInstances = ({
   project,
@@ -11,7 +38,7 @@ export const addSerializedInstances = ({
   serializedInstances,
   addInstancesInTheForeground = false,
   doesObjectExistInContext,
-  doesLayerExistInContext,
+  placement,
 }: {
   project: gdProject;
   instancesContainer: gdInitialInstancesContainer;
@@ -19,7 +46,7 @@ export const addSerializedInstances = ({
   serializedInstances: Array<Record<string, unknown>>;
   addInstancesInTheForeground?: boolean;
   doesObjectExistInContext: (arg0: string) => boolean;
-  doesLayerExistInContext?: (arg0: string) => boolean;
+  placement: PlacementContext;
 }): Array<gdInitialInstance> => {
   const zOrderFinder = new gd.HighestZOrderFinder();
   zOrderFinder.reset();
@@ -38,13 +65,14 @@ export const addSerializedInstances = ({
         'unserializeFrom',
         project
       );
-      if (!doesObjectExistInContext(instance.getObjectName())) return null;
-      if (
-        doesLayerExistInContext &&
-        !doesLayerExistInContext(instance.getLayer())
-      ) {
-        instance.setLayer('');
+      const destination = doesObjectExistInContext(instance.getObjectName())
+        ? resolveInstanceLayer(placement, instance.getObjectName(), instance.getLayer())
+        : null;
+      if (destination === null) {
+        instance.delete();
+        return null;
       }
+      instance.setLayer(destination);
       instance.setX(instance.getX() - copyReferential[0]);
       instance.setY(instance.getY() - copyReferential[1]);
       if (addInstancesInTheForeground) {
@@ -76,6 +104,7 @@ export const addSerializedInstances = ({
 };
 
 type Props = {
+  placement: PlacementContext;
   project: gdProject;
   instances: gdInitialInstancesContainer;
   instancesEditorSettings: InstancesEditorSettings;
@@ -86,13 +115,15 @@ type Props = {
  * which are real instances but can be deleted as long as they are not "committed".
  */
 export default class InstancesAdder {
+  _placement: PlacementContext;
   _project: gdProject;
   _instances: gdInitialInstancesContainer;
   _temporaryInstances: Array<gdInitialInstance>;
   _instancesEditorSettings: InstancesEditorSettings;
   _zOrderFinder: gdHighestZOrderFinder;
 
-  constructor({ project, instances, instancesEditorSettings }: Props) {
+  constructor({ project, instances, instancesEditorSettings, placement }: Props) {
+    this._placement = placement;
     this._project = project;
     this._instances = instances;
     this._instancesEditorSettings = instancesEditorSettings;
@@ -119,6 +150,7 @@ export default class InstancesAdder {
   }): Array<gdInitialInstance> => {
     const instances = addSerializedInstances({
       project: this._project,
+      placement: this._placement,
       instancesContainer: this._instances,
       copyReferential,
       serializedInstances,
@@ -146,13 +178,15 @@ export default class InstancesAdder {
     const zOrder = this._zOrderFinder.getHighestZOrder() + 1;
 
     const newPos = roundPositionsToGrid(pos, this._instancesEditorSettings);
-    const addedInstances = objectNames.map((objectName) => {
+    const addedInstances = objectNames.flatMap((objectName) => {
+      const target = resolveInstanceLayer(this._placement, objectName, layer);
+      if (target === null) return [];
       const instance: gdInitialInstance =
         this._instances.insertNewInitialInstance();
       instance.setObjectName(objectName);
       instance.setX(newPos[0]);
       instance.setY(newPos[1]);
-      instance.setLayer(layer);
+      instance.setLayer(target);
       instance.setZOrder(zOrder);
 
       return instance;
@@ -191,13 +225,15 @@ export default class InstancesAdder {
     const zOrder = this._zOrderFinder.getHighestZOrder() + 1;
 
     const newPos = roundPositionsToGrid(pos, this._instancesEditorSettings);
-    this._temporaryInstances = objectNames.map((objectName) => {
+    this._temporaryInstances = objectNames.flatMap((objectName) => {
+      const target = resolveInstanceLayer(this._placement, objectName, layer);
+      if (target === null) return [];
       const instance: gdInitialInstance =
         this._instances.insertNewInitialInstance();
       instance.setObjectName(objectName);
       instance.setX(newPos[0]);
       instance.setY(newPos[1]);
-      instance.setLayer(layer);
+      instance.setLayer(target);
       instance.setZOrder(zOrder);
 
       return instance;

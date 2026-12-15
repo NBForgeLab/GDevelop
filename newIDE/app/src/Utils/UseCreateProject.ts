@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { t } from '@lingui/macro';
 import {
+  chooseSceneKind,
   createNewEmptyProject,
   createNewProjectFromExampleShortHeader,
   createNewProjectFromPrivateGameTemplate,
@@ -45,6 +46,7 @@ export type CreateProjectResult = {
 };
 
 type Props = {
+  initialSceneName: string;
   beforeCreatingProject: () => void;
   afterCreatingProject: (arg0: {
     project: gdProject;
@@ -110,6 +112,7 @@ export type UseCreateProjectReturnType = {
   ) => Promise<CreateProjectResult>;
 };
 const useCreateProject = ({
+  initialSceneName,
   beforeCreatingProject,
   afterCreatingProject,
   onSuccessOrError,
@@ -126,7 +129,7 @@ const useCreateProject = ({
   const profile = authenticatedUser.profile;
   const unsavedChanges = React.useContext(UnsavedChangesContext);
   const preferences = React.useContext(PreferencesContext);
-  const { showAlert } = useAlertDialog();
+  const { showAlert, showYesNoCancel } = useAlertDialog();
   const { getInAppTutorialShortHeader } =
     React.useContext(InAppTutorialContext);
   const { tutorials } = React.useContext(TutorialContext);
@@ -364,13 +367,20 @@ const useCreateProject = ({
 
   const createEmptyProject = React.useCallback(
     async (newProjectSetup: NewProjectSetup): Promise<CreateProjectResult> => {
+      const sceneKind = await chooseSceneKind(showYesNoCancel);
+      if (!sceneKind) return { createdProject: null };
       beforeCreatingProject();
       const newProjectSource = createNewEmptyProject({
+        sceneName: initialSceneName,
+        sceneKind,
+        resolution: newProjectSetup.width && newProjectSetup.height
+          ? { width: newProjectSetup.width, height: newProjectSetup.height }
+          : undefined,
         creationSource: newProjectSetup.creationSource,
       });
       return await createProject(newProjectSource, newProjectSetup);
     },
-    [beforeCreatingProject, createProject]
+    [beforeCreatingProject, createProject, initialSceneName, showYesNoCancel]
   );
 
   const createProjectFromExample = React.useCallback(

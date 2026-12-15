@@ -727,6 +727,8 @@ declare function create_scene(args: {
   as_external_layout_of_scene?: string;
   /** Whether to include a UI layer in the new scene. If true, a layer called "UI" will be created and added to the scene. */
   include_ui_layer?: boolean;
+  /** Base layer dimension. Defaults to 2D. 3D creates the scene camera and environment. */
+  scene_kind?: '2d' | '3d';
   /** The CSS formatted color of the background of the scene (e.g: `#000000` (black), `#FFFFFF` (white)...) */
   background_color?: string;
   /** Whether this scene should be the startup scene loaded when the game starts. */
@@ -739,6 +741,19 @@ type InspectScenePropertiesLayersEffectsResult = FunctionResult & {
     name: string;
     isFirstScene: boolean;
     backgroundColor: string;
+    /** Authored cameras scoped to this scene. IDs survive renames. */
+    cameras?: {
+      activeSceneCameraId: string;
+      sceneCameras: Array<{
+        persistentUuid: string;
+        name: string;
+        x?: number; y?: number; z?: number;
+        rotationX?: number; rotationY?: number; rotationZ?: number;
+        fieldOfView: number; orthographic: boolean;
+        nearPlane: number; farPlane: number;
+        zoom?: number; orthographicExtent?: number;
+      }>;
+    };
     gameResolutionWidth: number;
     gameResolutionHeight: number;
     [key: string]: any;
@@ -825,24 +840,26 @@ declare function change_scene_properties_layers_effects_groups(args: {
     new_layer_position?: number;
     /** The visibility of the layer when the scene starts. Set to false to hide the layer (and everything on it) initially. Unchanged if not set. To show or hide a layer while the game is running, use the "Show layer" action in events instead. */
     new_visibility?: boolean;
-    /** What the layer displays: "" (2D and 3D objects, the default), "2d" (only 2D objects: a UI layer), "3d" (only 3D objects) or "2d+3d". Unchanged if not set. */
-    new_rendering_type?: '' | '2d' | '3d' | '2d+3d';
-    /** For a layer showing 3D objects: the 3D camera, "perspective" (the default) or "orthographic" (no perspective: isometric or top-down 3D games). Unchanged if not set. */
+    /** Set the layer to display only 2D or only 3D objects. Omit to keep the current type. */
+    new_rendering_type?: '2d' | '3d';
+    /** Shared by all 3D layers in this scene. Controls the 3D camera, "perspective" (the default) or "orthographic" (no perspective: isometric or top-down 3D games). Unchanged if not set. */
     new_camera_type?: 'perspective' | 'orthographic';
     /** What the camera of the layer does when the game resolution changes and events never moved it: "do-nothing" keeps it centered (best for game content), "top-left-anchored-if-never-moved" keeps the top-left corner fixed (best for content that can extend, like a UI). Unchanged if not set. */
     new_default_camera_behavior?: 'do-nothing' | 'top-left-anchored-if-never-moved';
-    /** For a layer showing 3D objects: the distance from the 3D camera under which nothing is displayed (the "near plane"), in pixels. Must be greater than 0 and lower than the far plane distance. Unchanged if not set. */
+    /** Shared by all 3D layers in this scene. Controls the distance from the 3D camera under which nothing is displayed (the "near plane"), in pixels. Must be greater than 0 and lower than the far plane distance. Unchanged if not set. */
     new_camera_3d_near_plane_distance?: number;
-    /** For a layer showing 3D objects: the distance from the 3D camera beyond which nothing is displayed (the "far plane"), in pixels. Increase it for large 3D worlds where distant objects or terrain disappear. Unchanged if not set. */
+    /** Shared by all 3D layers in this scene. Controls the distance from the 3D camera beyond which nothing is displayed (the "far plane"), in pixels. Increase it for large 3D worlds where distant objects or terrain disappear. Unchanged if not set. */
     new_camera_3d_far_plane_distance?: number;
-    /** For a layer showing 3D objects: the field of view of the 3D camera, in degrees (greater than 0, at most 180; 45 by default). Unchanged if not set. */
+    /** Shared by all 3D layers in this scene. Controls the field of view of the 3D camera, in degrees (greater than 0, less than 180; 45 by default). Unchanged if not set. */
     new_camera_3d_field_of_view?: number;
+    /** Camera UUID for projection edits. Omit to address the starting camera. */
+    scene_camera_id?: string;
     /** If true, the layer with this name will be deleted. All instances on the layer will also be removed (if `move_instances_to_layer` is not set). */
     delete_this_layer?: boolean;
     /** If `delete_this_layer` is set to true, this can contain the name of the layer to move the instances to (use an empty string "" to move them to the base layer). If not set, the instances will be removed. */
     move_instances_to_layer?: string;
   }>;
-  /** A list of effects to add, remove or change (update their properties) for one or more layers. */
+  /** 2D effects belong to the selected layer. Any 3D layer targets the same scene environment. Submit each shared change once. */
   changed_layer_effects?: Array<{
     /** The name of the layer to which the effect (existing or new) belongs. */
     layer_name: string;

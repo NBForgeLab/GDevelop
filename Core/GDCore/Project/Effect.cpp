@@ -5,14 +5,20 @@
  */
 #include "GDCore/Project/Effect.h"
 #include "GDCore/CommonTools.h"
+#include "GDCore/Tools/UUID/UUID.h"
 #include "GDCore/Serialization/SerializerElement.h"
 
 namespace gd {
   
 gd::String Effect::badStringParameterValue;
 
+Effect::Effect() : folded(false), persistentUuid(UUID::MakeUuid4()) {}
+
+void Effect::ResetPersistentUuid() { persistentUuid = UUID::MakeUuid4(); }
+
 void Effect::SerializeTo(SerializerElement& element) const {
   element.SetAttribute("name", GetName());
+  element.SetStringAttribute("persistentUuid", persistentUuid);
   element.SetAttribute("effectType", GetEffectType());
   if (IsFolded()) element.SetBoolAttribute("folded", true);
   if (!IsEnabled()) {
@@ -38,6 +44,8 @@ void Effect::SerializeTo(SerializerElement& element) const {
 }
 
 void Effect::UnserializeFrom(const SerializerElement& element) {
+  persistentUuid = element.GetStringAttribute("persistentUuid", "");
+  if (persistentUuid.empty()) ResetPersistentUuid();
   SetName(element.GetStringAttribute("name"));
   SetEffectType(element.GetStringAttribute(
       "effectType",

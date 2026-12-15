@@ -1,6 +1,9 @@
 import RenderedInstance from '../../ObjectsRendering/Renderers/RenderedInstance';
 import Rendered3DInstance from '../../ObjectsRendering/Renderers/Rendered3DInstance';
-import LayerRenderer from './LayerRenderer';
+import { default3DLighting } from '../../ProjectCreation/Default3DLighting';
+import * as PIXI3D from '@pixi/3d';
+import { setupDefault3DPreviewLighting } from '../../ObjectsRendering/Default3DPreviewLighting';
+import LayerRenderer, { type EditorWorld3D } from './LayerRenderer';
 import ViewPosition from '../ViewPosition';
 import * as PIXI from 'pixi.js';
 import { rgbToHexNumber } from '../../Utils/ColorTransformer';
@@ -10,7 +13,6 @@ import {
   makeBasicProfilingCounters,
   mergeBasicProfilingCounters,
   resetBasicProfilingCounters,
-  increasePixiRenderingTime,
   increasePixiUiRenderingTime,
 } from './BasicProfilingCounters';
 
@@ -44,6 +46,28 @@ export default class InstancesRenderer {
     y: number;
   }) => void;
   _showObjectInstancesIn3D: boolean;
+  private _world: EditorWorld3D | null = null;
+
+  private _createWorld(renderer: PIXI.Renderer): EditorWorld3D {
+    const view = new PIXI3D.View3D({
+      width: renderer.screen.width || 1,
+      height: renderer.screen.height || 1,
+      camera: new PIXI3D.Camera3D({ fov: 45, near: 3, far: 2000 }),
+    });
+    setupDefault3DPreviewLighting(view, 'Z+');
+    view.toneMapping = default3DLighting.toneMapping;
+    view.eventMode = 'none';
+    const root = new PIXI3D.Container3D();
+    root.scale.y = -1;
+    view.root.addChild(root);
+    this.pixiContainer.addChild(view);
+    return { view, root };
+  }
+
+  private _releaseWorld() {
+    this._world?.view.destroy({ children: true });
+    this._world = null;
+  }
   onInstanceDoubleClicked: (initialInstance: gdInitialInstance) => void;
   onOverInstance: (initialInstance: gdInitialInstance) => void;
   onOutInstance: (initialInstance: gdInitialInstance) => void;
@@ -234,11 +258,22 @@ export default class InstancesRenderer {
         )
       : 0x888888;
 
+    let hasWorld = false;
     for (let i = 0; i < this.layersContainer.getLayersCount(); i++) {
       const layer = this.layersContainer.getLayerAt(i);
       const layerName = layer.getName();
+      const spatial = this._showObjectInstancesIn3D && layer.getRenderingType() === '3d';
+      if (spatial && !hasWorld) {
+        this._world ??= this._createWorld(pixiRenderer);
+        this._world.view.zIndex = i;
+        hasWorld = true;
+      }
 
-      let layerRenderer = this.layersRenderers[layerName];
+      let layerRenderer: LayerRenderer | undefined = this.layersRenderers[layerName];
+      if (layerRenderer && !!layerRenderer.getView3D() !== spatial) {
+        layerRenderer.delete();
+        layerRenderer = undefined;
+      }
       if (!layerRenderer) {
         this.layersRenderers[layerName] = layerRenderer = new LayerRenderer({
           project: this.project,
@@ -256,8 +291,7 @@ export default class InstancesRenderer {
           onMoveInstanceEnd: this.onMoveInstanceEnd,
           onDownInstance: this.onDownInstance,
           onUpInstance: this.onUpInstance,
-          pixiRenderer: pixiRenderer,
-          showObjectInstancesIn3D: this._showObjectInstancesIn3D,
+          world: spatial ? this._world : null,
         });
         this.pixiContainer.addChild(layerRenderer.getLayerContainer());
       }
@@ -278,34 +312,14 @@ export default class InstancesRenderer {
       const layerPixiContainer = layerRenderer.getPixiContainer();
       viewPosition.applyTransformationToPixi(layerPixiContainer);
 
-      const view3D = layerRenderer.getView3D();
-      const camera3D = layerRenderer.getCamera3D();
-      const planeMesh3D = layerRenderer.getPlaneMesh3D();
-      if (view3D && camera3D && planeMesh3D && layer.getVisibility()) {
-        viewPosition.applyTransformationTo3D(
-          view3D,
-          camera3D,
-          layer.getCamera3DFieldOfView(),
-          planeMesh3D
-        );
-        const startPixiTime = performance.now();
-        layerRenderer.renderOnPixiRenderTexture(pixiRenderer);
-        increasePixiRenderingTime(
-          this._basicProfilingCounters,
-          performance.now() - startPixiTime
-        );
-        view3D.visible = true;
-        // 2D content is rendered onto the 3D plane inside View3D; keep this
-        // container visible with alpha = 0 so PixiJS pointer hit-testing stays active.
-        layerPixiContainer.alpha = 0;
-      } else {
-        if (view3D) {
-          view3D.visible = false;
-        }
-        layerPixiContainer.alpha = 1;
-      }
     }
     this._cleanUnusedLayerRenderers();
+    if (hasWorld && this._world) {
+      const { view } = this._world;
+      // Top-down navigation uses a fixed editor lens, independently of the
+      // selected starting camera or any live gameplay lens edits.
+      viewPosition.applyTransformationTo3D(view, view.camera, 45);
+    } else this._releaseWorld();
 
     pixiRenderer.background.color = backgroundColor;
     pixiRenderer.background.alpha = 1;
@@ -373,6 +387,7 @@ export default class InstancesRenderer {
       }
     }
     this.layersRenderers = {};
+    this._releaseWorld();
     if (!this.pixiContainer.destroyed) {
       this.pixiContainer.destroy({
         children: true,

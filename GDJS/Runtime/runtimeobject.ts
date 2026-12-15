@@ -1144,9 +1144,13 @@ namespace gdjs {
       if (layer === this.layer) {
         return;
       }
+      if (!this._runtimeScene.hasLayer(layer)) return;
+      const newLayer = this._runtimeScene.getLayer(layer);
+      const isSpatialLayer =
+        newLayer.getRenderingType() === gdjs.RuntimeLayerRenderingType.THREE_D;
+      if (isSpatialLayer !== gdjs.Base3DHandler.is3D(this)) return;
       const oldLayer = this._runtimeScene.getLayer(this.layer);
       this.layer = layer;
-      const newLayer = this._runtimeScene.getLayer(this.layer);
       const rendererObject = this.getRendererObject();
       if (rendererObject) {
         oldLayer.getRenderer().removeRendererObject(rendererObject);

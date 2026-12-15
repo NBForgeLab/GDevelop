@@ -12,13 +12,7 @@ namespace gdjs {
         cameraIndex: integer
       ): float => {
         const layer = runtimeScene.getLayer(layerName);
-        const layerRenderer = layer.getRenderer();
-        const camera3D = layerRenderer.getCamera3D();
-        const fov = camera3D
-          ? camera3D.mode === 'orthographic'
-            ? null
-            : camera3D.fov
-          : assumedFovIn2D;
+        const fov = layer.getRenderer().getCamera3D() ? null : assumedFovIn2D;
         return layer.getCameraZ(fov, cameraIndex);
       };
 
@@ -29,13 +23,7 @@ namespace gdjs {
         cameraIndex: integer
       ) => {
         const layer = runtimeScene.getLayer(layerName);
-        const layerRenderer = layer.getRenderer();
-        const camera3D = layerRenderer.getCamera3D();
-        const fov = camera3D
-          ? camera3D.mode === 'orthographic'
-            ? null
-            : camera3D.fov
-          : assumedFovIn2D;
+        const fov = layer.getRenderer().getCamera3D() ? null : assumedFovIn2D;
         layer.setCameraZ(z, fov, cameraIndex);
       };
 
@@ -194,9 +182,7 @@ namespace gdjs {
         if (!camera3D || typeof PIXI3D === 'undefined') return;
 
         const inverseWorldScale = runtimeScene.getRenderer3DInverseWorldScale();
-        const up = isStandingOnY
-          ? { x: 0, y: 1, z: 0 }
-          : { x: 0, y: 0, z: 1 };
+        const up = isStandingOnY ? { x: 0, y: 1, z: 0 } : { x: 0, y: 0, z: 1 };
         const rotMatrix = new PIXI3D.Matrix4().lookAt(
           camera3D.position,
           {

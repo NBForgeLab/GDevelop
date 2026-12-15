@@ -11,7 +11,6 @@ import { Trans, t } from '@lingui/macro';
 import IconButton from '../../UI/IconButton';
 import { type ResourceManagementProps } from '../../ResourcesList/ResourceSource';
 import { ColumnStackLayout, LineStackLayout } from '../../UI/Layout';
-import useForceUpdate from '../../Utils/UseForceUpdate';
 import LayersIcon from '../../UI/CustomSvgIcons/Layers';
 import Help from '../../UI/CustomSvgIcons/Help';
 import { getHelpLink } from '../../Utils/HelpLink';
@@ -82,7 +81,6 @@ export const CompactLayerPropertiesEditor = ({
   onLayersModified,
   onEffectAdded,
 }: Props): React.ReactNode => {
-  const forceUpdate = useForceUpdate();
   const [isPropertiesFoldedOrDefault, setIsPropertiesFolded] = React.useState<
     boolean | null
   >(null);
@@ -116,9 +114,8 @@ export const CompactLayerPropertiesEditor = ({
       i18n,
       onEditLayer,
       layersContainer,
-      forceUpdate,
     });
-  }, [schemaRecomputeTrigger, i18n, onEditLayer, layersContainer, forceUpdate]);
+  }, [schemaRecomputeTrigger, i18n, onEditLayer, layersContainer]);
 
   const openFullEditor = React.useCallback(
     () => onEditLayer(layer),
@@ -189,22 +186,6 @@ export const CompactLayerPropertiesEditor = ({
           {layer.getRenderingType() !== '3d' && (
             <CompactEffectsListEditor
               layerRenderingType={'2d'}
-              target={'layer'}
-              project={project}
-              resourceManagementProps={resourceManagementProps}
-              projectScopedContainersAccessor={projectScopedContainersAccessor}
-              unsavedChanges={unsavedChanges}
-              i18n={i18n}
-              effectsContainer={layer.getEffects()}
-              onEffectsUpdated={() => onLayersModified([layer])}
-              onOpenFullEditor={() => onEditLayerEffects(layer)}
-              onEffectAdded={onEffectAdded}
-              persistedPanelStateId={persistedPanelStateId}
-            />
-          )}
-          {layer.getRenderingType() !== '2d' && !layer.isLightingLayer() && (
-            <CompactEffectsListEditor
-              layerRenderingType={'3d'}
               target={'layer'}
               project={project}
               resourceManagementProps={resourceManagementProps}

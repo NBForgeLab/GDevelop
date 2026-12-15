@@ -3562,7 +3562,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "",
-          "renderingType": "",
+          "renderingType": "3d",
           "visibility": true,
           "cameras": [
             {
@@ -4116,7 +4116,7 @@
               "isLightingLayer": false,
               "isLocked": false,
               "name": "",
-              "renderingType": "",
+              "renderingType": "3d",
               "visibility": true,
               "cameras": [],
               "effects": []
@@ -4883,7 +4883,7 @@
               "isLightingLayer": false,
               "isLocked": false,
               "name": "",
-              "renderingType": "",
+              "renderingType": "3d",
               "visibility": true,
               "cameras": [],
               "effects": []

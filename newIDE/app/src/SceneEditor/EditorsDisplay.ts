@@ -1,3 +1,4 @@
+import type { SceneCameraChange } from './SceneCameraHistory';
 import { type I18n as I18nType } from '@lingui/core';
 
 import {
@@ -58,6 +59,8 @@ export type SceneEditorsDisplayProps = {
     initialTab: ObjectEditorTab | null | undefined
   ) => void;
   onEffectAdded: () => void;
+  onSceneCamerasChanged: (change: SceneCameraChange) => void;
+  onEnvironmentChanged: () => void;
   onOpenEventBasedObjectEditor: (
     extensionName: string,
     eventsBasedObjectName: string

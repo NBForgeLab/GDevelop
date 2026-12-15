@@ -171,7 +171,11 @@ namespace gdjs {
       }
     | {
         command: 'hotReloadLayers';
-        payload: { layers: LayerData[]; areEffectsHidden: boolean };
+        payload: {
+          layers: LayerData[];
+          areEffectsHidden: boolean;
+          rendering?: Pick<LayoutData, 'sceneCameras' | 'activeSceneCameraId' | 'environmentEffects'>;
+        };
       }
     | {
         command: 'setBackgroundColor';
@@ -250,6 +254,9 @@ namespace gdjs {
           areaMaxZ: float;
         };
       }
+    | { command: 'navigateSceneCamera'; payload: {scene:string; id:string; mode:gdjs.CameraNavigationMode; labels:gdjs.CameraNavigationLabels} }
+    | { command: 'sceneCameraHelpers'; payload: gdjs.CameraHelperSettings }
+    | { command: 'sceneCameraView'; messageId: number; payload: { scene: string; focusId?: string } }
     | { command: 'getSelectionAABB'; messageId: number }
     | {
         command: 'raycast';
@@ -533,6 +540,12 @@ namespace gdjs {
               inGameEditor.getEditedInstanceContainer();
             const editedLayerDataList = inGameEditor.getEditedLayerDataList();
             if (editedInstanceContainer) {
+              const sceneData = editedInstanceContainer instanceof gdjs.RuntimeScene
+                ? runtimeGame.getSceneData(editedInstanceContainer.getName()) : null;
+              if (sceneData && data.payload.rendering) {
+                Object.assign(sceneData, data.payload.rendering);
+                delete sceneData._hiddenEnvironmentEffects;
+              }
               inGameEditor.onLayersDataChange(
                 data.payload.layers,
                 data.payload.areEffectsHidden
@@ -549,6 +562,8 @@ namespace gdjs {
               inGameEditor.setEffectsHiddenInEditor(
                 data.payload.areEffectsHidden
               );
+              if (sceneData && editedInstanceContainer instanceof gdjs.RuntimeScene)
+                that._hotReloader.hotReloadSceneRendering(editedInstanceContainer, sceneData);
             }
           }
         } else if (data.command === 'setBackgroundColor') {
@@ -732,6 +747,25 @@ namespace gdjs {
               data.payload.areaMaxY,
               data.payload.areaMaxZ
             );
+          }
+        } else if (data.command === 'navigateSceneCamera') {
+          if (inGameEditor) this._hotReloader.onceIdle(()=>{
+            const { scene,id,mode,labels } = data.payload;
+            if (inGameEditor.getCurrentScene()?.getName()===scene) inGameEditor.enterCameraNavigation(id,mode,labels);
+          });
+        } else if (data.command === 'sceneCameraHelpers') {
+          if (inGameEditor) this._hotReloader.onceIdle(() => inGameEditor.setCameraHelpers(data.payload));
+        } else if (data.command === 'sceneCameraView') {
+          if (inGameEditor) {
+            const { messageId, payload } = data;
+            this._hotReloader.onceIdle(() => {
+              this._sendMessage(circularSafeStringify({
+                command: 'sceneCameraView',
+                editorId: inGameEditor.getEditorId(),
+                messageId,
+                payload: inGameEditor.getNavigationPose(payload.scene, payload.focusId),
+              }));
+            });
           }
         } else if (data.command === 'getSelectionAABB') {
           if (inGameEditor) {
@@ -1075,6 +1109,7 @@ namespace gdjs {
             isPaused: this._runtimegame.isPaused(),
             isInGameEdition: this._runtimegame.isInGameEdition(),
             sceneName: currentScene ? currentScene.getName() : null,
+            activeSceneCameraId: currentScene?.getActiveSceneCameraId() || null,
             gameFrameLoadId: getGameFrameLoadId(),
             // Unknown (null) until the renderer is initialized.
             is3DRenderingAvailable: gameRenderer.getPIXIRenderer()
@@ -1238,6 +1273,16 @@ namespace gdjs {
           payload: changes,
         })
       );
+    }
+
+    sendSceneCameraEdit(id: string, pose?: Record<string,number>, pilot = false) {
+      const editor = this._runtimegame.getInGameEditor();
+      if (!editor) return;
+      this._sendMessage(circularSafeStringify({
+        command: 'sceneCameraEdit',
+        editorId: editor.getEditorId(),
+        payload: {id, pose, pilot, scene: editor.getCurrentScene()?.getName()},
+      }));
     }
 
     sendObjectPropertiesChanges(

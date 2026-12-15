@@ -56,18 +56,18 @@ void EffectsCodeGenerator::GenerateEffectsIncludeFiles(
   // WholeProjectRefactorer::ExposeProjectEvents.
 
   EffectsCodeGenerator effectsCodeGenerator(platform, includeFiles);
+  auto addIncludes = [&](const gd::EffectsContainer& effects) {
+    for (std::size_t e = 0; e < effects.GetEffectsCount(); ++e)
+      effectsCodeGenerator.AddEffectIncludeFiles(effects.GetEffect(e));
+  };
 
   // Add layouts effects
   for (std::size_t s = 0; s < project.GetLayoutsCount(); s++) {
     auto& layout = project.GetLayout(s);
 
-    for (std::size_t l = 0; l < layout.GetLayersCount(); ++l) {
-      auto& effects = layout.GetLayer(l).GetEffects();
-      for (std::size_t e = 0; e < effects.GetEffectsCount(); ++e) {
-        auto& effect = effects.GetEffect(e);
-        effectsCodeGenerator.AddEffectIncludeFiles(effect);
-      }
-    }
+    addIncludes(layout.GetEnvironmentEffects());
+    for (std::size_t l = 0; l < layout.GetLayersCount(); ++l)
+      addIncludes(layout.GetLayer(l).GetEffects());
   }
 
   // Add objects effects
@@ -84,13 +84,8 @@ void EffectsCodeGenerator::GenerateEffectsIncludeFiles(
       auto &eventsBasedObject = eventsBasedObjects.Get(objectIndex);
 
       auto &layers = eventsBasedObject.GetLayers();
-      for (std::size_t l = 0; l < layers.GetLayersCount(); ++l) {
-        auto &effects = layers.GetLayer(l).GetEffects();
-        for (std::size_t e = 0; e < effects.GetEffectsCount(); ++e) {
-          auto &effect = effects.GetEffect(e);
-          effectsCodeGenerator.AddEffectIncludeFiles(effect);
-        }
-      }
+      for (std::size_t l = 0; l < layers.GetLayersCount(); ++l)
+        addIncludes(layers.GetLayer(l).GetEffects());
     }
   }
 }

@@ -6,6 +6,7 @@
 #include "GDCore/Project/Layer.h"
 
 #include "GDCore/CommonTools.h"
+#include "GDCore/Tools/UUID/UUID.h"
 #include "GDCore/Project/Effect.h"
 #include "GDCore/Serialization/SerializerElement.h"
 
@@ -14,7 +15,8 @@ namespace gd {
 Camera Layer::badCamera;
 
 Layer::Layer()
-    : renderingType(""),
+    : persistentUuid(UUID::MakeUuid4()),
+      renderingType("2d"),
       defaultCameraBehavior("top-left-anchored-if-never-moved"),
       isVisible(true),
       isLocked(false),
@@ -23,7 +25,6 @@ Layer::Layer()
       camera3DNearPlaneDistance(3),
       camera3DFarPlaneDistance(10000),
       camera3DFieldOfView(45),
-      camera2DPlaneMaxDrawingDistance(5000),
       ambientLightColorR(200),
       ambientLightColorG(200),
       ambientLightColorB(200) {}
@@ -38,8 +39,11 @@ void Layer::SetCameraCount(std::size_t n) {
     cameras.erase(cameras.begin() + cameras.size() - 1);
 }
 
+void Layer::ResetPersistentUuid() { persistentUuid = UUID::MakeUuid4(); }
+
 void Layer::SerializeTo(SerializerElement& element) const {
   element.SetAttribute("name", GetName());
+  element.SetStringAttribute("persistentUuid", persistentUuid);
   element.SetAttribute("renderingType", GetRenderingType());
   element.SetAttribute("cameraType", GetCameraType());
   if (GetDefaultCameraBehavior() != "top-left-anchored-if-never-moved") {
@@ -57,8 +61,6 @@ void Layer::SerializeTo(SerializerElement& element) const {
   element.SetAttribute("camera3DFarPlaneDistance",
                        GetCamera3DFarPlaneDistance());
   element.SetAttribute("camera3DFieldOfView", GetCamera3DFieldOfView());
-  element.SetAttribute("camera2DPlaneMaxDrawingDistance",
-                       GetCamera2DPlaneMaxDrawingDistance());
 
   SerializerElement& camerasElement = element.AddChild("cameras");
   camerasElement.ConsiderAsArrayOf("camera");
@@ -83,9 +85,12 @@ void Layer::SerializeTo(SerializerElement& element) const {
 /**
  * \brief Unserialize the layer.
  */
-void Layer::UnserializeFrom(const SerializerElement& element) {
+bool Layer::UnserializeFrom(const SerializerElement& element) {
+  if (!SetRenderingType(element.GetStringAttribute("renderingType", "2d")))
+    return false;
+  persistentUuid = element.GetStringAttribute("persistentUuid", "");
+  if (persistentUuid.empty()) ResetPersistentUuid();
   SetName(element.GetStringAttribute("name", "", "Name"));
-  SetRenderingType(element.GetStringAttribute("renderingType", ""));
   SetCameraType(element.GetStringAttribute("cameraType", "perspective"));
   SetDefaultCameraBehavior(element.GetStringAttribute("defaultCameraBehavior", "top-left-anchored-if-never-moved"));
   SetVisibility(element.GetBoolAttribute("visibility", true, "Visibility"));
@@ -102,8 +107,6 @@ void Layer::UnserializeFrom(const SerializerElement& element) {
       "camera3DFarPlaneDistance", 10000, "threeDFarPlaneDistance"));
   SetCamera3DFieldOfView(element.GetDoubleAttribute(
       "camera3DFieldOfView", 45, "threeDFieldOfView"));
-  SetCamera2DPlaneMaxDrawingDistance(element.GetDoubleAttribute(
-      "camera2DPlaneMaxDrawingDistance", 5000));
 
   cameras.clear();
   SerializerElement& camerasElement = element.GetChild("cameras");
@@ -136,6 +139,7 @@ void Layer::UnserializeFrom(const SerializerElement& element) {
 
   const SerializerElement& effectsElement = element.GetChild("effects");
   effectsContainer.UnserializeFrom(effectsElement);
+  return true;
 }
 
 gd::EffectsContainer& Layer::GetEffects() { return effectsContainer; }

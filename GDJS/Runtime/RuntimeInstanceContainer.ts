@@ -401,7 +401,6 @@ namespace gdjs {
           }
 
           newObject.setZOrder(instanceData.zOrder);
-          newObject.setLayer(instanceData.layer);
           // Instances hidden at start are not hidden in the in-game editor:
           // they must stay visible to be seen and manipulated (like in the
           // 2D editor).
@@ -478,18 +477,11 @@ namespace gdjs {
       for (const name in this._layers.items) {
         if (this._layers.items.hasOwnProperty(name)) {
           const theLayer = this._layers.items[name];
+          if (theLayer.getRenderingType() === gdjs.RuntimeLayerRenderingType.THREE_D) continue;
           const cameraCoords = this._layersCameraCoordinates[name] || [
             0, 0, 0, 0,
           ];
           this._layersCameraCoordinates[name] = cameraCoords;
-          const layerRenderer = theLayer.getRenderer();
-          if (
-            layerRenderer &&
-            typeof layerRenderer.getVisible2DPlaneWorldBounds === 'function' &&
-            layerRenderer.getVisible2DPlaneWorldBounds(cameraCoords, scale)
-          ) {
-            continue;
-          }
           cameraCoords[0] =
             theLayer.getCameraX() - (theLayer.getCameraWidth() / 2) * scale;
           cameraCoords[1] =
@@ -730,6 +722,23 @@ namespace gdjs {
       // and the stored object's data:
       const cache = this._instancesCache.get(objectName);
       const ctor = this._objectsCtor.get(objectName);
+      const dimension = gdjs.Base3DHandler.is3D(ctor.prototype)
+        ? gdjs.RuntimeLayerRenderingType.THREE_D
+        : gdjs.RuntimeLayerRenderingType.TWO_D;
+      // Constructors attach to the base container. Resolve the actual target
+      // before allocating an instance or taking one out of the reuse pool.
+      let destination: gdjs.RuntimeLayer | undefined = this._layers.get(instanceData?.layer ?? '');
+      if (!instanceData && (!destination || destination.getRenderingType() !== dimension)) {
+        destination = this._orderedLayers.find(layer =>
+          layer.getRenderingType() === dimension && !layer.isLightingLayer()
+        );
+      }
+      if (this._orderedLayers.length && (!destination || destination.getRenderingType() !== dimension)) {
+        logger.error(
+          `Cannot create "${objectName}" on layer "${instanceData?.layer ?? ''}" in "${this.getScene().getName()}": missing or incompatible layer.`
+        );
+        return null;
+      }
       let obj: RuntimeObject;
       if (!cache || cache.length === 0) {
         obj = new ctor(this, objectData, instanceData);
@@ -739,6 +748,8 @@ namespace gdjs {
         obj = cache.pop()!;
         obj.reinitialize(objectData);
       }
+      if (destination && destination.getName() !== obj.getLayer())
+        obj.setLayer(destination.getName());
       this.addObject(obj);
       return obj;
     }
@@ -822,14 +833,24 @@ namespace gdjs {
       const existingLayer = this._layers.get(layerName);
       if (!existingLayer) return;
 
-      const allInstances = this.getAdhocListOfAllInstances();
-      for (let i = 0; i < allInstances.length; ++i) {
-        const runtimeObject = allInstances[i];
-        if (runtimeObject.getLayer() === layerName) {
-          runtimeObject.setLayer('');
-        }
+      const destination = this._orderedLayers.find(layer =>
+        layer !== existingLayer &&
+        layer.getRenderingType() === existingLayer.getRenderingType() &&
+        !layer.isLightingLayer()
+      );
+      const instances = this.getAdhocListOfAllInstances().filter(
+        object => object.getLayer() === layerName
+      );
+      if (!destination && instances.length) {
+        logger.error(`Cannot remove populated layer "${layerName}" without a compatible destination.`);
+        return;
       }
+      if (destination) {
+        for (const instance of instances) instance.setLayer(destination.getName());
+      }
+      existingLayer.getRenderer().onSceneUnloaded();
       this._layers.remove(layerName);
+      delete this._layersCameraCoordinates[layerName];
       const layerIndex = this._orderedLayers.indexOf(existingLayer);
       this._orderedLayers.splice(layerIndex, 1);
     }

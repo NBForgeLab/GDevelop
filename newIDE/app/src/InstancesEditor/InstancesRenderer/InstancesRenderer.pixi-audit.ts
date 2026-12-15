@@ -54,7 +54,7 @@ const makeMockLayer = (
     getVisibility: () => visible,
     isLocked: () => false,
     getCamera3DFieldOfView: () => 45,
-    getRenderingType: () => (is3D ? '2d+3d' : '2d'),
+    getRenderingType: () => (is3D ? '3d' : '2d'),
   }) as unknown as gdLayer;
 
 const makeMockLayersContainer = (layers: gdLayer[]) =>
@@ -70,6 +70,8 @@ const makeMockProject = () =>
 
 const makeMockLayout = () =>
   ({
+    getActiveSceneCameraId: () => '',
+    getSceneCamerasCount: () => 0,
     getBackgroundColorRed: () => 10,
     getBackgroundColorGreen: () => 20,
     getBackgroundColorBlue: () => 30,
@@ -101,6 +103,7 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     const layersContainer = makeMockLayersContainer([
       base2DLayer,
       world3DLayer,
+      makeMockLayer('Props', { visible: true, is3D: true }),
     ]);
 
     const noop = () => {};
@@ -182,42 +185,18 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     expect(layer3DRenderer.getLayerContainer().zIndex).toBe(1);
     expect(baseLayerRenderer.getPixiContainer().sortableChildren).toBe(true);
 
-    // View3D sits behind the layer's 2D container with eventMode='none'.
     const view3D = layer3DRenderer.getView3D();
     expect(view3D).toBeInstanceOf(PIXI3D.View3D);
     expect(view3D?.eventMode).toBe('none');
-    expect(layer3DRenderer.getLayerContainer().children[0]).toBe(view3D);
-    expect(layer3DRenderer.getLayerContainer().children[1]).toBe(
-      layer3DRenderer.getPixiContainer()
-    );
-
-    // Every visible layer with View3D renders once to its offscreen RenderTexture,
-    // followed by a SINGLE stage render call (`stagePixiContainer`).
-    const offscreenRenders = recordedRenders.filter((call) => call.target);
-    const stageRenders = recordedRenders.filter((call) => !call.target);
-    expect(stageRenders).toHaveLength(1);
-    expect(stageRenders[0].container).toBe(stagePixiContainer);
-    expect(stageRenders[0].clear).toBe(true);
-    expect(offscreenRenders).toHaveLength(2);
-
-    // During offscreen RenderTexture pass, each 2D container temporarily has alpha = 1.
-    expect(offscreenRenders[0].container).toBe(
-      baseLayerRenderer.getPixiContainer()
-    );
-    expect(offscreenRenders[0].layer2DAlphas['Base2D']).toBe(1);
-    expect(offscreenRenders[1].container).toBe(
-      layer3DRenderer.getPixiContainer()
-    );
-    expect(offscreenRenders[1].layer2DAlphas['World3D']).toBe(1);
-
-    // During the single stage render, 2D containers over active View3D stay alpha = 0 for hit-testing.
-    expect(stageRenders[0].layer2DAlphas['Base2D']).toBe(0);
-    expect(stageRenders[0].layer2DAlphas['World3D']).toBe(0);
-
-    // The 2D plane alone must not trigger a tone curve. Keep the single
-    // preview sun outside the instance container so it doesn't count as content.
-    expect(baseLayerRenderer.getView3D()?.toneMapping).toBe('none');
-    expect(view3D?.toneMapping).toBe('none');
+    expect(view3D?.parent).toBe(instancesRenderer.getPixiContainer());
+    expect(view3D?.zIndex).toBe(1);
+    expect(baseLayerRenderer.getView3D()).toBeNull();
+    expect(instancesRenderer.layersRenderers.Props.getView3D()).toBe(view3D);
+    expect(viewPosition.applyTransformationTo3D).toHaveBeenCalledTimes(1);
+    expect(recordedRenders).toHaveLength(1);
+    expect(recordedRenders[0].container).toBe(stagePixiContainer);
+    expect(recordedRenders[0].target).toBeFalsy();
+    expect(baseLayerRenderer.getPixiContainer().alpha).toBe(1);
     const instance = new PIXI3D.Container3D();
     layer3DRenderer.getContainer3D()!.addChild(instance);
     layer3DRenderer.render();
@@ -239,9 +218,6 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     expect(suns[0].position.z).toBeCloseTo(0.643);
     instance.destroy();
     layer3DRenderer.render();
-    expect(view3D?.toneMapping).toBe('none');
-
-    // Hiding World3D switches off View3D and avoids unnecessary offscreen render.
     recordedRenders.length = 0;
     instancesRenderer.layersContainer = makeMockLayersContainer([
       base2DLayer,
@@ -249,13 +225,16 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     ]);
     instancesRenderer.render(mockRenderer, viewPosition, stagePixiContainer);
     expect(recordedRenders.filter((c) => !c.target)).toHaveLength(1);
-    expect(recordedRenders.filter((c) => c.target)).toHaveLength(1);
-    expect(layer3DRenderer.getView3D()?.visible).toBe(false);
 
+    expect(recordedRenders).toHaveLength(1);
+    expect(layer3DRenderer.getContainer3D()?.visible).toBe(false);
+    expect(layer3DRenderer.getView3D()).toBe(view3D);
+    expect(view3D?.destroyed).toBe(false);
     // Cleanup removes unused layers cleanly.
     instancesRenderer.layersContainer = makeMockLayersContainer([base2DLayer]);
     instancesRenderer.render(mockRenderer, viewPosition, stagePixiContainer);
     expect(instancesRenderer.layersRenderers['World3D']).toBeUndefined();
+    expect(view3D?.destroyed).toBe(true);
 
     instancesRenderer.delete();
 
@@ -381,7 +360,7 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     }
   });
 
-  it('LayerRenderer.delete() disposes _planeMesh3D and _view3D before _renderTexture.destroy(true), cleans Graphics contexts without destroying shared textures, and is idempotent', () => {
+  it('LayerRenderer.delete() cleans Graphics contexts without destroying shared textures, and is idempotent', () => {
     const gdObj = (
       global as unknown as {
         gd: {
@@ -407,13 +386,6 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
       });
 
     try {
-      const mockRenderer = {
-        type: PIXI.RendererType.WEBGL,
-        screen: { width: 800, height: 600 },
-        resolution: 1,
-        background: { color: 0, alpha: 1 },
-        render: () => {},
-      } as unknown as PixiType.Renderer;
       const noop = () => {};
 
       const layerRenderer = new LayerRenderer({
@@ -432,64 +404,8 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
         onMoveInstanceEnd: noop,
         onDownInstance: noop,
         onUpInstance: noop,
-        pixiRenderer: mockRenderer,
-        showObjectInstancesIn3D: true,
+        world: null,
       });
-
-      const planeMesh3D = layerRenderer.getPlaneMesh3D()!;
-      const planeOpaqueMesh3D = layerRenderer.getPlaneOpaqueMesh3D()!;
-      const view3D = layerRenderer.getView3D()!;
-      const renderTexture = layerRenderer._renderTexture!;
-      expect(planeMesh3D).toBeTruthy();
-      expect(planeOpaqueMesh3D).toBeTruthy();
-      expect(planeOpaqueMesh3D.parent).toBe(planeMesh3D);
-      expect(planeOpaqueMesh3D.geometry).toBe(planeMesh3D.geometry);
-      expect(planeOpaqueMesh3D.material.alphaMode).toBe('mask');
-      expect(planeOpaqueMesh3D.material.alphaCutoff).toBeCloseTo(0.99, 5);
-      expect(planeMesh3D.material.alphaMode).toBe('blend');
-      expect(view3D).toBeTruthy();
-      expect(renderTexture).toBeTruthy();
-
-      const planeMaterial = planeMesh3D.material;
-      const planeOpaqueMaterial = planeOpaqueMesh3D.material;
-      const sharedGeometry = planeMesh3D.geometry;
-      const geoDestroySpy = jest.spyOn(sharedGeometry, 'destroy');
-      const disposalOrder: string[] = [];
-      let planeMeshDestroyedBeforeTexture = false;
-      let planeOpaqueMeshDestroyedBeforeTexture = false;
-      let planeMaterialDestroyedBeforeTexture = false;
-      let planeOpaqueMaterialDestroyedBeforeTexture = false;
-      let view3DDestroyedBeforeTexture = false;
-
-      const origPlaneDestroy = planeMesh3D.destroy.bind(planeMesh3D);
-      jest
-        .spyOn(planeMesh3D, 'destroy')
-        .mockImplementation((options?: Pixi3DType.Destroy3DOptions) => {
-          disposalOrder.push('planeMesh3D');
-          return origPlaneDestroy(options);
-        });
-
-      const origViewDestroy = view3D.destroy.bind(view3D);
-      jest
-        .spyOn(view3D, 'destroy')
-        .mockImplementation((options?: Pixi3DType.Destroy3DOptions) => {
-          disposalOrder.push('view3D');
-          return origViewDestroy(options);
-        });
-
-      const origTextureDestroy = renderTexture.destroy.bind(renderTexture);
-      jest
-        .spyOn(renderTexture, 'destroy')
-        .mockImplementation((destroySource?: boolean) => {
-          disposalOrder.push('renderTexture');
-          planeMeshDestroyedBeforeTexture = planeMesh3D.destroyed;
-          planeOpaqueMeshDestroyedBeforeTexture = planeOpaqueMesh3D.destroyed;
-          planeMaterialDestroyedBeforeTexture = planeMaterial.destroyed;
-          planeOpaqueMaterialDestroyedBeforeTexture =
-            planeOpaqueMaterial.destroyed;
-          view3DDestroyedBeforeTexture = view3D.destroyed;
-          return origTextureDestroy(destroySource);
-        });
 
       // Verify leftover Graphics contexts are destroyed while shared object textures survive.
       const leftoverGraphics = new PIXI.Graphics()
@@ -505,16 +421,6 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
       layerRenderer.delete();
       layerRenderer.delete();
 
-      expect(disposalOrder).toEqual(['planeMesh3D', 'view3D', 'renderTexture']);
-      expect(planeMeshDestroyedBeforeTexture).toBe(true);
-      expect(planeOpaqueMeshDestroyedBeforeTexture).toBe(true);
-      expect(planeMaterialDestroyedBeforeTexture).toBe(true);
-      expect(planeOpaqueMaterialDestroyedBeforeTexture).toBe(true);
-      expect(view3DDestroyedBeforeTexture).toBe(true);
-      expect(geoDestroySpy).toHaveBeenCalledTimes(1);
-      expect(layerRenderer.getPlaneMesh3D()).toBeNull();
-      expect(layerRenderer.getPlaneOpaqueMesh3D()).toBeNull();
-      expect(renderTexture.destroyed).toBe(true);
       expect(totalDeletes).toBe(1);
       expect(leftoverGraphics.destroyed).toBe(true);
       expect(leftoverGraphicsContext.destroyed).toBe(true);

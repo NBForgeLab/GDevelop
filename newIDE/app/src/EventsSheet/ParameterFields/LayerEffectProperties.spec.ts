@@ -40,10 +40,13 @@ describe('3D effect properties for the editor and event sheet', () => {
     try {
       const effects = project
         .insertNewLayout('Scene', 0)
-        .getLayer('')
-        .getEffects();
+        .getEnvironmentEffects();
       const types = extension.getExtensionEffectTypes().toJSArray();
-      expect(types).toHaveLength(12);
+      expect(types.sort()).toEqual([
+        'AmbientLight', 'Bloom', 'BrightnessAndContrast', 'DirectionalLight',
+        'ExponentialFog', 'Exposure', 'HemisphereLight', 'HueAndSaturation',
+        'LinearFog', 'SSAO', 'ShadowSettings', 'Skybox', 'ToneMapping',
+      ].map(type => 'Scene3D::' + type));
       for (const type of types) {
         const metadata = extension.getEffectMetadata(type);
         const effect = effects.insertNewEffect(type, 0);
@@ -72,13 +75,19 @@ describe('3D effect properties for the editor and event sheet', () => {
       const sun = extension
         .getEffectMetadata('Scene3D::DirectionalLight')
         .getProperties();
-      expect(getPropertyChoices(sun.get('shadowQuality'))?.choices).toEqual([
+      const shadows = extension.getEffectMetadata('Scene3D::ShadowSettings').getProperties();
+      expect(getPropertyChoices(sun.get('shadowBiasMode'))?.choices).toEqual(['automatic', 'manual']);
+      expect(acceptsEffectProperty('Scene3D::SetEnvironmentEffectBooleanParameter',
+        shadows.get('shadowsEnabled').getType())).toBe(true);
+      expect(sun.keys().toJSArray()).not.toContain('shadowQuality');
+      expect(sun.keys().toJSArray()).not.toContain('shadowFilter');
+      expect(getPropertyChoices(shadows.get('shadowQuality'))?.choices).toEqual([
         'low',
         'medium',
         'high',
         'ultra',
       ]);
-      expect(getPropertyChoices(sun.get('shadowFilter'))?.choices).toEqual([
+      expect(getPropertyChoices(shadows.get('shadowFilter'))?.choices).toEqual([
         'hard',
         'pcf',
         'pcf-high',

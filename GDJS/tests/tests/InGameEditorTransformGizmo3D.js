@@ -148,6 +148,7 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
    *   instances?: Array<InstanceData>,
    *   resources?: Array<ResourceData>,
    *   snap?: boolean,
+   *   screenBase?: boolean,
    * }} [options]
    */
   const createEditorScene = async (options = {}) => {
@@ -209,7 +210,7 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
           ambientLightColorB: 200,
           isLightingLayer: false,
           followBaseLayerCamera: false,
-          renderingType: '2d+3d',
+          renderingType: '3d',
           camera3DNearPlaneDistance: 3,
           camera3DFarPlaneDistance: 10000,
           camera3DFieldOfView: 45,
@@ -217,10 +218,27 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
         },
       ],
       objects,
-      instances,
+      instances: instances.map(instance =>
+        instance.name === '_2d_sprite_object'
+          ? { ...instance, layer: 'HUD' }
+          : instance
+      ),
       uiSettings,
     };
 
+    sceneData.layers.push({
+      ...sceneData.layers[0],
+      name: 'HUD',
+      renderingType: '2d',
+      effects: [],
+      cameras: [],
+    });
+    if (options.screenBase) {
+      sceneData.layers[0].name = 'World';
+      sceneData.layers.unshift({ ...sceneData.layers[1], name: '' });
+      for (const instance of sceneData.instances)
+        if (!instance.layer) instance.layer = 'World';
+    }
     const projectData = gdjs.createProjectData({
       propertiesOverrides: { windowWidth: 800, windowHeight: 600 },
       resources: { resources },
@@ -273,7 +291,7 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
 
     const canvas = game.getRenderer().getCanvas();
     if (!canvas) throw new Error('Expected canvas.');
-    return { runtimeGame: game, inGameEditor, canvas };
+    return { runtimeGame: game, inGameEditor, canvas, uiSettings };
   };
 
   /**
@@ -501,6 +519,196 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
       Z: [0.95, 0, 0],
     },
   };
+
+  it('WorldGrid replaces both window outlines on first draw and preserves snapping', async () => {
+    const errors = sinon.spy(console, 'error');
+    try {
+      const { inGameEditor, uiSettings } = await createEditorScene({ snap: true, instances: [] });
+      const scene = inGameEditor.getCurrentScene();
+      const world = scene?.getRenderer().getSceneView3D();
+      if (!world) throw new Error('Missing world');
+      inGameEditor.updateAndRender();
+      expect(!!inGameEditor['_innerAreaOutline']?.parent).to.be(false);
+      expect(!!inGameEditor['_windowMaskOutline']?.parent).to.be(false);
+      const pass = world.view.passes.find(p => p instanceof gdjs.WorldGrid3D);
+      if (!pass) throw new Error('Missing world grid pass');
+      const grid = inGameEditor.getEditorGrid();
+      expect(grid.getSnappedX(18)).to.be(32);
+      inGameEditor.setInstancesEditorSettings({ ...uiSettings, worldGridVisible: false });
+      inGameEditor.updateAndRender();
+      expect(world.view.passes.includes(pass)).to.be(false);
+      expect(grid.getSnappedX(18)).to.be(32);
+      inGameEditor.setInstancesEditorSettings({ ...uiSettings, editorMode: '2d-editor' });
+      inGameEditor.updateAndRender();
+      expect(!!inGameEditor['_innerAreaOutline']?.parent).to.be(true);
+      inGameEditor.setInstancesEditorSettings(uiSettings);
+      inGameEditor.updateAndRender();
+      expect(world.view.passes.includes(pass)).to.be(true);
+      expect(!!inGameEditor['_innerAreaOutline']?.parent).to.be(false);
+      expect(!!inGameEditor['_windowMaskOutline']?.parent).to.be(false);
+      expect(errors.called).to.be(false);
+    } finally {
+      errors.restore();
+    }
+  });
+
+  it('SceneCamera projects through a named world above a screen base', async () => {
+    const { inGameEditor } = await createEditorScene({ screenBase: true });
+    const scene = inGameEditor.getCurrentScene();
+    if (!scene) throw new Error('Missing scene');
+    const screen = scene.getLayer('');
+    screen.setCameraX(-250);
+    inGameEditor.updateAndRender();
+    const world = scene.getLayer('World');
+    expect(screen.getCameraX()).to.be(-250);
+    const actual = inGameEditor._getProjectedPoint([400, 300]);
+    if (!actual) throw new Error('Missing ground intersection');
+    const expected = world.convertCoords(400, 300, 0, [0, 0]);
+    expect(actual[0]).to.be.within(expected[0] - 0.001, expected[0] + 0.001);
+    expect(actual[1]).to.be.within(expected[1] - 0.001, expected[1] + 0.001);
+  });
+
+  it('CameraHelpers3D isolates the authoring overlay and disposes locked or hidden controls', async () => {
+    const { runtimeGame, inGameEditor, uiSettings } = await createEditorScene();
+    const scene = inGameEditor.getCurrentScene();
+    if (!scene) throw new Error('Missing editor scene');
+    const data = {
+      persistentUuid:'a',name:'Shot',orthographic:false,fieldOfView:62,
+      nearPlane:1,farPlane:8000,x:400,y:300,z:0,rotationX:0,rotationY:0,rotationZ:0,
+    };
+    scene.updateSceneRenderingData({...runtimeGame.getGameData().layouts[0],
+      sceneCameras:[data,{...data,persistentUuid:'b',name:'Side',x:430}], activeSceneCameraId:'a'});
+    const settings = {scene:'Main',selected:'b',locked:/** @type {string[]} */ ([]),
+      exact:false,visible:true,width:1280,height:720};
+    inGameEditor.setCameraHelpers(settings);
+    inGameEditor.updateAndRender();
+    const overlay = runtimeGame.getRenderer().getDomElementContainer();
+    if (!overlay) throw new Error('Missing overlay');
+    expect(overlay.querySelectorAll('[data-scene-camera-id]').length).to.be(2);
+    expect(overlay.querySelector('[data-scene-camera-id="a"]')?.textContent).to.be('★');
+    expect(overlay.querySelector('[data-selected="true"]')?.getAttribute('aria-label')).to.be('Side');
+    const getGizmo = () => /** @type {any} */(inGameEditor)._cameraHelpers?.gizmo;
+    expect(getGizmo().mode).to.be('translate');
+    expect(inGameEditor.getSelectedObjects().length).to.be(0);
+    expect(scene.getActiveSceneCameraId()).to.be('a');
+    expect(scene.cameraStates.has('b')).to.be(false);
+    inGameEditor.setCameraHelpers({...settings,locked:['b']});
+    inGameEditor.updateAndRender();
+    expect(getGizmo()).to.be(null);
+    inGameEditor.setCameraHelpers({...settings,visible:false});
+    inGameEditor.updateAndRender();
+    expect(overlay.querySelectorAll('[data-scene-camera-id]').length).to.be(0);
+    inGameEditor.setCameraHelpers(settings);
+    inGameEditor.updateAndRender();
+    inGameEditor.setInstancesEditorSettings({...uiSettings,editorMode:'2d-editor'});
+    inGameEditor.updateAndRender();
+    expect(overlay.querySelectorAll('[data-scene-camera-id]').length).to.be(0);
+  });
+
+  it('CameraNavigation3D separates Look Through and Pilot from the editor and start camera', async () => {
+    const {runtimeGame, inGameEditor} = await createEditorScene();
+    const scene=inGameEditor.getCurrentScene();
+    if (!scene) throw new Error('Missing scene');
+    const data = {persistentUuid:'one',name:'Main',orthographic:false,fieldOfView:60,nearPlane:1,farPlane:5000,
+      x:25,y:75,z:600,rotationX:10,rotationY:20,rotationZ:30};
+    scene.updateSceneRenderingData({...runtimeGame.getGameData().layouts[0],
+      sceneCameras:[data,{...data,persistentUuid:'two',name:'Shot',x:123}],activeSceneCameraId:'one'});
+    const settings={scene:'Main',selected:'two',locked:['two'],visible:true,exact:false,width:720,height:1280};
+    inGameEditor.setCameraHelpers(settings);
+    inGameEditor.updateAndRender();
+    const before=JSON.stringify(inGameEditor.getCameraState());
+    const world=scene.getRenderer().getSceneView3D();
+    const editorPose=scene.camera3D;
+    expect(inGameEditor.enterCameraNavigation('two','pilot')).to.be(false);
+    for(let i=0;i<8;i++) {
+      expect(inGameEditor.enterCameraNavigation('two','look')).to.be(true);
+      inGameEditor.updateAndRender();
+      expect(scene.camera3D.x).to.be(123);
+      expect(scene.camera3D).not.to.be(editorPose);
+      expect(scene.getActiveSceneCameraId()).to.be('one');
+      expect(scene.getRenderer().getSceneView3D()).to.be(world);
+      expect(document.querySelector('[data-camera-lens]')).to.be(null);
+      inGameEditor.exitCameraNavigation(false);
+      inGameEditor.updateAndRender();
+      expect(scene.camera3D).to.be(editorPose);
+      expect(JSON.stringify(inGameEditor.getCameraState())).to.be(before);
+    }
+    inGameEditor.setCameraHelpers({...settings,locked:[]});
+    expect(inGameEditor.enterCameraNavigation('two','pilot')).to.be(true);
+    inGameEditor.updateAndRender();
+    inGameEditor.setCameraHelpers(settings);
+    inGameEditor.updateAndRender();
+    expect(scene.camera3D).to.be(editorPose);
+    expect(JSON.stringify(inGameEditor.getCameraState())).to.be(before);
+  });
+
+  it('CameraHelpers3D projects authored corners to physical viewport edges', async () => {
+    const { inGameEditor } = await createEditorScene();
+    const scene = inGameEditor.getCurrentScene();
+    if (!scene) throw new Error('Missing editor scene');
+    const scale = scene.getRenderer3DInverseWorldScale();
+    const camera = new PIXI3D.Camera3D();
+    try {
+      for (const orthographic of [true, false]) {
+        const pose = new gdjs.SceneCamera3D(scene, {
+          persistentUuid: 'lens', name: 'Lens', orthographic,
+          x: 80, y: -25, z: 275, rotationX: 31, rotationY: -17, rotationZ: 123,
+          nearPlane: 10, farPlane: 20000, fieldOfView: 72,
+          orthographicExtent: 520, zoom: 1.7,
+        });
+        for (const [width, height] of [[1280,720],[720,1280],[900,900]]) {
+          pose.applyTo(camera, scale, width, height);
+          const view = new PIXI3D.Matrix4();
+          view.getInverse(camera.getGlobalTransform(new PIXI3D.Matrix4()));
+          const projection = new PIXI3D.Matrix4();
+          camera.computeProjection(width / height, projection);
+          for (const exact of [false, true]) {
+            const frustum = gdjs.cameraFrustum3D(pose, width, height, exact);
+            expect(frustum.shortened).to.be(!exact);
+            expect(frustum.corners.length).to.be(8);
+            for (const [i, p] of frustum.corners.entries()) {
+              const local = new PIXI3D.Vector3(p.x*scale,-p.y*scale,p.z*scale).applyMatrix4(view);
+              const distance = i < 4 ? pose.nearPlane : frustum.far;
+              expect(Math.abs(-local.z / scale - distance)).to.be.lessThan(0.01);
+              local.applyMatrix4(projection);
+              for (const dpr of [1,2]) {
+                expect(Math.abs(local.x - (i%2 ? 1 : -1))*width*dpr/2).to.be.lessThan(1);
+                expect(Math.abs(local.y - (i%4 < 2 ? 1 : -1))*height*dpr/2).to.be.lessThan(1);
+              }
+            }
+          }
+        }
+      }
+    } finally {
+      camera.destroy();
+    }
+  });
+
+  it('SceneCamera restores orbit after zooming in the top-down editor', async () => {
+    const { inGameEditor, uiSettings } = await createEditorScene();
+    const scene = inGameEditor.getCurrentScene();
+    if (!scene) throw new Error('Missing scene');
+    const layer = scene.getLayer('');
+    const game = scene.cameraStates.get('');
+    if (!game) throw new Error('Missing game camera');
+    const initial = JSON.stringify(game);
+    inGameEditor.updateAndRender();
+    const orbit = scene.camera3D;
+    expect(orbit).not.to.be(game);
+    inGameEditor.setInstancesEditorSettings({ ...uiSettings, editorMode: '2d-editor' });
+    inGameEditor._getEditorCamera().zoomBy(2);
+    inGameEditor.updateAndRender();
+    expect(scene.camera3D.orthographic).to.be(true);
+    const point = layer.convertCoords(420, 300, 0, [0, 0]);
+    const x = layer.getCameraX() + 20 / layer.getCameraZoom();
+    expect(point[0]).to.be.within(x - 0.001, x + 0.001);
+    inGameEditor.setInstancesEditorSettings({ ...uiSettings, editorMode: '3d-editor' });
+    inGameEditor.updateAndRender();
+    expect(scene.camera3D).to.be(orbit);
+    expect(scene.camera3D.orthographic).to.be(false);
+    expect(scene.camera3D.zoom).to.be(1);
+    expect(JSON.stringify(game)).to.be(initial);
+  });
 
   it('never inflates a 3D box on first translate drag via arrows or plane squares without prior hover', async () => {
     const { inGameEditor, canvas } = await createEditorScene();
@@ -753,7 +961,7 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
     expect(obj.getDepth()).to.be(dimsBeforeRotate.d);
   });
 
-  it('supports grid snapping, multi-selection (including 2D Sprite + 3D object), and lock/reselect edge cases', async () => {
+  it('supports grid snapping, 3D multi-selection excluding HUD sprites, and lock/reselect edge cases', async () => {
     const { inGameEditor, canvas } = await createEditorScene({
       resources: [
         {
@@ -802,7 +1010,12 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
     if (!scene) throw new Error('Expected active scene.');
     const sprite = scene.getInstancesOf('_2d_sprite_object')[0];
 
-    // Multi-selection of two 3D boxes + 2D sprite with snapping on (grid 32).
+    inGameEditor.setSelectedObjects(['sprite-1']);
+    inGameEditor.updateAndRender();
+    expect(/** @type {any} */ (inGameEditor)._selection.getSelectedObjects()).to.have.length(0);
+    expect(scene.getLayer('HUD').getRenderer().getRendererObject().renderable).to.be(false);
+    const spriteX = sprite.getX();
+    // Only the boxes participate in the snapped drag.
     selectAndMountGizmo(inGameEditor, ['sprite-1', 'box-2', 'box-1']);
     dragGizmoHandle(inGameEditor, canvas, HANDLES.translate.X, {
       dx: 60,
@@ -817,6 +1030,7 @@ describe('gdjs.InGameEditor.transformGizmo3D', function () {
     expect(box2.getDepth()).to.be(64);
     expect(box1.getX() % 32).to.be(0);
     expect(sprite.getWidth()).to.be(240);
+    expect(sprite.getX()).to.be(spriteX);
 
     // Deselect & lock/unlock edge case.
     inGameEditor.setSelectedObjects([]);

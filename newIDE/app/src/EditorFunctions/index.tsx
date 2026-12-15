@@ -1,9 +1,11 @@
+import { captureSceneCameras, type SceneCameraSnapshot } from '../SceneEditor/SceneCameraHistory';
 import * as React from 'react';
 import {
   getInstancesInLayoutForLayer,
   renameLayoutInProject,
 } from '../Utils/Layout';
 import { mapFor } from '../Utils/MapFor';
+import { canAddEnvironmentEffect } from '../EffectsList/EnvironmentEffects';
 import { setEffectDefaultParameters } from '../EffectsList/EnumerateEffects';
 import { SafeExtractor } from '../Utils/SafeExtractor';
 import {
@@ -70,8 +72,9 @@ import {
   getVariableAtPath,
 } from './ApplyVariableChange';
 import {
-  addDefaultLightToAllLayers,
-  addDefaultLightToLayer,
+  createBlankScene,
+  insertSceneLayer,
+  changeSceneLayerKind,
 } from '../ProjectCreation/CreateProject';
 import { retryIfFailed } from '../Utils/RetryIfFailed';
 import newNameGenerator from '../Utils/NewNameGenerator';
@@ -81,6 +84,7 @@ import {
   type AttachmentResourceReplacement,
   addOrReplaceResourcesFromAttachments,
 } from './AttachmentResources';
+import { resolveInstanceLayer } from '../InstancesEditor/InstancesAdder';
 import getObjectByName from '../Utils/GetObjectByName';
 import {
   getAllVisibleBehaviorNames,
@@ -263,6 +267,7 @@ export type DescribedLayerWithEffects = {
 };
 
 export type ScenePropertiesOutput = {
+  cameras?: SceneCameraSnapshot;
   name: string;
   backgroundColor: string;
   stopSoundsOnStartup: boolean;
@@ -608,6 +613,7 @@ export type AssetSearchAndInstallOptions = {
 // Install an effect of the asset store on a layer, by its id. The
 // effect takes the type of the asset: `effectType`, when given, must match.
 export type EffectAssetSearchAndInstallOptions = {
+  canInstallEffect?: (type: string) => boolean;
   effectsContainer: gdEffectsContainer;
   effectTarget: EffectTarget;
   effectName: string;
@@ -5231,6 +5237,19 @@ const put2dInstances: EditorFunction = {
           .map((id) => id.trim())
           .filter(Boolean)
       : [];
+    const placement = { project, objectsContainer, globalObjectsContainer, layersContainer };
+    let incompatibleObject = namedObject && resolveInstanceLayer(placement, namedObject.getName(), layerName) !== layerName
+      ? namedObject.getName() : null;
+    if (!object_name && requestedInstanceIds.length) {
+      iterateOnInstances(initialInstances, instance => {
+        if (requestedInstanceIds.some(id => instance.getPersistentUuid().startsWith(id)) &&
+          resolveInstanceLayer(placement, instance.getObjectName(), layerName) !== layerName)
+          incompatibleObject = instance.getObjectName();
+      });
+    }
+    if (incompatibleObject) return makeGenericFailure(
+      'Choose a layer matching the dimension of ' + incompatibleObject + ' before placing or moving it.'
+    );
     const dropToSurfaceParsing = parseSurfaceOptions({
       args,
       argumentName: 'drop_to_surface',
@@ -6318,6 +6337,19 @@ const put3dInstances: EditorFunction = {
       );
     }
 
+    const placement = { project, objectsContainer, globalObjectsContainer, layersContainer };
+    let incompatibleObject = namedObject && resolveInstanceLayer(placement, namedObject.getName(), layerName) !== layerName
+      ? namedObject.getName() : null;
+    if (!object_name && requestedInstanceIds.length) {
+      iterateOnInstances(initialInstances, instance => {
+        if (requestedInstanceIds.some(id => instance.getPersistentUuid().startsWith(id)) &&
+          resolveInstanceLayer(placement, instance.getObjectName(), layerName) !== layerName)
+          incompatibleObject = instance.getObjectName();
+      });
+    }
+    if (incompatibleObject) return makeGenericFailure(
+      'Choose a layer matching the dimension of ' + incompatibleObject + ' before placing or moving it.'
+    );
     const dropToSurfaceParsing = parseSurfaceOptions({
       args,
       argumentName: 'drop_to_surface',
@@ -8767,8 +8799,7 @@ const createScene: EditorFunction = {
         project.setFirstLayout(scene_name);
       }
       if (include_ui_layer && !scene.hasLayerNamed('UI')) {
-        scene.insertNewLayer('UI', scene.getLayersCount());
-        addDefaultLightToLayer(scene.getLayer('UI'));
+        insertSceneLayer(project, scene, 'UI', scene.getLayersCount(), '2d');
         return makeGenericSuccess(
           `Scene "${scene_name}" already exists; added "UI" layer.${firstSceneSuffix}`
         );
@@ -8780,9 +8811,11 @@ const createScene: EditorFunction = {
     }
 
     const scenesCount = project.getLayoutsCount();
-    const scene = project.insertNewLayout(scene_name, scenesCount);
+    const kind = SafeExtractor.extractStringProperty(args, 'scene_kind') ?? '2d';
+    if (kind !== '2d' && kind !== '3d') return makeGenericFailure('Choose "2d" or "3d" for scene_kind.');
+    const scene = createBlankScene(project, scene_name, scenesCount, kind);
     if (include_ui_layer) {
-      scene.insertNewLayer('UI', scene.getLayersCount());
+      insertSceneLayer(project, scene, 'UI', scene.getLayersCount(), '2d');
     }
     if (background_color) {
       const colorAsRgb = hexNumberToRGBArray(
@@ -8790,7 +8823,6 @@ const createScene: EditorFunction = {
       );
       scene.setBackgroundColor(colorAsRgb[0], colorAsRgb[1], colorAsRgb[2]);
     }
-    addDefaultLightToAllLayers(scene);
     if (is_first_scene) {
       project.setFirstLayout(scene_name);
     }
@@ -8870,6 +8902,19 @@ const describeEffectsContainer = (
  * properties) to an effects container. Shared between layers and objects,
  * which both expose the same `gd.EffectsContainer` API.
  */
+const canInstallRenderingEffect = (
+  project: gdProject,
+  container: gdEffectsContainer,
+  renderingType: string,
+  type: string
+): boolean => {
+  const metadata = gd.MetadataProvider.getEffectMetadata(project.getCurrentPlatform(), type);
+  if (gd.MetadataProvider.isBadEffectMetadata(metadata)) return false;
+  return renderingType === '3d'
+    ? !metadata.isMarkedAsOnlyWorkingFor2D() && canAddEnvironmentEffect(container, type)
+    : !metadata.isMarkedAsOnlyWorkingFor3D();
+};
+
 const applyEffectChange = ({
   project,
   effectsContainer,
@@ -8975,6 +9020,12 @@ const applyEffectChange = ({
           `Effect type "${effect_type}" is not a valid effect type. Effect "${newEffectName}" was NOT added.`
         );
       } else {
+        if (targetRenderingType && !canInstallRenderingEffect(
+          project, effectsContainer, targetRenderingType, effect_type
+        )) {
+          warnings.push('Effect incompatible with this target or environment slot already occupied.');
+          return;
+        }
         newlyCreatedEffect = effectsContainer.insertNewEffect(
           newEffectName,
           new_effect_position || 0
@@ -9118,21 +9169,6 @@ const applyEffectChange = ({
           .join(', ')}.`
       );
 
-      if (
-        targetRenderingType === '2d' &&
-        effectMetadata.isMarkedAsOnlyWorkingFor3D()
-      ) {
-        warnings.push(
-          `"${newlyCreatedEffect.getName()}" only works in 3D, but ${targetLabel} is restricted to 2D — it may have no visible effect.`
-        );
-      } else if (
-        targetRenderingType === '3d' &&
-        effectMetadata.isMarkedAsOnlyWorkingFor2D()
-      ) {
-        warnings.push(
-          `"${newlyCreatedEffect.getName()}" only works in 2D, but ${targetLabel} is restricted to 3D — it may have no visible effect.`
-        );
-      }
     }
   }
 };
@@ -9313,21 +9349,24 @@ const applyExternalLayoutPropertyChange = ({
 /** The layers of a scope, with their effects: the same shape everywhere. */
 const describeLayersWithEffects = (
   project: gdProject,
-  layersContainer: gdLayersContainer
+  layersContainer: gdLayersContainer,
+  scene?: gdLayout
 ): Array<DescribedLayerWithEffects> =>
   mapFor(0, layersContainer.getLayersCount(), (i) => {
     const layer = layersContainer.getLayerAt(i);
-    const effectsContainer = layer.getEffects();
+    const spatial = layer.getRenderingType() === '3d' && scene;
+    const camera = spatial && spatial.findSceneCamera(spatial.getActiveSceneCameraId());
+    const effectsContainer = spatial ? spatial.getEnvironmentEffects() : layer.getEffects();
     return {
       name: layer.getName(),
       position: i,
       visible: layer.getVisibility(),
       renderingType: layer.getRenderingType(),
       defaultCameraBehavior: layer.getDefaultCameraBehavior(),
-      cameraType: layer.getCameraType(),
-      camera3DNearPlaneDistance: layer.getCamera3DNearPlaneDistance(),
-      camera3DFarPlaneDistance: layer.getCamera3DFarPlaneDistance(),
-      camera3DFieldOfView: layer.getCamera3DFieldOfView(),
+      cameraType: camera ? (camera.isOrthographic() ? 'orthographic' : 'perspective') : layer.getCameraType(),
+      camera3DNearPlaneDistance: camera ? camera.getNearPlane() : layer.getCamera3DNearPlaneDistance(),
+      camera3DFarPlaneDistance: camera ? camera.getFarPlane() : layer.getCamera3DFarPlaneDistance(),
+      camera3DFieldOfView: camera ? camera.getFieldOfView() : layer.getCamera3DFieldOfView(),
       effects: describeEffectsContainer(project, effectsContainer),
     };
   });
@@ -9424,6 +9463,7 @@ const inspectScenePropertiesLayersEffects: EditorFunction = {
       success: true,
       propertiesLayersEffectsForSceneNamed: scene.getName(),
       properties: {
+        ...(scene.getSceneCamerasCount() ? { cameras: captureSceneCameras(scene) } : {}),
         name: scene.getName(),
         backgroundColor: rgbColorToHex(
           scene.getBackgroundColorRed(),
@@ -9440,7 +9480,7 @@ const inspectScenePropertiesLayersEffects: EditorFunction = {
         gameScaleMode: project.getScaleMode(),
         gameName: project.getName(),
       },
-      layers: describeLayersWithEffects(project, layersContainer),
+      layers: describeLayersWithEffects(project, layersContainer, scene),
     };
   },
   modifiesProject: false,
@@ -10057,45 +10097,22 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
         // The same rules as in the layer properties dialog.
         const applyRenderingChanges = (layer: gdLayer) => {
           if (new_rendering_type !== null) {
-            if (!['', '2d', '3d', '2d+3d'].includes(new_rendering_type)) {
+            if (new_rendering_type !== '2d' && new_rendering_type !== '3d') {
               warnings.push(
-                `Unknown rendering type "${new_rendering_type}" for layer "${layer.getName()}": use "" (2D and 3D objects, the default), "2d", "3d" or "2d+3d".`
+                `Unknown rendering type "${new_rendering_type}" for layer "${layer.getName()}" in ${getTargetLabel()}: use "2d" or "3d".`
               );
             } else if (
               layer.isLightingLayer() &&
-              new_rendering_type !== '2d' &&
-              new_rendering_type !== ''
+              new_rendering_type !== '2d'
             ) {
               warnings.push(
                 `Layer "${layer.getName()}" is a 2D lighting layer: it cannot display 3D objects, its rendering type was not changed.`
               );
+            } else if (!scene || !changeSceneLayerKind(project, scene, layer, new_rendering_type)) {
+              warnings.push('Change the type only on an empty scene layer without effects. Move its instances first.');
             } else {
-              layer.setRenderingType(new_rendering_type);
               changes.push(
                 `Set the rendering type of layer "${layer.getName()}" to "${new_rendering_type}" for ${getTargetLabel()}.`
-              );
-            }
-          }
-          if (new_camera_type !== null) {
-            const nearPlaneDistance =
-              new_camera_3d_near_plane_distance !== null
-                ? new_camera_3d_near_plane_distance
-                : layer.getCamera3DNearPlaneDistance();
-            if (!['perspective', 'orthographic'].includes(new_camera_type)) {
-              warnings.push(
-                `Unknown camera type "${new_camera_type}" for layer "${layer.getName()}": use "perspective" or "orthographic".`
-              );
-            } else if (
-              new_camera_type === 'perspective' &&
-              nearPlaneDistance <= 0
-            ) {
-              warnings.push(
-                `The camera of layer "${layer.getName()}" was not changed to "perspective": its near plane distance (${nearPlaneDistance}) must be greater than 0 with a perspective camera. Set \`new_camera_3d_near_plane_distance\` too.`
-              );
-            } else {
-              layer.setCameraType(new_camera_type);
-              changes.push(
-                `Set the camera type of layer "${layer.getName()}" to "${new_camera_type}" for ${getTargetLabel()}.`
               );
             }
           }
@@ -10115,62 +10132,38 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
               );
             }
           }
-          const camera3DChanges = [];
           if (
-            new_camera_3d_near_plane_distance !== null ||
-            new_camera_3d_far_plane_distance !== null
-          ) {
-            const nearPlaneDistance =
-              new_camera_3d_near_plane_distance !== null
-                ? new_camera_3d_near_plane_distance
-                : layer.getCamera3DNearPlaneDistance();
-            const farPlaneDistance =
-              new_camera_3d_far_plane_distance !== null
-                ? new_camera_3d_far_plane_distance
-                : layer.getCamera3DFarPlaneDistance();
-            if (
-              (nearPlaneDistance <= 0 &&
-                layer.getCameraType() !== 'orthographic') ||
-              nearPlaneDistance >= farPlaneDistance
-            ) {
-              warnings.push(
-                `The near plane distance of the 3D camera must be greater than 0 and lower than the far plane distance (asked: near ${nearPlaneDistance}, far ${farPlaneDistance}): the planes of the 3D camera of layer "${layer.getName()}" were not changed.`
-              );
-            } else {
-              if (new_camera_3d_near_plane_distance !== null) {
-                layer.setCamera3DNearPlaneDistance(nearPlaneDistance);
-                camera3DChanges.push(
-                  `near plane distance ${nearPlaneDistance}`
-                );
-              }
-              if (new_camera_3d_far_plane_distance !== null) {
-                layer.setCamera3DFarPlaneDistance(farPlaneDistance);
-                camera3DChanges.push(`far plane distance ${farPlaneDistance}`);
-              }
-            }
+            new_camera_type === null &&
+            new_camera_3d_field_of_view === null &&
+            new_camera_3d_near_plane_distance === null &&
+            new_camera_3d_far_plane_distance === null
+          ) return;
+          if (!scene || layer.getRenderingType() !== '3d') {
+            warnings.push('Choose a 3D layer to edit the shared scene camera.');
+            return;
           }
-          if (new_camera_3d_field_of_view !== null) {
-            if (
-              new_camera_3d_field_of_view <= 0 ||
-              new_camera_3d_field_of_view > 180
-            ) {
-              warnings.push(
-                `The field of view of the 3D camera must be greater than 0° and at most 180° (asked: ${new_camera_3d_field_of_view}): the one of layer "${layer.getName()}" was not changed.`
-              );
-            } else {
-              layer.setCamera3DFieldOfView(new_camera_3d_field_of_view);
-              camera3DChanges.push(
-                `field of view ${new_camera_3d_field_of_view}°`
-              );
-            }
+          if (new_camera_type !== null && !['perspective', 'orthographic'].includes(new_camera_type)) {
+            warnings.push('Unknown camera type. Use perspective or orthographic.');
+            return;
           }
-          if (camera3DChanges.length) {
-            changes.push(
-              `Set the 3D camera of layer "${layer.getName()}" for ${getTargetLabel()}: ${camera3DChanges.join(
-                ', '
-              )}.`
-            );
+          const requestedId = SafeExtractor.extractStringProperty(changed_layer, 'scene_camera_id');
+          const camera = scene.findSceneCamera(requestedId ?? scene.getActiveSceneCameraId());
+          if (!camera?.ptr) {
+            warnings.push('Unknown scene camera ID. Projection unchanged.');
+            return;
           }
+          if (!camera.setProjection(
+            new_camera_type === null ? camera.isOrthographic() : new_camera_type === 'orthographic',
+            new_camera_3d_field_of_view ?? camera.getFieldOfView(),
+            new_camera_3d_near_plane_distance ?? camera.getNearPlane(),
+            new_camera_3d_far_plane_distance ?? camera.getFarPlane()
+          )) {
+            warnings.push('The scene camera requires 0 < near < far and 0 < field of view < 180 degrees. Projection unchanged.');
+            return;
+          }
+          changes.push(requestedId === null
+            ? 'Updated the active scene camera shared by all 3D layers.'
+            : 'Updated scene camera ' + camera.getName() + '.');
         };
 
         // The base layer must always exist: a scene without it is unable to run.
@@ -10340,7 +10333,21 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
             new_layer_position === null
               ? layersContainer.getLayersCount()
               : new_layer_position;
-          layersContainer.insertNewLayer(layerName, insertionPosition);
+          if (new_rendering_type !== null && new_rendering_type !== '2d' && new_rendering_type !== '3d') {
+            warnings.push('Cannot create a layer with an unknown rendering type.');
+            return;
+          }
+          if (scene) {
+            insertSceneLayer(
+              project,
+              scene,
+              layerName,
+              insertionPosition,
+              new_rendering_type ?? '2d'
+            );
+          } else {
+            layersContainer.insertNewLayer(layerName, insertionPosition);
+          }
           if (new_visibility !== null) {
             layersContainer.getLayer(layerName).setVisibility(new_visibility);
           }
@@ -10381,7 +10388,13 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
           continue;
         }
         const layer = layersContainer.getLayer(layerName);
-        const targetLabel = `layer "${layerName}"`;
+        const isSpatial = layer.getRenderingType() === '3d';
+        if (isSpatial && !scene) {
+          warnings.push('A custom object cannot own a scene environment.');
+          continue;
+        }
+        const effectsContainer = isSpatial && scene ? scene.getEnvironmentEffects() : layer.getEffects();
+        const targetLabel = isSpatial ? 'the shared scene environment' : `layer "${layerName}"`;
 
         // An effect taken from the store: install it first, then apply the
         // rest of the change (rename, position, properties) on the effect.
@@ -10407,7 +10420,10 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
           }
           const { status, message, effect } = await searchAndInstallEffectAsset(
             {
-              effectsContainer: layer.getEffects(),
+              effectsContainer,
+              canInstallEffect: type => canInstallRenderingEffect(
+                project, effectsContainer, layer.getRenderingType(), type
+              ),
               effectTarget: 'layer',
               effectName,
               effectType: effect_type || null,
@@ -10444,7 +10460,7 @@ const changeScenePropertiesLayersEffectsGroups: EditorFunction = {
 
         applyEffectChange({
           project,
-          effectsContainer: layer.getEffects(),
+          effectsContainer,
           changedEffect,
           targetLabel,
           changes,

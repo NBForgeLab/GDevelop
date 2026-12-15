@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "Layer.h"
+#include "GDCore/Tools/Log.h"
+#include <set>
 #include "Layout.h"
 
 using namespace std;
@@ -86,10 +88,12 @@ void LayersContainer::InsertNewLayer(const gd::String& name,
 
 void LayersContainer::InsertLayer(const gd::Layer& layer,
                                   std::size_t position) {
-  if (position < layers.size())
-    layers.insert(layers.begin() + position, layer);
-  else
-    layers.push_back(layer);
+  auto copy = layer;
+  if (std::any_of(layers.begin(), layers.end(), [&](const gd::Layer& existing) {
+        return existing.GetPersistentUuid() == copy.GetPersistentUuid();
+      }))
+    copy.ResetPersistentUuid();
+  layers.insert(layers.begin() + std::min(position, layers.size()), copy);
 }
 
 void LayersContainer::RemoveLayer(const gd::String& name) {
@@ -125,14 +129,29 @@ void LayersContainer::SerializeLayersTo(SerializerElement& element) const {
     GetLayer(j).SerializeTo(element.AddChild("layer"));
 }
 
-void LayersContainer::UnserializeLayersFrom(const SerializerElement& element) {
-  layers.clear();
+bool LayersContainer::UnserializeLayersFrom(const SerializerElement& element,
+                                            const gd::String& owner) {
   element.ConsiderAsArrayOf("layer", "Layer");
+  std::vector<gd::Layer> loaded;
+  loaded.reserve(element.GetChildrenCount());
+  std::set<gd::String> ids;
   for (std::size_t i = 0; i < element.GetChildrenCount(); ++i) {
-    gd::Layer layer;
-    layer.UnserializeFrom(element.GetChild(i));
-    layers.push_back(layer);
+    const auto& data = element.GetChild(i);
+    loaded.emplace_back();
+    auto& layer = loaded.back();
+    if (!layer.UnserializeFrom(data)) {
+      gd::LogError("Invalid rendering type '" + data.GetStringAttribute("renderingType") +
+                   "' for layer '" + data.GetStringAttribute("name") +
+                   "' in '" + owner + "'. Expected 2d or 3d.");
+      return false;
+    }
+    if (!ids.insert(layer.GetPersistentUuid()).second) {
+      gd::LogError("Duplicate layer identifier in '" + owner + "'.");
+      return false;
+    }
   }
+  layers.swap(loaded);
+  return true;
 }
 
 }  // namespace gd

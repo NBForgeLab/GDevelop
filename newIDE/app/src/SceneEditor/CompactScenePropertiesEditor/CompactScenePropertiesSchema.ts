@@ -201,6 +201,12 @@ export const makeSchema = ({
     },
     {
       name: 'WorldScale',
+      isHidden: instances => {
+        const scene = instances[0] as gdLayout;
+        for (let i=0; i<scene.getLayersCount(); ++i)
+          if (scene.getLayerAt(i).getRenderingType() === '3d') return false;
+        return true;
+      },
       type: 'row',
       preventWrap: true,
       removeSpacers: true,

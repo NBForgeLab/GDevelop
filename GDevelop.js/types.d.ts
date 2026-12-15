@@ -645,6 +645,12 @@ export class Project extends EmscriptenObject {
   moveLayout(oldIndex: number, newIndex: number): void;
   swapLayouts(first: number, second: number): void;
   getLayoutsCount(): number;
+  getEnvironmentCount(): number;
+  getEnvironmentIdAt(index: number): string;
+  getEnvironmentName(id: string): string;
+  shareEnvironment(scene: Layout, name: string): boolean;
+  linkEnvironment(scene: Layout, id: string): boolean;
+  removeUnusedEnvironment(id: string): boolean;
   insertNewLayout(name: string, position: number): Layout;
   removeLayout(name: string): void;
   setFirstLayout(name: string): void;
@@ -1012,6 +1018,28 @@ export class CustomObjectConfiguration extends ObjectConfiguration {
   static readonly Center: CustomObjectConfiguration_EdgeAnchor;
 }
 
+export class SceneCamera3D extends EmscriptenObject {
+  hasPose(): boolean;
+  getX(): number;
+  getY(): number;
+  getZ(): number;
+  getRotationX(): number;
+  getRotationY(): number;
+  getRotationZ(): number;
+  getZoom(): number;
+  getOrthographicExtent(): number;
+  setPose(x: number, y: number, z: number, rotationX: number, rotationY: number, rotationZ: number): boolean;
+  setOptics(zoom: number, orthographicExtent: number): boolean;
+  getPersistentUuid(): string;
+  getName(): string;
+  setName(name: string): void;
+  isOrthographic(): boolean;
+  getFieldOfView(): number;
+  getNearPlane(): number;
+  getFarPlane(): number;
+  setProjection(orthographic: boolean, fov: number, nearDistance: number, farDistance: number): boolean;
+}
+
 export class Layout extends EmscriptenObject {
   constructor();
   setName(name: string): void;
@@ -1027,6 +1055,21 @@ export class Layout extends EmscriptenObject {
   getObjects(): ObjectsContainer;
   getEvents(): EventsList;
   getLayers(): LayersContainer;
+  getEnvironmentEffects(): EffectsContainer;
+  getEnvironmentId(): string;
+  makeEnvironmentLocal(): void;
+  addSceneCamera(name: string): SceneCamera3D;
+  ensureSceneCamera(width: number, height: number): boolean;
+  duplicateSceneCamera(id: string, name: string): SceneCamera3D;
+  renameSceneCamera(id: string, name: string): boolean;
+  serializeSceneCamerasTo(element: SerializerElement): void;
+  unserializeSceneCamerasFrom(element: SerializerElement): boolean;
+  findSceneCamera(id: string): SceneCamera3D;
+  getSceneCameraAt(index: number): SceneCamera3D;
+  getSceneCamerasCount(): number;
+  getActiveSceneCameraId(): string;
+  setActiveSceneCameraId(id: string): boolean;
+  removeSceneCamera(id: string): boolean;
   updateBehaviorsSharedData(project: Project): void;
   getAllBehaviorSharedDataNames(): VectorString;
   hasBehaviorSharedData(behaviorName: string): boolean;
@@ -1143,6 +1186,7 @@ export class ExternalLayout extends EmscriptenObject {
 
 export class Effect extends EmscriptenObject {
   constructor();
+  getPersistentUuid(): string;
   setName(name_: string): void;
   getName(): string;
   setEffectType(effectType_: string): void;
@@ -1187,9 +1231,10 @@ export class EffectsContainer extends EmscriptenObject {
 
 export class Layer extends EmscriptenObject {
   constructor();
+  getPersistentUuid(): string;
   setName(name: string): void;
   getName(): string;
-  setRenderingType(renderingType: string): void;
+  setRenderingType(renderingType: string): boolean;
   getRenderingType(): string;
   setCameraType(cameraType: string): void;
   getCameraType(): string;
@@ -1209,8 +1254,6 @@ export class Layer extends EmscriptenObject {
   setCamera3DFarPlaneDistance(distance: number): void;
   getCamera3DFieldOfView(): number;
   setCamera3DFieldOfView(angle: number): void;
-  getCamera2DPlaneMaxDrawingDistance(): number;
-  setCamera2DPlaneMaxDrawingDistance(distance: number): void;
   setAmbientLightColor(r: number, g: number, b: number): void;
   getAmbientLightColorRed(): number;
   getAmbientLightColorGreen(): number;
@@ -1219,7 +1262,7 @@ export class Layer extends EmscriptenObject {
   getCameraCount(): number;
   setCameraCount(cameraCount: number): void;
   serializeTo(element: SerializerElement): void;
-  unserializeFrom(element: SerializerElement): void;
+  unserializeFrom(element: SerializerElement): boolean;
 }
 
 export class LayersContainer extends EmscriptenObject {
@@ -1234,7 +1277,7 @@ export class LayersContainer extends EmscriptenObject {
   swapLayers(firstLayerIndex: number, secondLayerIndex: number): void;
   moveLayer(oldIndex: number, newIndex: number): void;
   serializeLayersTo(element: SerializerElement): void;
-  unserializeLayersFrom(element: SerializerElement): void;
+  unserializeLayersFrom(element: SerializerElement): boolean;
 }
 
 export class PropertyDescriptorChoice extends EmscriptenObject {
@@ -3909,6 +3952,7 @@ declare global {
     export type UniquePtrObject = _GdModule.UniquePtrObject;
     export type ObjectJsImplementation = _GdModule.ObjectJsImplementation;
     export type CustomObjectConfiguration = _GdModule.CustomObjectConfiguration;
+    export type SceneCamera3D = _GdModule.SceneCamera3D;
     export type Layout = _GdModule.Layout;
     export type ExternalEvents = _GdModule.ExternalEvents;
     export type Test = _GdModule.Test;

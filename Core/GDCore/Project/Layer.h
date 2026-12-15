@@ -101,12 +101,17 @@ class GD_CORE_API Layer {
   /**
    * \brief Get layer name
    */
+  const gd::String& GetPersistentUuid() const { return persistentUuid; }
+  void ResetPersistentUuid();
+
   const gd::String& GetName() const { return name; }
 
   const gd::String& GetRenderingType() const { return renderingType; }
 
-  void SetRenderingType(const gd::String& renderingType_) {
-    renderingType = renderingType_;
+  bool SetRenderingType(const gd::String& value) {
+    if (value != "2d" && value != "3d") return false;
+    renderingType = value;
+    return true;
   }
 
   const gd::String& GetDefaultCameraBehavior() const { return defaultCameraBehavior; }
@@ -182,8 +187,6 @@ class GD_CORE_API Layer {
   }
   double GetCamera3DFieldOfView() const { return camera3DFieldOfView; }
   void SetCamera3DFieldOfView(double angle) { camera3DFieldOfView = angle; }
-  double GetCamera2DPlaneMaxDrawingDistance() const { return camera2DPlaneMaxDrawingDistance; }
-  void SetCamera2DPlaneMaxDrawingDistance(double distance) { camera2DPlaneMaxDrawingDistance = distance; }
   ///@}
 
   /** \name Cameras
@@ -277,12 +280,12 @@ class GD_CORE_API Layer {
   /**
    * \brief Unserialize the layer.
    */
-  void UnserializeFrom(const SerializerElement& element);
+  bool UnserializeFrom(const SerializerElement& element);
 
  private:
+  gd::String persistentUuid;
   gd::String name;           ///< The name of the layer
-  gd::String renderingType;  ///< The rendering type: "" (empty), "2d", "3d" or
-                             ///< "2d+3d".
+  gd::String renderingType;
   gd::String defaultCameraBehavior;
   gd::String cameraType;
   bool isVisible;            ///< True if the layer is visible
@@ -294,7 +297,6 @@ class GD_CORE_API Layer {
   double camera3DNearPlaneDistance;  ///< 3D camera frustum near plan distance
   double camera3DFarPlaneDistance;   ///< 3D camera frustum far plan distance
   double camera3DFieldOfView;        ///< 3D camera field of view (fov) in degrees
-  double camera2DPlaneMaxDrawingDistance;  ///< Max drawing distance of the 2D plane when in the 3D world
   unsigned int ambientLightColorR;   ///< Ambient light color Red component
   unsigned int ambientLightColorG;   ///< Ambient light color Green component
   unsigned int ambientLightColorB;   ///< Ambient light color Blue component

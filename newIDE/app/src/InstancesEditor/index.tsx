@@ -529,6 +529,7 @@ export default class InstancesEditor extends Component<Props, State> {
     });
 
     this._instancesAdder = new InstancesAdder({
+      placement: this.props,
       project: this.props.project,
       instances: this.props.initialInstances,
       instancesEditorSettings: this.props.instancesEditorSettings,

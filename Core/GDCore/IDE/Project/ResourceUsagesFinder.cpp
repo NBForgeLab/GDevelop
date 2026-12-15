@@ -281,26 +281,31 @@ std::vector<gd::ResourceUsage> ResourceUsagesFinder::FindResourceUsages(
     }
   }
 
-  // Same layers as ResourceExposer::ExposeWholeProjectResources.
+  // Match ResourceExposer::ExposeWholeProjectResources.
+  auto addEffectUsages = [&](gd::EffectsContainer &effects,
+                             gd::ResourceUsage usage) {
+    for (std::size_t j = 0; j < effects.GetEffectsCount(); ++j) {
+      auto &effect = effects.GetEffect(j);
+      usage.effectName = effect.GetName();
+      addUsageIfExposed(usage, [&]() {
+        gd::ResourceExposer::ExposeEffectResources(
+            project.GetCurrentPlatform(), effect, matcher);
+      });
+    }
+  };
   auto addLayerEffectUsages = [&](gd::LayersContainer &layers,
-                                  const gd::ResourceUsage &layersUsage) {
+                                  gd::ResourceUsage layersUsage) {
     for (std::size_t i = 0; i < layers.GetLayersCount(); i++) {
       auto &layer = layers.GetLayer(i);
-      auto &effects = layer.GetEffects();
-      for (std::size_t j = 0; j < effects.GetEffectsCount(); j++) {
-        auto &effect = effects.GetEffect(j);
-        gd::ResourceUsage layerEffectUsage = layersUsage;
-        layerEffectUsage.layerName = layer.GetName();
-        layerEffectUsage.effectName = effect.GetName();
-        addUsageIfExposed(layerEffectUsage, [&]() {
-          gd::ResourceExposer::ExposeEffectResources(
-              project.GetCurrentPlatform(), effect, matcher);
-        });
-      }
+      layersUsage.layerName = layer.GetName();
+      addEffectUsages(layer.GetEffects(), layersUsage);
     }
   };
   for (std::size_t i = 0; i < project.GetLayoutsCount(); i++) {
     auto &layout = project.GetLayout(i);
+    gd::ResourceUsage environmentUsage("scene-environment");
+    environmentUsage.sceneName = layout.GetName();
+    addEffectUsages(layout.GetEnvironmentEffects(), environmentUsage);
     gd::ResourceUsage sceneLayersUsage("layer-effect");
     sceneLayersUsage.sceneName = layout.GetName();
     addLayerEffectUsages(layout.GetLayers(), sceneLayersUsage);

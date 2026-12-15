@@ -8,7 +8,8 @@ export const roundPositionsToGrid = (
   const newPos = pos;
 
   if (
-    instancesEditorSettings.grid &&
+    (instancesEditorSettings.editorMode === '3d-editor' ||
+      instancesEditorSettings.grid) &&
     instancesEditorSettings.snap &&
     !noGridSnap
   ) {
@@ -18,7 +19,9 @@ export const roundPositionsToGrid = (
       instancesEditorSettings.gridHeight,
       instancesEditorSettings.gridOffsetX,
       instancesEditorSettings.gridOffsetY,
-      instancesEditorSettings.gridType
+      instancesEditorSettings.editorMode === '3d-editor'
+        ? 'rectangular'
+        : instancesEditorSettings.gridType
     );
   } else {
     // Without a grid, the position is still rounded to the nearest pixel.

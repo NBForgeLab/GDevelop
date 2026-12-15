@@ -132,6 +132,7 @@ namespace gdjs {
         // Add a default layer
         this.addLayer({
           name: '',
+          renderingType: gdjs.Base3DHandler.is3D(this._customObject) ? '3d' : '2d',
           visibility: true,
           cameras: [
             {

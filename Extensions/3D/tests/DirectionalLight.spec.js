@@ -31,8 +31,6 @@ describe('Scene3D::DirectionalLight', () => {
     effectType: 'Scene3D::DirectionalLight',
     stringParameters: {
       top,
-      shadowQuality: 'medium',
-      shadowFilter: 'pcf-high',
       shadowRenderingMode,
     },
     booleanParameters: { isCastingShadow: true },
@@ -64,7 +62,7 @@ describe('Scene3D::DirectionalLight', () => {
       name: '',
       renderingType: '3d',
       visibility: true,
-      effects: [effectData],
+      effects: [],
       cameras: [],
       ambientLightColorR: 0,
       ambientLightColorG: 0,
@@ -72,10 +70,23 @@ describe('Scene3D::DirectionalLight', () => {
       isLightingLayer: false,
       followBaseLayerCamera: false,
     });
+    const environment = runtimeScene.getRenderer().getSceneView3D();
+    if (!environment || !environment.addEffect(effectData)) throw new Error('Cannot add sun');
+    environment.addEffect({
+      name: 'Shadows', effectType: 'Scene3D::ShadowSettings',
+      stringParameters: { shadowQuality: 'medium', shadowFilter: 'pcf-high' },
+      booleanParameters: {}, doubleParameters: {},
+    });
     runtimeLayer = runtimeScene.getLayer('');
     return runtimeLayer;
   };
 
+  /** @param {gdjs.RuntimeLayer} layer */
+  const getEnvironment = (layer) => {
+    const environment = layer.getRuntimeScene().getScene().getRenderer().getSceneView3D();
+    if (!environment) throw new Error('Missing world');
+    return environment;
+  };
   /** @param {gdjs.RuntimeLayer} layer */
   const addShadowCaster = (layer) => {
     shadowCaster = new PIXI3D.Mesh3D({
@@ -117,6 +128,54 @@ describe('Scene3D::DirectionalLight', () => {
     return light;
   };
 
+  it('gates two suns without losing authored flags or quality', async () => {
+    const layer = await make3DLayerWithEffect(makeDirectionalLightEffectData('Z+', 'fitToCasters'));
+    const world = getEnvironment(layer);
+    const sun = getDirectionalLight(layer);
+    const fill = makeDirectionalLightEffectData('Y-', 'fittedToCameraView');
+    fill.name = 'Fill';
+    fill.booleanParameters.isCastingShadow = false;
+    expect(world.addEffect(fill)).to.be(true);
+    const second = world.view.root.children.find(child =>
+      child !== sun && child instanceof PIXI3D.DirectionalLight);
+    if (!(second instanceof PIXI3D.DirectionalLight)) throw Error('Missing fill');
+    addShadowCaster(layer);
+    const check = (/** @type {boolean} */ a, /** @type {boolean} */ b) => {
+      renderLayer(layer);
+      expect(sun.castShadow).to.be(a);
+      expect(second.castShadow).to.be(b);
+      expect(world.view.shadowFilter).to.be('pcf-high');
+    };
+    check(true, false);
+    world.setEffectBooleanParameter('Shadows', 'shadowsEnabled', false);
+    check(false, false);
+    world.enableEffect('Sun', false);
+    world.setEffectBooleanParameter('Fill', 'isCastingShadow', true);
+    check(false, false);
+    world.setEffectBooleanParameter('Shadows', 'shadowsEnabled', true);
+    check(false, true);
+    world.enableEffect('Sun', true);
+    check(true, true);
+    world.enableEffect('Shadows', false);
+    check(false, false);
+    world.enableEffect('Shadows', true);
+    check(true, true);
+  });
+
+  it('distinguishes manual zero offsets from automatic bias', async () => {
+    const layer = await make3DLayerWithEffect(makeDirectionalLightEffectData('Z+', 'fitToCasters'));
+    const world = getEnvironment(layer);
+    const { shadow } = getDirectionalLight(layer);
+    world.setEffectStringParameter('Sun', 'shadowBiasMode', 'manual');
+    renderLayer(layer);
+    expect(shadow.bias).to.be(0);
+    expect(shadow.normalBias).to.be(0);
+    world.setEffectStringParameter('Sun', 'shadowBiasMode', 'automatic');
+    renderLayer(layer);
+    expect(shadow.bias).to.be(0.001);
+    expect(shadow.normalBias).to.be(undefined);
+  });
+
   for (const shadowRenderingMode of /** @type {const} */ ([
     'fittedToCameraView',
     'fitToCasters',
@@ -131,13 +190,13 @@ describe('Scene3D::DirectionalLight', () => {
         const layer = await make3DLayerWithEffect(data, worldScale);
         const { shadow } = getDirectionalLight(layer);
         for (const quality of ['low', 'medium', 'high']) {
-          layer.setEffectStringParameter('Sun', 'shadowQuality', quality);
+          getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowQuality', quality);
           renderLayer(layer);
           expect(layer.getRenderer().getView3D()?.shadowQuality).to.be(quality);
           expect(shadow.bias).to.be(0.0004);
           expect(shadow.normalBias).to.be(undefined);
         }
-        layer.setEffectDoubleParameter('Sun', 'minimumShadowBias', 0);
+        getEnvironment(layer).setEffectDoubleParameter('Sun', 'minimumShadowBias', 0);
         renderLayer(layer);
         expect(shadow.bias).to.be(0.001);
       });
@@ -148,7 +207,7 @@ describe('Scene3D::DirectionalLight', () => {
         const layer = await make3DLayerWithEffect(data, worldScale);
         const { shadow } = getDirectionalLight(layer);
         for (const quality of ['low', 'medium', 'high']) {
-          layer.setEffectStringParameter('Sun', 'shadowQuality', quality);
+          getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowQuality', quality);
           renderLayer(layer);
           expect(layer.getRenderer().getView3D()?.shadowQuality).to.be(quality);
           expect(shadow.bias).to.be(0.001);
@@ -160,7 +219,7 @@ describe('Scene3D::DirectionalLight', () => {
             expect(shadow.maxDistance).to.be(undefined);
           }
         }
-        layer.setEffectDoubleParameter('Sun', 'shadowNormalBias', 0);
+        getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowNormalBias', 0);
         renderLayer(layer);
         expect(shadow.normalBias).to.be(undefined);
       });
@@ -194,6 +253,75 @@ describe('Scene3D::DirectionalLight', () => {
       });
     }
   }
+
+  it('refits a frozen shadow box only after visible caster changes above the Pixi cap', async () => {
+    const layer = await make3DLayerWithEffect(
+      makeDirectionalLightEffectData('Z+', 'fitToCasters')
+    );
+    const light = getDirectionalLight(layer);
+    const group = new PIXI3D.Container3D();
+    const geometry = new PIXI3D.CubeGeometry();
+    const material = new PIXI3D.Material3D();
+    const addCaster = () => {
+      const mesh = new PIXI3D.Mesh3D({ geometry, material, castShadow: true });
+      group.addChild(mesh);
+      return mesh;
+    };
+    layer.getRenderer().add3DRendererObject(group);
+    try {
+      const moving = addCaster();
+      for (let i = 0; i < 256; i++) addCaster();
+      renderLayer(layer);
+      // Inspect Pixi's actual fitted volume after the WebGL pass.
+      expect(light._autoShadowBoundsFrozen).to.be(true);
+      const box = light._autoShadowBounds;
+      if (!box) throw new Error('Missing auto-fitted shadow bounds.');
+      const initialMax = box.max.x;
+      const refit = sinon.spy(light, 'fitShadowBounds');
+      layer.setCameraX(100);
+      renderLayer(layer);
+      expect(refit.callCount).to.be(0);
+      moving.position.x = 500;
+      renderLayer(layer);
+      expect(box.max.x).to.be.above(4.99);
+      expect(refit.callCount).to.be(1);
+      const spawned = addCaster();
+      spawned.position.x = -700;
+      renderLayer(layer);
+      expect(box.min.x).to.be.below(-6.99);
+      expect(refit.callCount).to.be(2);
+      renderLayer(layer);
+      expect(refit.callCount).to.be(2);
+      moving.visible = false;
+      renderLayer(layer);
+      expect(box.max.x).to.be(initialMax);
+      moving.visible = true;
+      spawned.removeFromParent();
+      spawned.destroy();
+      group.position.x = 1000;
+      renderLayer(layer);
+      expect(box.min.x).to.be.above(9);
+      expect(box.max.x).to.be.above(14.99);
+      expect(refit.callCount).to.be(4);
+      renderLayer(layer);
+      expect(refit.callCount).to.be(4);
+      moving.castShadow = false;
+      renderLayer(layer);
+      expect(light._autoShadowBoundsFrozen).to.be(false);
+      expect(box.max.x).to.be.below(11);
+      moving.position.x = 1200;
+      renderLayer(layer);
+      expect(refit.callCount).to.be(4);
+      moving.castShadow = true;
+      renderLayer(layer);
+      expect(box.max.x).to.be.above(21.99);
+      expect(refit.callCount).to.be(5);
+    } finally {
+      group.destroy({ children: true });
+      geometry.destroy();
+      material.destroy();
+    }
+  });
 
   it('preserves shadow offsets as the camera moves a caster across both cascade splits', async () => {
     const data = makeDirectionalLightEffectData('Z+', 'fittedToCameraView');
@@ -254,14 +382,16 @@ describe('Scene3D::DirectionalLight', () => {
     renderLayer(layer);
     expect(view3D.shadowQuality).to.be('medium');
     expect(view3D.shadowFilter).to.be('pcf-high');
-    const sun = layer.getRendererEffects()['Sun'];
+    const sun = getEnvironment(layer).getRendererEffects()['Sun'];
     const light = getDirectionalLight(layer);
+    const shadows = getEnvironment(layer).getRendererEffects()['Shadows'];
+    const initialSettings = shadows.getNetworkSyncData();
     const initial = JSON.parse(JSON.stringify(sun.getNetworkSyncData()));
-    layer.setEffectStringParameter('Sun', 'shadowFilter', 'hard');
-    layer.setEffectDoubleParameter('Sun', 'shadowNormalBias', 3);
-    layer.setEffectDoubleParameter('Sun', 'minimumShadowBias', 0.002);
-    layer.setEffectStringParameter('Sun', 'shadowQuality', 'low');
-    layer.setEffectStringParameter(
+    getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowFilter', 'hard');
+    getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowNormalBias', 3);
+    getEnvironment(layer).setEffectDoubleParameter('Sun', 'minimumShadowBias', 0.002);
+    getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowQuality', 'low');
+    getEnvironment(layer).setEffectStringParameter(
       'Sun',
       'shadowRenderingMode',
       'fittedToCameraView'
@@ -269,12 +399,15 @@ describe('Scene3D::DirectionalLight', () => {
     renderLayer(layer);
     expect(view3D.shadowFilter).to.be('hard');
     const changed = JSON.parse(JSON.stringify(sun.getNetworkSyncData()));
+    const changedSettings = shadows.getNetworkSyncData();
+    shadows.updateFromNetworkSyncData(initialSettings);
     sun.updateFromNetworkSyncData(initial);
     renderLayer(layer);
     expect(view3D.shadowFilter).to.be('pcf-high');
     expect(view3D.shadowQuality).to.be('medium');
     expect(light.shadow.cascades).to.be(undefined);
     expect(light.shadow.normalBias).to.be(undefined);
+    shadows.updateFromNetworkSyncData(changedSettings);
     sun.updateFromNetworkSyncData(changed);
     renderLayer(layer);
     expect(view3D.shadowQuality).to.be('low');
@@ -289,7 +422,7 @@ describe('Scene3D::DirectionalLight', () => {
       makeDirectionalLightEffectData('Z+', 'fittedToCameraView')
     );
     const shadow = getDirectionalLight(layer).shadow;
-    layer.setEffectStringParameter('Sun', 'shadowRenderingMode', 'cameraBox');
+    getEnvironment(layer).setEffectStringParameter('Sun', 'shadowRenderingMode', 'cameraBox');
     renderLayer(layer);
     const box = shadow.bounds;
     if (!box) throw Error('Missing shadow bounds');
@@ -298,7 +431,7 @@ describe('Scene3D::DirectionalLight', () => {
     expect(size.x).to.be(40);
     layer.setCameraX(350, 0);
     layer.setCameraY(-250, 0);
-    layer.setEffectDoubleParameter('Sun', 'shadowBoxSize', 1000);
+    getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowBoxSize', 1000);
     renderLayer(layer);
     expect(shadow.bounds).to.be(box);
     box.getSize(size);
@@ -308,7 +441,7 @@ describe('Scene3D::DirectionalLight', () => {
     expect(center.x).to.be(3.5);
     expect(center.y).to.be(2.5);
     for (const mode of ['fitToCasters', 'fittedToCameraView']) {
-      layer.setEffectStringParameter('Sun', 'shadowRenderingMode', mode);
+      getEnvironment(layer).setEffectStringParameter('Sun', 'shadowRenderingMode', mode);
       renderLayer(layer);
       expect(shadow.bounds).to.be(undefined);
       expect(shadow.cascades).to.be(mode === 'fitToCasters' ? undefined : 3);
@@ -321,30 +454,30 @@ describe('Scene3D::DirectionalLight', () => {
     );
     const view = layer.getRenderer().getView3D();
     const light = getDirectionalLight(layer);
-    layer.setEffectStringParameter('Sun', 'shadowQuality', 'ultra');
+    getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowQuality', 'ultra');
     expect(view?.shadowQuality).to.be('ultra');
-    layer.setEffectStringParameter('Sun', 'shadowQuality', 'medium');
+    getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowQuality', 'medium');
     for (const filter of ['pcf', 'hard', 'pcf-high']) {
-      layer.setEffectStringParameter('Sun', 'shadowFilter', filter);
+      getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowFilter', filter);
       expect(view?.shadowFilter).to.be(filter);
     }
-    layer.setEffectStringParameter('Sun', 'shadowFilter', 'unknown');
+    getEnvironment(layer).setEffectStringParameter('Shadows', 'shadowFilter', 'unknown');
     expect(view?.shadowFilter).to.be('pcf-high');
     addShadowCaster(layer);
     for (const n of [1, 2, 3, 4]) {
-      layer.setEffectDoubleParameter('Sun', 'shadowCascades', n);
-      layer.setEffectDoubleParameter('Sun', 'shadowLambda', n / 4);
+      getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowCascades', n);
+      getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowLambda', n / 4);
       renderLayer(layer);
       expect(light.shadow.cascades).to.be(n);
       expect(light.shadow.lambda).to.be(n / 4);
     }
-    layer.setEffectDoubleParameter('Sun', 'shadowCascades', 5);
-    layer.setEffectDoubleParameter('Sun', 'shadowLambda', -3);
+    getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowCascades', 5);
+    getEnvironment(layer).setEffectDoubleParameter('Sun', 'shadowLambda', -3);
     renderLayer(layer);
     expect(light.shadow.cascades).to.be(4);
     expect(light.shadow.lambda).to.be(0);
-    layer.setEffectBooleanParameter('Sun', 'isCastingShadow', false);
+    getEnvironment(layer).setEffectBooleanParameter('Sun', 'isCastingShadow', false);
     expect(light.castShadow).to.be(false);
-    expect(layer.isEffectEnabled('Sun')).to.be(true);
+    expect(getEnvironment(layer).isEffectEnabled('Sun')).to.be(true);
   });
 });

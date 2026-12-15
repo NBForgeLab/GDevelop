@@ -176,8 +176,8 @@ bool ExporterHelper::ExportProjectForPixiPreview(
 
     // Export engine libraries
     AddLibsInclude(/*pixiRenderers=*/true,
-                  /*pixiInThreeRenderers=*/
-                  usedExtensionsResult.Has3DObjects(),
+                  /*includePixi3D=*/
+                  usedExtensionsResult.Requires3DRenderer(),
                   /*isInGameEdition=*/
                   options.isInGameEdition,
                   /*includeWebsocketDebuggerClient=*/
@@ -1239,7 +1239,7 @@ bool ExporterHelper::CompleteIndexFile(
 }
 
 void ExporterHelper::AddLibsInclude(bool pixiRenderers,
-                                    bool pixiInThreeRenderers,
+                                    bool includePixi3D,
                                     bool isInGameEdition,
                                     bool includeWebsocketDebuggerClient,
                                     bool includeWindowMessageDebuggerClient,
@@ -1271,6 +1271,7 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
   InsertUnique(includesFiles, "scenestack.js");
   InsertUnique(includesFiles, "force.js");
   InsertUnique(includesFiles, "RuntimeLayer.js");
+  InsertUnique(includesFiles, "scene-camera3d.js");
   InsertUnique(includesFiles, "layer.js");
   InsertUnique(includesFiles, "RuntimeCustomObjectLayer.js");
   InsertUnique(includesFiles, "timer.js");
@@ -1341,7 +1342,7 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
 
   if (pixiRenderers || isInGameEdition) {
     InsertUnique(includesFiles, "pixi-renderers/pixi.js");
-    if (pixiInThreeRenderers || isInGameEdition) {
+    if (includePixi3D || isInGameEdition) {
       InsertUnique(includesFiles, "pixi-renderers/pixi-3d.js");
       InsertUnique(includesFiles, "pixi-renderers/pixi-3d-tools.js");
       // The Draco decoder files are not included with a script tag: they are
@@ -1380,7 +1381,7 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     InsertUnique(
         includesFiles,
         "fontfaceobserver-font-manager/fontfaceobserver-font-manager.js");
-  } else if (pixiInThreeRenderers) {
+  } else if (includePixi3D) {
     InsertUnique(includesFiles, "pixi-renderers/pixi-3d.js");
     InsertUnique(includesFiles, "pixi-renderers/pixi-3d-tools.js");
     InsertUnique(resourcesFiles,
@@ -1398,6 +1399,9 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     // `InGameEditor` uses the `is3D` function.
     InsertUnique(includesFiles, "Extensions/3D/Base3DBehavior.js");
     InsertUnique(includesFiles, "Extensions/3D/HemisphereLight.js");
+    InsertUnique(includesFiles, "InGameEditor/WorldGrid3D.js");
+    InsertUnique(includesFiles, "InGameEditor/CameraHelpers3D.js");
+    InsertUnique(includesFiles, "InGameEditor/CameraNavigation3D.js");
     InsertUnique(includesFiles, "InGameEditor/InGameEditor.js");
   }
   if (includeCaptureManager) {

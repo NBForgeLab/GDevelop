@@ -11,6 +11,8 @@ namespace gdjs {
   export type RuntimeSceneRenderOptions = {
     /** Update everything for rendering, but don't draw anything. */
     skipDrawing?: boolean;
+    /** Restrict the authoring viewport to the spatial world and editor tools. */
+    spatialOnly?: boolean;
     /** Draw on this background color, instead of the one of the scene and
      * instead of what an effect shows as the background (a skybox). */
     backgroundColor?: integer;
@@ -109,6 +111,77 @@ namespace gdjs {
       this.onGameResolutionResized();
     }
 
+    readonly cameraStates = new Map<string, gdjs.SceneCamera3D>();
+    private _boundCamera: gdjs.SceneCamera3D | null = null;
+
+    get camera3D(): gdjs.SceneCamera3D {
+      if (!this._boundCamera) throw new Error('Missing spatial camera');
+      return this._boundCamera;
+    }
+
+    bindCamera3D(camera: gdjs.SceneCamera3D | null) {
+      this._boundCamera = camera;
+    }
+    private _environmentEffects: readonly EffectData[] = [];
+    getEnvironmentEffects(): readonly EffectData[] { return this._environmentEffects; }
+    private _sceneCameras: ReadonlyMap<string, SceneCamera3DData> = new Map();
+    private _activeSceneCameraId = '';
+    private _authoredCameraId = '';
+
+    updateSceneRenderingData(sceneData: LayoutData): void {
+      const previousCameras = this._sceneCameras;
+      this._sceneCameras = gdjs.indexSceneCameras(sceneData);
+      this._environmentEffects = sceneData.environmentEffects || [];
+      const previousId = this._activeSceneCameraId;
+      const authoredId = sceneData.activeSceneCameraId ||
+        sceneData.sceneCameras?.[0]?.persistentUuid || '';
+      // An unrelated hot reload must not cancel a runtime camera switch.
+      if (authoredId !== this._authoredCameraId || !this._sceneCameras.has(previousId)) {
+        this._activeSceneCameraId = authoredId;
+      }
+      this._authoredCameraId = authoredId;
+      const world = this._renderer.getSceneView3D();
+      if (!world) return;
+      let changed = false;
+      for (const [id, state] of this.cameraStates) {
+        const data = this._sceneCameras.get(id);
+        const previous = previousCameras.get(id);
+        if (data && previous && state.updateAuthoredData(this, previous, data)) {
+          world.invalidateCameraProjection(id);
+          if (id === this._activeSceneCameraId) changed = true;
+        }
+      }
+      const camera = this.getActiveSceneCamera();
+      if (camera) {
+        if (previousId !== camera.persistentUuid || changed)
+          world.applyCamera(camera);
+        world.pruneCameras(this._sceneCameras);
+      }
+    }
+
+    setActiveSceneCameraId(id: string): boolean {
+      const camera = this._sceneCameras.get(id);
+      const world = this._renderer.getSceneView3D();
+      if (!camera || !world) return false;
+      if (id === this._activeSceneCameraId) return true;
+      world.applyCamera(camera);
+      this._activeSceneCameraId = id;
+      return true;
+    }
+
+    getActiveSceneCameraId(): string {
+      return this._activeSceneCameraId;
+    }
+
+    /** Authored definitions are available even before the first cut to a camera. */
+    getSceneCameras(): ReadonlyMap<string, SceneCamera3DData> {
+      return this._sceneCameras;
+    }
+
+    getActiveSceneCamera(): SceneCamera3DData | undefined {
+      return this._sceneCameras.get(this._activeSceneCameraId);
+    }
+
     addLayer(layerData: LayerData) {
       const layer = new gdjs.Layer(layerData, this);
       this._layers.put(layerData.name, layer);
@@ -174,6 +247,10 @@ namespace gdjs {
       this.setRenderer3DWorldScale(sceneData.renderer3DWorldScale);
       this.setBackgroundColor(sceneData.r, sceneData.v, sceneData.b);
 
+      this.bindCamera3D(null);
+      this.cameraStates.clear();
+      this._activeSceneCameraId = '';
+      this.updateSceneRenderingData(sceneData);
       //Load layers
       for (let i = 0, len = sceneData.layers.length; i < len; ++i) {
         this.addLayer(sceneData.layers[i]);
@@ -504,6 +581,7 @@ namespace gdjs {
         this._profiler.begin('layers (effects update)');
       }
       this._updateLayersPreRender();
+      this._renderer.getSceneView3D()?.updateEnvironment();
       if (this._profiler) {
         this._profiler.end('layers (effects update)');
       }
@@ -512,7 +590,6 @@ namespace gdjs {
       }
 
       if (options && options.skipDrawing) {
-        this._renderer.updateWithoutDrawing();
         return;
       }
 
@@ -556,7 +633,7 @@ namespace gdjs {
         // instead.
         // - objects having effects rendering outside of their visibility AABB.
 
-        // TODO (3D) culling - add support for 3D object culling?
+        // Spatial meshes are culled by View3D against the active camera frustum.
         this._updateLayersCameraCoordinates(2);
         const allInstancesList = this.getAdhocListOfAllInstances();
         for (let i = 0, len = allInstancesList.length; i < len; ++i) {
@@ -568,10 +645,7 @@ namespace gdjs {
             } else {
               const cameraCoords =
                 this._layersCameraCoordinates[object.getLayer()];
-              if (!cameraCoords) {
-                continue;
-              }
-              const aabb = object.getVisibilityAABB();
+              const aabb = cameraCoords ? object.getVisibilityAABB() : null;
               rendererObject.visible =
                 // If no AABB is returned, the object should always be visible
                 !aabb ||
@@ -1012,13 +1086,15 @@ namespace gdjs {
 
     setRenderer3DWorldScale(worldScale: float): void {
       const value = Math.abs(worldScale) || 100;
+      if (this._renderer3DWorldScale === value) return;
       this._renderer3DWorldScale = value;
       this._renderer3DInverseWorldScale = 1 / value;
+      this._renderer.getSceneView3D()?.invalidateCameraProjections();
 
       for (const layer of this._orderedLayers) {
-        const layerRenderer = layer.getRenderer();
-        layerRenderer.updateWorldScale();
-        layerRenderer.updatePosition();
+        if (layer.getRenderingType() !== gdjs.RuntimeLayerRenderingType.THREE_D) continue;
+        layer.getRenderer().updateWorldScale();
+        break;
       }
     }
 

@@ -75,11 +75,6 @@ async function buildPixi3DBundle({ webgpuProbe = false } = {}) {
           parseModel3DWithOwnedTextures,
           prepareSkinnedModelSource,
         } from './Runtime/Pixi3D/Model3DTextures';
-        export {
-          PLANE_2D_OPAQUE_ALPHA_CUTOFF,
-          createPlane2DOpaqueMaterial,
-          createPlane2DBlendMaterial,
-        } from './Runtime/Pixi3D/Plane2DMaterials';
         import '@pixi/3d/webgl';
         ${webgpuProbe ? "import '@pixi/3d/webgpu';" : ''}
       `,

@@ -515,7 +515,7 @@ describe('gdjs.InputFocusManager and the Interface element behavior', () => {
       expect(objectUnder.cursorOnObject(true)).to.be(true);
     });
 
-    it('ignores a 2D blocking object placed on a 3D-only layer', () => {
+    it('keeps a blocker on its 2D layer when a spatial move is rejected', () => {
       const runtimeGame = gdjs.getPixiRuntimeGame();
       const inputManager = runtimeGame.getInputManager();
       const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
@@ -524,11 +524,9 @@ describe('gdjs.InputFocusManager and the Interface element behavior', () => {
         sceneData: {
           layers: [
             layer(''),
-            // @ts-ignore renderingType is part of LayerData
+            layer('Overlay'),
             {
-              name: 'Only3D',
-              visibility: true,
-              effects: [],
+              ...layer('Only3D'),
               renderingType: '3d',
             },
           ],
@@ -540,12 +538,17 @@ describe('gdjs.InputFocusManager and the Interface element behavior', () => {
         usedExtensionsWithVariablesData: [],
       });
       const button = createObject(runtimeScene, { x: 0, y: 0 });
-      createObject(runtimeScene, {
+      const blocker = createObject(runtimeScene, {
         x: 0,
         y: 0,
-        layer: 'Only3D',
         blocksPointer: true,
       });
+      blocker.setLayer('Only3D');
+      expect(blocker.getLayer()).to.be('');
+      inputManager.onMouseMove(50, 50);
+      expect(button.cursorOnObject(true)).to.be(false);
+      blocker.setLayer('Overlay');
+      runtimeScene.getLayer('Overlay').show(false);
       inputManager.onMouseMove(50, 50);
       expect(button.cursorOnObject(true)).to.be(true);
     });

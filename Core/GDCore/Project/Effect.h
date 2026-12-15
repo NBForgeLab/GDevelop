@@ -20,10 +20,13 @@ namespace gd {
  */
 class GD_CORE_API Effect {
  public:
-  Effect() : folded(false) {};
+  Effect();
   virtual ~Effect() {};
 
   void SetName(const gd::String& name_) { name = name_; }
+  const gd::String& GetPersistentUuid() const { return persistentUuid; }
+  void ResetPersistentUuid();
+
   const gd::String& GetName() const { return name; }
 
   void SetEffectType(const gd::String& effectType_) {
@@ -108,6 +111,7 @@ class GD_CORE_API Effect {
 
  private:
   bool folded;
+  gd::String persistentUuid;
   gd::String name;        ///< The name of the layer.
   gd::String effectType;  ///< The name of the effect to apply.
   bool isEnabled = true; ///< Enable the effect at the beginning of the scene, at its object creation or in the editor.

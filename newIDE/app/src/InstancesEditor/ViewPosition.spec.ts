@@ -39,7 +39,7 @@ const makeEditorSettings = (zoomFactor: number): InstancesEditorSettings => ({
 });
 
 describe('ViewPosition.applyTransformationTo3D', () => {
-  it('sets camera and Z=0 plane transforms cleanly at default zoom', () => {
+  it('sets the camera transform cleanly at default zoom', () => {
     const viewPosition = new ViewPosition({
       initialViewX: 120,
       initialViewY: 80,
@@ -53,12 +53,7 @@ describe('ViewPosition.applyTransformationTo3D', () => {
       height: 600,
       camera: camera3D,
     });
-    const planeMesh3D = new PIXI3D.Mesh3D({
-      geometry: new PIXI3D.PlaneGeometry({ width: 1, height: 1 }),
-      material: new PIXI3D.FlatMaterial(),
-    });
-
-    viewPosition.applyTransformationTo3D(view3D, camera3D, 45, planeMesh3D);
+    viewPosition.applyTransformationTo3D(view3D, camera3D, 45);
 
     const expectedZ = 300 / Math.tan((45 * Math.PI) / 360);
     expect(view3D.width).toBe(800);
@@ -69,12 +64,6 @@ describe('ViewPosition.applyTransformationTo3D', () => {
     expect(camera3D.position.z).toBeCloseTo(expectedZ, 5);
     expect(camera3D.near).toBe(3);
     expect(camera3D.far).toBeCloseTo(expectedZ + 2000, 5);
-    expect(planeMesh3D.scale.x).toBe(800);
-    expect(planeMesh3D.scale.y).toBe(600);
-    expect(planeMesh3D.position.x).toBe(120);
-    expect(planeMesh3D.position.y).toBe(80);
-
-    planeMesh3D.destroy({ geometry: true, material: true });
     view3D.destroy({ children: true });
   });
 
@@ -155,14 +144,9 @@ describe('ViewPosition.applyTransformationTo3D', () => {
       height: 100,
       camera: camera3D,
     });
-    const planeMesh3D = new PIXI3D.Mesh3D({
-      geometry: new PIXI3D.PlaneGeometry({ width: 1, height: 1 }),
-      material: new PIXI3D.FlatMaterial(),
-    });
-
     for (const badZoom of [0, -5, NaN, Infinity]) {
       viewPosition.setInstancesEditorSettings(makeEditorSettings(badZoom));
-      viewPosition.applyTransformationTo3D(view3D, camera3D, 45, planeMesh3D);
+      viewPosition.applyTransformationTo3D(view3D, camera3D, 45);
       expect(view3D.width).toBe(1);
       expect(view3D.height).toBe(1);
       expect(Number.isFinite(camera3D.position.z)).toBe(true);
@@ -172,13 +156,8 @@ describe('ViewPosition.applyTransformationTo3D', () => {
       expect(camera3D.near).toBeLessThan(camera3D.position.z);
       expect(Number.isFinite(camera3D.far)).toBe(true);
       expect(camera3D.far).toBeGreaterThan(camera3D.position.z);
-      expect(Number.isFinite(planeMesh3D.scale.x)).toBe(true);
-      expect(Number.isFinite(planeMesh3D.scale.y)).toBe(true);
-      expect(planeMesh3D.scale.x).toBeGreaterThan(0);
-      expect(planeMesh3D.scale.y).toBeGreaterThan(0);
     }
 
-    planeMesh3D.destroy({ geometry: true, material: true });
     view3D.destroy({ children: true });
   });
 });

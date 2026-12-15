@@ -47,6 +47,102 @@ describe('libGD.js - GDJS related tests', function () {
   "author": "GDJS_GAME_AUTHOR"
 }`;
 
+    it.each([
+      ['preview', 'local'],
+      ['preview', 'linked'],
+      ['game', 'local'],
+      ['game', 'linked'],
+    ])('exports typed layers for %s with a %s environment', (mode, ownership) => {
+      const project = gd.ProjectHelper.createNewGDJSProject();
+      const scene = project.insertNewLayout('Level', 0);
+      scene.getLayerAt(0).setRenderingType('3d');
+      scene.insertNewLayer('HUD', 1);
+      const camera = scene.addSceneCamera('Main');
+      const cameraId = camera.getPersistentUuid();
+      const sun = scene.getEnvironmentEffects().insertNewEffect('Sun', 0);
+      sun.setEffectType('Scene3D::DirectionalLight');
+      sun.setDoubleParameter('intensity', 1.65);
+      const sunId = sun.getPersistentUuid();
+      let environmentId;
+      let otherCameraId;
+      if (ownership === 'linked') {
+        expect(project.shareEnvironment(scene, 'Daylight')).toBe(true);
+        environmentId = scene.getEnvironmentId();
+        const other = project.insertNewLayout('Second', 1);
+        other.getLayerAt(0).setRenderingType('3d');
+        otherCameraId = other
+          .addSceneCamera('Second camera')
+          .getPersistentUuid();
+        expect(project.linkEnvironment(other, environmentId)).toBe(true);
+      }
+      const fs = makeFakeAbstractFileSystem(gd, {
+        '/fake-gdjs-root/Runtime/index.html': fakeIndexHtmlContent,
+        '/fake-gdjs-root/Runtime/Electron/LICENSE.GDevelop.txt': '',
+      });
+      const exporter = new gd.Exporter(fs, '/fake-gdjs-root');
+      const options = mode === 'preview'
+        ? new gd.PreviewExportOptions(project, '/fake-export-dir')
+        : new gd.ExportOptions(project, '/fake-export-dir');
+      try {
+        if (mode === 'preview') {
+          options.setLayoutName('Level');
+          expect(exporter.exportProjectForPixiPreview(options)).toBe(true);
+        } else {
+          expect(exporter.exportWholePixiProject(options)).toBe(true);
+        }
+        const index = fs.writeToFile.mock.calls.find(
+          ([file]) => file.endsWith('/index.html')
+        );
+        expect(index[1]).toContain('pixi-renderers/pixi-3d.js');
+        expect(index[1]).toContain('pixi-renderers/pixi-3d-tools.js');
+        const write = fs.writeToFile.mock.calls.find(
+          ([file]) => file.endsWith('/data.js')
+        );
+        expect(write).toBeDefined();
+        const data = JSON.parse(
+          write[1].split(';\ngdjs.runtimeGameOptions = ')[0].replace(/^gdjs\.projectData = /, '')
+        );
+        const level = data.layouts.find(layout => layout.name === 'Level');
+        expect(data.environments).toBeUndefined();
+        expect(level.environmentId).toBeUndefined();
+        expect(level.layers.map(layer => layer.renderingType)).toEqual(['3d', '2d']);
+        expect(level.layers.every(layer => !layer.effects.length)).toBe(true);
+        expect(level.activeSceneCameraId).toBe(cameraId);
+        expect(level.sceneCameras.map(entry => entry.persistentUuid)).toEqual([cameraId]);
+        expect(level.environmentEffects).toHaveLength(1);
+        expect(level.environmentEffects[0]).toMatchObject({
+          persistentUuid: sunId,
+          doubleParameters: { intensity: 1.65 },
+        });
+        if (ownership === 'linked') {
+          const second = data.layouts.find(layout => layout.name === 'Second');
+          expect(second.environmentId).toBeUndefined();
+          expect(second.activeSceneCameraId).toBe(otherCameraId);
+          expect(second.environmentEffects).toEqual(level.environmentEffects);
+          // Only the exporter's clone may be detached from the definition.
+          expect(project.getEnvironmentCount()).toBe(1);
+          expect(scene.getEnvironmentId()).toBe(environmentId);
+          const other = project.getLayout('Second');
+          expect(other.getEnvironmentId()).toBe(environmentId);
+          other
+            .getEnvironmentEffects()
+            .getEffect('Sun')
+            .setDoubleParameter('intensity', 3);
+          expect(
+            scene
+              .getEnvironmentEffects()
+              .getEffect('Sun')
+              .getDoubleParameter('intensity')
+          ).toBe(3);
+        }
+      } finally {
+        options.delete();
+        exporter.delete();
+        fs.delete();
+        project.delete();
+      }
+    });
+
     it('exports the runtime dependencies before the minimal preview debugger', () => {
       const project = gd.ProjectHelper.createNewGDJSProject();
       project.insertNewLayout('Scene', 0);
@@ -113,6 +209,7 @@ describe('libGD.js - GDJS related tests', function () {
         '/fake-export-dir/index.html'
       );
       expect(fs.writeToFile.mock.calls[1][1]).toContain('gd.js');
+      expect(fs.writeToFile.mock.calls[1][1]).not.toContain('pixi-renderers/pixi-3d.js');
       expect(fs.writeToFile.mock.calls[1][1]).toContain(
         'affinetransformation.js'
       );

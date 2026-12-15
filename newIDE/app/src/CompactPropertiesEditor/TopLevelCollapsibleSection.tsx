@@ -13,6 +13,7 @@ import { styles } from '../ObjectEditor/CompactObjectPropertiesEditor';
 
 type Props = {
   title: React.ReactNode;
+  toggleLabel?: string;
   isFolded: boolean;
   toggleFolded: () => void;
   renderContent: () => React.ReactNode;
@@ -24,6 +25,7 @@ type Props = {
 
 export const TopLevelCollapsibleSection = ({
   title,
+  toggleLabel,
   isFolded,
   toggleFolded,
   renderContent,
@@ -37,7 +39,7 @@ export const TopLevelCollapsibleSection = ({
     <Column noOverflowParent>
       <LineStackLayout alignItems="center" justifyContent="space-between">
         <LineStackLayout noMargin alignItems="center">
-          <IconButton size="small" onClick={toggleFolded}>
+          <IconButton size="small" aria-label={toggleLabel} onClick={toggleFolded}>
             {isFolded ? (
               <ChevronArrowRightWithRoundedBorder style={styles.icon} />
             ) : (

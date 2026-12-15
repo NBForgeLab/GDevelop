@@ -46,6 +46,11 @@ export type ResourceEventsUsage = ResourceEventsLocation & {
 
 export type ResourceOtherUsage =
   | {
+      kind: 'scene-environment';
+      sceneName: string;
+      effectName: string;
+    }
+  | {
       kind: 'layer-effect';
       sceneName: string;
       layerName: string;
@@ -180,6 +185,13 @@ const getOtherUsage = (
   usage: ResourceUsage
 ): ResourceOtherUsage | null => {
   const kind = usage.getKind();
+  if (kind === 'scene-environment') {
+    return {
+      kind,
+      sceneName: usage.getSceneName(),
+      effectName: usage.getEffectName(),
+    };
+  }
   if (kind === 'layer-effect') {
     const layerName = usage.getLayerName();
     const effectName = usage.getEffectName();

@@ -101,7 +101,7 @@ bool Exporter::ExportWholePixiProject(const ExportOptions &options) {
     // Export engine libraries
     helper.AddLibsInclude(
         /*pixiRenderers=*/true,
-        usedExtensionsResult.Has3DObjects(),
+        usedExtensionsResult.Requires3DRenderer(),
         /*isInGameEditor=*/false,
         /*includeWebsocketDebuggerClient=*/false,
         /*includeWindowMessageDebuggerClient=*/false,

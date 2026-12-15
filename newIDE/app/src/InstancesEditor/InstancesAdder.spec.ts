@@ -5,6 +5,7 @@ const gd: libGDevelop = global.gd;
 describe('addSerializedInstances', () => {
   it('keeps the layer of pasted instances if it exists, otherwise uses the base layer', () => {
     const project = gd.ProjectHelper.createNewGDJSProject();
+    project.getObjects().insertNewObject(project, 'Sprite', 'MyGlobalObject', 0);
     const sourceLayout = project.insertNewLayout('Source', 0);
     sourceLayout.getLayers().insertNewLayer('Foreground', 1);
     sourceLayout.getLayers().insertNewLayer('UI', 2);
@@ -26,8 +27,12 @@ describe('addSerializedInstances', () => {
       copyReferential: [0, 0],
       serializedInstances,
       doesObjectExistInContext: () => true,
-      doesLayerExistInContext: (layerName: string) =>
-        targetLayout.getLayers().hasLayerNamed(layerName),
+      placement: {
+        project,
+        objectsContainer: targetLayout.getObjects(),
+        globalObjectsContainer: project.getObjects(),
+        layersContainer: targetLayout.getLayers(),
+      },
     });
 
     expect(newInstances.map((instance) => instance.getLayer())).toEqual([

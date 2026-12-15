@@ -252,19 +252,27 @@ const getZField = ({ i18n }: { i18n: I18nType }): Field => ({
 const getLayerField = ({
   i18n,
   layersContainer,
+  is3DInstance,
 }: {
+  is3DInstance: boolean;
   i18n: I18nType;
   layersContainer: gdLayersContainer;
 }): Field => ({
   name: 'Layer',
   getLabel: () => i18n._(t`Layer`),
   valueType: 'string',
-  getChoices: () => enumerateLayers(layersContainer),
+  getChoices: () => enumerateLayers(layersContainer).filter(({ value }) =>
+    layersContainer.getLayer(value).getRenderingType() === (is3DInstance ? '3d' : '2d')),
   getValue: (instance: SchemaInstance) =>
     (instance as gdInitialInstance).getLayer(),
 
-  setValue: (instance: SchemaInstance, newValue: string) =>
-    (instance as gdInitialInstance).setLayer(newValue),
+  setValue: (instance: SchemaInstance, newValue: string) => {
+    const initial = instance as gdInitialInstance;
+    if (layersContainer.hasLayerNamed(newValue) &&
+      layersContainer.getLayer(newValue).getRenderingType() ===
+      layersContainer.getLayer(initial.getLayer()).getRenderingType())
+      initial.setLayer(newValue);
+  },
 
   renderLeftIcon: (className) => <Layers className={className} />,
 });
@@ -764,7 +772,7 @@ export const makeSchema = ({
             children: [getOpacityField({ i18n })],
           }
         : null,
-      getLayerField({ i18n, layersContainer }),
+      getLayerField({ i18n, layersContainer, is3DInstance }),
       {
         name: 'Rotation',
         type: 'row',
@@ -849,7 +857,7 @@ export const makeSchema = ({
           children: [getOpacityField({ i18n })],
         }
       : null,
-    getLayerField({ i18n, layersContainer }),
+    getLayerField({ i18n, layersContainer, is3DInstance }),
     {
       name: 'Rotation',
       type: 'row',

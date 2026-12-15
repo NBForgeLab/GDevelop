@@ -6,6 +6,55 @@
 namespace gdjs {
   export namespace evtTools {
     export namespace camera {
+      // Presentation changes are local to the active scene instance.
+      const getEnvironment = (container: gdjs.RuntimeInstanceContainer) =>
+        container.getScene().getRenderer().getSceneView3D();
+
+      export function setEnvironmentEffectDoubleParameter(
+        container: gdjs.RuntimeInstanceContainer, effect: string, parameter: string, value: number
+      ) {
+        if (Number.isFinite(value))
+          getEnvironment(container)?.setEffectDoubleParameter(effect, parameter, value);
+      }
+
+      export function setEnvironmentEffectStringParameter(
+        container: gdjs.RuntimeInstanceContainer, effect: string, parameter: string, value: string
+      ) {
+        getEnvironment(container)?.setEffectStringParameter(effect, parameter, value);
+      }
+
+      export function setEnvironmentEffectBooleanParameter(
+        container: gdjs.RuntimeInstanceContainer, effect: string, parameter: string, value: boolean
+      ) {
+        getEnvironment(container)?.setEffectBooleanParameter(effect, parameter, value);
+      }
+
+      export function enableEnvironmentEffect(
+        container: gdjs.RuntimeInstanceContainer, effect: string, enabled: boolean
+      ) {
+        getEnvironment(container)?.enableEffect(effect, enabled);
+      }
+
+      export function isEnvironmentEffectEnabled(container: gdjs.RuntimeInstanceContainer, effect: string) {
+        return getEnvironment(container)?.isEffectEnabled(effect) ?? false;
+      }
+
+      export function getEnvironmentEffectNumber(
+        container: gdjs.RuntimeInstanceContainer, effect: string, parameter: string
+      ) {
+        return getEnvironment(container)?.getRendererEffects()[effect]?.getDoubleParameter(parameter) ?? 0;
+      }
+
+      export function getAuthoredEnvironmentEffectNumber(
+        container: gdjs.RuntimeInstanceContainer, effect: string, parameter: string
+      ) {
+        const definitions = container.getScene().getEnvironmentEffects();
+        for (const definition of definitions) {
+          if (definition.name === effect) return definition.doubleParameters[parameter] ?? 0;
+        }
+        return 0;
+      }
+
       export const setCameraX = function (
         instanceContainer: gdjs.RuntimeInstanceContainer,
         x: float,

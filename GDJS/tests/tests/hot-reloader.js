@@ -266,6 +266,35 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
     return currentFrame ? currentFrame.image : null;
   };
 
+  it('creates layer destinations before moving and adding instances on a reload', async () => {
+    const original = createSceneData({
+      instances: [{ persistentUuid: '1', layer: 'Old' }],
+    });
+    original.layers.push({ ...baseLayer, name: 'Old' });
+    const oldData = createProjectData({ layouts: [original] });
+    const game = new gdjs.RuntimeGame(oldData);
+    await game.loadFirstAssetsAndStartBackgroundLoading('Scene1', () => {});
+    game._sceneStack.push('Scene1');
+    const scene = game.getSceneStack().getCurrentScene();
+    if (!scene) throw new Error('Missing scene');
+    const existing = scene.getInstancesOf('MyObject')[0];
+    const updated = createSceneData({
+      instances: [
+        { persistentUuid: '1', layer: 'Renamed' },
+        { persistentUuid: '2', layer: 'HUD' },
+      ],
+    });
+    updated.layers.push({ ...baseLayer, name: 'Renamed' }, { ...baseLayer, name: 'HUD' });
+    const next = createProjectData({ layouts: [updated] });
+    await new gdjs.HotReloader(game)._hotReloadRuntimeGame(oldData, next, [], game);
+    const objects = scene.getInstancesOf('MyObject');
+    expect(objects).to.have.length(2);
+    expect(objects[0]).to.be(existing);
+    expect(existing.getLayer()).to.be('Renamed');
+    expect(objects[1].getLayer()).to.be('HUD');
+    expect(scene.hasLayer('Old')).to.be(false);
+  });
+
   it('can move instances of a scene at hot-reload', async () => {
     const oldProjectData = createProjectData({
       layouts: [

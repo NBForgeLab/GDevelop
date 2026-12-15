@@ -1,3 +1,4 @@
+import type { SceneCameraChange } from './SceneCameraHistory';
 import * as React from 'react';
 import { type I18n as I18nType } from '@lingui/core';
 import Paper from '../UI/Paper';
@@ -56,6 +57,8 @@ type Props = {
   ) => void;
   onObjectsModified: (objects: Array<gdObject>) => void;
   onEffectAdded: () => void;
+  onSceneCamerasChanged: (change: SceneCameraChange) => void;
+  onEnvironmentChanged: () => void;
   onUpdateBehaviorsSharedData: () => void;
   onWillInstallExtension: (extensionNames: Array<string>) => void;
   onExtensionInstalled: (extensionNames: Array<string>) => void;
@@ -168,6 +171,8 @@ export const InstanceOrObjectPropertiesEditorContainer = React.forwardRef<
     onEditObject,
     onObjectsModified,
     onEffectAdded,
+    onSceneCamerasChanged,
+    onEnvironmentChanged,
     resourceManagementProps,
     eventsFunctionsExtension,
     onUpdateBehaviorsSharedData,
@@ -347,6 +352,10 @@ export const InstanceOrObjectPropertiesEditorContainer = React.forwardRef<
         />
       ) : layout ? (
         <CompactScenePropertiesEditor
+          previewDebuggerServer={previewDebuggerServer}
+          onEffectAdded={onEffectAdded}
+          onSceneCamerasChanged={onSceneCamerasChanged}
+          onEnvironmentChanged={onEnvironmentChanged}
           scene={layout}
           resourceManagementProps={resourceManagementProps}
           project={project}

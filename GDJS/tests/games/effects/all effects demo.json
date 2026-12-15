@@ -5214,7 +5214,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [
             {
@@ -5241,7 +5241,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "UI",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": []
@@ -5257,7 +5257,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Adjustment",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5290,7 +5290,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Advanced bloom",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5320,7 +5320,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Ascii",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5346,7 +5346,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Beveled edges",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5379,7 +5379,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Black and wight",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5405,7 +5405,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Blending mode",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5432,7 +5432,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Blur",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5461,7 +5461,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Brightness",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5487,7 +5487,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Bulge Pinch",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5516,7 +5516,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "CRT",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5553,7 +5553,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "ColorMap",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5583,7 +5583,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "ColorReplace",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5612,7 +5612,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Displacement",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5641,7 +5641,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Dot",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5668,7 +5668,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Drop shadow",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5702,7 +5702,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Glitch",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5742,7 +5742,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Glow",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5772,7 +5772,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Godray",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5806,7 +5806,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "HSL adjustment",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5837,7 +5837,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Kawase blur",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5866,7 +5866,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Light Night",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5892,7 +5892,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Dark Night",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5919,7 +5919,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Motion blur",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5948,7 +5948,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Noise",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -5974,7 +5974,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Old film",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6009,7 +6009,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Outline",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6037,7 +6037,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Pixelate",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6063,7 +6063,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "RGB split",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6094,7 +6094,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Radial blur",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6125,7 +6125,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Reflection",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6160,7 +6160,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Sepia",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6186,7 +6186,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Shockwave",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6219,7 +6219,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Tilt shift",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6246,7 +6246,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Twist",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [
@@ -6276,7 +6276,7 @@
           "isLightingLayer": false,
           "isLocked": false,
           "name": "Zoom blur",
-          "renderingType": "",
+          "renderingType": "2d",
           "visibility": true,
           "cameras": [],
           "effects": [

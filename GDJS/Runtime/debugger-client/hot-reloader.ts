@@ -863,6 +863,7 @@ namespace gdjs {
         newLayoutData.b
       );
       runtimeScene.setRenderer3DWorldScale(newLayoutData.renderer3DWorldScale);
+      this.hotReloadSceneRendering(runtimeScene, newLayoutData);
       if (oldLayoutData.title !== newLayoutData.title) {
         runtimeScene
           .getGame()
@@ -1006,20 +1007,20 @@ namespace gdjs {
         runtimeInstanceContainer,
         { shouldReplaceRegisteredObjectData: true }
       );
-      this._hotReloadRuntimeSceneInstances(
-        oldProjectData,
-        newProjectData,
-        changedRuntimeBehaviors,
-        oldObjectDataList,
-        newObjectDataList,
-        oldLayoutData.instances,
-        newLayoutData.instances,
-        runtimeInstanceContainer
-      );
       this._hotReloadRuntimeSceneLayers(
         oldLayoutData.layers,
         newLayoutData.layers,
-        runtimeInstanceContainer
+        runtimeInstanceContainer,
+        () => this._hotReloadRuntimeSceneInstances(
+          oldProjectData,
+          newProjectData,
+          changedRuntimeBehaviors,
+          oldObjectDataList,
+          newObjectDataList,
+          oldLayoutData.instances,
+          newLayoutData.instances,
+          runtimeInstanceContainer
+        )
       );
     }
 
@@ -1507,6 +1508,19 @@ namespace gdjs {
       );
     }
 
+    hotReloadSceneRendering(scene: gdjs.RuntimeScene, data: LayoutData) {
+      const world = scene.getRenderer().getSceneView3D();
+      const oldEffects = scene.getEnvironmentEffects();
+      scene.updateSceneRenderingData(data);
+      if (world) {
+        this._hotReloadTargetEffects(
+          oldEffects,
+          data.environmentEffects || [],
+          world
+        );
+      }
+    }
+
     hotReloadRuntimeSceneLayers(
       newLayers: LayerData[],
       oldLayers: LayerData[],
@@ -1524,33 +1538,32 @@ namespace gdjs {
     _hotReloadRuntimeSceneLayers(
       oldLayers: LayerData[],
       newLayers: LayerData[],
-      runtimeInstanceContainer: gdjs.RuntimeInstanceContainer
+      runtimeInstanceContainer: gdjs.RuntimeInstanceContainer,
+      reloadInstances?: () => void
     ): void {
-      oldLayers.forEach((oldLayerData) => {
-        const name = oldLayerData.name;
-        const newLayerData = newLayers.filter(
-          (layerData) => layerData.name === name
-        )[0];
-        if (!newLayerData) {
-          // Layer was removed
-          runtimeInstanceContainer.removeLayer(name);
-        } else {
-          if (runtimeInstanceContainer.hasLayer(name)) {
-            const layer = runtimeInstanceContainer.getLayer(name);
-            this._hotReloadRuntimeLayer(oldLayerData, newLayerData, layer);
+      // A rename needs both the source and destination until all live
+      // instances have moved. This also preserves the last spatial view.
+      const previous = new Map(oldLayers.map(layer => [layer.name, layer]));
+      const destinations = new Set(newLayers.map(layer => layer.name));
+      for (const data of newLayers) {
+        const old = previous.get(data.name);
+        if (!runtimeInstanceContainer.hasLayer(data.name)) {
+          runtimeInstanceContainer.addLayer(data);
+        } else if (old && old.renderingType === data.renderingType) {
+          this._hotReloadRuntimeLayer(old, data, runtimeInstanceContainer.getLayer(data.name));
+        } else if (old) {
+          if (runtimeInstanceContainer.getAdhocListOfAllInstances().some(object => object.getLayer() === data.name)) {
+            this._logs.push({ kind: 'error', message: 'Move the instances before changing the dimension of layer "' + data.name + '".' });
+            continue;
           }
+          runtimeInstanceContainer.removeLayer(data.name);
+          runtimeInstanceContainer.addLayer(data);
         }
-      });
-      newLayers.forEach((newLayerData) => {
-        const name = newLayerData.name;
-        const oldLayerData = oldLayers.filter(
-          (layerData) => layerData.name === name
-        )[0];
-        if (!oldLayerData && !runtimeInstanceContainer.hasLayer(name)) {
-          // Layer was added
-          runtimeInstanceContainer.addLayer(newLayerData);
-        }
-      });
+      }
+      reloadInstances?.();
+      for (const { name } of oldLayers) {
+        if (!destinations.has(name)) runtimeInstanceContainer.removeLayer(name);
+      }
       newLayers.forEach((newLayerData, index) => {
         runtimeInstanceContainer.setLayerIndex(newLayerData.name, index);
       });
@@ -1582,54 +1595,14 @@ namespace gdjs {
         }
       }
 
-      // Rendering type can't be easily changed at runtime.
-      if (oldLayer.renderingType !== newLayer.renderingType) {
-        this._logs.push({
-          kind: 'error',
-          message: `Could not change the rendering type (2D, 3D...) layer at runtime (for layer "${newLayer.name}").`,
-        });
-      }
       if (newLayer.isLightingLayer !== oldLayer.isLightingLayer) {
         this._logs.push({
           kind: 'error',
           message: `Could not add/remove a lighting layer at runtime (for layer "${newLayer.name}").`,
         });
       }
-      if (
-        newLayer.camera3DNearPlaneDistance &&
-        newLayer.camera3DNearPlaneDistance !==
-          oldLayer.camera3DNearPlaneDistance
-      ) {
-        runtimeLayer.setCamera3DNearPlaneDistance(
-          newLayer.camera3DNearPlaneDistance
-        );
-      }
-      if (
-        newLayer.camera3DFarPlaneDistance &&
-        newLayer.camera3DFarPlaneDistance !== oldLayer.camera3DFarPlaneDistance
-      ) {
-        runtimeLayer.setCamera3DFarPlaneDistance(
-          newLayer.camera3DFarPlaneDistance
-        );
-      }
-      if (
-        newLayer.camera3DFieldOfView &&
-        newLayer.camera3DFieldOfView !== oldLayer.camera3DFieldOfView
-      ) {
-        runtimeLayer.setCamera3DFieldOfView(newLayer.camera3DFieldOfView);
-      }
-      if (
-        newLayer.camera2DPlaneMaxDrawingDistance &&
-        newLayer.camera2DPlaneMaxDrawingDistance !==
-          oldLayer.camera2DPlaneMaxDrawingDistance
-      ) {
-        runtimeLayer.setCamera2DPlaneMaxDrawingDistance(
-          newLayer.camera2DPlaneMaxDrawingDistance
-        );
-      }
-
       // Effects
-      this._hotReloadRuntimeLayerEffects(
+      this._hotReloadTargetEffects(
         oldLayer.effects,
         newLayer.effects,
         runtimeLayer
@@ -1638,10 +1611,10 @@ namespace gdjs {
       runtimeLayer._initialLayerData = newLayer;
     }
 
-    _hotReloadRuntimeLayerEffects(
-      oldEffectsData: EffectData[],
+    _hotReloadTargetEffects(
+      oldEffectsData: readonly EffectData[],
       newEffectsData: EffectData[],
-      runtimeLayer: gdjs.RuntimeLayer
+      runtimeLayer: gdjs.RuntimeLayer | gdjs.SceneView3D
     ): void {
       oldEffectsData.forEach((oldEffectData) => {
         const name = oldEffectData.name;
@@ -1661,7 +1634,7 @@ namespace gdjs {
                 runtimeLayer.enableEffect(newEffectData.name, false);
               }
             } else {
-              this._hotReloadRuntimeLayerEffect(
+              this._hotReloadTargetEffect(
                 oldEffectData,
                 newEffectData,
                 runtimeLayer,
@@ -1689,10 +1662,10 @@ namespace gdjs {
       );
     }
 
-    _hotReloadRuntimeLayerEffect(
+    _hotReloadTargetEffect(
       oldEffectData: EffectData,
       newEffectData: EffectData,
-      runtimeLayer: gdjs.RuntimeLayer,
+      runtimeLayer: gdjs.RuntimeLayer | gdjs.SceneView3D,
       effectName: string
     ): void {
       if (oldEffectData.disabled !== newEffectData.disabled) {

@@ -335,6 +335,8 @@ const MosaicEditorsDisplay = React.forwardRef<
               onEditObjectGroup={props.onEditObjectGroup}
               onObjectsModified={props.onObjectsModified}
               onEffectAdded={props.onEffectAdded}
+              onSceneCamerasChanged={props.onSceneCamerasChanged}
+              onEnvironmentChanged={props.onEnvironmentChanged}
               onInstancesModified={
                 onInstancesModified || forceUpdateInstancesList
               }

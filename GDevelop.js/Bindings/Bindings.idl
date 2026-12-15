@@ -645,6 +645,12 @@ interface Project {
     void MoveLayout(unsigned long oldIndex, unsigned long newIndex);
     void SwapLayouts(unsigned long first, unsigned long second);
     unsigned long GetLayoutsCount();
+    unsigned long GetEnvironmentCount();
+    [Const, Value] DOMString GetEnvironmentIdAt(unsigned long index);
+    [Const, Value] DOMString GetEnvironmentName([Const] DOMString id);
+    boolean ShareEnvironment([Ref] Layout scene, [Const] DOMString name);
+    boolean LinkEnvironment([Ref] Layout scene, [Const] DOMString id);
+    boolean RemoveUnusedEnvironment([Const] DOMString id);
     [Ref] Layout InsertNewLayout([Const] DOMString name, unsigned long position);
     void RemoveLayout([Const] DOMString name);
     void SetFirstLayout([Const] DOMString name);
@@ -1139,6 +1145,28 @@ interface CustomObjectConfiguration {
 };
 CustomObjectConfiguration implements ObjectConfiguration;
 
+interface SceneCamera3D {
+    boolean HasPose();
+    double GetX();
+    double GetY();
+    double GetZ();
+    double GetRotationX();
+    double GetRotationY();
+    double GetRotationZ();
+    double GetZoom();
+    double GetOrthographicExtent();
+    boolean SetPose(double x, double y, double z, double rotationX, double rotationY, double rotationZ);
+    boolean SetOptics(double zoom, double orthographicExtent);
+    [Const, Ref] DOMString GetPersistentUuid();
+    [Const, Ref] DOMString GetName();
+    void SetName([Const] DOMString name);
+    boolean IsOrthographic();
+    double GetFieldOfView();
+    double GetNearPlane();
+    double GetFarPlane();
+    boolean SetProjection(boolean orthographic, double fov, double nearDistance, double farDistance);
+};
+
 interface Layout {
     void Layout();
 
@@ -1155,6 +1183,21 @@ interface Layout {
     [Ref] ObjectsContainer GetObjects();
     [Ref] EventsList GetEvents();
     [Ref] LayersContainer GetLayers();
+    [Ref] EffectsContainer GetEnvironmentEffects();
+    [Const, Value] DOMString GetEnvironmentId();
+    void MakeEnvironmentLocal();
+    [Ref] SceneCamera3D AddSceneCamera([Const] DOMString name);
+    boolean EnsureSceneCamera(double width, double height);
+    SceneCamera3D DuplicateSceneCamera([Const] DOMString id, [Const] DOMString name);
+    boolean RenameSceneCamera([Const] DOMString id, [Const] DOMString name);
+    void SerializeSceneCamerasTo([Ref] SerializerElement element);
+    boolean UnserializeSceneCamerasFrom([Const, Ref] SerializerElement element);
+    SceneCamera3D FindSceneCamera([Const] DOMString id);
+    SceneCamera3D GetSceneCameraAt(unsigned long index);
+    unsigned long GetSceneCamerasCount();
+    [Const, Ref] DOMString GetActiveSceneCameraId();
+    boolean SetActiveSceneCameraId([Const] DOMString id);
+    boolean RemoveSceneCamera([Const] DOMString id);
 
     void UpdateBehaviorsSharedData([Ref] Project project);
     [Value] VectorString GetAllBehaviorSharedDataNames();
@@ -1292,6 +1335,7 @@ interface ExternalLayout {
 
 interface Effect {
   void Effect();
+  [Const, Ref] DOMString GetPersistentUuid();
 
   void SetName([Const] DOMString name_);
   [Const, Ref] DOMString GetName();
@@ -1343,9 +1387,10 @@ interface EffectsContainer {
 
 interface Layer {
     void Layer();
+    [Const, Ref] DOMString GetPersistentUuid();
     void SetName([Const] DOMString name);
     [Const, Ref] DOMString GetName();
-    void SetRenderingType([Const] DOMString renderingType);
+    boolean SetRenderingType([Const] DOMString renderingType);
     [Const, Ref] DOMString GetRenderingType();
     void SetCameraType([Const] DOMString cameraType);
     [Const, Ref] DOMString GetCameraType();
@@ -1365,8 +1410,6 @@ interface Layer {
     void SetCamera3DFarPlaneDistance(double distance);
     double GetCamera3DFieldOfView();
     void SetCamera3DFieldOfView(double angle);
-    double GetCamera2DPlaneMaxDrawingDistance();
-    void SetCamera2DPlaneMaxDrawingDistance(double distance);
 
     void SetAmbientLightColor(unsigned long r, unsigned long g, unsigned long b);
     unsigned long GetAmbientLightColorRed();
@@ -1381,7 +1424,7 @@ interface Layer {
     void SetCameraCount(unsigned long cameraCount);
 
     void SerializeTo([Ref] SerializerElement element);
-    void UnserializeFrom([Const, Ref] SerializerElement element);
+    boolean UnserializeFrom([Const, Ref] SerializerElement element);
 };
 
 interface LayersContainer {
@@ -1396,7 +1439,7 @@ interface LayersContainer {
     void SwapLayers(unsigned long firstLayerIndex, unsigned long secondLayerIndex);
     void MoveLayer(unsigned long oldIndex, unsigned long newIndex);
     void SerializeLayersTo([Ref] SerializerElement element);
-    void UnserializeLayersFrom([Const, Ref] SerializerElement element);
+    boolean UnserializeLayersFrom([Const, Ref] SerializerElement element);
 };
 
 interface PropertyDescriptorChoice {

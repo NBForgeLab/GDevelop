@@ -38,6 +38,8 @@ export default React.forwardRef<ParameterFieldInterface, ParameterFieldProps>(
     // We don't memo/callback this, as we want to recompute it every time something changes.
     // Because of the function getPreviousParameterValue.
     const getEffectNames = () => {
+      if (props.parameterMetadata?.getExtraInfo() === 'sceneEnvironment')
+        return layout ? enumerateEffectNames(layout.getEnvironmentEffects()).sort() : [];
       const layersSource = layout || eventsBasedObject;
       if (!layersSource) return [];
       const layerName =

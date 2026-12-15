@@ -6,8 +6,6 @@ namespace gdjs {
     e: number;
     r: number;
     t: string;
-    q: PIXI3D.ShadowQuality;
-    s: PIXI3D.View3D['shadowFilter'];
     b: number;
     n: number;
     d: number;
@@ -16,11 +14,12 @@ namespace gdjs {
     coverage: ShadowCoverage;
     boxSize: number;
     cast: boolean;
+    biasMode?: 'automatic' | 'manual';
   }
 
   const getView3D = (target: EffectsTarget): PIXI3D.View3D | null => {
-    if (target instanceof gdjs.Layer) {
-      return target.getRenderer().getView3D();
+    if (target instanceof gdjs.SceneView3D) {
+      return target.view;
     }
     return null;
   };
@@ -39,7 +38,9 @@ namespace gdjs {
           private _top: string = 'Z+';
           private _elevation: float = 45;
           private _rotation: float = 0;
-          private _shadowQuality: PIXI3D.ShadowQuality = 'medium';
+          private _castsShadows = false;
+          // Missing mode preserves per-component defaults in older projects.
+          private _biasMode?: 'automatic' | 'manual';
           private _minimumShadowBias: float = 0;
           private _shadowNormalBias: float = 0;
           private _orientationDirty = true;
@@ -49,7 +50,6 @@ namespace gdjs {
           private _boxSize = 4000;
           private _box?: PIXI3D.Box;
           private _shadowDistance: float = 2000;
-          private _shadowFilter: PIXI3D.View3D['shadowFilter'] = 'pcf';
           private _lightDirection = new PIXI3D.Vector3();
           private _upVector = { x: 0, y: 1, z: 0 };
 
@@ -86,31 +86,21 @@ namespace gdjs {
             }
             container.addChild(this._light);
             this._isEnabled = true;
-            this._refreshView(effectTarget);
             this.updatePreRender(effectTarget);
             return true;
           }
           removeEffect(effectTarget: EffectsTarget): boolean {
+            this._light.castShadow = false;
             this._light.removeFromParent();
             this._isEnabled = false;
-            this._refreshView(effectTarget);
             return true;
-          }
-          private _refreshView(target: EffectsTarget): void {
-            if (target instanceof gdjs.Layer)
-              target.getRenderer().resolveViewSettings();
-          }
-          getViewSettings(): gdjs.PixiFiltersTools.ViewSettings {
-            return {
-              shadowQuality: this._shadowQuality,
-              shadowFilter: this._shadowFilter,
-            };
           }
           updatePreRender(effectTarget: gdjs.EffectsTarget): void {
             if (!this._isEnabled) return;
             const scene = effectTarget.getRuntimeScene().getScene();
             const inverseWorldScale = scene.getRenderer3DInverseWorldScale();
 
+            this._updateCasting();
             const shadow = this._light.shadow;
             if (this._coverage === 'fittedToCameraView') {
               shadow.bounds = undefined;
@@ -143,9 +133,11 @@ namespace gdjs {
 
             // Depth bias is normalized. Only a normal offset is a length.
             // Leave automatic normal offsets to Pixi per cascade and resolution.
-            this._light.shadow.bias = this._minimumShadowBias || 0.001;
+            shadow.bias = this._biasMode === 'manual'
+              ? this._minimumShadowBias
+              : this._biasMode === 'automatic' ? 0.001 : this._minimumShadowBias || 0.001;
             this._light.shadow.normalBias =
-              this._shadowNormalBias > 0
+              this._biasMode === 'manual' || (!this._biasMode && this._shadowNormalBias > 0)
                 ? this._shadowNormalBias * inverseWorldScale
                 : undefined;
 
@@ -233,33 +225,15 @@ namespace gdjs {
               this._orientationDirty ||= this._top !== value;
               this._top = value;
             }
-            if (parameterName === 'shadowRenderingMode') {
+            if (parameterName === 'shadowBiasMode') {
+              if (value === 'automatic' || value === 'manual') this._biasMode = value;
+            } else if (parameterName === 'shadowRenderingMode') {
               if (
                 value === 'fittedToCameraView' ||
                 value === 'fitToCasters' ||
                 value === 'cameraBox'
               )
                 this._coverage = value;
-            }
-            if (
-              parameterName === 'shadowFilter' &&
-              this._shadowFilter !== value &&
-              (value === 'hard' || value === 'pcf' || value === 'pcf-high')
-            ) {
-              this._shadowFilter = value;
-              if (this._isEnabled) this._refreshView(target);
-            }
-            if (parameterName === 'shadowQuality') {
-              if (this._shadowQuality === value) return;
-              if (
-                value === 'low' ||
-                value === 'medium' ||
-                value === 'high' ||
-                value === 'ultra'
-              ) {
-                this._shadowQuality = value;
-                if (this._isEnabled) this._refreshView(target);
-              }
             }
           }
           updateColorParameter(parameterName: string, value: number): void {
@@ -273,9 +247,15 @@ namespace gdjs {
             }
             return 0;
           }
+          private _updateCasting(): void {
+            const cast = this._isEnabled && this._castsShadows &&
+              (!(target instanceof gdjs.SceneView3D) || target.shadowsEnabled);
+            if (this._light.castShadow !== cast) this._light.castShadow = cast;
+          }
           updateBooleanParameter(parameterName: string, value: boolean): void {
             if (parameterName === 'isCastingShadow') {
-              this._light.castShadow = value;
+              this._castsShadows = value;
+              this._updateCasting();
             }
           }
           getNetworkSyncData(): DirectionalLightFilterNetworkSyncData {
@@ -285,8 +265,6 @@ namespace gdjs {
               e: this._elevation,
               r: this._rotation,
               t: this._top,
-              q: this._shadowQuality,
-              s: this._shadowFilter,
               b: this._minimumShadowBias,
               n: this._shadowNormalBias,
               d: this._shadowDistance,
@@ -294,7 +272,8 @@ namespace gdjs {
               lambda: this._shadowLambda,
               coverage: this._coverage,
               boxSize: this._boxSize,
-              cast: this._light.castShadow,
+              cast: this._castsShadows,
+              biasMode: this._biasMode,
             };
           }
           updateFromNetworkSyncData(
@@ -305,8 +284,6 @@ namespace gdjs {
             this.updateDoubleParameter('elevation', syncData.e);
             this.updateDoubleParameter('rotation', syncData.r);
             this.updateStringParameter('top', syncData.t);
-            this.updateStringParameter('shadowQuality', syncData.q);
-            this.updateStringParameter('shadowFilter', syncData.s);
             this.updateDoubleParameter('minimumShadowBias', syncData.b);
             this.updateDoubleParameter('shadowNormalBias', syncData.n);
             this.updateDoubleParameter('shadowDistance', syncData.d);
@@ -317,7 +294,8 @@ namespace gdjs {
               syncData.coverage
             );
             this.updateDoubleParameter('shadowBoxSize', syncData.boxSize);
-            this._light.castShadow = syncData.cast;
+            this.updateBooleanParameter('isCastingShadow', syncData.cast);
+            this._biasMode = syncData.biasMode;
           }
         })();
       }

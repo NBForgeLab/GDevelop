@@ -38,30 +38,10 @@ const getDefaultCameraBehaviorField = ({
 });
 
 const renderingTypeChoices: Array<FieldChoices> = [
-  {
-    value: '',
-    label: t`Display both 2D and 3D objects (default)`,
-  },
-  {
-    value: '2d',
-    label: t`Force display only 2D objects`,
-  },
-  {
-    value: '3d',
-    label: t`Force display only 3D objects`,
-  },
-  {
-    value: '2d+3d',
-    label: t`Force display both 2D and 3D objects`,
-  },
+  { value: '2d', label: t`2D objects` },
+  { value: '3d', label: t`3D objects` },
 ];
-const getRenderingTypeField = ({
-  i18n,
-  forceUpdate,
-}: {
-  i18n: I18nType;
-  forceUpdate: () => void;
-}): Field => ({
+const getRenderingTypeField = (i18n: I18nType, onEditLayer: (layer: gdLayer) => void): Field => ({
   name: 'Rendering type',
   getLabel: () => i18n._(t`Rendering type`),
   valueType: 'string',
@@ -69,91 +49,9 @@ const getRenderingTypeField = ({
   getValue: (instance: SchemaInstance) =>
     (instance as gdLayer).getRenderingType(),
 
-  setValue: (instance: SchemaInstance, newValue: string) => {
-    (instance as gdLayer).setRenderingType(newValue);
-    forceUpdate();
-  },
-});
-
-const cameraTypeChoices: Array<FieldChoices> = [
-  {
-    value: 'perspective',
-    label: t`Perspective camera`,
-  },
-  {
-    value: 'orthographic',
-    label: t`Orthographic camera`,
-  },
-];
-const getCameraTypeField = ({ i18n }: { i18n: I18nType }): Field => ({
-  name: 'Camera type',
-  getLabel: () => i18n._(t`Camera type`),
-  valueType: 'string',
-  getChoices: () => cameraTypeChoices,
-  getValue: (instance: SchemaInstance) => (instance as gdLayer).getCameraType(),
-
-  // TODO checkNearPlaneDistanceError
-  setValue: (instance: SchemaInstance, newValue: string) =>
-    (instance as gdLayer).setCameraType(newValue),
-});
-
-const getCamera3DFieldOfViewField = ({ i18n }: { i18n: I18nType }): Field => ({
-  name: 'Field of view',
-  getLabel: () => i18n._(t`Field of view (in degrees)`),
-  valueType: 'number',
-  getValue: (instance: SchemaInstance) =>
-    (instance as gdLayer).getCamera3DFieldOfView(),
-
-  // TODO onChangeCamera3DFieldOfView
-  setValue: (instance: SchemaInstance, newValue: number) =>
-    (instance as gdLayer).setCamera3DFieldOfView(newValue),
-
-  disabled: (instances: Array<SchemaInstance>) => {
-    const layers = instances as Array<gdLayer>;
-    return layers[0] && layers[0].getCameraType() === 'perspective'
-      ? 'never'
-      : 'always';
-  },
-});
-
-const getNearPlaneDistanceField = ({ i18n }: { i18n: I18nType }): Field => ({
-  name: 'Near plane distance',
-  getLabel: () => i18n._(t`Near plane distance`),
-  valueType: 'number',
-  getValue: (instance: SchemaInstance) =>
-    (instance as gdLayer).getCamera3DNearPlaneDistance(),
-
-  // TODO onChangeCamera3DNearPlaneDistance
-  setValue: (instance: SchemaInstance, newValue: number) =>
-    (instance as gdLayer).setCamera3DNearPlaneDistance(newValue),
-});
-
-const getFarPlaneDistanceField = ({ i18n }: { i18n: I18nType }): Field => ({
-  name: 'Far plane distance',
-  getLabel: () => i18n._(t`Far plane distance`),
-  valueType: 'number',
-  getValue: (instance: SchemaInstance) =>
-    (instance as gdLayer).getCamera3DFarPlaneDistance(),
-
-  // TODO onChangeCamera3DNearPlaneDistance
-  setValue: (instance: SchemaInstance, newValue: number) =>
-    (instance as gdLayer).setCamera3DFarPlaneDistance(newValue),
-});
-
-const getCamera2DPlaneMaxDrawingDistanceField = ({
-  i18n,
-}: {
-  i18n: I18nType;
-}): Field => ({
-  name: 'Maximum 2D drawing distance',
-  getLabel: () => i18n._(t`Maximum 2D drawing distance`),
-  valueType: 'number',
-  getValue: (instance: SchemaInstance) =>
-    (instance as gdLayer).getCamera2DPlaneMaxDrawingDistance(),
-
-  // TODO onChangeCamera2DPlaneMaxDrawingDistance
-  setValue: (instance: SchemaInstance, newValue: number) =>
-    (instance as gdLayer).setCamera2DPlaneMaxDrawingDistance(newValue),
+  disabled: () => 'always',
+  getDescription: () => i18n._(t`Use layer properties to change the type of an empty layer.`),
+  setValue: (instance: SchemaInstance) => onEditLayer(instance as gdLayer),
 });
 
 const getFollowingBaseLayerCameraField = ({
@@ -206,12 +104,10 @@ const getAmbientLightColorField = ({ i18n }: { i18n: I18nType }): Field => ({
 
 export const makeSchema = ({
   i18n,
-  forceUpdate,
   onEditLayer,
   layersContainer,
 }: {
   i18n: I18nType;
-  forceUpdate: () => void;
   onEditLayer: (layer: gdLayer) => void;
   layersContainer: gdLayersContainer;
 }): Schema<gdLayer> => {
@@ -222,26 +118,7 @@ export const makeSchema = ({
       type: 'column',
       isHidden: (layers) => layers[0] && layers[0].isLightingLayer(),
       children: [
-        getRenderingTypeField({ i18n, forceUpdate }),
-        {
-          name: 'Optional 3D settings',
-          type: 'column',
-          isHidden: (layers) =>
-            layers[0] && layers[0].getRenderingType() === '2d',
-          children: [
-            {
-              name: '3D settings',
-              title: i18n._(t`3D settings`),
-              nonFieldType: 'sectionTitle',
-              getValue: undefined,
-            },
-            getCameraTypeField({ i18n }),
-            getCamera3DFieldOfViewField({ i18n }),
-            getNearPlaneDistanceField({ i18n }),
-            getFarPlaneDistanceField({ i18n }),
-            getCamera2DPlaneMaxDrawingDistanceField({ i18n }),
-          ],
-        },
+        getRenderingTypeField(i18n, onEditLayer),
       ],
     },
     {

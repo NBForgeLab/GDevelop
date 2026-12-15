@@ -222,7 +222,7 @@ describe('Scene benchmarks', function () {
    *   behaviorsSharedData?: Array<BehaviorSharedData & any>,
    *   eventsBasedObjects?: Array<EventsBasedObjectData>,
    *   eventsFunction?: (runtimeScene: gdjs.RuntimeScene) => void,
-   *   renderingType?: '' | '2d' | '3d' | '2d+3d',
+   *   renderingType?: '2d' | '3d',
    *   hasLightingLayer?: boolean,
    *   warmupFrames?: number,
    *   frames?: number,
@@ -925,7 +925,7 @@ describe('Scene benchmarks', function () {
         { width: 8, height: 4 },
         makeSeededRandom(1)
       ),
-      renderingType: '2d+3d',
+      renderingType: '3d',
       eventsFunction: (runtimeScene) => {
         for (const tank of getObjects(runtimeScene, 'Tank')) {
           const tank3D = /** @type {gdjs.CustomRuntimeObject3D} */ (tank);

@@ -63,6 +63,7 @@ export const useSearchAndInstallAsset = ({
   const searchAndInstallEffectAsset = React.useCallback(
     async ({
       effectsContainer,
+      canInstallEffect,
       effectTarget,
       effectName,
       effectType,
@@ -132,6 +133,14 @@ export const useSearchAndInstallAsset = ({
         };
       }
 
+      if (canInstallEffect && !canInstallEffect(assetShortHeader.objectType)) {
+        return {
+          status: 'nothing-found',
+          message: 'The effect is incompatible with this target or the environment slot is already occupied.',
+          effect: null,
+          assetShortHeader: null,
+        };
+      }
       const effect = await installEffectAsset({
         assetShortHeader,
         effectsContainer,
