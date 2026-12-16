@@ -216,7 +216,7 @@ public:
 
   void SerializeTo(SerializerElement &element) const;
 
-  void UnserializeFrom(gd::Project &project, const SerializerElement &element);
+  bool UnserializeFrom(gd::Project &project, const SerializerElement &element);
 
 private:
   gd::String name;

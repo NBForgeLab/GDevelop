@@ -46,7 +46,7 @@ function callSerializableMethod(
   serializable: gdSerializable,
   methodName: string,
   args: Array<gdProject | gdSerializerElement>
-): void {
+): unknown {
   const method = (serializable as unknown as Record<string, unknown>)[
     methodName
   ];
@@ -55,8 +55,8 @@ function callSerializableMethod(
       `Serialization method "${methodName}" does not exist on object.`
     );
   }
-  (
-    method as (...methodArgs: Array<gdProject | gdSerializerElement>) => void
+  return (
+    method as (...methodArgs: Array<gdProject | gdSerializerElement>) => unknown
   ).apply(serializable, args);
 }
 
@@ -188,13 +188,16 @@ export function unserializeFromJSObject(
   optionalProject: gdProject | null | undefined = undefined
 ) {
   withTemporaryResource(gd.Serializer.fromJSObject(object), (element) => {
-    if (optionalProject) {
-      callSerializableMethod(serializable, methodName, [
-        optionalProject,
-        element,
-      ]);
-    } else {
-      callSerializableMethod(serializable, methodName, [element]);
+    const result = callSerializableMethod(
+      serializable,
+      methodName,
+      optionalProject ? [optionalProject, element] : [element]
+    );
+    // Most readers return void. Layer-aware readers explicitly report failure.
+    if (result === false) {
+      throw new Error(
+        `${methodName} rejected the data. Check layer types and duplicate layer IDs.`
+      );
     }
   });
 }

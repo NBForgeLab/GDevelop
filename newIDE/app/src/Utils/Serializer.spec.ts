@@ -6,6 +6,16 @@ import {
 } from './Serializer';
 
 describe('temporary serializer elements', () => {
+  it('reports rejected layer data instead of continuing with a partial copy', () => {
+    const project = global.gd.ProjectHelper.createNewGDJSProject();
+    try {
+      const input = { layouts: [{ layers: [{ renderingType: 'invalid' }] }] };
+      expect(() => unserializeFromJSObject(project, input)).toThrow(/layer/i);
+    } finally {
+      project.delete();
+    }
+  });
+
   it.each([
     ['serializeToJSObject', (target: any) => serializeToJSObject(target)],
     ['serializeToJSON', (target: any) => serializeToJSON(target)],

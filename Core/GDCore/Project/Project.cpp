@@ -818,7 +818,45 @@ void Project::MoveEventsFunctionsExtensionToDefaultFolder(
                                              defaultFolder->GetChildrenCount());
 }
 
-void Project::UnserializeFrom(const SerializerElement& element) {
+namespace {
+bool ValidateOwnerLayers(const SerializerElement& owner) {
+  return !owner.HasChild("layers", "Layers") ||
+         LayersContainer::ValidateLayers(owner.GetChild("layers", 0, "Layers"),
+                                         owner.GetStringAttribute("name"));
+}
+
+bool ValidateExtensionLayers(const SerializerElement& extensions) {
+  extensions.ConsiderAsArrayOf("eventsFunctionsExtension");
+  for (std::size_t i = 0; i < extensions.GetChildrenCount(); ++i) {
+    const auto& extension = extensions.GetChild(i);
+    if (!extension.HasChild("eventsBasedObjects")) continue;
+    const auto& objects = extension.GetChild("eventsBasedObjects");
+    objects.ConsiderAsArrayOf("eventsBasedObject");
+    for (std::size_t j = 0; j < objects.GetChildrenCount(); ++j) {
+      const auto& object = objects.GetChild(j);
+      if (!ValidateOwnerLayers(object)) return false;
+      if (!object.HasChild("variants")) continue;
+      const auto& variants = object.GetChild("variants");
+      variants.ConsiderAsArrayOf("variant");
+      for (std::size_t k = 0; k < variants.GetChildrenCount(); ++k) {
+        if (!ValidateOwnerLayers(variants.GetChild(k))) return false;
+      }
+    }
+  }
+  return true;
+}
+}  // namespace
+
+bool Project::UnserializeFrom(const SerializerElement& element) {
+  // Check every layer owner before changing the destination project.
+  const auto& layoutsElement = element.GetChild("layouts", 0, "Scenes");
+  layoutsElement.ConsiderAsArrayOf("layout", "Scene");
+  for (std::size_t i = 0; i < layoutsElement.GetChildrenCount(); ++i) {
+    if (!ValidateOwnerLayers(layoutsElement.GetChild(i))) return false;
+  }
+  const auto& extensions = element.GetChild("eventsFunctionsExtensions");
+  if (!ValidateExtensionLayers(extensions)) return false;
+
   const SerializerElement& gdVersionElement =
       element.GetChild("gdVersion", 0, "GDVersion");
   gdMajorVersion =
@@ -1037,9 +1075,7 @@ void Project::UnserializeFrom(const SerializerElement& element) {
     currentPlatform = platforms.back();
 
   ClearEventsFunctionsExtensions();
-  const SerializerElement& eventsFunctionsExtensionsElement =
-      element.GetChild("eventsFunctionsExtensions");
-  UnserializeAndInsertExtensionsFrom(eventsFunctionsExtensionsElement);
+  InsertValidatedExtensionsFrom(extensions);
   eventsFunctionsExtensionsRootFolder->UnserializeFromChildOf(
       element,
       "eventsFunctionsExtensionsFolderStructure",
@@ -1088,15 +1124,12 @@ void Project::UnserializeFrom(const SerializerElement& element) {
   }
   // Clear the folder structure too: it points to the layouts being destroyed.
   layoutsRootFolder->Clear();
-  const SerializerElement& layoutsElement =
-      element.GetChild("layouts", 0, "Scenes");
-  layoutsElement.ConsiderAsArrayOf("layout", "Scene");
   for (std::size_t i = 0; i < layoutsElement.GetChildrenCount(); ++i) {
     const SerializerElement& layoutElement = layoutsElement.GetChild(i);
 
     gd::Layout& layout = InsertNewLayout(
         layoutElement.GetStringAttribute("name", "", "nom"), -1);
-    layout.UnserializeFrom(*this, layoutElement);
+    if (!layout.UnserializeFrom(*this, layoutElement)) return false;
   }
   SetFirstLayout(element.GetChild("firstLayout").GetStringValue());
   // The preview layout is only serialized when it is set.
@@ -1167,9 +1200,17 @@ void Project::UnserializeFrom(const SerializerElement& element) {
                                             : nullptr;
       },
       externalLayouts);
+  return true;
 }
 
-void Project::UnserializeAndInsertExtensionsFrom(
+bool Project::UnserializeAndInsertExtensionsFrom(
+    const SerializerElement& extensions) {
+  if (!ValidateExtensionLayers(extensions)) return false;
+  InsertValidatedExtensionsFrom(extensions);
+  return true;
+}
+
+void Project::InsertValidatedExtensionsFrom(
   const gd::SerializerElement &eventsFunctionsExtensionsElement) {
   eventsFunctionsExtensionsElement.ConsiderAsArrayOf(
       "eventsFunctionsExtension");

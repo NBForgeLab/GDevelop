@@ -4,6 +4,16 @@ import { editorFunctions } from '..';
 describe('PublicApi', () => {
   const publicApi = getPublicApi();
 
+  it('only offers rendering types accepted by the layer editor', () => {
+    const changeScene = publicApi.functions.find(
+      (fn) => fn.name === 'change_scene_properties_layers_effects_groups'
+    );
+    expect(
+      changeScene?.inputSchema.properties.changed_layers.items.properties
+        .new_rendering_type.enum
+    ).toEqual(['2d', '3d']);
+  });
+
   it('is the version the editor functions are pinned to', () => {
     expect(publicApi.toolsVersion).toBe(PUBLIC_API_TOOLS_VERSION);
   });

@@ -6,6 +6,7 @@ import RaisedButton from '../../UI/RaisedButton';
 import { Line } from '../../UI/Grid';
 import { ColumnStackLayout } from '../../UI/Layout';
 import Window from '../../Utils/Window';
+import withTemporaryResource from '../../Utils/WithTemporaryResource';
 import {
   BlobDownloadUrlHolder,
   openBlobDownloadUrl,
@@ -209,10 +210,15 @@ export default function DownloadFileSaveAsDialog({
       const newProject = gd.ProjectHelper.createNewGDJSProject();
       try {
         // Make a copy of the project, as it will be updated.
-        const serializedProject = new gd.SerializerElement();
-        project.serializeTo(serializedProject);
-        newProject.unserializeFrom(serializedProject);
-        serializedProject.delete();
+        withTemporaryResource(
+          new gd.SerializerElement(),
+          (serializedProject) => {
+            project.serializeTo(serializedProject);
+            if (!newProject.unserializeFrom(serializedProject)) {
+              throw new Error('Cannot download a project with invalid layers.');
+            }
+          }
+        );
 
         // Download resources to blobs, and update the project resources.
         const blobFiles: Array<BlobFileDescriptor> = [];

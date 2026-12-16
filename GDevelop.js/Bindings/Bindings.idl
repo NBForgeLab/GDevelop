@@ -692,7 +692,7 @@ interface Project {
     [Ref] EventsFunctionsExtension InsertEventsFunctionsExtension([Const, Ref] EventsFunctionsExtension eventsFunctionsExtension, unsigned long position);
     void RemoveEventsFunctionsExtension([Const] DOMString name);
     unsigned long GetEventsFunctionsExtensionPosition([Const] DOMString name);
-    void UnserializeAndInsertExtensionsFrom([Const, Ref] SerializerElement eventsFunctionsExtensionsElement);
+    boolean UnserializeAndInsertExtensionsFrom([Const, Ref] SerializerElement eventsFunctionsExtensionsElement);
 
     boolean HasEventsBasedBehavior([Const] DOMString type);
     [Ref] EventsBasedBehavior GetEventsBasedBehavior([Const] DOMString type);
@@ -709,7 +709,7 @@ interface Project {
     [Const, Ref] DOMString GetSceneResourcesUnloading();
 
     void SerializeTo([Ref] SerializerElement element);
-    void UnserializeFrom([Const, Ref] SerializerElement element);
+    boolean UnserializeFrom([Const, Ref] SerializerElement element);
 
     [Ref] WholeProjectDiagnosticReport GetWholeProjectDiagnosticReport();
 
@@ -1218,7 +1218,7 @@ interface Layout {
     [Ref] EditorSettings GetAssociatedEditorSettings();
 
     void SerializeTo([Ref] SerializerElement element);
-    void UnserializeFrom([Ref] Project project, [Const, Ref] SerializerElement element);
+    boolean UnserializeFrom([Ref] Project project, [Const, Ref] SerializerElement element);
 
     void SetStopSoundsOnStartup(boolean enable);
     boolean StopSoundsOnStartup();
@@ -3870,7 +3870,7 @@ interface EventsBasedObjectVariant {
     [Ref] EditorSettings GetAssociatedEditorSettings();
 
     void SerializeTo([Ref] SerializerElement element);
-    void UnserializeFrom([Ref] Project project, [Const, Ref] SerializerElement element);
+    boolean UnserializeFrom([Ref] Project project, [Const, Ref] SerializerElement element);
 };
 
 interface EventsBasedObjectVariantsContainer {

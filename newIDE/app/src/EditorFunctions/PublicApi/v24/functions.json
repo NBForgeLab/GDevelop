@@ -1507,12 +1507,10 @@
                 "new_rendering_type": {
                   "type": "string",
                   "enum": [
-                    "",
                     "2d",
-                    "3d",
-                    "2d+3d"
+                    "3d"
                   ],
-                  "description": "What the layer displays: \"\" (2D and 3D objects, the default), \"2d\" (only 2D objects: a UI layer), \"3d\" (only 3D objects) or \"2d+3d\". Unchanged if not set."
+                  "description": "Use 2d for sprites and interfaces or 3d for objects in the shared 3D world. Unchanged if not set."
                 },
                 "new_camera_type": {
                   "type": "string",

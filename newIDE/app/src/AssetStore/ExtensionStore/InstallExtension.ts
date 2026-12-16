@@ -12,6 +12,7 @@ import {
 import { type EventsFunctionsExtensionsState } from '../../EventsFunctionsExtensionsLoader/EventsFunctionsExtensionsContext';
 import { t } from '@lingui/macro';
 import { mapVector } from '../../Utils/MapFor';
+import { unserializeFromJSObject } from '../../Utils/Serializer';
 import { type ObjectAsset } from '../../Utils/GDevelopServices/Asset';
 import useAlertDialog from '../../UI/Alert/useAlertDialog';
 import EventsFunctionsExtensionsContext from '../../EventsFunctionsExtensionsLoader/EventsFunctionsExtensionsContext';
@@ -579,10 +580,11 @@ export const addSerializedExtensionsToProject = async (
 
   // Unserialize the extensions in the project. Let the project do it
   // (rather than adding extensions one by one) to allow dependencies between extensions.
-  const serializedExtensionsElement =
-    gd.Serializer.fromJSObject(serializedExtensions);
-  project.unserializeAndInsertExtensionsFrom(serializedExtensionsElement);
-  serializedExtensionsElement.delete();
+  unserializeFromJSObject(
+    project,
+    serializedExtensions,
+    'unserializeAndInsertExtensionsFrom'
+  );
 
   // Keep track of extensions added from the extension store.
   fromStoreExtensionNames.forEach((extensionName) => {

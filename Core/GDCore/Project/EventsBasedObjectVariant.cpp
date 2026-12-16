@@ -40,9 +40,16 @@ void EventsBasedObjectVariant::SerializeTo(SerializerElement &element) const {
   editorSettings.SerializeTo(element.AddChild("editionSettings"));
 }
 
-void EventsBasedObjectVariant::UnserializeFrom(
+bool EventsBasedObjectVariant::UnserializeFrom(
     gd::Project &project, const SerializerElement &element) {
-  name = element.GetStringAttribute("name");
+  const auto variantName = element.GetStringAttribute("name");
+  if (element.HasChild("layers")) {
+    if (!layers.UnserializeLayersFrom(element.GetChild("layers"), variantName))
+      return false;
+  } else {
+    layers.Reset();
+  }
+  name = variantName;
   assetStoreAssetId = element.GetStringAttribute("assetStoreAssetId");
   assetStoreOriginalName = element.GetStringAttribute("assetStoreOriginalName");
   areaMinX = element.GetIntAttribute("areaMinX", 0);
@@ -61,14 +68,9 @@ void EventsBasedObjectVariant::UnserializeFrom(
   objectsContainer.GetObjectGroups().UnserializeFrom(
       element.GetChild("objectsGroups"));
 
-  if (element.HasChild("layers")) {
-    if (!layers.UnserializeLayersFrom(element.GetChild("layers"), GetName()))
-      return;
-  } else {
-    layers.Reset();
-  }
   initialInstances.UnserializeFrom(project, element.GetChild("instances"));
   editorSettings.UnserializeFrom(element.GetChild("editionSettings"));
+  return true;
 }
 
 } // namespace gd

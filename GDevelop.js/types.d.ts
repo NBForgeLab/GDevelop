@@ -688,7 +688,7 @@ export class Project extends EmscriptenObject {
   insertEventsFunctionsExtension(eventsFunctionsExtension: EventsFunctionsExtension, position: number): EventsFunctionsExtension;
   removeEventsFunctionsExtension(name: string): void;
   getEventsFunctionsExtensionPosition(name: string): number;
-  unserializeAndInsertExtensionsFrom(eventsFunctionsExtensionsElement: SerializerElement): void;
+  unserializeAndInsertExtensionsFrom(eventsFunctionsExtensionsElement: SerializerElement): boolean;
   hasEventsBasedBehavior(type: string): boolean;
   getEventsBasedBehavior(type: string): EventsBasedBehavior;
   hasEventsBasedObject(type: string): boolean;
@@ -701,7 +701,7 @@ export class Project extends EmscriptenObject {
   setSceneResourcesUnloading(resourcesUnloading: string): void;
   getSceneResourcesUnloading(): string;
   serializeTo(element: SerializerElement): void;
-  unserializeFrom(element: SerializerElement): void;
+  unserializeFrom(element: SerializerElement): boolean;
   getWholeProjectDiagnosticReport(): WholeProjectDiagnosticReport;
   static isNameSafe(name: string): boolean;
   static getSafeName(name: string): string;
@@ -1085,7 +1085,7 @@ export class Layout extends EmscriptenObject {
   moveLayer(oldIndex: number, newIndex: number): void;
   getAssociatedEditorSettings(): EditorSettings;
   serializeTo(element: SerializerElement): void;
-  unserializeFrom(project: Project, element: SerializerElement): void;
+  unserializeFrom(project: Project, element: SerializerElement): boolean;
   setStopSoundsOnStartup(enable: boolean): void;
   stopSoundsOnStartup(): boolean;
   setResourcesPreloading(resourcesPreloading: string): void;
@@ -2928,7 +2928,7 @@ export class EventsBasedObjectVariant extends EmscriptenObject {
   getAssetStoreOriginalName(): string;
   getAssociatedEditorSettings(): EditorSettings;
   serializeTo(element: SerializerElement): void;
-  unserializeFrom(project: Project, element: SerializerElement): void;
+  unserializeFrom(project: Project, element: SerializerElement): boolean;
 }
 
 export class EventsBasedObjectVariantsContainer extends EmscriptenObject {

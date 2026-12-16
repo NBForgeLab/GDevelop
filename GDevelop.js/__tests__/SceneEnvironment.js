@@ -16,6 +16,85 @@ describe('Scene environment and camera ownership', () => {
 
   afterEach(() => project.delete());
 
+  it('preserves the shared environment when copying a project without JSON', () => {
+    const copy = gd.ProjectHelper.createNewGDJSProject();
+    const data = new gd.SerializerElement();
+    try {
+      expect(project.shareEnvironment(scene, 'Day')).toBe(true);
+      project.serializeTo(data);
+      const loaded = copy.unserializeFrom(data);
+      expect(copy.getLayout('World').getEnvironmentId()).toBe(
+        scene.getEnvironmentId()
+      );
+      expect(loaded).toBe(true);
+    } finally {
+      data.delete();
+      copy.delete();
+    }
+  });
+
+  it.each(['scene', 'object', 'variant', 'duplicate'])(
+    'rejects invalid layers before replacing the project (%s)',
+    kind => {
+      const input = JSON.parse(serialize(project));
+      const invalid = { name: 'Bad', renderingType: '2d+3d' };
+      input.layouts[0].name = 'Replacement';
+      if (kind === 'scene') input.layouts[0].layers = [invalid];
+      else if (kind === 'duplicate')
+        input.layouts[0].layers = ['A', 'B'].map(name => ({
+          name, persistentUuid: 'same', renderingType: '2d',
+        }));
+      else input.eventsFunctionsExtensions = [{
+        name: 'Test',
+        eventsBasedObjects: [{
+          name: 'Item',
+          ...(kind === 'object'
+            ? { layers: [invalid] }
+            : { variants: [{ name: 'Dark', layers: [invalid] }] }),
+        }],
+      }];
+      const data = gd.Serializer.fromJSON(JSON.stringify(input));
+      expect(project.unserializeFrom(data)).toBe(false);
+      expect(project.getLayoutAt(0).getName()).toBe('World');
+      if (kind === 'object' || kind === 'variant') {
+        const extensions = gd.Serializer.fromJSON(
+          JSON.stringify(input.eventsFunctionsExtensions)
+        );
+        expect(project.unserializeAndInsertExtensionsFrom(extensions)).toBe(false);
+        expect(project.hasEventsFunctionsExtensionNamed('Test')).toBe(false);
+      }
+    }
+  );
+
+  it('rejects invalid standalone layers before changing the owner', () => {
+    const variant = new gd.EventsBasedObjectVariant();
+    try {
+      variant.setName('Original');
+      const invalid = gd.Serializer.fromJSON(JSON.stringify({
+        name: 'Replacement',
+        layers: [{ renderingType: 'unknown' }],
+      }));
+      expect(variant.unserializeFrom(project, invalid)).toBe(false);
+      expect(variant.getName()).toBe('Original');
+      expect(scene.unserializeFrom(project, invalid)).toBe(false);
+      expect(scene.getLayerAt(0).getRenderingType()).toBe('2d');
+    } finally {
+      variant.delete();
+    }
+  });
+
+  it('generates separate IDs for legacy layers without IDs or types', () => {
+    const input = JSON.parse(serialize(project));
+    input.layouts[0].layers = [{ name: '' }, { name: 'HUD' }];
+    const data = gd.Serializer.fromJSON(JSON.stringify(input));
+    expect(project.unserializeFrom(data)).toBe(true);
+    const loaded = project.getLayoutAt(0);
+    expect(loaded.getLayerAt(0).getRenderingType()).toBe('2d');
+    expect(loaded.getLayerAt(0).getPersistentUuid()).not.toBe(
+      loaded.getLayerAt(1).getPersistentUuid()
+    );
+  });
+
   const serialize = value => {
     const data = new gd.SerializerElement();
     try {

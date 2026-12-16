@@ -329,6 +329,8 @@ const GD_STARTUP_TIMES = global.GD_STARTUP_TIMES || [];
 
 const gd: libGDevelop = global.gd;
 
+class InvalidProjectLayersError extends Error {}
+
 const editorKindToRenderer: {
   [key in EditorKind]: (
     props: RenderEditorContainerPropsWithRef
@@ -1468,7 +1470,10 @@ const MainFrame = (props: Props): React.ReactElement => {
     ): Promise<State> => {
       const startTime = Date.now();
       const newProject = gd.ProjectHelper.createNewGDJSProject();
-      newProject.unserializeFrom(serializedProject);
+      if (!newProject.unserializeFrom(serializedProject)) {
+        newProject.delete();
+        throw new InvalidProjectLayersError('Invalid project layers');
+      }
       markLegacySkyboxes(newProject);
       const duration = Date.now() - startTime;
       console.info(`Unserialization took ${duration.toFixed(2)} ms`);
@@ -1647,9 +1652,9 @@ const MainFrame = (props: Props): React.ReactElement => {
             });
           }
 
+          sealUnsavedChanges();
           return state;
         } finally {
-          sealUnsavedChanges();
           serializedProject.delete();
         }
       } catch (error) {
@@ -1661,11 +1666,14 @@ const MainFrame = (props: Props): React.ReactElement => {
           return undefined;
         } else {
           console.error('Failed to open the project:', error);
-          const errorMessage = getOpenErrorMessage
-            ? getOpenErrorMessage(
-                error instanceof Error ? error : new Error(String(error))
-              )
-            : t`Ensure that you are connected to internet and that the URL used is correct, then try again.`;
+          const errorMessage =
+            error instanceof InvalidProjectLayersError
+              ? t`The project contains an unsupported layer type or duplicate layer IDs. Check the layer data or open a backup. Only 2d and 3d layers are supported.`
+              : getOpenErrorMessage
+                ? getOpenErrorMessage(
+                    error instanceof Error ? error : new Error(String(error))
+                  )
+                : t`Ensure that you are connected to internet and that the URL used is correct, then try again.`;
 
           await showAlert({
             title: t`Unable to open the project`,
@@ -1844,7 +1852,10 @@ const MainFrame = (props: Props): React.ReactElement => {
         Promise.resolve()
       )
       .then(() => {
-        remapCameraPreferences(currentProject, new Map(names.map(name => [name, null])));
+        remapCameraPreferences(
+          currentProject,
+          new Map(names.map((name) => [name, null]))
+        );
         _onProjectItemModified();
         return true;
       });
@@ -2567,11 +2578,14 @@ const MainFrame = (props: Props): React.ReactElement => {
     changes: ReadonlyMap<string, string | null>
   ) => {
     const projectId = project.getProjectUuid();
-    const locks = preferences.getEditorStateForProject(projectId)?.sceneCameraLocks;
+    const locks =
+      preferences.getEditorStateForProject(projectId)?.sceneCameraLocks;
     if (!locks) return;
     const updated = remapSceneCameraLocks(locks, changes);
     if (updated !== locks)
-      preferences.setEditorStateForProject(projectId, { sceneCameraLocks: updated });
+      preferences.setEditorStateForProject(projectId, {
+        sceneCameraLocks: updated,
+      });
   };
 
   const renameLayout = (oldName: string, newName: string) => {

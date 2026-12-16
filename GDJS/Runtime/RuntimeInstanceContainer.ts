@@ -853,6 +853,14 @@ namespace gdjs {
       delete this._layersCameraCoordinates[layerName];
       const layerIndex = this._orderedLayers.indexOf(existingLayer);
       this._orderedLayers.splice(layerIndex, 1);
+      // The shared view occupies the first 3D layer's slot. Removing that
+      // layer can move the view past intervening 2D layers.
+      if (destination && destination.getRenderer().getView3D()) {
+        this.getRenderer().setLayerIndex(
+          destination,
+          this._orderedLayers.indexOf(destination)
+        );
+      }
     }
 
     /**

@@ -321,13 +321,13 @@ const installUsedExtensions = async (
   });
   if (!installedExtensionNames.length) return [];
 
-  const serializedExtensions = gd.Serializer.fromJSObject(
+  unserializeFromJSObject(
+    project,
     installedExtensionNames.map((name) =>
       serializeToJSObject(example.getEventsFunctionsExtension(name))
-    )
+    ),
+    'unserializeAndInsertExtensionsFrom'
   );
-  project.unserializeAndInsertExtensionsFrom(serializedExtensions);
-  serializedExtensions.delete();
   onExtensionsModifiedOutsideEditor({
     extensionNames: installedExtensionNames,
     needsCodeRegeneration: true,

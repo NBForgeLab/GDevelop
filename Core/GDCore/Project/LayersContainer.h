@@ -106,6 +106,8 @@ class GD_CORE_API LayersContainer {
   /**
    * \brief Unserialize the layers.
    */
+  static bool ValidateLayers(const SerializerElement& element,
+                             const gd::String& owner);
   bool UnserializeLayersFrom(const SerializerElement& element,
                              const gd::String& owner = "");
 

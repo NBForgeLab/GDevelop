@@ -108,8 +108,12 @@ class GD_CORE_API Layer {
 
   const gd::String& GetRenderingType() const { return renderingType; }
 
+  static bool IsValidRenderingType(const gd::String& value) {
+    return value == "2d" || value == "3d";
+  }
+
   bool SetRenderingType(const gd::String& value) {
-    if (value != "2d" && value != "3d") return false;
+    if (!IsValidRenderingType(value)) return false;
     renderingType = value;
     return true;
   }

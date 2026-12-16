@@ -124,7 +124,10 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     if (!world) throw new Error('Missing 3D world');
     return world;
   };
-  const makeSceneWithTwoLayers = async (backgroundColor = [0, 0, 255]) => {
+  const makeSceneWithTwoLayers = async (
+    backgroundColor = [0, 0, 255],
+    layers = [makeLayerData(''), makeLayerData('Top')]
+  ) => {
     runtimeGame = gdjs.getPixiRuntimeGame({
       propertiesOverrides: { antialiasingMode: 'none' },
     });
@@ -134,10 +137,7 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
 
     const runtimeScene = new gdjs.RuntimeScene(runtimeGame);
     runtimeScene.loadFromScene({
-      sceneData: makeSceneData(
-        [makeLayerData(''), makeLayerData('Top')],
-        backgroundColor
-      ),
+      sceneData: makeSceneData(layers, backgroundColor),
       usedExtensionsWithVariablesData: [],
     });
     return runtimeScene;
@@ -161,6 +161,36 @@ describe('gdjs.LayerPixiRenderer (3D post-processing)', () => {
     if (gameContainer) gameContainer.remove();
     runtimeGame = null;
     gameContainer = null;
+  });
+
+  it('orders the shared view on load, moves, removal and recreation', async () => {
+    const flat = name => ({ ...makeLayerData(name), renderingType: '2d' });
+    const scene = await makeSceneWithTwoLayers(undefined, [
+      flat(''), makeLayerData('World'), flat('HUD'),
+    ]);
+    const output = name => {
+      const renderer = scene.getLayer(name).getRenderer();
+      return renderer.getView3D() || renderer.getRendererObject();
+    };
+    const check = (...names) => {
+      scene.renderAndStep(1000 / 60);
+      const children = scene.getRenderer().getRendererObject().children;
+      expect(children.length).to.be(names.length);
+      names.forEach((name, index) => expect(children.indexOf(output(name))).to.be(index));
+    };
+    check('', 'World', 'HUD');
+    scene.setLayerIndex('World', 2);
+    check('', 'HUD', 'World');
+    scene.removeLayer('World');
+    check('', 'HUD');
+    scene.addLayer(makeLayerData('World'));
+    check('', 'HUD', 'World');
+    scene.setLayerIndex('World', 1);
+    check('', 'World', 'HUD');
+    scene.addLayer(makeLayerData('Other'));
+    check('', 'World', 'HUD');
+    scene.removeLayer('World');
+    check('', 'HUD', 'Other');
   });
 
   it('depth-tests the groups in one shared view', async () => {

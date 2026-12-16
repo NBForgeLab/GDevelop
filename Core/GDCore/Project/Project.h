@@ -717,7 +717,7 @@ class GD_CORE_API Project {
   /**
    * \brief Unserialize the project from an element.
    */
-  void UnserializeFrom(const SerializerElement& element);
+  bool UnserializeFrom(const SerializerElement& element);
 
   /**
    * \brief Serialize the project.
@@ -1051,7 +1051,7 @@ class GD_CORE_API Project {
    *
    * \note If an extension with the same name already exists, it will be overwritten.
    */
-  void UnserializeAndInsertExtensionsFrom(
+  bool UnserializeAndInsertExtensionsFrom(
       const gd::SerializerElement& eventsFunctionsExtensionsElement);
 
   /**
@@ -1243,6 +1243,8 @@ class GD_CORE_API Project {
   }
 
  private:
+  void InsertValidatedExtensionsFrom(const SerializerElement& extensions);
+
   /**
    * Initialize from another game. Used by copy-ctor and assign-op.
    * Don't forget to update me if members were changed!

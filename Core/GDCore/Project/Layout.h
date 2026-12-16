@@ -480,7 +480,7 @@ class GD_CORE_API Layout {
   /**
    * \brief Unserialize the layout.
    */
-  void UnserializeFrom(gd::Project& project, const SerializerElement& element);
+  bool UnserializeFrom(gd::Project& project, const SerializerElement& element);
   ///@}
 
  private:

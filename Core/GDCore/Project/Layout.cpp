@@ -511,11 +511,11 @@ void Layout::SerializeTo(SerializerElement& element, bool asProjectMember) const
   }
 }
 
-void Layout::UnserializeFrom(gd::Project& project,
+bool Layout::UnserializeFrom(gd::Project& project,
                              const SerializerElement& element) {
   if (!layers.UnserializeLayersFrom(element.GetChild("layers", 0, "Layers"),
                                     element.GetStringAttribute("name", GetName())))
-    return;
+    return false;
   SetBackgroundColor(element.GetIntAttribute("r"),
                      element.GetIntAttribute("v"),
                      element.GetIntAttribute("b"));
@@ -554,7 +554,7 @@ void Layout::UnserializeFrom(gd::Project& project,
 
   environment.reset();
   environmentEffects.Clear();
-  if (element.HasChild("environmentId")) {
+  if (element.HasAttribute("environmentId") || element.HasChild("environmentId")) {
     const auto id = element.GetStringAttribute("environmentId");
     if (!project.LinkEnvironment(*this, id))
       gd::LogError("Unresolved environment " + id + " in scene " + GetName());
@@ -606,6 +606,7 @@ void Layout::UnserializeFrom(gd::Project& project,
       behaviorsSharedData[name] = std::move(sharedData);
     }
   }
+  return true;
 }
 
 void Layout::Init(const Layout& other) {

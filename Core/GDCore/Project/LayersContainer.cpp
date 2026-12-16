@@ -129,26 +129,37 @@ void LayersContainer::SerializeLayersTo(SerializerElement& element) const {
     GetLayer(j).SerializeTo(element.AddChild("layer"));
 }
 
-bool LayersContainer::UnserializeLayersFrom(const SerializerElement& element,
-                                            const gd::String& owner) {
+bool LayersContainer::ValidateLayers(const SerializerElement& element,
+                                     const gd::String& owner) {
   element.ConsiderAsArrayOf("layer", "Layer");
-  std::vector<gd::Layer> loaded;
-  loaded.reserve(element.GetChildrenCount());
   std::set<gd::String> ids;
   for (std::size_t i = 0; i < element.GetChildrenCount(); ++i) {
     const auto& data = element.GetChild(i);
-    loaded.emplace_back();
-    auto& layer = loaded.back();
-    if (!layer.UnserializeFrom(data)) {
-      gd::LogError("Invalid rendering type '" + data.GetStringAttribute("renderingType") +
-                   "' for layer '" + data.GetStringAttribute("name") +
-                   "' in '" + owner + "'. Expected 2d or 3d.");
+    const auto type = data.GetStringAttribute("renderingType", "2d");
+    if (!Layer::IsValidRenderingType(type)) {
+      gd::LogError("Invalid rendering type '" + type + "' for layer '" +
+                   data.GetStringAttribute("name") + "' in '" + owner +
+                   "'. Expected 2d or 3d.");
       return false;
     }
-    if (!ids.insert(layer.GetPersistentUuid()).second) {
+    // Missing identifiers are generated on load for older projects.
+    const auto id = data.GetStringAttribute("persistentUuid", "");
+    if (!id.empty() && !ids.insert(id).second) {
       gd::LogError("Duplicate layer identifier in '" + owner + "'.");
       return false;
     }
+  }
+  return true;
+}
+
+bool LayersContainer::UnserializeLayersFrom(const SerializerElement& element,
+                                            const gd::String& owner) {
+  if (!ValidateLayers(element, owner)) return false;
+  std::vector<gd::Layer> loaded;
+  loaded.reserve(element.GetChildrenCount());
+  for (std::size_t i = 0; i < element.GetChildrenCount(); ++i) {
+    loaded.emplace_back();
+    if (!loaded.back().UnserializeFrom(element.GetChild(i))) return false;
   }
   layers.swap(loaded);
   return true;
