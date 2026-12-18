@@ -322,6 +322,7 @@ module.exports = function (config) {
       `${gdjsRuntimePath}/Extensions/3D/HueAndSaturationEffect.js`,
       `${gdjsRuntimePath}/Extensions/3D/ToneMappingEffect.js`,
       `${gdjsRuntimePath}/Extensions/3D/Scene3DTools.js`,
+      `${gdjsRuntimePath}/Extensions/Raycast3D/Raycast3D.js`,
       `${gdjsRuntimePath}/InGameEditor/WorldGrid3D.js`,
       `${gdjsRuntimePath}/InGameEditor/CameraHelpers3D.js`,
       `${gdjsRuntimePath}/InGameEditor/CameraNavigation3D.js`,

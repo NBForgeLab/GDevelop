@@ -155,6 +155,11 @@ const jsExtensions = [
     objectsRenderingServiceModules: {},
   },
   {
+    name: 'Raycast3D',
+    extensionModule: require('GDJS-for-web-app-only/Runtime/Extensions/Raycast3D/JsExtension.js'),
+    objectsRenderingServiceModules: {},
+  },
+  {
     name: 'Scene3D',
     extensionModule: require('GDJS-for-web-app-only/Runtime/Extensions/3D/JsExtension.js'),
     objectsRenderingServiceModules: {},
