@@ -1029,7 +1029,6 @@ namespace gdjs {
      * is not listed keeps its default shortcut, an empty string removes it.
      */
     shortcuts?: { [commandName: string]: string };
-    isRealTime2DEditorEnabled: boolean;
   };
 
   const defaultInGameEditorSettings: InGameEditorSettings = {
@@ -1041,7 +1040,6 @@ namespace gdjs {
       textColorPrimary: 'black',
     },
     shortcuts: {},
-    isRealTime2DEditorEnabled: false,
   };
 
   let hasWindowFocus = true;
@@ -2941,16 +2939,6 @@ namespace gdjs {
       if (!this._instancesEditorSettings) {
         return;
       }
-      // Compatibility with GD <= 5.6.286
-      if (!this._instancesEditorSettings.editorMode) {
-        this._instancesEditorSettings.editorMode = this._inGameEditorSettings
-          .isRealTime2DEditorEnabled
-          ? this._instancesEditorSettings.gameEditorMode === 'embedded-game'
-            ? '3d-editor'
-            : '2d-editor'
-          : '3d-editor';
-      }
-      // end of compatibility code
       if (this._currentScene) this._bindNavigation(this._currentScene);
       if (this._instancesEditorSettings.editorMode === '3d-editor') {
         for (const object of this._selection.getSelectedObjects().slice()) {

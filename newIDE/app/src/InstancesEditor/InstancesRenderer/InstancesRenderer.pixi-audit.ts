@@ -65,11 +65,13 @@ const makeMockLayersContainer = (layers: gdLayer[]) =>
 
 const makeMockProject = () =>
   ({
+    areEffectsHiddenInEditor: () => false,
     getScaleMode: () => 'linear',
   }) as unknown as gdProject;
 
 const makeMockLayout = () =>
   ({
+    getEnvironmentEffects: () => ({ getEffectsCount: () => 0 }),
     getActiveSceneCameraId: () => '',
     getSceneCamerasCount: () => 0,
     getBackgroundColorRed: () => 10,
@@ -216,6 +218,34 @@ describe('InstancesRenderer unified PixiJS v8 Render Graph audit', () => {
     expect(suns[0].position.x).toBeCloseTo(0.383);
     expect(suns[0].position.y).toBeCloseTo(0.663);
     expect(suns[0].position.z).toBeCloseTo(0.643);
+    const { SpatialCamera } = require('../Spatial/Camera');
+    const camera = new SpatialCamera(640, 360, 1280);
+    camera.width = 800;
+    camera.height = 600;
+    instancesRenderer.lighting!.dirty = true;
+    instancesRenderer.render(
+      mockRenderer,
+      viewPosition,
+      stagePixiContainer,
+      camera
+    );
+    expect(layer3DRenderer.getView3D()).toBe(view3D);
+    expect(view3D!.camera.position.x).toBeCloseTo(camera.eye[0]);
+    expect(baseLayerRenderer.getLayerContainer().visible).toBe(false);
+    const clear = jest.spyOn(instancesRenderer.lighting!, 'clear');
+    instancesRenderer.lighting!.dirty = true;
+    instancesRenderer.render(
+      mockRenderer,
+      viewPosition,
+      stagePixiContainer,
+      camera
+    );
+    expect(clear).not.toHaveBeenCalled();
+    expect(baseLayerRenderer.getLayerContainer().visible).toBe(false);
+    instancesRenderer.render(mockRenderer, viewPosition, stagePixiContainer);
+    expect(view3D!.camera.quaternion.w).toBeCloseTo(1);
+    expect(baseLayerRenderer.getLayerContainer().visible).toBe(true);
+    expect(layer3DRenderer.getView3D()).toBe(view3D);
     instance.destroy();
     layer3DRenderer.render();
     recordedRenders.length = 0;

@@ -10,6 +10,7 @@ import {
   serializeHotReloadData,
 } from '../../PreviewExporter';
 import {
+  getGameViewDirectoryName,
   type PreviewOptions,
   type PreviewLauncherProps,
   type CaptureOptions,
@@ -28,6 +29,7 @@ import { setEmbeddedGameFramePreviewLocation } from '../../../EmbeddedGame/Embed
 import { setGameplayTestFramePreviewLocation } from '../../../GameplayTests/GameplayTestFrame';
 const electron = optionalRequire('electron');
 const path = optionalRequire('path');
+const fs = optionalRequire('fs');
 const ipcRenderer = electron ? electron.ipcRenderer : null;
 
 let nextPreviewId = 1;
@@ -65,7 +67,9 @@ type State = {
 const preparePreviewFiles = async ({
   isForInGameEdition,
   isForGameplayTest,
+  gameSessionId,
 }: {
+  gameSessionId?: string;
   isForInGameEdition: boolean;
   isForGameplayTest: boolean;
 }): Promise<{
@@ -81,11 +85,13 @@ const preparePreviewFiles = async ({
   });
   const outputDir = path.join(
     localFileSystem.getTempDir(),
-    isForGameplayTest
-      ? 'gameplay-test-preview'
-      : isForInGameEdition
-        ? 'in-game-editor-preview'
-        : 'preview'
+    gameSessionId
+      ? getGameViewDirectoryName(gameSessionId)
+      : isForGameplayTest
+        ? 'gameplay-test-preview'
+        : isForInGameEdition
+          ? 'in-game-editor-preview'
+          : 'preview'
   );
 
   return {
@@ -272,7 +278,17 @@ export default class LocalPreviewLauncher extends React.Component<
     const { outputDir, localFileSystem, gdjsRoot } = await preparePreviewFiles({
       isForInGameEdition: previewOptions.isForInGameEdition,
       isForGameplayTest: !!previewOptions.isForGameplayTest,
+      gameSessionId: previewOptions.gameView?.sessionId,
     });
+    if (previewOptions.gameView?.onCleanup) {
+      const name = getGameViewDirectoryName(previewOptions.gameView.sessionId);
+      const directory = path.resolve(localFileSystem.getTempDir(), name);
+      if (path.resolve(outputDir) !== directory)
+        throw new Error('Unexpected game preview directory.');
+      previewOptions.gameView.onCleanup(() =>
+        fs.promises.rm(directory, { recursive: true, force: true })
+      );
+    }
 
     var previewStartTime = performance.now();
 
@@ -297,6 +313,7 @@ export default class LocalPreviewLauncher extends React.Component<
 
         if (
           previewOptions.isForInGameEdition ||
+          previewOptions.gameView ||
           previewOptions.isForGameplayTest
         ) {
           previewExportOptions.useWindowMessageDebuggerClient();
@@ -338,7 +355,7 @@ export default class LocalPreviewLauncher extends React.Component<
         const shouldHotReload =
           previewOptions.hotReload &&
           !previewOptions.isForGameplayTest &&
-          !!debuggerIds.length;
+          (!!previewOptions.gameView?.onUpdate || !!debuggerIds.length);
         if (shouldHotReload) {
           previewExportOptions.setShouldClearExportFolder(
             previewOptions.shouldHardReload
@@ -433,6 +450,12 @@ export default class LocalPreviewLauncher extends React.Component<
 
         exporter.exportProjectForPixiPreview(previewExportOptions);
 
+        if (previewOptions.gameView?.onUpdate) {
+          previewOptions.gameView.onUpdate(
+            serializeHotReloadData(exporter, project, previewExportOptions)
+          );
+          return;
+        }
         if (shouldHotReload) {
           const { projectData, runtimeGameOptions } = serializeHotReloadData(
             exporter,
@@ -476,7 +499,11 @@ export default class LocalPreviewLauncher extends React.Component<
             }));
           }
         } else {
-          if (previewOptions.isForInGameEdition) {
+          if (previewOptions.gameView) {
+            previewOptions.gameView.onReady(
+              'file://' + outputDir + '/index.html'
+            );
+          } else if (previewOptions.isForInGameEdition) {
             setEmbeddedGameFramePreviewLocation({
               previewIndexHtmlLocation: `file://${outputDir}/index.html`,
             });

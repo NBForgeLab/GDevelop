@@ -173,8 +173,8 @@ export default class Rendered3DInstance<
   }
 
   getDepth(): number {
-    if (this._instance.hasCustomSize()) {
-      return this.getCustomDepth() || this.getDefaultDepth();
+    if (this._instance.hasCustomDepth()) {
+      return this.getCustomDepth();
     }
     return this.getDefaultDepth();
   }

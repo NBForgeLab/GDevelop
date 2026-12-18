@@ -60,20 +60,23 @@ const test = base.extend({
           recursive: true,
         });
 
-      const launch = file => electron.launch({
-        executablePath,
-        args: [
-          path.join(desktopDirectory, 'app'),
-          `--user-data-dir=${testInfo.outputPath('profile')}`,
-          '--disable-update-check',
-          '--disable-extensions',
-          ...(file ? [path.join(projectDirectory, path.basename(file))] : []),
-        ],
-        cwd: desktopDirectory,
-        env: { ...process.env, GDEVELOP_DEV_SERVER_URL: baseURL },
-      });
-      const getEditorPage = async app => {
-        // The development build opens DevTools, which can appear before the editor.
+      const launch = (file) =>
+        electron.launch({
+          executablePath,
+          args: [
+            path.join(desktopDirectory, 'app'),
+            `--user-data-dir=${testInfo.outputPath('profile')}`,
+            '--disable-update-check',
+            '--disable-extensions',
+            // Closing DevTools while Electron is docking its native window
+            // can race initial focus on Windows. Start without opening it.
+            '--no-dev-tools',
+            ...(file ? [path.join(projectDirectory, path.basename(file))] : []),
+          ],
+          cwd: desktopDirectory,
+          env: { ...process.env, GDEVELOP_DEV_SERVER_URL: baseURL },
+        });
+      const getEditorPage = async (app) => {
         const isEditorWindow = (page) => page.url().startsWith(`${baseURL}/`);
         const page =
           app.windows().find(isEditorWindow) ||
@@ -82,11 +85,10 @@ const test = base.extend({
             timeout: 60_000,
           }));
         const browserWindow = await app.browserWindow(page);
-        await browserWindow.evaluate(window => {
+        await browserWindow.evaluate((window) => {
           // Playwright waits for animation frames even when the test window
           // is covered by another application on the desktop.
           window.webContents.setBackgroundThrottling(false);
-          window.webContents.closeDevTools();
         });
         await browserWindow.dispose();
         return page;
@@ -96,7 +98,55 @@ const test = base.extend({
         await use({
           page: await getEditorPage(app),
           projectDirectory,
-          reopen: async file => {
+          // Native context menus are separate from the renderer DOM. Observe
+          // the actual popup event in this isolated Electron process.
+          inspectContextMenu: async (open, choose) => {
+            const observer = await app.evaluateHandle(
+              ({ Menu, BrowserWindow }, labelToClick) => {
+                const popup = Menu.prototype.popup;
+                const state = {
+                  items: null,
+                  restore: () => {
+                    Menu.prototype.popup = popup;
+                  },
+                };
+                Menu.prototype.popup = function (...args) {
+                  state.restore();
+                  this.once('menu-will-show', () => {
+                    state.items = this.items.map(
+                      ({ label, enabled, visible }) => ({
+                        label,
+                        enabled,
+                        visible,
+                      })
+                    );
+                    const item = this.items.find(
+                      (item) => item.label === labelToClick
+                    );
+                    setImmediate(() => {
+                      this.closePopup();
+                      if (item?.enabled && item.visible)
+                        item.click(item, BrowserWindow.getFocusedWindow(), {});
+                    });
+                  });
+                  return popup.apply(this, args);
+                };
+                return state;
+              },
+              choose
+            );
+            try {
+              await open();
+              await expect
+                .poll(() => observer.evaluate((state) => state.items))
+                .not.toBeNull();
+              return await observer.evaluate((state) => state.items);
+            } finally {
+              await observer.evaluate((state) => state.restore());
+              await observer.dispose();
+            }
+          },
+          reopen: async (file) => {
             await app.close();
             app = await launch(file);
             return getEditorPage(app);
@@ -126,14 +176,16 @@ const test = base.extend({
         await page.goto(editorUrl.href, { waitUntil: 'domcontentloaded' });
         await use({
           page,
-          reopen: async file => {
+          reopen: async (file) => {
             await context.close();
             await projectServer?.close();
             projectServer = await serveProject(file);
             context = await browser.newContext({ baseURL, locale });
             const reopened = await context.newPage();
             editorUrl.searchParams.set('project', projectServer.url);
-            await reopened.goto(editorUrl.href, { waitUntil: 'domcontentloaded' });
+            await reopened.goto(editorUrl.href, {
+              waitUntil: 'domcontentloaded',
+            });
             return reopened;
           },
         });
@@ -150,4 +202,14 @@ const test = base.extend({
   },
 });
 
-module.exports = { test, expect };
+// A click starts an asynchronous write. Wait for the editor to finish writing
+// and verifying the file before reading it, including on a second save.
+const saveLocalProject = async (page, file) => {
+  const saved = page.getByText('Project properly saved', { exact: true });
+  await expect(saved).toBeHidden();
+  await page.locator('#toolbar-save-button').click();
+  await expect(saved).toBeVisible();
+  return JSON.parse(await readFile(file, 'utf8'));
+};
+
+module.exports = { test, expect, saveLocalProject };

@@ -3824,6 +3824,14 @@ module.exports = {
           RenderedInstance.toRad(this._instance.getAngle())
         );
 
+        for (let index = 0; index < this._faceMeshes.length; index++) {
+          const mesh = this._faceMeshes[index];
+          mesh.castShadow =
+            content.isCastingShadow &&
+            !!this._faceVisibilities[materialIndexToFaceIndex[index]];
+          mesh.receiveShadow = content.isReceivingShadow;
+        }
+
         let materialsDirty = false;
         let uvMappingDirty = false;
         let tintDirty = false;
@@ -4935,6 +4943,12 @@ module.exports = {
                 });
               }
               const model = new PIXI3D.Model3D(modelSource);
+              model.traverse((node) => {
+                if (node instanceof PIXI3D.Mesh3D) {
+                  node.castShadow = true;
+                  node.receiveShadow = true;
+                }
+              });
               this._model3D = model;
 
               this._updateDefaultTransformation();

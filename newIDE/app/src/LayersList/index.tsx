@@ -270,7 +270,7 @@ type Props = {
   onCreateLayer: () => void;
   onLayersVisibilityInEditorChanged: () => void;
   onBackgroundColorChanged: () => void;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
+  showEnvironmentControls: boolean;
   // Preview:
   hotReloadPreviewButtonProps: HotReloadPreviewButtonProps;
 };
@@ -299,7 +299,7 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
       onCreateLayer,
       onLayersVisibilityInEditorChanged,
       onBackgroundColorChanged,
-      gameEditorMode,
+      showEnvironmentControls,
       hotReloadPreviewButtonProps,
     },
     ref
@@ -487,15 +487,16 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
     }, [forceUpdate, onLayersModified, triggerUnsavedChanges]);
 
     const addLayer = React.useCallback(async () => {
-      const choice = layout && !eventsBasedObject
-        ? await showYesNoCancel({
-            title: t`Add a layer`,
-            message: t`Choose 2D for sprites and interfaces, or 3D to join the scene world.`,
-            yesButtonLabel: t`2D layer`,
-            noButtonLabel: t`3D layer`,
-            cancelButtonLabel: t`Cancel`,
-          })
-        : null;
+      const choice =
+        layout && !eventsBasedObject
+          ? await showYesNoCancel({
+              title: t`Add a layer`,
+              message: t`Choose 2D for sprites and interfaces, or 3D to join the scene world.`,
+              yesButtonLabel: t`2D layer`,
+              noButtonLabel: t`3D layer`,
+              cancelButtonLabel: t`Cancel`,
+            })
+          : null;
       if (choice !== null && choice !== 0 && choice !== 1) return;
       const name = newNameGenerator('Layer', (name) =>
         layersContainer.hasLayerNamed(name)
@@ -511,7 +512,9 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
         );
       } else {
         layersContainer.insertNewLayer(name, position);
-        layersContainer.getLayer(name).setRenderingType(layersContainer.getLayerAt(0).getRenderingType());
+        layersContainer
+          .getLayer(name)
+          .setRenderingType(layersContainer.getLayerAt(0).getRenderingType());
       }
       const newLayer = layersContainer.getLayer(name);
       onCreateLayer();
@@ -610,7 +613,7 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
               '',
               (
                 [
-                  gameEditorMode === 'embedded-game'
+                  showEnvironmentControls
                     ? {
                         icon: !project.areEffectsHiddenInEditor() ? (
                           <LightbulbIconOn />
@@ -641,7 +644,7 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
               (): Array<MenuItemTemplate> =>
                 (
                   [
-                    gameEditorMode === 'embedded-game'
+                    showEnvironmentControls
                       ? {
                           label: !project.areEffectsHiddenInEditor()
                             ? i18n._(t`Disable effects/lighting in the editor`)
@@ -706,7 +709,7 @@ const LayersList = React.forwardRef<LayersListInterface, Props>(
       [
         project,
         layerTreeViewItemProps,
-        gameEditorMode,
+        showEnvironmentControls,
         addLayer,
         layout,
         onLayersVisibilityInEditorChanged,

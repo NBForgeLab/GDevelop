@@ -1,4 +1,8 @@
-import { t, Trans } from '@lingui/macro';
+import {
+  ViewportSwitcher,
+  type ViewportSwitcherProps,
+} from '../ViewportSwitcher';
+import { t } from '@lingui/macro';
 import { type I18n as I18nType } from '@lingui/core';
 import * as React from 'react';
 import { ToolbarGroup } from '../../UI/Toolbar';
@@ -13,13 +17,8 @@ import TrashIcon from '../../UI/CustomSvgIcons/Trash';
 import GridIcon from '../../UI/CustomSvgIcons/Grid';
 import ZoomInIcon from '../../UI/CustomSvgIcons/ZoomIn';
 import EditSceneIcon from '../../UI/CustomSvgIcons/EditScene';
-import CompactToggleButtons from '../../UI/CompactToggleButtons';
-import Grid2d from '../../UI/CustomSvgIcons/Grid2d';
-import Grid3d from '../../UI/CustomSvgIcons/Grid3d';
 
-type Props = {
-  editorMode: '2d-editor' | '3d-editor';
-  setEditorMode: (arg0: '2d-editor' | '3d-editor') => void;
+type Props = ViewportSwitcherProps & {
   toggleObjectsList: () => void;
   toggleObjectGroupsList: () => void;
   toggleProperties: () => void;
@@ -47,6 +46,7 @@ const Toolbar: React.ComponentType<Props> = React.memo<Props>(function (props) {
   return (
     <>
       <ToolbarCommands
+        gameView={props.gameView}
         toggleObjectsList={props.toggleObjectsList}
         toggleObjectGroupsList={props.toggleObjectGroupsList}
         togglePropertiesPanel={props.toggleProperties}
@@ -63,37 +63,12 @@ const Toolbar: React.ComponentType<Props> = React.memo<Props>(function (props) {
         canDeleteSelection={props.selectedInstancesCount !== 0}
         onOpenSceneVariables={props.onOpenSceneVariables}
       />
-      <CompactToggleButtons
-        id="game-editor-toggle"
-        noSeparator
-        buttons={[
-          {
-            id: '2d-instances-editor',
-            renderIcon: (className) => <Grid2d className={className} />,
-            tooltip: <Trans>Top-down, classic editor</Trans>,
-            label: '2D',
-            onClick: () => {
-              props.setEditorMode('2d-editor');
-            },
-            isActive: props.editorMode === '2d-editor',
-          },
-          {
-            id: '3d-game-editor',
-            renderIcon: (className) => <Grid3d className={className} />,
-            tooltip: <Trans>3D, real-time editor (new)</Trans>,
-            label: '3D',
-            onClick: () => {
-              props.setEditorMode('3d-editor');
-            },
-            isActive: props.editorMode === '3d-editor',
-          },
-        ]}
-      />
+      <ViewportSwitcher {...props} />
       <IconButton
         size="small"
         color="default"
         onClick={props.undo}
-        disabled={!props.canUndo}
+        disabled={props.gameView || !props.canUndo}
         tooltip={t`Undo the last changes`}
       >
         <UndoIcon />
@@ -102,79 +77,84 @@ const Toolbar: React.ComponentType<Props> = React.memo<Props>(function (props) {
         size="small"
         color="default"
         onClick={props.redo}
-        disabled={!props.canRedo}
+        disabled={props.gameView || !props.canRedo}
         tooltip={t`Redo the last changes`}
       >
         <RedoIcon />
       </IconButton>
-      <ElementWithMenu
-        element={
-          <IconButton
-            size="small"
-            color="default"
-            tooltip={t`Change editor zoom`}
-          >
-            <ZoomInIcon />
-          </IconButton>
-        }
-        buildMenuTemplate={(i18n: I18nType) => [
-          ...props.getContextMenuZoomItems(i18n),
-          { type: 'separator' },
-          { label: '5%', click: () => props.setZoomFactor(0.05) },
-          { label: '10%', click: () => props.setZoomFactor(0.1) },
-          { label: '25%', click: () => props.setZoomFactor(0.25) },
-          { label: '50%', click: () => props.setZoomFactor(0.5) },
-          { label: '100%', click: () => props.setZoomFactor(1.0) },
-          { label: '150%', click: () => props.setZoomFactor(1.5) },
-          { label: '200%', click: () => props.setZoomFactor(2.0) },
-          { label: '400%', click: () => props.setZoomFactor(4.0) },
-        ]}
-      />
+      {!props.gameView && (
+        <ElementWithMenu
+          element={
+            <IconButton
+              size="small"
+              color="default"
+              tooltip={t`Change editor zoom`}
+            >
+              <ZoomInIcon />
+            </IconButton>
+          }
+          buildMenuTemplate={(i18n: I18nType) => [
+            ...props.getContextMenuZoomItems(i18n),
+            { type: 'separator' },
+            { label: '5%', click: () => props.setZoomFactor(0.05) },
+            { label: '10%', click: () => props.setZoomFactor(0.1) },
+            { label: '25%', click: () => props.setZoomFactor(0.25) },
+            { label: '50%', click: () => props.setZoomFactor(0.5) },
+            { label: '100%', click: () => props.setZoomFactor(1.0) },
+            { label: '150%', click: () => props.setZoomFactor(1.5) },
+            { label: '200%', click: () => props.setZoomFactor(2.0) },
+            { label: '400%', click: () => props.setZoomFactor(4.0) },
+          ]}
+        />
+      )}
       <IconButton
         size="small"
         color="default"
         onClick={props.deleteSelection}
-        disabled={!props.selectedInstancesCount}
+        disabled={props.gameView || !props.selectedInstancesCount}
         tooltip={t`Delete the selected instances from the scene`}
       >
         <TrashIcon />
       </IconButton>
       <ToolbarSeparator />
       <ToolbarGroup lastChild>
-        <ElementWithMenu
-          element={
-            <IconButton
-              size="small"
-              color="default"
-              tooltip={t`Toggle/edit grid`}
-            >
-              <GridIcon />
-            </IconButton>
-          }
-          buildMenuTemplate={(i18n: I18nType) => [
-            {
-              type: 'checkbox',
-              label: i18n._(t`Show Mask`),
-              checked: props.isWindowMaskShown,
-              click: () => props.toggleWindowMask(),
-            },
-            {
-              type: 'checkbox',
-              label: i18n._(t`Show grid`),
-              checked: props.isGridShown,
-              click: () => props.toggleGrid(),
-            },
-            { type: 'separator' },
-            {
-              label: i18n._(t`Setup grid`),
-              click: () => props.openSetupGrid(),
-            },
-          ]}
-        />
+        {!props.gameView && (
+          <ElementWithMenu
+            element={
+              <IconButton
+                size="small"
+                color="default"
+                tooltip={t`Toggle/edit grid`}
+              >
+                <GridIcon />
+              </IconButton>
+            }
+            buildMenuTemplate={(i18n: I18nType) => [
+              {
+                type: 'checkbox',
+                label: i18n._(t`Show Mask`),
+                checked: props.isWindowMaskShown,
+                click: () => props.toggleWindowMask(),
+              },
+              {
+                type: 'checkbox',
+                label: i18n._(t`Show grid`),
+                checked: props.isGridShown,
+                click: () => props.toggleGrid(),
+              },
+              { type: 'separator' },
+              {
+                label: i18n._(t`Setup grid`),
+                click: () => props.openSetupGrid(),
+              },
+            ]}
+          />
+        )}
         <ToolbarSeparator />
         <IconButton
           size="small"
           color="default"
+          disabled={props.gameView}
           onClick={props.onOpenSettings}
           tooltip={t`Open settings`}
         >

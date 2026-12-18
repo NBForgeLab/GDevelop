@@ -164,20 +164,29 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       />
     );
 
-    return tooltip && !props.disabled ? (
+    if (!tooltip) return iconButton;
+    return (
       <I18n>
-        {({ i18n }) => (
-          <Tooltip
-            title={getTooltipTitle(i18n, tooltip, acceleratorString)}
-            placement="bottom"
-            enterDelay={tooltipEnterDelay}
-          >
-            {iconButton}
-          </Tooltip>
-        )}
+        {({ i18n }) => {
+          // Material UI removes title on hover and omits the tooltip for
+          // disabled controls. Keep the accessible name stable in both cases.
+          const title = getTooltipTitle(i18n, tooltip, acceleratorString);
+          const button =
+            !props['aria-label'] && typeof title === 'string' && title
+              ? React.cloneElement(iconButton, { 'aria-label': title })
+              : iconButton;
+          if (props.disabled) return button;
+          return (
+            <Tooltip
+              title={title}
+              placement="bottom"
+              enterDelay={tooltipEnterDelay}
+            >
+              {button}
+            </Tooltip>
+          );
+        }}
       </I18n>
-    ) : (
-      iconButton
     );
   }
 );

@@ -1,4 +1,11 @@
-const { projectHandleToViewport } = require('../project-gizmo');
+const {
+  scene,
+  tool,
+  drag,
+  handlePoint,
+  selectedTransform,
+  dropBox,
+} = require('../project-gizmo');
 const fs = require('node:fs');
 const path = require('node:path');
 const { cp, mkdir, readFile, writeFile } = require('node:fs/promises');
@@ -28,128 +35,29 @@ const test = baseTest.extend({
     require('../spatial-fixture').prepareSpatialFixture(project);
     // Use a reproducible non-uniform box regardless of edits to the local project.
     const model = project.layouts
-      .find(scene => scene.name === project.firstLayout)
-      .instances.find(instance => instance.persistentUuid === '83f88afe-52e8-43dc-b938-de0435381c01');
-    if (!model || model.name !== 'New3DModel') throw new Error('Missing gizmo fixture model');
+      .find((scene) => scene.name === project.firstLayout)
+      .instances.find(
+        (instance) =>
+          instance.persistentUuid === '83f88afe-52e8-43dc-b938-de0435381c01'
+      );
+    if (!model || model.name !== 'New3DModel')
+      throw new Error('Missing gizmo fixture model');
     Object.assign(model, {
-      x: 392, y: 298, z: 0, customSize: true, width: 21, height: 100, depth: 93,
-      angle: 0, rotationX: 0, rotationY: 0,
+      x: 392,
+      y: 298,
+      z: 0,
+      customSize: true,
+      width: 21,
+      height: 100,
+      depth: 93,
+      angle: 0,
+      rotationX: 0,
+      rotationY: 0,
     });
     await writeFile(copiedProjectFile, JSON.stringify(project, null, 2));
     await use(copiedProjectFile);
   },
 });
-
-const getEmbeddedFrame = async (page) => {
-  const iframeLocator = page.locator('iframe[title="Game Preview"]').first();
-  await expect(iframeLocator).toBeVisible({ timeout: 75_000 });
-  const handle = await iframeLocator.elementHandle();
-  if (!handle) throw new Error('Expected Game Preview iframe handle.');
-  const frame = await handle.contentFrame();
-  if (!frame) throw new Error('Expected Game Preview contentFrame.');
-
-  await frame.waitForFunction(
-    () =>
-      Boolean(
-        window.gdjs &&
-          Array.isArray(window.gdjs.callbacksInGameEditorPostStep) &&
-          document.querySelector('canvas')
-      ),
-    null,
-    { timeout: 75_000 }
-  );
-
-  // Capture live InGameEditor instance via built-in post-step hook without altering app code.
-  await frame.evaluate(() => {
-    if (window.__testHookRegistered) return;
-    window.__testHookRegistered = true;
-    window.gdjs.callbacksInGameEditorPostStep.push((inGameEditor) => {
-      window.__testInGameEditor = inGameEditor;
-    });
-  });
-
-  await frame.waitForFunction(() => Boolean(window.__testInGameEditor), null, {
-    timeout: 30_000,
-  });
-
-  return { iframeLocator, frame };
-};
-
-const selectInstanceAndFrameCamera = async (frame, uuid) => {
-  await frame.evaluate((targetUuid) => {
-    const editor = window.__testInGameEditor;
-    editor.setSelectedObjects([targetUuid]);
-    editor.centerViewOnLastSelectedInstance();
-    const cam = editor._getEditorCamera();
-    cam.orbitCameraControl.rotationAngle = 35;
-    cam.orbitCameraControl.elevationAngle = 30;
-    cam.orbitCameraControl.distance = Math.max(
-      cam.orbitCameraControl.distance,
-      3.5
-    );
-    cam.orbitCameraControl.step();
-    editor.updateAndRender();
-    editor.updateAndRender();
-  }, uuid);
-  await frame.waitForFunction(
-    () =>
-      Boolean(
-        window.__testInGameEditor &&
-          window.__testInGameEditor._selectionControls3D &&
-          window.__testInGameEditor._selectionControls3D.transformGizmo
-      ),
-    null,
-    { timeout: 15_000 }
-  );
-};
-
-const readSelectedObjectState = async (frame, objectName) =>
-  frame.evaluate((name) => {
-    const editor = window.__testInGameEditor;
-    const obj = editor.getCurrentScene().getInstancesOf(name)[0];
-    if (!obj) return null;
-    return {
-      x: obj.getX(),
-      y: obj.getY(),
-      z: obj.getZ(),
-      width: obj.getWidth(),
-      height: obj.getHeight(),
-      depth: obj.getDepth(),
-      angle: obj.getAngle(),
-      rotationX: obj.getRotationX(),
-      rotationY: obj.getRotationY(),
-      mode: editor._selectionControls3D.getTransformControlsMode(),
-    };
-  }, objectName);
-
-const dragHandleWithRealMouse = async (
-  page,
-  frame,
-  localOffset,
-  { dx = 40, dy = 0, holdMs = 240 } = {}
-) => {
-  const start = await projectHandleToViewport(page, frame, localOffset);
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await frame.waitForFunction(() =>
-    window.__testInGameEditor._selectionControls3D.transformGizmo?.dragging
-  );
-  // Wait longer than ObjectMover3D's 150ms anti-misclick threshold before completing drag.
-  await page.waitForTimeout(holdMs);
-  await page.mouse.move(start.x + dx, start.y + dy, { steps: 8 });
-  // The editor consumes the queued delta at the next step, which may be
-  // later than a fixed delay under load. Wait for that actual step.
-  await frame.evaluate(() => new Promise(resolve => {
-    const callbacks = window.gdjs.callbacksInGameEditorPostStep;
-    const done = () => {
-      callbacks.splice(callbacks.indexOf(done), 1);
-      resolve();
-    };
-    callbacks.push(done);
-  }));
-  await page.mouse.up();
-  await page.waitForTimeout(150);
-};
 
 test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 project', async ({
   editor,
@@ -176,23 +84,16 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
     objectsList.locator('[data-object-name="New3DModel"]')
   ).toBeVisible({ timeout: 30_000 });
 
-  const { frame } = await getEmbeddedFrame(page);
-  const frameErrors = [];
-  frame.on('pageerror', (error) => frameErrors.push(error.message));
-
+  await expect(scene(page)).toBeVisible();
   // Select New3DModel from the Instances List panel.
   await page.locator('#toolbar-open-instances-list-panel-button').click();
   await page.getByRole('gridcell', { name: 'New3DModel', exact: true }).click();
-  await frame.waitForFunction(() =>
-    Boolean(window.__testInGameEditor._selectionControls3D.transformGizmo)
-  );
-
-  // Verify Properties panel displays New3DModel initial values (no crash).
-  await selectInstanceAndFrameCamera(
-    frame,
-    '83f88afe-52e8-43dc-b938-de0435381c01'
-  );
-  const initialState = await readSelectedObjectState(frame, 'New3DModel');
+  const selectTool = async (name) => {
+    await tool(page, name).click();
+    await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true');
+  };
+  await expect(tool(page, 'Move')).toHaveAttribute('aria-pressed', 'true');
+  const initialState = await selectedTransform(page);
   expect(initialState).toEqual({
     x: 392,
     y: 298,
@@ -203,12 +104,11 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
     angle: 0,
     rotationX: 0,
     rotationY: 0,
-    mode: 'translate',
   });
 
   // 1. Translate along X arrow: must move without inflating dimensions.
-  await dragHandleWithRealMouse(page, frame, [0.96, 0, 0], { dx: 45, dy: 0 });
-  const afterArrowX = await readSelectedObjectState(frame, 'New3DModel');
+  await drag(page, 'x', { dx: 45, dy: 0 });
+  const afterArrowX = await selectedTransform(page);
   expect(afterArrowX.width).toBe(21);
   expect(afterArrowX.height).toBe(100);
   expect(afterArrowX.depth).toBe(93);
@@ -218,31 +118,40 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
   expect(Math.abs(afterArrowX.x - 392)).toBeLessThan(200);
 
   // 2. Translate via XY plane square: must move cleanly in X/Y without inflating dimensions.
-  await dragHandleWithRealMouse(page, frame, [0.32, -0.32, 0], {
+  await drag(page, 'xy', {
     dx: -30,
     dy: -25,
   });
-  const afterPlaneXY = await readSelectedObjectState(frame, 'New3DModel');
+  const afterPlaneXY = await selectedTransform(page);
   expect(afterPlaneXY.width).toBe(21);
   expect(afterPlaneXY.height).toBe(100);
   expect(afterPlaneXY.depth).toBe(93);
+  expect(afterPlaneXY.x).not.toBe(afterArrowX.x);
+  expect(afterPlaneXY.y).not.toBe(afterArrowX.y);
   expect(afterPlaneXY.z).toBe(0);
 
   // 3. Translate via Z arrow.
-  await dragHandleWithRealMouse(page, frame, [0, 0, 0.96], { dx: 0, dy: -45 });
-  const afterArrowZ = await readSelectedObjectState(frame, 'New3DModel');
+  await drag(page, 'z', { dx: 0, dy: -45 });
+  const afterArrowZ = await selectedTransform(page);
   expect(afterArrowZ.width).toBe(21);
   expect(afterArrowZ.height).toBe(100);
   expect(afterArrowZ.depth).toBe(93);
   expect(afterArrowZ.z).toBeGreaterThan(0);
 
-  // 4. Switch to Resize (scale) mode via iframe toolbar -> drag X scale handle cleanly.
-  await frame.locator('#scale-button').click();
-  await expect
-    .poll(async () => (await readSelectedObjectState(frame, 'New3DModel')).mode)
-    .toBe('scale');
-  await dragHandleWithRealMouse(page, frame, [0.94, 0, 0], { dx: 45, dy: 0 });
-  const afterScaleX = await readSelectedObjectState(frame, 'New3DModel');
+  // Focus changes the projection even when the mouse is stationary.
+  const xHandle = await handlePoint(page, 'x');
+  await page.mouse.move(xHandle.x, xHandle.y);
+  await expect(scene(page)).toHaveCSS('cursor', 'default');
+  await page.keyboard.press('f');
+  await expect(scene(page)).toHaveCSS('cursor', 'grab');
+
+  // The model has an asymmetric origin. Scale about its pivot to keep the origin fixed.
+  await tool(page, 'Gizmo settings').click();
+  await page.getByRole('button', { name: 'Pivot', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await selectTool('Scale');
+  await drag(page, 'x', { dx: 45, dy: 0 });
+  const afterScaleX = await selectedTransform(page);
   expect(afterScaleX.x).toBe(afterArrowZ.x);
   expect(afterScaleX.y).toBe(afterArrowZ.y);
   expect(afterScaleX.z).toBe(afterArrowZ.z);
@@ -251,98 +160,52 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
   expect(afterScaleX.height).toBe(100);
   expect(afterScaleX.depth).toBe(93);
 
-  // 5. Switch to Rotate mode via iframe toolbar -> drag rotation ring cleanly.
-  await frame.locator('#rotate-button').click();
-  await expect
-    .poll(async () => (await readSelectedObjectState(frame, 'New3DModel')).mode)
-    .toBe('rotate');
-  // A diagonal point on the Z ring avoids the two axis intersections.
-  const r = 0.95 / Math.sqrt(2);
-  await dragHandleWithRealMouse(page, frame, [r, -r, 0], { dx: 50, dy: 20 });
-  const afterRotate = await readSelectedObjectState(frame, 'New3DModel');
+  await tool(page, 'Gizmo settings').click();
+  await page.getByRole('button', { name: 'Center', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await selectTool('Rotate');
+  await drag(page, 'ring', { dx: 50, dy: 20 });
+  const afterRotate = await selectedTransform(page);
   expect(afterRotate.angle).not.toBe(afterScaleX.angle);
   expect(afterRotate.width).toBe(afterScaleX.width);
   expect(afterRotate.height).toBe(100);
   expect(afterRotate.depth).toBe(93);
 
-  // 6. Switch back to Move mode -> translate again with preserved dimensions.
-  await frame.locator('#move-button').click();
-  await expect
-    .poll(async () => (await readSelectedObjectState(frame, 'New3DModel')).mode)
-    .toBe('translate');
-  await dragHandleWithRealMouse(page, frame, [0.96, 0, 0], { dx: 35, dy: 0 });
-  const afterMoveBack = await readSelectedObjectState(frame, 'New3DModel');
+  await selectTool('Move');
+  await drag(page, 'x', { dx: 35, dy: 0 });
+  const afterMoveBack = await selectedTransform(page);
+  expect(afterMoveBack.x).not.toBe(afterRotate.x);
   expect(afterMoveBack.width).toBe(afterRotate.width);
   expect(afterMoveBack.height).toBe(100);
   expect(afterMoveBack.depth).toBe(93);
 
   // 7. Undo reverts the last move cleanly.
-  const undoButton = page.getByRole('button', { name: 'Undo the last changes' });
+  const undoButton = page.getByRole('button', {
+    name: 'Undo the last changes',
+  });
   await expect(undoButton).toBeEnabled();
   await undoButton.click();
-  await expect
-    .poll(async () => (await readSelectedObjectState(frame, 'New3DModel')).x)
-    .toBe(afterRotate.x);
+  // Undo reconstructs the scene instances and clears the prior selection.
+  await page.getByRole('gridcell', { name: 'New3DModel', exact: true }).click();
+  expect(await selectedTransform(page)).toEqual(afterRotate);
 
   // 8. Add a new 3D Box object, drop an instance into the 3D scene, and verify move doesn't inflate it.
   await objectsList.locator('#add-new-object-button').click();
-  const newObjectDialog = page.locator('#new-object-dialog');
-  await newObjectDialog.locator('#new-object-from-scratch-tab').click();
-  await newObjectDialog.getByPlaceholder('Search objects').fill('3D Box');
-  await newObjectDialog.locator('#object-item-Scene3D--Cube3DObject').click();
-  const skipPresetButton = page.locator('#skip-and-create-button');
-  const objectEditor = page.locator('#object-editor-dialog');
-  await expect(skipPresetButton.or(objectEditor).first()).toBeVisible({
-    timeout: 15_000,
-  });
-  if (await skipPresetButton.isVisible()) {
-    await skipPresetButton.click({ force: true });
-  }
-  await objectEditor.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(objectEditor).toBeHidden();
-
-  const cubeObject = objectsList.locator('[data-object-name="New3DBox"]');
-  await expect(cubeObject).toBeVisible();
-  const iframeBox = await page
-    .locator('iframe[title="Game Preview"]')
-    .first()
-    .boundingBox();
-  const cubeBox = await cubeObject.boundingBox();
-  if (!iframeBox || !cubeBox) throw new Error('Expected bounding boxes for drag drop.');
-  await page.mouse.move(
-    cubeBox.x + cubeBox.width / 2,
-    cubeBox.y + cubeBox.height / 2
-  );
-  await page.mouse.down();
-  await page.mouse.move(
-    iframeBox.x + iframeBox.width * 0.5,
-    iframeBox.y + iframeBox.height * 0.5,
-    { steps: 10 }
-  );
-  await page.waitForTimeout(100);
-  await page.mouse.up();
-
-  await frame.waitForFunction(
-    () =>
-      Boolean(
-        window.__testInGameEditor &&
-          window.__testInGameEditor
-            .getCurrentScene()
-            .getInstancesOf('New3DBox').length > 0
-      ),
-    null,
-    { timeout: 15_000 }
-  );
-  const cubeUuid = await frame.evaluate(
-    () =>
-      window.__testInGameEditor
-        .getCurrentScene()
-        .getInstancesOf('New3DBox')[0].persistentUuid
-  );
-  await selectInstanceAndFrameCamera(frame, cubeUuid);
-  const initialCubeState = await readSelectedObjectState(frame, 'New3DBox');
-  await dragHandleWithRealMouse(page, frame, [0.96, 0, 0], { dx: 40, dy: 0 });
-  const afterCubeMove = await readSelectedObjectState(frame, 'New3DBox');
+  await page.getByRole('tab', { name: 'New object from scratch' }).click();
+  await page.getByRole('button', { name: /3D Box A box/ }).click();
+  await page
+    .getByRole('button', { name: 'Skip and create from scratch' })
+    .click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await dropBox(page);
+  await expect(
+    page
+      .locator('#instance-properties-editor')
+      .getByText('New3DBox', { exact: true })
+  ).toBeVisible();
+  const initialCubeState = await selectedTransform(page);
+  await drag(page, 'x', { dx: 40, dy: 0 });
+  const afterCubeMove = await selectedTransform(page);
   expect(afterCubeMove.width).toBe(initialCubeState.width);
   expect(afterCubeMove.height).toBe(initialCubeState.height);
   expect(afterCubeMove.depth).toBe(initialCubeState.depth);
@@ -350,5 +213,4 @@ test('verifies 3D gizmo interactions and prevents inflation in Test Pixi v8 proj
   expect(Math.abs(afterCubeMove.x - initialCubeState.x)).toBeLessThan(300);
 
   expect(pageErrors).toEqual([]);
-  expect(frameErrors).toEqual([]);
 });

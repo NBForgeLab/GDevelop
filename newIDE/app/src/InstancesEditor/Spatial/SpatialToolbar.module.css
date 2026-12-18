@@ -1,0 +1,55 @@
+.toolbar {
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  padding: 4px;
+  gap: 6px;
+}
+
+.background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+
+.divider {
+  width: 1px;
+  height: 24px;
+}
+
+.icon {
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon) center/contain no-repeat;
+  mask: var(--icon) center/contain no-repeat;
+}
+.freeIcon {
+  --icon: url('../../../../../GDJS/Runtime/InGameEditor/FreeCameraIcon.svg');
+}
+.orbitIcon {
+  --icon: url('../../../../../GDJS/Runtime/InGameEditor/OrbitCameraIcon.svg');
+}
+.moveIcon {
+  --icon: url('../../../../../GDJS/Runtime/InGameEditor/MoveIcon.svg');
+}
+.rotateIcon {
+  --icon: url('../../../../../GDJS/Runtime/InGameEditor/RotateIcon.svg');
+}
+.scaleIcon {
+  --icon: url('../../../../../GDJS/Runtime/InGameEditor/ResizeIcon.svg');
+}
+.focusIcon {
+  --icon: url('../../../../../GDJS/Runtime/InGameEditor/FocusIcon.svg');
+}

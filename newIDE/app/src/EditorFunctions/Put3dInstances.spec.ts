@@ -12,6 +12,7 @@ describe('put_3d_instances (modifications of existing instances)', () => {
     makeTestExtensions(gd);
     project = gd.ProjectHelper.createNewGDJSProject();
     testScene = project.insertNewLayout('TestScene', 0);
+    testScene.getLayers().getLayer('').setRenderingType('3d');
     testScene
       .getObjects()
       .insertNewObject(project, 'FakeScene3D::Cube3DObject', 'Cube', 0);
@@ -223,8 +224,32 @@ describe('put_3d_instances (modifications of existing instances)', () => {
     expect(result.message).not.toEqual(expect.stringContaining('tilt'));
   });
 
+  it('rejects moving a 3D instance to a 2D layer without changing it', async () => {
+    testScene.insertNewLayer('HUD', testScene.getLayersCount());
+    await putInstances({
+      brush_kind: 'point',
+      brush_position: '10,20,30',
+      new_instances_count: 1,
+    });
+    const before = getInstances(testScene);
+    const result = await editorFunctions.put_3d_instances.launchFunction({
+      ...makeFakeLaunchFunctionOptionsWithProject(project),
+      args: {
+        scene_name: 'TestScene',
+        object_name: 'Cube',
+        brush_kind: 'none',
+        layer_name: 'HUD',
+        existing_instance_ids: before[0].id,
+      },
+    });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain('matching the dimension of Cube');
+    expect(getInstances(testScene)).toEqual(before);
+  });
+
   it('moves an existing instance to a different layer with the none brush', async () => {
     testScene.insertNewLayer('Foreground', testScene.getLayersCount());
+    testScene.getLayers().getLayer('Foreground').setRenderingType('3d');
     await putInstances({
       brush_kind: 'point',
       brush_position: '10,20,30',
@@ -390,6 +415,7 @@ describe('put_3d_instances (instances_hidden)', () => {
     makeTestExtensions(gd);
     project = gd.ProjectHelper.createNewGDJSProject();
     testScene = project.insertNewLayout('TestScene', 0);
+    testScene.getLayers().getLayer('').setRenderingType('3d');
     testScene
       .getObjects()
       .insertNewObject(project, 'FakeScene3D::Cube3DObject', 'Cube', 0);
@@ -480,7 +506,9 @@ describe('put_3d_instances (brush_position_anchor)', () => {
     turret.setAreaMinZ(0);
     turret.setAreaMaxZ(70);
     testScene = project.insertNewLayout('TestScene', 0);
+    testScene.getLayers().getLayer('').setRenderingType('3d');
     testScene.getObjects().insertNewObject(project, 'Kit::Turret', 'Turret', 0);
+    testScene.insertNewLayer('HUD', testScene.getLayersCount());
     testScene.getObjects().insertNewObject(project, 'Sprite', 'Player', 1);
   });
 
@@ -629,6 +657,7 @@ describe('put_3d_instances (brush_position_anchor)', () => {
   it('refuses an anchor when the box of the object is unknown', async () => {
     const result = await putInstances({
       object_name: 'Player',
+      layer_name: 'HUD',
       brush_position: '0,0,0',
       brush_position_anchor: 'center',
     });
@@ -665,6 +694,7 @@ describe('put_3d_instances (3D model objects)', () => {
     makeTestExtensions(gd);
     project = gd.ProjectHelper.createNewGDJSProject();
     testScene = project.insertNewLayout('TestScene', 0);
+    testScene.getLayers().getLayer('').setRenderingType('3d');
     testScene
       .getObjects()
       .insertNewObject(project, 'FakeScene3D::Model3DObject', 'Chicken', 0);
@@ -719,6 +749,7 @@ describe('put_3d_instances (every instance of an object)', () => {
     makeTestExtensions(gd);
     project = gd.ProjectHelper.createNewGDJSProject();
     testScene = project.insertNewLayout('TestScene', 0);
+    testScene.getLayers().getLayer('').setRenderingType('3d');
     testScene
       .getObjects()
       .insertNewObject(project, 'FakeScene3D::Cube3DObject', 'Cube', 0);

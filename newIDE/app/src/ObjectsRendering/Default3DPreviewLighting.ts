@@ -29,4 +29,5 @@ export const setupDefault3DPreviewLighting = (
     parent: view.root,
   });
   sun.lookAt({ x: 0, y: 0, z: 0 });
+  return sun;
 };

@@ -1,6 +1,6 @@
 const path = require('node:path');
 const { readFile, writeFile } = require('node:fs/promises');
-const { test, expect } = require('../editor.fixture');
+const { test, expect, saveLocalProject } = require('../editor.fixture');
 const { analyzeProfile, formatReport } = require('../profile-analysis');
 const { collectFrames, recordPreviewTrace } = require('../preview-trace');
 
@@ -33,18 +33,15 @@ test('creates an empty project with an editable scene', async ({ editor }) => {
   if (editor.projectDirectory) {
     // The editor adds the default scene after the initial project file is created.
     const projectPath = path.join(editor.projectDirectory, `${name}.json`);
-    await editor.page.locator('#toolbar-save-button').click();
-    await expect(async () => {
-      const project = JSON.parse(await readFile(projectPath, 'utf8'));
-      expect(project.properties).toMatchObject({
-        name,
-        windowWidth: 720,
-        windowHeight: 1280,
-      });
-      expect(project.layouts).toHaveLength(1);
-      expect(project.layouts[0].layers.map(layer => layer.renderingType)).toEqual(['2d']);
-      expect(project.layouts[0].environmentEffects || []).toHaveLength(0);
-    }).toPass({ timeout: 15_000 });
+    const project = await saveLocalProject(editor.page, projectPath);
+    expect(project.properties).toMatchObject({
+      name,
+      windowWidth: 720,
+      windowHeight: 1280,
+    });
+    expect(project.layouts).toHaveLength(1);
+    expect(project.layouts[0].layers.map(layer => layer.renderingType)).toEqual(['2d']);
+    expect(project.layouts[0].environmentEffects || []).toHaveLength(0);
   }
 });
 
@@ -56,8 +53,8 @@ test('creates a 3D scene, shares its environment and detaches a local copy', asy
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await createEmptyProject(editor, name, '3D');
-  const preview = page.frameLocator('iframe[title="Game Preview"]').first();
-  await expect(preview.locator('canvas').first()).toBeVisible({timeout: 60000});
+  await expect(page.getByLabel('3D scene',{exact:true})).toBeVisible();
+  await expect(page.locator('iframe[title="Play scene"]')).toHaveCount(0);
   const share = () => page.getByRole('button', { name: 'Share this environment', exact: true });
   const shadows = page.getByRole('checkbox', { name: 'Enable scene shadows' });
   await expect(shadows).toHaveCount(1);
@@ -79,44 +76,42 @@ test('creates a 3D scene, shares its environment and detaches a local copy', asy
   let cameraFixture;
   const verifySave = async linked => {
     if (!projectDirectory) return;
-    await page.locator('#toolbar-save-button').click();
-    await expect(async () => {
-      const project = JSON.parse(await readFile(path.join(projectDirectory, name + '.json'), 'utf8'));
-      const scene = project.layouts[0];
-      expect(scene.layers.map(layer => layer.renderingType)).toEqual(['3d']);
-      expect(scene.sceneCameras).toHaveLength(linked ? 1 : 2);
-      if (linked) {
-        const [camera] = scene.sceneCameras;
-        expect(camera.persistentUuid).toBe(scene.activeSceneCameraId);
-        expect(camera.zoom).toBe(1);
-        expect(camera.orthographicExtent).toBeGreaterThan(0);
-        expect(camera.y).toBeCloseTo(camera.orthographicExtent / 2, 4);
-        expect(camera.z).toBeCloseTo(
-          camera.y / Math.tan((camera.fieldOfView * Math.PI) / 360), 3
-        );
-      } else {
-        expect(scene.sceneCameras).toEqual(cameraFixture);
-        expect(scene.activeSceneCameraId).toBe(cameraFixture[1].persistentUuid);
-      }
-      expect(project.environments).toHaveLength(1);
-      const source = project.environments[0];
-      expect(source.name).toBe('Daylight');
-      expect(source.effects).toHaveLength(4);
-      if (linked) {
-        expect(scene.environmentId).toBe(source.id);
-        expect(scene.environmentEffects).toBeUndefined();
-      } else {
-        expect(scene.environmentId).toBeUndefined();
-        expect(scene.environmentEffects).toEqual(source.effects);
-      }
-    }).toPass({ timeout: 15000 });
+    const project = await saveLocalProject(page, path.join(projectDirectory, name + '.json'));
+    const scene = project.layouts[0];
+    expect(scene.layers.map(layer => layer.renderingType)).toEqual(['3d']);
+    expect(scene.sceneCameras).toHaveLength(linked ? 1 : 2);
+    if (linked) {
+      const [camera] = scene.sceneCameras;
+      expect(camera.persistentUuid).toBe(scene.activeSceneCameraId);
+      expect(camera.zoom).toBe(1);
+      expect(camera.orthographicExtent).toBeGreaterThan(0);
+      expect(camera.y).toBeCloseTo(camera.orthographicExtent / 2, 4);
+      expect(camera.z).toBeCloseTo(
+        camera.y / Math.tan((camera.fieldOfView * Math.PI) / 360), 3
+      );
+    } else {
+      expect(scene.sceneCameras).toEqual(cameraFixture);
+      expect(scene.activeSceneCameraId).toBe(cameraFixture[1].persistentUuid);
+    }
+    expect(project.environments).toHaveLength(1);
+    const source = project.environments[0];
+    expect(source.name).toBe('Daylight');
+    expect(source.effects).toHaveLength(4);
+    if (linked) {
+      expect(scene.environmentId).toBe(source.id);
+      expect(scene.environmentEffects).toBeUndefined();
+    } else {
+      expect(scene.environmentId).toBeUndefined();
+      expect(scene.environmentEffects).toEqual(source.effects);
+    }
+    return project;
   };
-  await verifySave(true);
+  const linkedProject = await verifySave(true);
   if (projectDirectory) {
     // Import a second camera into the disposable project, then exercise a
     // real restart, environment detach and save without touching either pose.
     const file = path.join(projectDirectory, name + '.json');
-    const project = JSON.parse(await readFile(file, 'utf8'));
+    const project = linkedProject;
     const scene = project.layouts[0];
     const [camera] = scene.sceneCameras;
     scene.sceneCameras.push({
@@ -134,7 +129,7 @@ test('creates a 3D scene, shares its environment and detaches a local copy', asy
     page = await editor.reopen(name + '.json');
     page.on('pageerror', error => errors.push(error.message));
     await expect(detach()).toBeVisible({ timeout: 75_000 });
-    await expect(page.frameLocator('iframe[title="Game Preview"]').first().locator('canvas').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByLabel('3D scene',{exact:true})).toBeVisible();
   }
   await detach().click();
   await expect(share()).toBeVisible();

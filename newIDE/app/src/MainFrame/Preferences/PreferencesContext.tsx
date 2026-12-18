@@ -188,6 +188,12 @@ export type EditorStateForPropertyPanel = {
  */
 export type EditorStateForProject = {
   sceneCameraLocks?: SceneCameraLocks;
+  spatialViews?: Record<
+    string,
+    ReturnType<
+      import('../../InstancesEditor/Spatial/Camera').SpatialCamera['snapshot']
+    >
+  >;
   editorTabs: EditorTabsPersistedState | null;
   propertiesPanel: {
     [key: string]: {
@@ -252,7 +258,6 @@ export type PreferencesValues = {
   openDiagnosticReportAutomatically: boolean;
   blockPreviewAndExportOnDiagnosticErrors: boolean;
   use3DEditor: boolean;
-  useRealTime2DEditor: boolean;
   showBasicProfilingCounters: boolean;
   inAppTutorialsProgress: InAppTutorialProgressDatabase;
   newProjectsDefaultFolder: string;
@@ -389,8 +394,6 @@ export type Preferences = {
     'no' | 'icon' | 'icon-and-deprecated-warning-text';
   setUse3DEditor: (enabled: boolean) => void;
   getUse3DEditor: () => boolean;
-  setUseRealTime2DEditor: (enabled: boolean) => void;
-  getUseRealTime2DEditor: () => boolean;
   setShowBasicProfilingCounters: (enabled: boolean) => void;
   setDisableNpmScriptConfirmation: (enabled: boolean) => void;
   setNewProjectsDefaultStorageProviderName: (name: string) => void;
@@ -492,7 +495,6 @@ export const initialPreferences = {
     showDeprecatedInstructionWarning: 'no' as
       'no' | 'icon' | 'icon-and-deprecated-warning-text',
     use3DEditor: isWebGL2Supported() as boolean,
-    useRealTime2DEditor: false,
     showBasicProfilingCounters: false,
     inAppTutorialsProgress: {},
     newProjectsDefaultFolder: (app ? findDefaultFolder(app) : '') as string,
@@ -589,8 +591,6 @@ export const initialPreferences = {
     'no' | 'icon' | 'icon-and-deprecated-warning-text' => 'no',
   setUse3DEditor: (enabled: boolean) => {},
   getUse3DEditor: (): boolean => false,
-  setUseRealTime2DEditor: (enabled: boolean) => {},
-  getUseRealTime2DEditor: (): boolean => false,
   setShowBasicProfilingCounters: (enabled: boolean) => {},
   setDisableNpmScriptConfirmation: (enabled: boolean) => {},
   saveTutorialProgress: () => {},

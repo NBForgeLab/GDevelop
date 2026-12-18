@@ -103,19 +103,8 @@ export const prepareInstancesEditorSettings = (
       typeof object.windowMask === 'boolean' ? object.windowMask : false,
     selectedLayer:
       typeof object.selectedLayer === 'string' ? object.selectedLayer : '',
-    gameEditorMode:
-      object.gameEditorMode === 'embedded-game' ||
-      object.gameEditorMode === 'instances-editor'
-        ? object.gameEditorMode
-        : 'instances-editor',
-    editorMode:
-      object.editorMode === '2d-editor' || object.editorMode === '3d-editor'
-        ? object.editorMode
-        : // Compatibility with GD <= 5.6.286
-          object.gameEditorMode === 'embedded-game'
-          ? '3d-editor'
-          : '2d-editor',
-    // end of compatibility code
+    gameEditorMode: 'instances-editor',
+    editorMode: object.editorMode === '3d-editor' ? '3d-editor' : '2d-editor',
   };
 };
 

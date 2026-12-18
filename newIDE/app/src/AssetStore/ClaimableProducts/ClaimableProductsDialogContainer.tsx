@@ -56,7 +56,6 @@ const ClaimableProductsDialogContainer = ({
     !displayedProductListingDatas &&
     values.autoDisplayClaimableProductsDialog &&
     values.lastClaimableProductsDialogMonth !== currentMonth &&
-    !wasChangelogDisplayedAtStartup() &&
     // Wait for everything to be loaded, to not show products already received.
     !!receivedAssetPacks &&
     !!receivedGameTemplates &&
@@ -64,7 +63,7 @@ const ClaimableProductsDialogContainer = ({
     !!privateGameTemplateListingDatas;
 
   React.useEffect(() => {
-    if (!shouldCheck) return;
+    if (!shouldCheck || wasChangelogDisplayedAtStartup()) return;
     const claimableProductListingDatas = getClaimableProductListingDatas({
       subscription,
       privateAssetPackListingDatas,

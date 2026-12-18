@@ -1002,6 +1002,10 @@ export default class PixiResourcesLoader {
     return pixiTexture;
   }
 
+  static getCached3DTexture(resourceName: string) {
+    return loadedOrLoading3DTextures[resourceName];
+  }
+
   /**
    * Return the PixiJS texture configured for 3D use (with repeat wrapping)
    * associated to the specified resource name.

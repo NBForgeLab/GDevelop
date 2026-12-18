@@ -1,3 +1,6 @@
+import { GameView, GameViewContext } from '../EmbeddedGame/GameView';
+import SpatialViewport from './Spatial/SpatialViewport';
+import { SpatialCamera } from './Spatial/Camera';
 import React, { Component } from 'react';
 import debounce from 'lodash/debounce';
 import panable, { type PanMoveEvent } from '../Utils/PixiSimpleGesture/pan';
@@ -143,7 +146,8 @@ export type InstancesEditorPropsWithoutSizeAndScroll = {
   onContextMenu: (
     x: number,
     y: number,
-    ignoreSelectedObjectNamesForContextMenu?: boolean
+    ignoreSelectedObjectNamesForContextMenu?: boolean,
+    spatialPosition?: [number, number, number]
   ) => void;
   pauseRendering: boolean;
   instancesEditorShortcutsCallbacks: InstancesEditorShortcutsCallbacks;
@@ -176,6 +180,24 @@ export default class InstancesEditor extends Component<Props, State> {
   lastCursorX: number | null = null;
   lastCursorY: number | null = null;
   fpsLimiter: FpsLimiter = new FpsLimiter({ maxFps: 60, idleFps: 10 });
+  private spatialViewport = React.createRef<SpatialViewport>();
+  private spatialCamera: SpatialCamera | null = null;
+  private createCamera() {
+    const area = this._getAreaRectangle();
+    return new SpatialCamera(
+      area.centerX(),
+      area.centerY(),
+      Math.max(area.right - area.left, area.bottom - area.top)
+    );
+  }
+
+  private getCamera() {
+    if (!this.spatialCamera) this.spatialCamera = this.createCamera();
+    this.spatialCamera.width = Math.max(1, this.props.width);
+    this.spatialCamera.height = Math.max(1, this.props.height);
+    return this.spatialCamera;
+  }
+
   canvasArea: HTMLDivElement | null | undefined;
   pixiRenderer: PIXI.Renderer | null = null;
   _isInitializingRenderer: boolean = false;
@@ -249,6 +271,14 @@ export default class InstancesEditor extends Component<Props, State> {
       void this._initializeCanvasAndRenderer();
     }
 
+    if (this.instancesRenderer?.lighting)
+      this.instancesRenderer.lighting.dirty = true;
+    if (
+      prevProps.instancesEditorSettings.editorMode !==
+      this.props.instancesEditorSettings.editorMode
+    ) {
+      this.fpsLimiter.forceNextUpdate();
+    }
     // Track previous tool before picker is activated
     const { tileMapTileSelection } = this.props;
     const prevTileMapTileSelection = prevProps.tileMapTileSelection;
@@ -769,6 +799,7 @@ export default class InstancesEditor extends Component<Props, State> {
    * consistently with the mouse wheel zoom that already works when only hovering.
    */
   _shouldHandleKeyboardShortcuts = (): boolean =>
+    !this.props.pauseRendering &&
     !!this.pixiRenderer &&
     // Don't handle shortcuts while a text is edited or a dialog is opened.
     !isUserTyping() &&
@@ -776,8 +807,10 @@ export default class InstancesEditor extends Component<Props, State> {
       document.activeElement &&
       document.activeElement.closest('[role="dialog"]')
     ) &&
-    (this._isPointerOverCanvas ||
-      (document.activeElement as unknown) === this.pixiRenderer.canvas);
+    (this.spatialViewport.current
+      ? document.activeElement === this.spatialViewport.current.canvas.current
+      : this._isPointerOverCanvas ||
+        (document.activeElement as unknown) === this.pixiRenderer.canvas);
 
   componentWillUnmount() {
     // This is an antipattern and is theoretically not needed, but help
@@ -938,6 +971,14 @@ export default class InstancesEditor extends Component<Props, State> {
     }
 
     if (
+      this.props.project.ptr !== nextProps.project.ptr ||
+      this.props.layout?.ptr !== nextProps.layout?.ptr ||
+      this.props.initialInstances.ptr !== nextProps.initialInstances.ptr
+    ) {
+      this.spatialCamera = null;
+    }
+
+    if (
       this.pixiRenderer &&
       (this.props.layout !== nextProps.layout ||
         this.props.layersContainer !== nextProps.layersContainer ||
@@ -977,6 +1018,7 @@ export default class InstancesEditor extends Component<Props, State> {
    * Zoom and scroll so that the cursor stays on the same position scene-wise.
    */
   zoomOnCursorBy(value: number) {
+    if (this.spatialViewport.current) return this.zoomBy(value);
     const beforeZoomCursorPosition = this.getLastCursorSceneCoordinates();
     if (!beforeZoomCursorPosition) return;
     this.setZoomFactor(this.getZoomFactor() * value);
@@ -1007,10 +1049,21 @@ export default class InstancesEditor extends Component<Props, State> {
     !this.props.tileMapTileSelection;
 
   getZoomFactor = (): number => {
+    if (this.spatialViewport.current) {
+      const c = this.spatialViewport.current.camera;
+      return c.focal / c.distance;
+    }
     return this.props.instancesEditorSettings.zoomFactor;
   };
 
   setZoomFactor = (zoomFactor: number) => {
+    if (this.spatialViewport.current) {
+      this.spatialViewport.current.camera.zoom(
+        this.getZoomFactor() / clampInstancesEditorZoom(zoomFactor)
+      );
+      this.fpsLimiter.forceNextUpdate();
+      return;
+    }
     this.props.instancesEditorSettings.zoomFactor =
       clampInstancesEditorZoom(zoomFactor);
 
@@ -1046,10 +1099,11 @@ export default class InstancesEditor extends Component<Props, State> {
   addInstances = (
     pos: [number, number],
     objectNames: Array<string>,
-    layer: string
+    layer: string,
+    z?: number
   ): Array<gdInitialInstance> => {
     if (!this._instancesAdder) return [];
-    return this._instancesAdder.addInstances(pos, objectNames, layer);
+    return this._instancesAdder.addInstances(pos, objectNames, layer, z);
   };
 
   _onMouseMove = (x: number, y: number) => {
@@ -1949,6 +2003,17 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   zoomToFitContent = () => {
+    if (this.spatialViewport.current && this.instancesRenderer) {
+      const instances = Object.values(
+        this.instancesRenderer.layersRenderers
+      ).flatMap((layer) =>
+        Object.values(layer.renderedInstances).map((rendered) =>
+          rendered.getInstance()
+        )
+      );
+      this.spatialViewport.current.focus(instances);
+      return;
+    }
     const contentAABB = this.getContentAABB();
     if (contentAABB) this.fitViewToRectangle(contentAABB, { adaptZoom: true });
   };
@@ -1971,6 +2036,12 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   zoomToInitialPosition = () => {
+    if (this.spatialViewport.current) {
+      this.spatialViewport.current.exitCamera();
+      this.getCamera().restore(this.createCamera().snapshot());
+      this.fpsLimiter.forceNextUpdate();
+      return;
+    }
     const areaRectangle = this._getAreaRectangle();
     this.setZoomFactor(
       getRecommendedInitialZoomFactor(
@@ -1981,6 +2052,8 @@ export default class InstancesEditor extends Component<Props, State> {
   };
 
   zoomToFitSelection = () => {
+    if (this.spatialViewport.current)
+      return this.spatialViewport.current.focus();
     if (!this.selectedInstances) return;
     const selectedInstancesRectangle =
       this.selectedInstances.getSelectionAABB();
@@ -1997,6 +2070,8 @@ export default class InstancesEditor extends Component<Props, State> {
     offset?: [number, number] | null
   ) => {
     if (instances.length === 0 || !this.instancesRenderer) return;
+    if (this.spatialViewport.current)
+      return this.spatialViewport.current.focus(instances);
 
     const instanceMeasurer = this.instancesRenderer.getInstanceMeasurer();
     let lastInstanceRectangle = instanceMeasurer.getInstanceAABB(
@@ -2075,32 +2150,42 @@ export default class InstancesEditor extends Component<Props, State> {
         this.fpsLimiter.shouldUpdate() &&
         !shouldPreventRenderingInstanceEditors()
       ) {
-        this.canvasCursor.render();
-        if (this.grid) this.grid.render();
-        if (this.highlightedInstance) this.highlightedInstance.render();
-        if (this.hiddenInstancesDecorations)
-          this.hiddenInstancesDecorations.render();
-        if (this.tileMapPaintingPreview) this.tileMapPaintingPreview.render();
-        if (this.clickInterceptor) this.clickInterceptor.render();
-        if (this.selectedInstances) this.selectedInstances.render();
-        if (this.selectionRectangle) this.selectionRectangle.render();
-        if (this.windowBorder) this.windowBorder.render();
-        if (this.windowMask) this.windowMask.render();
-        this.statusBar.render();
-        if (this.profilerBar) {
-          this.profilerBar.render({
-            basicProfilingCounters:
-              this.instancesRenderer.getBasicProfilingCounters(),
-            display: this.props.showBasicProfilingCounters,
-          });
+        const spatial =
+          this.props.instancesEditorSettings.editorMode === '3d-editor';
+        if (this.uiPixiContainer) this.uiPixiContainer.visible = !spatial;
+        if (this.backgroundPixiContainer)
+          this.backgroundPixiContainer.visible = !spatial;
+        if (spatial) this.spatialViewport.current?.update();
+        else {
+          this.canvasCursor.render();
+          if (this.grid) this.grid.render();
+          if (this.highlightedInstance) this.highlightedInstance.render();
+          if (this.hiddenInstancesDecorations)
+            this.hiddenInstancesDecorations.render();
+          if (this.tileMapPaintingPreview) this.tileMapPaintingPreview.render();
+          if (this.clickInterceptor) this.clickInterceptor.render();
+          if (this.selectedInstances) this.selectedInstances.render();
+          if (this.selectionRectangle) this.selectionRectangle.render();
+          if (this.windowBorder) this.windowBorder.render();
+          if (this.windowMask) this.windowMask.render();
+          this.statusBar.render();
+          if (this.profilerBar) {
+            this.profilerBar.render({
+              basicProfilingCounters:
+                this.instancesRenderer.getBasicProfilingCounters(),
+              display: this.props.showBasicProfilingCounters,
+            });
+          }
+          if (this.background) this.background.render();
         }
-        if (this.background) this.background.render();
 
         this.instancesRenderer.render(
           this.pixiRenderer,
           this.viewPosition,
-          this.stagePixiContainer
+          this.stagePixiContainer,
+          spatial ? this.getCamera() : undefined
         );
+        this.spatialViewport.current?.draw();
       }
 
       // Modify the content directly to avoid to trigger rendering
@@ -2166,6 +2251,45 @@ export default class InstancesEditor extends Component<Props, State> {
       .getUnrotatedInstanceSize(initialInstance);
   };
 
+  private _placeDraggedObjects(
+    offset: { x: number; y: number } | null,
+    commit: boolean
+  ) {
+    const { _instancesAdder, viewPosition, canvasArea } = this;
+    const camera = this.spatialViewport.current?.camera;
+    if (!_instancesAdder || !canvasArea || !viewPosition) return;
+    if (!offset || this.props.pauseRendering || camera?.lens) {
+      this._deleteTemporaryInstances();
+      return;
+    }
+    this.fpsLimiter.notifyInteractionHappened();
+    const rect = canvasArea.getBoundingClientRect();
+    const point: [number, number] = [offset.x - rect.left, offset.y - rect.top];
+    const hit = camera?.placement(point, this.props.instancesEditorSettings);
+    if (camera && !hit) {
+      this._deleteTemporaryInstances();
+      return;
+    }
+    const pos: [number, number] = hit
+      ? [hit[0], hit[1]]
+      : viewPosition.toSceneCoordinates(...point);
+    if (!commit) {
+      _instancesAdder.createOrUpdateTemporaryInstancesFromObjectNames(
+        pos,
+        this.props.selectedObjectNames,
+        this.props.chosenLayer,
+        hit?.[2]
+      );
+      return;
+    }
+    const instances = _instancesAdder.updateTemporaryInstancePositions(
+      pos,
+      hit?.[2]
+    );
+    _instancesAdder.commitTemporaryInstances();
+    if (instances.length) this.props.onInstancesAdded(instances);
+  }
+
   render(): React.ReactNode {
     if (!this.props.project) return null;
 
@@ -2182,51 +2306,16 @@ export default class InstancesEditor extends Component<Props, State> {
 
     return (
       <DropTarget
-        canDrop={() => true}
-        hover={(monitor) => {
-          this.fpsLimiter.notifyInteractionHappened();
-          const { _instancesAdder, viewPosition, canvasArea } = this;
-          if (!_instancesAdder || !canvasArea || !viewPosition) return;
-
-          const clientOffset = monitor.getClientOffset();
-          if (!clientOffset) return;
-          const { x, y } = clientOffset;
-          const canvasRect = canvasArea.getBoundingClientRect();
-          const pos = viewPosition.toSceneCoordinates(
-            x - canvasRect.left,
-            y - canvasRect.top
-          );
-          _instancesAdder.createOrUpdateTemporaryInstancesFromObjectNames(
-            pos,
-            this.props.selectedObjectNames,
-            this.props.chosenLayer
-          );
-        }}
+        canDrop={() =>
+          !this.props.pauseRendering &&
+          !this.spatialViewport.current?.camera.lens
+        }
+        hover={(monitor) =>
+          this._placeDraggedObjects(monitor.getClientOffset(), false)
+        }
         drop={(monitor) => {
-          this.fpsLimiter.notifyInteractionHappened();
-
-          const { _instancesAdder, viewPosition, canvasArea } = this;
-          if (!_instancesAdder || !canvasArea || !viewPosition) return;
-
-          if (monitor.didDrop()) {
-            // Drop was done somewhere else (in a child of the canvas:
-            // should not happen, but still handling this case).
-            this._deleteTemporaryInstances();
-            return;
-          }
-
-          const clientOffset = monitor.getClientOffset();
-          if (!clientOffset) return;
-          const { x, y } = clientOffset;
-          const canvasRect = canvasArea.getBoundingClientRect();
-          const pos = viewPosition.toSceneCoordinates(
-            x - canvasRect.left,
-            y - canvasRect.top
-          );
-          const instances =
-            _instancesAdder.updateTemporaryInstancePositions(pos);
-          _instancesAdder.commitTemporaryInstances();
-          this.props.onInstancesAdded(instances);
+          if (monitor.didDrop()) this._deleteTemporaryInstances();
+          else this._placeDraggedObjects(monitor.getClientOffset(), true);
         }}
       >
         {({ connectDropTarget, isOver }) => {
@@ -2242,7 +2331,36 @@ export default class InstancesEditor extends Component<Props, State> {
               ref={(canvasArea) => (this.canvasArea = canvasArea)}
               style={styles.canvasArea}
               id={instancesEditorId}
-            />
+            >
+              <GameViewContext.Consumer>
+                {(view) =>
+                  view && (
+                    <GameView
+                      editor={this.props}
+                      measure={this.getInstanceSize}
+                      view={view}
+                    />
+                  )
+                }
+              </GameViewContext.Consumer>
+              {this.props.instancesEditorSettings.editorMode ===
+                '3d-editor' && (
+                <SpatialViewport
+                  key={[
+                    this.props.project.ptr,
+                    this.props.layout?.ptr,
+                    this.props.initialInstances.ptr,
+                  ].join('/')}
+                  ref={this.spatialViewport}
+                  camera={this.getCamera()}
+                  editor={this.props}
+                  renderer={() => this.instancesRenderer}
+                  width={this.props.width}
+                  height={this.props.height}
+                  wake={() => this.fpsLimiter.notifyInteractionHappened()}
+                />
+              )}
+            </div>
           );
         }}
       </DropTarget>

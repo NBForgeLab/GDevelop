@@ -26,6 +26,7 @@ import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
 export type LastSelectionType = 'instance' | 'object' | 'layer' | 'objectGroup';
 
 export type SceneEditorsDisplayProps = {
+  gameView: boolean;
   gameEditorMode: 'embedded-game' | 'instances-editor';
   project: gdProject;
   layout: gdLayout | null;
@@ -171,7 +172,8 @@ export type SceneEditorsDisplayProps = {
   onContextMenu: (
     x: number,
     y: number,
-    ignoreSelectedObjectsForContextMenu?: boolean
+    ignoreSelectedObjectsForContextMenu?: boolean,
+    spatialPosition?: [number, number, number]
   ) => void;
   resourceManagementProps: ResourceManagementProps;
   isActive: boolean;
@@ -226,7 +228,8 @@ export type SceneEditorsDisplayInterface = {
     addInstances: (
       pos: [number, number],
       objectNames: Array<string>,
-      layer: string
+      layer: string,
+      z?: number
     ) => Array<gdInitialInstance>;
     clearHighlightedInstance: () => void;
     cancelClickInterception: () => boolean;

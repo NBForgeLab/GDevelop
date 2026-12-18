@@ -11,7 +11,25 @@ export type LaunchCaptureOptions = {
   previewVideo: 'automatic' | 'recorded-by-user' | null;
 };
 
+export type GameUpdate = ReturnType<
+  typeof import('./PreviewExporter').serializeHotReloadData
+>;
+export const getGameViewDirectoryName = (id: string): string => {
+  if (!/^[0-9]+-[0-9]+$/.test(id)) throw new Error('Invalid game preview id.');
+  return 'game-view-' + id;
+};
+
+export type GameViewTarget = {
+  onCleanup?: (cleanup: () => Promise<void>) => void;
+  sessionId: string;
+  onUpdate?: (update: GameUpdate) => void;
+  sceneName: string;
+  externalLayoutName: string | null;
+  onReady: (location: string) => void;
+};
+
 export type LaunchPreviewOptions = {
+  gameView?: GameViewTarget;
   networkPreview?: boolean;
   hotReload?: boolean;
   shouldReloadProjectData?: boolean;
@@ -46,6 +64,7 @@ export type CaptureOptions = {
 };
 
 export type PreviewOptions = {
+  gameView?: GameViewTarget;
   project: gdProject;
   sceneName: string;
   externalLayoutName: string | null;

@@ -7,6 +7,7 @@ import {
   serializeHotReloadData,
 } from '../../PreviewExporter';
 import {
+  getGameViewDirectoryName,
   type PreviewOptions,
   type PreparePreviewWindowsOptions,
   type PreviewLauncherProps,
@@ -22,6 +23,7 @@ import { getGDevelopResourceJwtToken } from '../../../Utils/GDevelopServices/Pro
 import { isNativeMobileApp } from '../../../Utils/Platform';
 import { getIDEVersionWithHash } from '../../../Version';
 import {
+  deleteFilesWithPrefix,
   getBrowserSWPreviewBaseUrl,
   getBrowserSWPreviewRootUrl,
 } from './BrowserSWPreviewIndexedDB';
@@ -34,7 +36,9 @@ let nextPreviewId = 1;
 const preparePreviewFiles = async ({
   isForInGameEdition,
   isForGameplayTest,
+  gameSessionId,
 }: {
+  gameSessionId?: string;
   isForInGameEdition: boolean;
   isForGameplayTest: boolean;
 }): Promise<{
@@ -48,11 +52,13 @@ const preparePreviewFiles = async ({
   const baseUrl = getBrowserSWPreviewBaseUrl();
   const rootUrl = getBrowserSWPreviewRootUrl();
   const outputDir = `${baseUrl}/${
-    isForGameplayTest
-      ? 'gameplay-test-preview'
-      : isForInGameEdition
-        ? 'in-game-editor-preview'
-        : 'preview'
+    gameSessionId
+      ? getGameViewDirectoryName(gameSessionId)
+      : isForGameplayTest
+        ? 'gameplay-test-preview'
+        : isForInGameEdition
+          ? 'in-game-editor-preview'
+          : 'preview'
   }`;
 
   console.log(
@@ -147,7 +153,7 @@ export default class BrowserSWPreviewLauncher extends React.Component<
     const shouldHotReload =
       previewOptions.hotReload &&
       !previewOptions.isForGameplayTest &&
-      !!debuggerIds.length;
+      (!!previewOptions.gameView?.onUpdate || !!debuggerIds.length);
 
     try {
       await this.getPreviewDebuggerServer().startServer({
@@ -167,7 +173,15 @@ export default class BrowserSWPreviewLauncher extends React.Component<
         await preparePreviewFiles({
           isForInGameEdition: previewOptions.isForInGameEdition,
           isForGameplayTest: !!previewOptions.isForGameplayTest,
+          gameSessionId: previewOptions.gameView?.sessionId,
         });
+      if (previewOptions.gameView?.onCleanup) {
+        const prefix =
+          outputDir.slice(getBrowserSWPreviewRootUrl().length) + '/';
+        previewOptions.gameView.onCleanup(async () => {
+          await deleteFilesWithPrefix(prefix);
+        });
+      }
 
       await withPreviewExporter(
         { fileSystem: browserSWFileSystem, project, gdjsRoot, outputDir },
@@ -317,7 +331,15 @@ export default class BrowserSWPreviewLauncher extends React.Component<
           );
           await browserSWFileSystem.applyPendingOperations();
 
-          if (previewOptions.isForInGameEdition) {
+          if (previewOptions.gameView?.onUpdate) {
+            previewOptions.gameView.onUpdate(
+              serializeHotReloadData(exporter, project, previewExportOptions)
+            );
+            return;
+          }
+          if (previewOptions.gameView) {
+            previewOptions.gameView.onReady(outputDir + '/index.html');
+          } else if (previewOptions.isForInGameEdition) {
             setEmbeddedGameFramePreviewLocation({
               previewIndexHtmlLocation: outputDir + '/index.html',
             });

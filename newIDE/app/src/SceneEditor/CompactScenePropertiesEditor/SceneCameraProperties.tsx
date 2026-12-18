@@ -1,3 +1,4 @@
+import { sceneLens } from '../../InstancesEditor/Spatial/SceneLens';
 import { observeLiveSceneCameras } from '../LiveSceneCameras';
 import { SceneCameraSelection } from '../SceneCameraSelection';
 import * as React from 'react';
@@ -68,12 +69,12 @@ export const SceneCameraProperties = ({
     ? selected
     : start;
   const locked = isSceneCameraLocked(locks, scene.getName(), id);
-  const currentRequest = React.useRef(0);
+  const currentRequest = React.useRef<symbol | null>(null);
   React.useEffect(() => {
     setReplacement('');
     setError(null);
     return () => {
-      currentRequest.current++;
+      currentRequest.current = null;
     };
   }, [id, locked, scene.ptr]);
   if (!id)
@@ -90,26 +91,7 @@ export const SceneCameraProperties = ({
   const extent =
     camera.getOrthographicExtent() || project.getGameResolutionHeight();
   const zoom = camera.getZoom();
-  const pose: CameraPose = camera.hasPose()
-    ? {
-        x: camera.getX(),
-        y: camera.getY(),
-        z: camera.getZ(),
-        rotationX: camera.getRotationX(),
-        rotationY: camera.getRotationY(),
-        rotationZ: camera.getRotationZ(),
-      }
-    : {
-        x: project.getGameResolutionWidth() / 2,
-        y: project.getGameResolutionHeight() / 2,
-        z: orthographic
-          ? (near + far) / 2
-          : project.getGameResolutionHeight() /
-            (2 * Math.tan((fov * Math.PI) / 360)),
-        rotationX: 0,
-        rotationY: 0,
-        rotationZ: 0,
-      };
+  const { pose } = sceneLens(camera, project);
   const commit = (change: () => boolean, message?: React.ReactNode) => {
     const ok = applySceneCameraEdit(scene, change, onChanged);
     setError(
@@ -141,6 +123,12 @@ export const SceneCameraProperties = ({
       setSelected(created);
   };
   const navigate = (mode: 'look' | 'pilot') => {
+    const viewport = selection?.viewport.current;
+    if (viewport) {
+      setError(null);
+      viewport.navigate(id, mode === 'pilot');
+      return;
+    }
     if (!server || !server.getExistingEmbeddedGameFrameDebuggerIds().length) {
       setError(
         <Trans>Open this scene in the 3D editor to use its view.</Trans>
@@ -162,9 +150,23 @@ export const SceneCameraProperties = ({
     }
   };
   const view = async (action: 'align' | 'create' | 'focus') => {
-    const request = ++currentRequest.current;
+    const request = Symbol();
+    currentRequest.current = request;
+    const viewport = selection?.viewport.current;
+    if (viewport) {
+      setError(null);
+      if (action === 'align') setPose(viewport.viewPose());
+      else if (action === 'create') create(viewport.viewPose());
+      else viewport.focusCamera(pose);
+      return;
+    }
+    if (!server || !server.getExistingEmbeddedGameFrameDebuggerIds().length) {
+      setError(
+        <Trans>Open this scene in the 3D editor to use its view.</Trans>
+      );
+      return;
+    }
     try {
-      if (!server) throw Error();
       const answer = await server.sendMessageWithResponse({
         command: 'sceneCameraView',
         payload: {

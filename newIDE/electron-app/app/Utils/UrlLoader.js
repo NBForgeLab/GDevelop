@@ -21,12 +21,11 @@ const load = ({ isDev, devTools, path, window }) => {
   if (isDev) {
     // Development (server hosted by npm run start)
     window.loadURL(developmentServerBaseUrl + path);
-    window.webContents.openDevTools();
   } else {
     // Production (with npm run build)
     window.loadURL('file://' + appPublicFolderBaseUrl + path);
-    if (devTools) window.webContents.openDevTools();
   }
+  if (devTools) window.webContents.openDevTools();
 };
 
 /**

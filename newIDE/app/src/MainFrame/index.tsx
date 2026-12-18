@@ -1,3 +1,4 @@
+import { GameLaunchContext } from '../EmbeddedGame/GameView';
 import * as React from 'react';
 import { type State } from './MainFrameState';
 import './MainFrame.css';
@@ -2383,25 +2384,9 @@ const MainFrame = (props: Props): React.ReactElement => {
   );
 
   React.useEffect(() => {
-    if (
-      gameEditorMode === 'embedded-game' ||
-      preferences.getUseRealTime2DEditor()
-    ) {
-      // The in-game editor is never hot-reloaded:
-      // - in 2D mode
-      // - from a tab without 3D editor
-      //
-      // It triggers required hot-reload level when users:
-      // - switch to 3D mode
-      // - switch to a 3D editor tab
-      //
-      // Hot-reloads are triggered right away from a 3D editor.
-      // Which means this call won't do any hot-reload when switching between
-      // 2 3D editors but only switch the scene.
-      //
-      // When switching to a tab using the 2D editor, the mode is still the
-      // one of the previous tab until this tab sets it: wait for it, so that
-      // its scene is not loaded for nothing in the 3D editor.
+    if (gameEditorMode === 'embedded-game') {
+      // Explicit runtime inspection requests are independent of the scene viewport.
+      // Wait for the active tab to finish restoring its editor settings.
       const timeoutId = setTimeout(() => {
         notifyChangesToInGameEditor({
           shouldReloadProjectData: false,
@@ -2413,9 +2398,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       });
       return () => clearTimeout(timeoutId);
     } else {
-      // Switch the 3D editor to the same scene as the 2D one.
-      // It allows to keep the 3D editor up to date for a fast switch
-      // between 2D and 3D.
+      // Keep an existing inspector pointed at the active scene.
       for (const paneIdentifier in state.editorTabs.panes) {
         const currentTab = getCurrentTabForPane(
           state.editorTabs,
@@ -2437,9 +2420,7 @@ const MainFrame = (props: Props): React.ReactElement => {
 
   useAutomatedRegularInGameEditorRestart({
     onRestartInGameEditor,
-    gameEditorMode: preferences.getUseRealTime2DEditor()
-      ? 'embedded-game'
-      : gameEditorMode,
+    gameEditorMode,
   });
 
   const onExternalLayoutAssociationChanged = React.useCallback(() => {
@@ -3019,7 +3000,9 @@ const MainFrame = (props: Props): React.ReactElement => {
       forceDiagnosticReport,
       launchCaptureOptions,
       isForInGameEdition,
+      gameView,
     }: LaunchPreviewOptions) => {
+      const updatingGame = !!gameView?.onUpdate;
       if (!currentProject) return;
       if (currentProject.getLayoutsCount() === 0) return;
       if (getIsGameplayTestRunInProgress()) {
@@ -3062,7 +3045,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         return;
       }
 
-      if (previewLoadingRef.current) {
+      if (!updatingGame && previewLoadingRef.current) {
         console.error(
           'Preview already loading. Ignoring but it should not be even possible to launch a preview while another one is loading, as this could break the game of the first preview when it is loading or reading files.'
         );
@@ -3081,7 +3064,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         ? previewLauncher.immediatelyPreparePreviewWindows({
             project: currentProject,
             hotReload: !!hotReload,
-            numberOfWindows: numberOfWindows || 1,
+            numberOfWindows: numberOfWindows ?? 1,
             isForInGameEdition: !!isForInGameEdition,
           })
         : null;
@@ -3090,13 +3073,14 @@ const MainFrame = (props: Props): React.ReactElement => {
       // before this point (no asynchronous work, no delay):
       // - to ensure the state is changed as soon as possible (avoid wrongly launching two previews),
       // - and to ensure preview windows are opened on browsers following a "user gesture".
-      setPreviewLoading(
-        isForInGameEdition && hotReload
-          ? 'hot-reload-for-in-game-edition'
-          : 'preview'
-      );
+      if (!updatingGame)
+        setPreviewLoading(
+          isForInGameEdition && hotReload
+            ? 'hot-reload-for-in-game-edition'
+            : 'preview'
+        );
 
-      notifyPreviewOrExportWillStart(state.editorTabs);
+      if (!updatingGame) notifyPreviewOrExportWillStart(state.editorTabs);
 
       const sceneName = isForInGameEdition
         ? isForInGameEdition.forcedSceneName
@@ -3109,7 +3093,7 @@ const MainFrame = (props: Props): React.ReactElement => {
           ? previewState.overridenPreviewExternalLayoutName
           : previewState.previewExternalLayoutName;
 
-      if (!isForInGameEdition) {
+      if (!updatingGame && !isForInGameEdition) {
         autosaveProjectIfNeeded().catch((err) => {
           console.error('Error while auto-saving the project. Ignoring.', err);
         });
@@ -3128,8 +3112,10 @@ const MainFrame = (props: Props): React.ReactElement => {
         : null;
 
       const [authenticatedPlayer, captureOptions] = await Promise.all([
-        isForInGameEdition ? null : getAuthenticatedPlayerForPreview(),
-        isForInGameEdition
+        isForInGameEdition || updatingGame
+          ? null
+          : getAuthenticatedPlayerForPreview(),
+        isForInGameEdition || updatingGame
           ? null
           : createCaptureOptionsForPreview(launchCaptureOptions),
       ]);
@@ -3151,8 +3137,13 @@ const MainFrame = (props: Props): React.ReactElement => {
         }
         await previewLauncher.launchPreview({
           project: currentProject,
-          sceneName: sceneName || currentProject.getLayoutAt(0).getName(),
-          externalLayoutName: externalLayoutName || null,
+          gameView,
+          sceneName: gameView
+            ? gameView.sceneName
+            : sceneName || currentProject.getLayoutAt(0).getName(),
+          externalLayoutName: gameView
+            ? gameView.externalLayoutName
+            : externalLayoutName || null,
           eventsBasedObjectType: isForInGameEdition
             ? isForInGameEdition.eventsBasedObjectType
             : null,
@@ -3197,6 +3188,7 @@ const MainFrame = (props: Props): React.ReactElement => {
           previewWindows,
         });
 
+        if (updatingGame) return;
         setPreviewLoading(null);
 
         if (!isForInGameEdition)
@@ -3209,7 +3201,7 @@ const MainFrame = (props: Props): React.ReactElement => {
                 ? false
                 : !shouldGenerateScenesEventsCode,
             fullLoadingScreen: !!fullLoadingScreen,
-            numberOfWindows: numberOfWindows || 1,
+            numberOfWindows: numberOfWindows ?? 1,
             forceDiagnosticReport: !!forceDiagnosticReport,
             previewLaunchDuration: Date.now() - startTime,
           });
@@ -3230,6 +3222,7 @@ const MainFrame = (props: Props): React.ReactElement => {
           }
         }
       } catch (error) {
+        if (updatingGame) throw error;
         setPreviewLoading(null);
         console.error(
           'Error caught while launching preview, this should never happen.',
@@ -6257,9 +6250,7 @@ const MainFrame = (props: Props): React.ReactElement => {
   };
 
   const editorTabsPaneProps: EditorTabsPaneCommonProps = {
-    gameEditorMode: preferences.getUseRealTime2DEditor()
-      ? 'embedded-game'
-      : gameEditorMode,
+    gameEditorMode,
     setGameEditorMode,
     setEditorMode,
     editorTabs: state.editorTabs,
@@ -6413,11 +6404,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         <EmbeddedGameFrame
           key={currentProject ? currentProject.ptr : 0}
           // The in-game editor requires WebGL2 (a message is shown instead).
-          enabled={
-            (gameEditorMode === 'embedded-game' ||
-              preferences.getUseRealTime2DEditor()) &&
-            isWebGL2Supported()
-          }
+          enabled={gameEditorMode === 'embedded-game' && isWebGL2Supported()}
           onEnable={onEnableInGameEditor}
           previewDebuggerServer={previewDebuggerServer || null}
           onLaunchPreviewForInGameEdition={onLaunchPreviewForInGameEdition}
@@ -6543,38 +6530,40 @@ const MainFrame = (props: Props): React.ReactElement => {
             gameId={currentProject ? currentProject.getProjectUuid() : ''}
           >
             {renderNpmScriptConfirmDialog()}
-            <PanesContainer
-              hasEditorsInLeftPane={hasEditorsInLeftPane}
-              hasEditorsInRightPane={hasEditorsInRightPane}
-              onRequestDrawerClose={requestCloseAskAiDrawerInPane}
-              renderPane={({
-                paneIdentifier,
-                isLeftMostPane,
-                isRightMostPane,
-                isDrawer,
-                areSidePanesDrawers,
-                onSetPointerEventsNone,
-                onSetPaneDrawerState,
-                onRequestPaneClose,
-                drawerState,
-                rightPaneDrawerOpen,
-              }) => (
-                <EditorTabsPane
-                  {...editorTabsPaneProps}
-                  paneIdentifier={paneIdentifier}
-                  isLeftMostPane={isLeftMostPane}
-                  isRightMostPane={isRightMostPane}
-                  isDrawer={isDrawer}
-                  areSidePanesDrawers={areSidePanesDrawers}
-                  onSetPointerEventsNone={onSetPointerEventsNone}
-                  onSetPaneDrawerState={onSetPaneDrawerState}
-                  onPopOutTab={onPopOutTab}
-                  onRequestPaneClose={onRequestPaneClose}
-                  drawerState={drawerState}
-                  rightPaneDrawerOpen={rightPaneDrawerOpen}
-                />
-              )}
-            />
+            <GameLaunchContext.Provider value={_launchPreview}>
+              <PanesContainer
+                hasEditorsInLeftPane={hasEditorsInLeftPane}
+                hasEditorsInRightPane={hasEditorsInRightPane}
+                onRequestDrawerClose={requestCloseAskAiDrawerInPane}
+                renderPane={({
+                  paneIdentifier,
+                  isLeftMostPane,
+                  isRightMostPane,
+                  isDrawer,
+                  areSidePanesDrawers,
+                  onSetPointerEventsNone,
+                  onSetPaneDrawerState,
+                  onRequestPaneClose,
+                  drawerState,
+                  rightPaneDrawerOpen,
+                }) => (
+                  <EditorTabsPane
+                    {...editorTabsPaneProps}
+                    paneIdentifier={paneIdentifier}
+                    isLeftMostPane={isLeftMostPane}
+                    isRightMostPane={isRightMostPane}
+                    isDrawer={isDrawer}
+                    areSidePanesDrawers={areSidePanesDrawers}
+                    onSetPointerEventsNone={onSetPointerEventsNone}
+                    onSetPaneDrawerState={onSetPaneDrawerState}
+                    onPopOutTab={onPopOutTab}
+                    onRequestPaneClose={onRequestPaneClose}
+                    drawerState={drawerState}
+                    rightPaneDrawerOpen={rightPaneDrawerOpen}
+                  />
+                )}
+              />
+            </GameLaunchContext.Provider>
           </LeaderboardProvider>
           <CommandPalette ref={commandPaletteRef} />
         </WindowCommandsProvider>

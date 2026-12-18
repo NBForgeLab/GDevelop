@@ -202,7 +202,9 @@ export default class LayerRenderer {
 
       try {
         // "Culling" improves rendering performance of large levels
-        const isVisible = this._isInstanceVisible(instance);
+        const isVisible = this.spatialView
+          ? !!this._container3D
+          : this._isInstanceVisible(instance);
         if (pixiObject) {
           pixiObject.visible = isVisible;
           pixiObject.eventMode =
@@ -250,7 +252,6 @@ export default class LayerRenderer {
         renderedInstance.wasUsed = true;
       }
     };
-
   }
 
   getLayerContainer(): PIXI.Container {
@@ -610,7 +611,10 @@ export default class LayerRenderer {
     );
   }
 
-  render() {
+  private spatialView = false;
+
+  render(spatialView = false) {
+    this.spatialView = spatialView;
     if (this._isDeleted || !this.instancesRenderer) return;
     resetBasicProfilingCounters(this._basicProfilingCounters);
 
@@ -630,7 +634,7 @@ export default class LayerRenderer {
 
   _updateVisibility() {
     const isVisible = this.layer.getVisibility();
-    this.layerContainer.visible = isVisible;
+    this.layerContainer.visible = isVisible && !this.spatialView;
     this.pixiContainer.visible = isVisible;
     if (this._container3D) {
       this._container3D.visible = isVisible;
@@ -700,7 +704,6 @@ export default class LayerRenderer {
       }
     }
     this.renderedInstances = {};
-
 
     this._container3D?.destroy({ children: true });
     this._container3D = null;

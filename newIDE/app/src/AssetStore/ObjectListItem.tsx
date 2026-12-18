@@ -3,7 +3,8 @@ import { type ObjectShortHeader } from '../Utils/GDevelopServices/Extension';
 import { isCompatibleWithGDevelopVersion } from '../Utils/Extension/ExtensionCompatibilityChecker';
 import ButtonBase from '@material-ui/core/ButtonBase';
 import Text from '../UI/Text';
-import { Trans } from '@lingui/macro';
+import { Trans, t } from '@lingui/macro';
+import { I18n } from '@lingui/react';
 import { Line, Column } from '../UI/Grid';
 import HighlightedText from '../UI/Search/HighlightedText';
 import { type SearchMatch } from '../UI/Search/UseSearchStructuredItem';
@@ -18,9 +19,10 @@ import ListIcon from '../UI/ListIcon';
 import GDevelopThemeContext from '../UI/Theme/GDevelopThemeContext';
 
 const styles = {
-  button: { width: '100%' },
+  button: { flex: 1, minWidth: 0, textAlign: 'left' },
   container: {
     display: 'flex',
+    alignItems: 'center',
     textAlign: 'left',
     overflow: 'hidden',
     width: '100%',
@@ -78,6 +80,7 @@ export const ObjectListItem = ({
     );
   };
 
+  const { authors } = objectShortHeader;
   const isEnabled =
     isEngineCompatible && !objectShortHeader.isDependentWithParent;
 
@@ -90,23 +93,23 @@ export const ObjectListItem = ({
   const [hover, setHover] = React.useState(false);
 
   return (
-    <ButtonBase
-      id={id}
-      onClick={chooseObject}
-      focusRipple
-      style={styles.button}
+    <div
+      style={
+        isEnabled
+          ? hover
+            ? { ...styles.container, ...gdevelopTheme.list.hover }
+            : styles.container
+          : { ...styles.container, opacity: 0.384 }
+      }
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      ref={containerRef}
     >
-      <div
-        style={
-          isEnabled
-            ? hover
-              ? { ...styles.container, ...gdevelopTheme.list.hover }
-              : styles.container
-            : { ...styles.container, opacity: 0.384 }
-        }
-        onPointerEnter={() => setHover(true)}
-        onPointerLeave={() => setHover(false)}
-        ref={containerRef}
+      <ButtonBase
+        id={id}
+        onClick={chooseObject}
+        focusRipple
+        style={styles.button}
       >
         <LineStackLayout>
           <ListIcon
@@ -131,37 +134,6 @@ export const ObjectListItem = ({
                   color="primary"
                 />
               )}
-              {objectShortHeader.authors && (
-                <Tooltip
-                  title={
-                    objectShortHeader.authors.length > 0 ? (
-                      <Line>
-                        <div style={{ flexWrap: 'wrap' }}>
-                          {objectShortHeader.authors.map((author) => (
-                            <UserPublicProfileChip
-                              user={author}
-                              key={author.id}
-                              variant="outlined"
-                            />
-                          ))}
-                        </div>
-                      </Line>
-                    ) : (
-                      ''
-                    )
-                  }
-                >
-                  <IconButton
-                    size="small"
-                    onClick={(e: React.SyntheticEvent) => {
-                      e.stopPropagation();
-                      onShowDetails();
-                    }}
-                  >
-                    <CircledInfo />
-                  </IconButton>
-                </Tooltip>
-              )}
               {objectShortHeader.isDependentWithParent && (
                 <Tooltip
                   title={
@@ -176,7 +148,6 @@ export const ObjectListItem = ({
                       size="small"
                       label={<Trans>No cycle</Trans>}
                       variant="outlined"
-                      onClick={() => {}}
                     />
                   </span>
                 </Tooltip>
@@ -193,7 +164,42 @@ export const ObjectListItem = ({
             </Text>
           </Column>
         </LineStackLayout>
-      </div>
-    </ButtonBase>
+      </ButtonBase>
+      {authors && (
+        <I18n>
+          {({ i18n }) => (
+            <Tooltip
+              title={
+                authors.length > 0 ? (
+                  <Line>
+                    <div style={{ flexWrap: 'wrap' }}>
+                      {authors.map((author) => (
+                        <UserPublicProfileChip
+                          user={author}
+                          key={author.id}
+                          variant="outlined"
+                        />
+                      ))}
+                    </div>
+                  </Line>
+                ) : (
+                  ''
+                )
+              }
+            >
+              <IconButton
+                size="small"
+                aria-label={i18n._(
+                  t`Show details for ${objectShortHeader.fullName}`
+                )}
+                onClick={onShowDetails}
+              >
+                <CircledInfo />
+              </IconButton>
+            </Tooltip>
+          )}
+        </I18n>
+      )}
+    </div>
   );
 };

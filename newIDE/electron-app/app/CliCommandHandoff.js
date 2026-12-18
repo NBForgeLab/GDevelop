@@ -25,9 +25,9 @@ const argsParserOptions = {
     'results-path',
     'generation-api-url',
   ],
-  // minimist would otherwise default this boolean to `false` when the flag is
-  // absent, which would hide `gdevelop-settings.yaml`.
-  default: { 'block-on-diagnostic-errors': null },
+  // Preserve the distinction between an omitted flag and an explicit --no-
+  // override. The defaults come from the build mode and project settings.
+  default: { 'dev-tools': null, 'block-on-diagnostic-errors': null },
 };
 
 // The flags of a command forwarded with it to an already opened editor.

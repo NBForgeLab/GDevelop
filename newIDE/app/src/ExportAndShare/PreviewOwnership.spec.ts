@@ -6,7 +6,14 @@ import { findGDJS } from '../GameEngineFinder/BrowserS3GDJSFinder';
 import { browserPreviewDebuggerServer as debuggerServer } from './BrowserExporters/BrowserPreview/BrowserPreviewDebuggerServer';
 import { setGameplayTestFramePreviewLocation } from '../GameplayTests/GameplayTestFrame';
 import { putFile } from './BrowserExporters/BrowserSWPreviewLauncher/BrowserSWPreviewIndexedDB';
-import { type PreviewOptions } from './PreviewLauncher';
+import {
+  getGameViewDirectoryName,
+  type PreviewOptions,
+} from './PreviewLauncher';
+import { GameRun } from '../EmbeddedGame/GameSession';
+import { getLocalTempDir } from './LocalExporters/LocalFileSystem';
+import * as fs from 'fs';
+import * as path from 'path';
 
 jest.mock('../GameEngineFinder/BrowserS3GDJSFinder', () => ({
   findGDJS: jest.fn(),
@@ -297,6 +304,47 @@ describe('preview ownership', () => {
       'AbstractFileSystemJS',
     ]);
     expect(s3Launcher.setState).toHaveBeenCalledWith({ error: failure });
+  });
+
+  it('removes only the desktop preview owned by a failed run', async () => {
+    expect(() => getGameViewDirectoryName('../preview')).toThrow();
+    const localLauncher = new LocalPreviewLauncher(launcher.props);
+    const run = new GameRun();
+    const directory = path.join(
+      getLocalTempDir(),
+      getGameViewDirectoryName(run.id)
+    );
+    const failure = new Error('interrupted export');
+    jest
+      .spyOn(gd.Exporter.prototype, 'exportProjectForPixiPreview')
+      .mockImplementation(() => {
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(path.join(directory, 'index.html'), 'partial');
+        throw failure;
+      });
+    try {
+      await expect(
+        run.export(() =>
+          localLauncher.launchPreview(
+            makePreviewOptions({
+              project,
+              sceneName: 'Scene',
+              gameView: {
+                sceneName: 'Scene',
+                externalLayoutName: null,
+                sessionId: run.id,
+                onCleanup: run.onCleanup,
+                onReady: jest.fn(),
+              },
+            })
+          )
+        )
+      ).rejects.toBe(failure);
+      expect(fs.existsSync(path.join(directory, 'index.html'))).toBe(true);
+    } finally {
+      await run.close();
+    }
+    expect(fs.existsSync(directory)).toBe(false);
   });
 
   it('releases native resources on a desktop export error before opening a window', async () => {

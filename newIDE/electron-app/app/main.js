@@ -127,7 +127,7 @@ let lastFocusedMainWindow = null;
 /** @type {ReturnType<typeof createLiveMcpServer> | null} */
 let liveMcpServer = null;
 
-const devTools = !!args['dev-tools'];
+const devTools = args['dev-tools'] ?? isDev;
 
 // See registerGdideProtocol (used for HTML modules support)
 protocol.registerSchemesAsPrivileged([

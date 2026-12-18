@@ -4504,88 +4504,51 @@ describe('editorFunctions', () => {
       expect(effectsContainer.hasEffectNamed('ToKeep')).toBe(true);
     });
 
-    it('warns (but still adds it) when adding a 3D-only effect to a 2D-restricted layer', async () => {
-      testScene.getLayers().getLayer('').setRenderingType('2d');
-
-      const result =
-        await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction(
-          {
-            ...makeFakeLaunchFunctionOptionsWithProject(project),
-            args: {
-              scene_name: 'TestScene',
-              changed_layer_effects: [
-                {
-                  layer_name: '',
-                  effect_name: 'MyLight',
-                  effect_type: 'FakeDirectionalLight',
-                },
-              ],
-            },
-          }
-        );
-
-      expect(result.success).toBe(true);
-      expect(result.message).toContain('Created new "MyLight" effect');
-      expect(result.warnings).toContain(
-        '"MyLight" only works in 3D, but layer "" is restricted to 2D'
+    const addLayerEffect = (name: string, type: string) =>
+      editorFunctions.change_scene_properties_layers_effects_groups.launchFunction(
+        {
+          ...makeFakeLaunchFunctionOptionsWithProject(project),
+          args: {
+            scene_name: 'TestScene',
+            changed_layer_effects: [
+              { layer_name: '', effect_name: name, effect_type: type },
+            ],
+          },
+        }
       );
-      expect(
-        testScene
-          .getLayers()
-          .getLayer('')
-          .getEffects()
-          .hasEffectNamed('MyLight')
-      ).toBe(true);
-    });
 
-    it('warns (but still adds it) when adding a 2D-only effect to a 3D-restricted layer', async () => {
-      testScene.getLayers().getLayer('').setRenderingType('3d');
-
-      const result =
-        await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction(
-          {
-            ...makeFakeLaunchFunctionOptionsWithProject(project),
-            args: {
-              scene_name: 'TestScene',
-              changed_layer_effects: [
-                {
-                  layer_name: '',
-                  effect_name: 'MySepia',
-                  effect_type: 'FakeSepia',
-                },
-              ],
-            },
-          }
+    it.each([
+      ['2d', 'MyLight', 'FakeDirectionalLight'],
+      ['3d', 'MySepia', 'FakeSepia'],
+    ])(
+      'rejects incompatible effects on a %s layer without writing to either target',
+      async (dimension, name, type) => {
+        const layer = testScene.getLayers().getLayer('');
+        layer.setRenderingType(dimension);
+        const result = await addLayerEffect(name, type);
+        expect(result.success).toBe(false);
+        expect(result.warnings).toContain(
+          'Effect incompatible with this target'
         );
-
-      expect(result.success).toBe(true);
-      expect(result.message).toContain('Created new "MySepia" effect');
-      expect(result.warnings).toContain(
-        '"MySepia" only works in 2D, but layer "" is restricted to 3D'
-      );
-    });
-
-    it('does not warn when the layer allows both 2D and 3D (default)', async () => {
-      const result =
-        await editorFunctions.change_scene_properties_layers_effects_groups.launchFunction(
-          {
-            ...makeFakeLaunchFunctionOptionsWithProject(project),
-            args: {
-              scene_name: 'TestScene',
-              changed_layer_effects: [
-                {
-                  layer_name: '',
-                  effect_name: 'MyLight',
-                  effect_type: 'FakeDirectionalLight',
-                },
-              ],
-            },
-          }
+        expect(layer.getEffects().hasEffectNamed(name)).toBe(false);
+        expect(testScene.getEnvironmentEffects().hasEffectNamed(name)).toBe(
+          false
         );
+      }
+    );
 
+    it('adds a compatible 3D effect to the shared scene environment without warnings', async () => {
+      const layer = testScene.getLayers().getLayer('');
+      layer.setRenderingType('3d');
+      const result = await addLayerEffect('MyLight', 'FakeDirectionalLight');
       expect(result.success).toBe(true);
       expect(result.message).toContain('Done.');
+      expect(result.message).toContain('Created new "MyLight" effect');
       expect(result.warnings).toBeUndefined();
+      expect(testScene.getEnvironmentEffects().hasEffectNamed('MyLight')).toBe(
+        true
+      );
+      expect(layer.getEffects().hasEffectNamed('MyLight')).toBe(false);
     });
   });
 

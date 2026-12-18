@@ -191,8 +191,6 @@ export default class PreferencesProvider extends React.Component<Props, State> {
       this._getShowDeprecatedInstructionWarning.bind(this),
     setUse3DEditor: this._setUse3DEditor.bind(this),
     getUse3DEditor: this._getUse3DEditor.bind(this),
-    setUseRealTime2DEditor: this._setUseRealTime2DEditor.bind(this),
-    getUseRealTime2DEditor: this._getUseRealTime2DEditor.bind(this),
     setShowBasicProfilingCounters:
       this._setShowBasicProfilingCounters.bind(this),
     setDisableNpmScriptConfirmation:
@@ -603,22 +601,6 @@ export default class PreferencesProvider extends React.Component<Props, State> {
 
   _getUse3DEditor(): boolean {
     return this.state.values.use3DEditor;
-  }
-
-  _setUseRealTime2DEditor(useRealTime2DEditor: boolean) {
-    this.setState(
-      (state) => ({
-        values: {
-          ...state.values,
-          useRealTime2DEditor,
-        },
-      }),
-      () => this._persistValuesToLocalStorage(this.state)
-    );
-  }
-
-  _getUseRealTime2DEditor(): boolean {
-    return this.state.values.useRealTime2DEditor;
   }
 
   _setShowBasicProfilingCounters(showBasicProfilingCounters: boolean) {
@@ -1226,6 +1208,7 @@ export default class PreferencesProvider extends React.Component<Props, State> {
         editorState.editorTabs == null ? null : editorState.editorTabs,
       propertiesPanel: editorState.propertiesPanel || {},
       sceneCameraLocks: editorState.sceneCameraLocks,
+      spatialViews: editorState.spatialViews,
     };
   }
 
@@ -1251,6 +1234,12 @@ export default class PreferencesProvider extends React.Component<Props, State> {
           const mergedEditorState: EditorStateForProject = {
             ...previousEditorState,
             ...editorState,
+            ...(editorState.spatialViews && {
+              spatialViews: {
+                ...previousEditorState.spatialViews,
+                ...editorState.spatialViews,
+              },
+            }),
           };
 
           nextEditorStateByProject[projectId] = mergedEditorState;

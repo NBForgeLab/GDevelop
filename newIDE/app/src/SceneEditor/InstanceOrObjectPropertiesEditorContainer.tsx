@@ -1,3 +1,4 @@
+import { GameViewContext } from '../EmbeddedGame/GameView';
 import type { SceneCameraChange } from './SceneCameraHistory';
 import * as React from 'react';
 import { type I18n as I18nType } from '@lingui/core';
@@ -223,9 +224,17 @@ export const InstanceOrObjectPropertiesEditorContainer = React.forwardRef<
     onEditObjectGroup,
   } = props;
 
+  const view = React.useContext(GameViewContext);
+  const session = view?.visible ? view.session : null;
+  const inspector = React.useSyncExternalStore(
+    session?.subscribe ?? emptySubscribe,
+    session?.snapshot ?? emptyInspector
+  );
   return (
     <Paper background="dark" square style={styles.paper}>
-      {!!instances.length && lastSelectionType === 'instance' ? (
+      {inspector ? (
+        inspector(i18n)
+      ) : !!instances.length && lastSelectionType === 'instance' ? (
         <CompactInstancePropertiesEditor
           instances={instances}
           editObjectInPropertiesPanel={editObjectInPropertiesPanel}
@@ -372,3 +381,6 @@ export const InstanceOrObjectPropertiesEditorContainer = React.forwardRef<
     </Paper>
   );
 });
+
+const emptySubscribe = () => () => {};
+const emptyInspector = () => null;

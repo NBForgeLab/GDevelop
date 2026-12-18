@@ -15,6 +15,19 @@ Electron. They cover:
 
 The Electron project creation tests also check the project JSON on disk.
 
+## Scene editor and Game
+
+Run `npx playwright test game-view.spec.js game-scenes.spec.js --project=electron`
+to check live editing in a new 3D project and raycasting in the bundled Range
+project. Use `--project=web` to exercise the browser launcher.
+
+To run the additional Pixi Labs scenes, set `GDEVELOP_PIXI_LABS` to the
+directory containing `Range/Range.json`, `Beacon/Beacon.json`,
+`Metro/Metro.json`, `Prism/Prism.json` and `Forest/Forest.json`.
+The tests check scene startup, effect inventories, runtime instance counts,
+pause and single-step controls. They also save editor, playing and paused
+screenshots in the test output for visual inspection.
+
 ## Setup
 
 From `newIDE/e2e-tests`, install the editor and test dependencies:

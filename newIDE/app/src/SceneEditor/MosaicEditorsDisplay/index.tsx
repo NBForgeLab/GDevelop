@@ -411,7 +411,10 @@ const MosaicEditorsDisplay = React.forwardRef<
           ref={layersListRef}
           hotReloadPreviewButtonProps={props.hotReloadPreviewButtonProps}
           onBackgroundColorChanged={props.onBackgroundColorChanged}
-          gameEditorMode={props.gameEditorMode}
+          showEnvironmentControls={
+            props.instancesEditorSettings.editorMode === '3d-editor' ||
+            props.gameEditorMode === 'embedded-game'
+          }
         />
       ),
     },
@@ -491,7 +494,7 @@ const MosaicEditorsDisplay = React.forwardRef<
                   wrappedEditorRef={(editor) => {
                     editorRef.current = editor || null;
                   }}
-                  pauseRendering={!props.isActive}
+                  pauseRendering={!props.isActive || props.gameView}
                   tileMapTileSelection={props.tileMapTileSelection}
                   onSelectTileMapTile={props.onSelectTileMapTile}
                   editorViewPosition2D={props.editorViewPosition2D}

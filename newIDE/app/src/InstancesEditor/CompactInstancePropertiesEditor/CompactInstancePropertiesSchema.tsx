@@ -1,3 +1,5 @@
+import LetterZ from '../../UI/CustomSvgIcons/LetterZ';
+import { transformField } from './TransformField';
 import * as React from 'react';
 import { type I18n as I18nType } from '@lingui/core';
 import { t } from '@lingui/macro';
@@ -14,12 +16,9 @@ import enumerateLayers from '../../LayersList/EnumerateLayers';
 import { styles } from '.';
 
 import Layers from '../../UI/CustomSvgIcons/Layers';
-import LetterX from '../../UI/CustomSvgIcons/LetterX';
-import LetterY from '../../UI/CustomSvgIcons/LetterY';
 import LetterH from '../../UI/CustomSvgIcons/LetterH';
 import LetterW from '../../UI/CustomSvgIcons/LetterW';
 import LetterD from '../../UI/CustomSvgIcons/LetterD';
-import LetterZ from '../../UI/CustomSvgIcons/LetterZ';
 import Opacity from '../../UI/CustomSvgIcons/Opacity';
 import FlipHorizontal from '../../UI/CustomSvgIcons/FlipHorizontal';
 import FlipVertical from '../../UI/CustomSvgIcons/FlipVertical';
@@ -34,9 +33,6 @@ import VisibilityOff from '../../UI/CustomSvgIcons/VisibilityOff';
 import Restore from '../../UI/CustomSvgIcons/Restore';
 import Object3d from '../../UI/CustomSvgIcons/Object3d';
 import Object2d from '../../UI/CustomSvgIcons/Object2d';
-import RotateX from '../../UI/CustomSvgIcons/RotateX';
-import RotateY from '../../UI/CustomSvgIcons/RotateY';
-import RotateZ from '../../UI/CustomSvgIcons/RotateZ';
 import FlipZ from '../../UI/CustomSvgIcons/FlipZ';
 
 /**
@@ -182,73 +178,47 @@ const getRotationXAndRotationYFields = ({
 }: {
   i18n: I18nType;
 }): Schema => [
-  {
-    name: 'Rotation X',
-    getLabel: () => i18n._(t`Rotation (X)`),
-    valueType: 'number',
-    getValue: (instance: SchemaInstance) =>
-      (instance as gdInitialInstance).getRotationX(),
-    setValue: (instance: SchemaInstance, newValue: number) =>
-      (instance as gdInitialInstance).setRotationX(newValue),
-    renderLeftIcon: (className) => <RotateX className={className} />,
-  },
-  {
-    name: 'Rotation Y',
-    getLabel: () => i18n._(t`Rotation (Y)`),
-    valueType: 'number',
-    getValue: (instance: SchemaInstance) =>
-      (instance as gdInitialInstance).getRotationY(),
-    setValue: (instance: SchemaInstance, newValue: number) =>
-      (instance as gdInitialInstance).setRotationY(newValue),
-    renderLeftIcon: (className) => <RotateY className={className} />,
-  },
+  transformField<SchemaInstance>(
+    i18n,
+    'rotationX',
+    (i) => (i as gdInitialInstance).getRotationX(),
+    (i, v) => (i as gdInitialInstance).setRotationX(v)
+  ),
+  transformField<SchemaInstance>(
+    i18n,
+    'rotationY',
+    (i) => (i as gdInitialInstance).getRotationY(),
+    (i, v) => (i as gdInitialInstance).setRotationY(v)
+  ),
 ];
-const getRotationZField = ({ i18n }: { i18n: I18nType }): Field => ({
-  name: 'Angle',
-  getLabel: () => i18n._(t`Rotation (Z)`),
-  valueType: 'number',
-  getValue: (instance: SchemaInstance) =>
-    (instance as gdInitialInstance).getAngle(),
-
-  setValue: (instance: SchemaInstance, newValue: number) =>
-    (instance as gdInitialInstance).setAngle(newValue),
-
-  renderLeftIcon: (className) => <RotateZ className={className} />,
-});
+const getRotationZField = ({ i18n }: { i18n: I18nType }): Field =>
+  transformField<SchemaInstance>(
+    i18n,
+    'angle',
+    (i) => (i as gdInitialInstance).getAngle(),
+    (i, v) => (i as gdInitialInstance).setAngle(v)
+  );
 const getXAndYFields = ({ i18n }: { i18n: I18nType }): Schema => [
-  {
-    name: 'X',
-    getLabel: () => i18n._(t`X`),
-    valueType: 'number',
-    getValue: (instance: SchemaInstance) =>
-      (instance as gdInitialInstance).getX(),
-    setValue: (instance: SchemaInstance, newValue: number) =>
-      (instance as gdInitialInstance).setX(newValue),
-    renderLeftIcon: (className) => <LetterX className={className} />,
-  },
-  {
-    name: 'Y',
-    getLabel: () => i18n._(t`Y`),
-    valueType: 'number',
-    getValue: (instance: SchemaInstance) =>
-      (instance as gdInitialInstance).getY(),
-    setValue: (instance: SchemaInstance, newValue: number) =>
-      (instance as gdInitialInstance).setY(newValue),
-    renderLeftIcon: (className) => <LetterY className={className} />,
-  },
+  transformField<SchemaInstance>(
+    i18n,
+    'x',
+    (i) => (i as gdInitialInstance).getX(),
+    (i, v) => (i as gdInitialInstance).setX(v)
+  ),
+  transformField<SchemaInstance>(
+    i18n,
+    'y',
+    (i) => (i as gdInitialInstance).getY(),
+    (i, v) => (i as gdInitialInstance).setY(v)
+  ),
 ];
-const getZField = ({ i18n }: { i18n: I18nType }): Field => ({
-  name: 'Z',
-  getLabel: () => i18n._(t`Z`),
-  valueType: 'number',
-  getValue: (instance: SchemaInstance) =>
-    (instance as gdInitialInstance).getZ(),
-
-  setValue: (instance: SchemaInstance, newValue: number) =>
-    (instance as gdInitialInstance).setZ(newValue),
-
-  renderLeftIcon: (className) => <LetterZ className={className} />,
-});
+const getZField = ({ i18n }: { i18n: I18nType }): Field =>
+  transformField<SchemaInstance>(
+    i18n,
+    'z',
+    (i) => (i as gdInitialInstance).getZ(),
+    (i, v) => (i as gdInitialInstance).setZ(v)
+  );
 const getLayerField = ({
   i18n,
   layersContainer,
@@ -261,16 +231,22 @@ const getLayerField = ({
   name: 'Layer',
   getLabel: () => i18n._(t`Layer`),
   valueType: 'string',
-  getChoices: () => enumerateLayers(layersContainer).filter(({ value }) =>
-    layersContainer.getLayer(value).getRenderingType() === (is3DInstance ? '3d' : '2d')),
+  getChoices: () =>
+    enumerateLayers(layersContainer).filter(
+      ({ value }) =>
+        layersContainer.getLayer(value).getRenderingType() ===
+        (is3DInstance ? '3d' : '2d')
+    ),
   getValue: (instance: SchemaInstance) =>
     (instance as gdInitialInstance).getLayer(),
 
   setValue: (instance: SchemaInstance, newValue: string) => {
     const initial = instance as gdInitialInstance;
-    if (layersContainer.hasLayerNamed(newValue) &&
+    if (
+      layersContainer.hasLayerNamed(newValue) &&
       layersContainer.getLayer(newValue).getRenderingType() ===
-      layersContainer.getLayer(initial.getLayer()).getRenderingType())
+        layersContainer.getLayer(initial.getLayer()).getRenderingType()
+    )
       initial.setLayer(newValue);
   },
 

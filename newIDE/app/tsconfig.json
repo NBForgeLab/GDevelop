@@ -25,6 +25,7 @@
     "jsx": "react",
     "baseUrl": ".",
     "paths": {
+      "@pixi/3d/extras": ["node_modules/@pixi/3d/dist/extras/index.d.ts"],
       "GDJS-for-web-app-only": ["node_modules/GDJS-for-web-app-only"]
     }
   },

@@ -11,6 +11,7 @@ export type CompactToggleButton = {
   onClick: () => void;
   isActive: boolean;
   label?: string;
+  ariaLabel?: string;
 };
 export type CompactToggleButtonsProps = {
   id: string;
@@ -45,6 +46,8 @@ const CompactToggleButtons = ({
                 [classes.compactToggleButton]: true,
                 [classes.active]: button.isActive,
               })}
+              aria-label={button.ariaLabel}
+              aria-pressed={button.isActive}
               onClick={button.onClick}
             >
               {button.renderIcon(classes.icon)}

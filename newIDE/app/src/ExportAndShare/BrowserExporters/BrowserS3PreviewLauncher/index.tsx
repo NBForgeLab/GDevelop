@@ -2,7 +2,10 @@ import * as React from 'react';
 import BrowserPreviewErrorDialog from '../BrowserPreview/BrowserPreviewErrorDialog';
 import BrowserS3FileSystem from '../BrowserS3FileSystem';
 import { findGDJS } from '../../../GameEngineFinder/BrowserS3GDJSFinder';
-import { withPreviewExporter } from '../../PreviewExporter';
+import {
+  serializeHotReloadData,
+  withPreviewExporter,
+} from '../../PreviewExporter';
 import {
   type PreviewOptions,
   type PreviewLauncherProps,
@@ -36,15 +39,15 @@ export default class BrowserS3PreviewLauncher extends React.Component<
     error: null,
   };
 
-  _preparePreviewFiles = (): Promise<{
+  _preparePreviewFiles = (
+    prefix = makeTimestampedId()
+  ): Promise<{
     outputDir: string;
     gdjsRoot: string;
     browserS3FileSystem: BrowserS3FileSystem;
   }> => {
     return findGDJS('preview').then(({ gdjsRoot, filesContent }) => {
       console.info('GDJS found in ', gdjsRoot);
-
-      const prefix = makeTimestampedId();
 
       const outputDir = getBaseUrl() + prefix;
       const browserS3FileSystem = new BrowserS3FileSystem({
@@ -86,7 +89,10 @@ export default class BrowserS3PreviewLauncher extends React.Component<
     const lastDebuggerId = debuggerIds.length
       ? debuggerIds[debuggerIds.length - 1]
       : null;
-    const shouldHotReload = previewOptions.hotReload && lastDebuggerId !== null;
+    const shouldHotReload =
+      !previewOptions.gameView &&
+      previewOptions.hotReload &&
+      lastDebuggerId !== null;
 
     // We abuse the "hot reload" to choose if we open a new window or replace
     // the content of an existing one. But hot reload is NOT implemented (yet -
@@ -127,7 +133,8 @@ export default class BrowserS3PreviewLauncher extends React.Component<
 
     try {
       const { gdjsRoot, outputDir, browserS3FileSystem } =
-        await this._preparePreviewFiles();
+        await this._preparePreviewFiles(previewOptions.gameView?.sessionId);
+      let update: ReturnType<typeof serializeHotReloadData> | undefined;
 
       await withPreviewExporter(
         { fileSystem: browserS3FileSystem, project, gdjsRoot, outputDir },
@@ -151,7 +158,7 @@ export default class BrowserS3PreviewLauncher extends React.Component<
             );
           }
 
-          if (isNativeMobileApp()) {
+          if (isNativeMobileApp() && !previewOptions.gameView) {
             previewExportOptions.useMinimalDebuggerClient();
           } else {
             previewExportOptions.useWindowMessageDebuggerClient();
@@ -249,14 +256,32 @@ export default class BrowserS3PreviewLauncher extends React.Component<
               gdevelopResourceToken
             );
 
+          if (previewOptions.gameView?.onUpdate) {
+            previewExportOptions.setShouldClearExportFolder(false);
+            previewExportOptions.setShouldReloadProjectData(false);
+            previewExportOptions.setShouldReloadLibraries(true);
+            previewExportOptions.setShouldGenerateScenesEventsCode(true);
+          }
           exporter.exportProjectForPixiPreview(previewExportOptions);
+          if (previewOptions.gameView?.onUpdate)
+            update = serializeHotReloadData(
+              exporter,
+              project,
+              previewExportOptions
+            );
         }
       );
 
       // Upload any file that must be exported for the preview.
       await browserS3FileSystem.uploadPendingObjects();
 
-      if (previewOptions.isForInGameEdition) {
+      if (previewOptions.gameView?.onUpdate && update) {
+        previewOptions.gameView.onUpdate(update);
+        return;
+      }
+      if (previewOptions.gameView) {
+        previewOptions.gameView.onReady(outputDir + '/index.html');
+      } else if (previewOptions.isForInGameEdition) {
         setEmbeddedGameFramePreviewLocation({
           previewIndexHtmlLocation: outputDir + '/index.html',
         });

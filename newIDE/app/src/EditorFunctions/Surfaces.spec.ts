@@ -73,6 +73,8 @@ describe('finding surfaces with the in-game editor', () => {
   beforeEach(() => {
     project = gd.ProjectHelper.createNewGDJSProject();
     testScene = project.insertNewLayout('TestScene', 0);
+    testScene.getLayers().getLayer('').setRenderingType('3d');
+    testScene.insertNewLayer('HUD', testScene.getLayersCount());
     const extension = project.insertNewEventsFunctionsExtension('Kit', 0);
     const addCustomObject = (
       name: string,
@@ -139,7 +141,7 @@ describe('finding surfaces with the in-game editor', () => {
       ...makeFakeLaunchFunctionOptionsWithProject(project),
       args: {
         scope: { type: 'scene', scene_name: 'TestScene' },
-        layer_name: '',
+        layer_name: functionName === 'put_2d_instances' ? 'HUD' : '',
         ...args,
       },
     });
@@ -421,6 +423,7 @@ describe('finding surfaces with the in-game editor', () => {
         .insertNew('Island', 0);
       island.markAsRenderedIn3D(true);
       const variant = island.getDefaultVariant();
+      variant.getLayers().getLayer('').setRenderingType('3d');
       variant.getObjects().insertNewObject(project, 'Kit::House', 'House', 0);
       mockShownLocation = {
         sceneName: null,

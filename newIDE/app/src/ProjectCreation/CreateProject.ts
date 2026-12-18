@@ -106,9 +106,12 @@ export const createBlankScene = (
   const settings = prepareInstancesEditorSettings(
     {
       editorMode: kind === '3d' ? '3d-editor' : '2d-editor',
-      gameEditorMode: kind === '3d' ? 'embedded-game' : 'instances-editor',
+      gameEditorMode: 'instances-editor',
     },
-    Math.max(project.getGameResolutionWidth(), project.getGameResolutionHeight())
+    Math.max(
+      project.getGameResolutionWidth(),
+      project.getGameResolutionHeight()
+    )
   );
   unserializeFromJSObject(scene.getAssociatedEditorSettings(), settings);
   scene.updateBehaviorsSharedData(project);
@@ -187,7 +190,8 @@ export const canChangeLayerKind = (
   scene: gdLayout,
   layer: gdLayer
 ): boolean => {
-  if (layer.isLightingLayer() || layer.getEffects().getEffectsCount()) return false;
+  if (layer.isLightingLayer() || layer.getEffects().getEffectsCount())
+    return false;
   const finder = new gd.HighestZOrderFinder();
   try {
     finder.restrictSearchToLayer(layer.getName());
@@ -244,7 +248,8 @@ export const createNewEmptyProject = ({
   resolution?: { width: number; height: number };
 }): NewProjectSource => {
   const project: gdProject = gd.ProjectHelper.createNewGDJSProject();
-  if (resolution) project.setGameResolutionSize(resolution.width, resolution.height);
+  if (resolution)
+    project.setGameResolutionSize(resolution.width, resolution.height);
   // Projects loaded from a file get these folders when they don't have any.
   project.addDefaultEventsFunctionsExtensionsFolders();
   createBlankScene(project, sceneName, 0, sceneKind);

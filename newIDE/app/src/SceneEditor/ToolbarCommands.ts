@@ -1,6 +1,7 @@
 import { useCommand } from '../CommandPalette/CommandHooks';
 
 type Props = {
+  gameView: boolean;
   toggleObjectsList: () => void;
   toggleObjectGroupsList: () => void;
   togglePropertiesPanel: () => void;
@@ -39,31 +40,32 @@ const ToolbarCommands = (props: Props): null => {
     handler: props.toggleLayersList,
   });
 
-  useCommand('SCENE_EDITOR_UNDO', props.canUndo, {
+  const editing = !props.gameView;
+  useCommand('SCENE_EDITOR_UNDO', editing && props.canUndo, {
     handler: props.undo,
   });
 
-  useCommand('SCENE_EDITOR_REDO', props.canRedo, {
+  useCommand('SCENE_EDITOR_REDO', editing && props.canRedo, {
     handler: props.redo,
   });
 
-  useCommand('DELETE_INSTANCES', props.canDeleteSelection, {
+  useCommand('DELETE_INSTANCES', editing && props.canDeleteSelection, {
     handler: props.deleteSelection,
   });
 
-  useCommand('TOGGLE_WINDOW_MASK', true, {
+  useCommand('TOGGLE_WINDOW_MASK', editing, {
     handler: props.toggleWindowMask,
   });
 
-  useCommand('TOGGLE_GRID', true, {
+  useCommand('TOGGLE_GRID', editing, {
     handler: props.toggleGrid,
   });
 
-  useCommand('OPEN_SETUP_GRID', true, {
+  useCommand('OPEN_SETUP_GRID', editing, {
     handler: props.setupGrid,
   });
 
-  useCommand('OPEN_SCENE_VARIABLES', true, {
+  useCommand('OPEN_SCENE_VARIABLES', editing, {
     handler: props.onOpenSceneVariables,
   });
 

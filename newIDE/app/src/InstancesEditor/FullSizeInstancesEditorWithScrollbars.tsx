@@ -434,7 +434,11 @@ const FullSizeInstancesEditorWithScrollbars = (
             <div
               style={{
                 // Keep it in the DOM, so we can register the mouse down event.
-                visibility: showScrollbars.current ? 'visible' : 'hidden',
+                visibility:
+                  props.instancesEditorSettings.editorMode === '2d-editor' &&
+                  showScrollbars.current
+                    ? 'visible'
+                    : 'hidden',
               }}
               className="canvas-vertical-scrollbar-track"
               ref={yScrollbarTrack}
@@ -454,7 +458,11 @@ const FullSizeInstancesEditorWithScrollbars = (
             <div
               style={{
                 // Keep it in the DOM, so we can register the mouse down event.
-                visibility: showScrollbars.current ? 'visible' : 'hidden',
+                visibility:
+                  props.instancesEditorSettings.editorMode === '2d-editor' &&
+                  showScrollbars.current
+                    ? 'visible'
+                    : 'hidden',
               }}
               className="canvas-horizontal-scrollbar-track"
               ref={xScrollbarTrack}

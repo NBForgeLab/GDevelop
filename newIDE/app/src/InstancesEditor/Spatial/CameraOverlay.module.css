@@ -1,0 +1,37 @@
+.icon,
+.lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border: none;
+  border-radius: 3px;
+  padding: 0;
+  transform: translate(-100%, -100%);
+}
+.icon {
+  background: #d5e6fa;
+  width: 22px;
+  height: 16px;
+  cursor: pointer;
+}
+.icon[aria-pressed='true'] {
+  background: #58ceff;
+}
+.icon::after {
+  content: '';
+  display: block;
+  margin: auto;
+  border-radius: 50%;
+  background: #153c5e;
+  width: 10px;
+  height: 10px;
+}
+.lens {
+  background: #153c5e;
+  color: white;
+  padding: 4px 6px;
+  cursor: ns-resize;
+  touch-action: none;
+  font-variant-numeric: tabular-nums;
+}

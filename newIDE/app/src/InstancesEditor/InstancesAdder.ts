@@ -17,16 +17,32 @@ export const resolveInstanceLayer = (
   objectName: string,
   preferred: string
 ): string | null => {
-  const { project, layersContainer, objectsContainer, globalObjectsContainer } = context;
-  const object = getObjectByName(globalObjectsContainer, objectsContainer, objectName);
+  const { project, layersContainer, objectsContainer, globalObjectsContainer } =
+    context;
+  const object = getObjectByName(
+    globalObjectsContainer,
+    objectsContainer,
+    objectName
+  );
   if (!object) return null;
-  const metadata = gd.MetadataProvider.getObjectMetadata(project.getCurrentPlatform(), object.getType());
-  const kind = metadata.isRenderedIn3D() ? '3d' : '2d';
-  if (layersContainer.hasLayerNamed(preferred) &&
-      layersContainer.getLayer(preferred).getRenderingType() === kind) return preferred;
+  const type = object.getType();
+  // Project-defined objects can be placed before extension metadata is rebuilt.
+  const is3D = project.hasEventsBasedObject(type)
+    ? project.getEventsBasedObject(type).isRenderedIn3D()
+    : gd.MetadataProvider.getObjectMetadata(
+        project.getCurrentPlatform(),
+        type
+      ).isRenderedIn3D();
+  const kind = is3D ? '3d' : '2d';
+  if (
+    layersContainer.hasLayerNamed(preferred) &&
+    layersContainer.getLayer(preferred).getRenderingType() === kind
+  )
+    return preferred;
   for (let index = 0; index < layersContainer.getLayersCount(); ++index) {
     const layer = layersContainer.getLayerAt(index);
-    if (!layer.isLightingLayer() && layer.getRenderingType() === kind) return layer.getName();
+    if (!layer.isLightingLayer() && layer.getRenderingType() === kind)
+      return layer.getName();
   }
   return null;
 };
@@ -66,7 +82,11 @@ export const addSerializedInstances = ({
         project
       );
       const destination = doesObjectExistInContext(instance.getObjectName())
-        ? resolveInstanceLayer(placement, instance.getObjectName(), instance.getLayer())
+        ? resolveInstanceLayer(
+            placement,
+            instance.getObjectName(),
+            instance.getLayer()
+          )
         : null;
       if (destination === null) {
         instance.delete();
@@ -122,7 +142,12 @@ export default class InstancesAdder {
   _instancesEditorSettings: InstancesEditorSettings;
   _zOrderFinder: gdHighestZOrderFinder;
 
-  constructor({ project, instances, instancesEditorSettings, placement }: Props) {
+  constructor({
+    project,
+    instances,
+    instancesEditorSettings,
+    placement,
+  }: Props) {
     this._placement = placement;
     this._project = project;
     this._instances = instances;
@@ -171,13 +196,17 @@ export default class InstancesAdder {
   addInstances = (
     pos: [number, number],
     objectNames: Array<string>,
-    layer: string
+    layer: string,
+    z?: number
   ): Array<gdInitialInstance> => {
     this._zOrderFinder.reset();
     this._instances.iterateOverInstances(this._zOrderFinder);
     const zOrder = this._zOrderFinder.getHighestZOrder() + 1;
 
-    const newPos = roundPositionsToGrid(pos, this._instancesEditorSettings);
+    const newPos =
+      z === undefined
+        ? roundPositionsToGrid(pos, this._instancesEditorSettings)
+        : pos;
     const addedInstances = objectNames.flatMap((objectName) => {
       const target = resolveInstanceLayer(this._placement, objectName, layer);
       if (target === null) return [];
@@ -186,6 +215,7 @@ export default class InstancesAdder {
       instance.setObjectName(objectName);
       instance.setX(newPos[0]);
       instance.setY(newPos[1]);
+      if (z !== undefined) instance.setZ(z);
       instance.setLayer(target);
       instance.setZOrder(zOrder);
 
@@ -202,42 +232,15 @@ export default class InstancesAdder {
   createOrUpdateTemporaryInstancesFromObjectNames = (
     pos: [number, number],
     objectNames: Array<string>,
-    layer: string
+    layer: string,
+    z?: number
   ) => {
     if (!objectNames.length) return;
-
     if (!this._temporaryInstances.length) {
-      this._createTemporaryInstancesFromObjectNames(pos, objectNames, layer);
+      this._temporaryInstances = this.addInstances(pos, objectNames, layer, z);
     } else {
-      this.updateTemporaryInstancePositions(pos);
+      this.updateTemporaryInstancePositions(pos, z);
     }
-  };
-
-  _createTemporaryInstancesFromObjectNames = (
-    pos: [number, number],
-    objectNames: Array<string>,
-    layer: string
-  ) => {
-    this.deleteTemporaryInstances();
-
-    this._zOrderFinder.reset();
-    this._instances.iterateOverInstances(this._zOrderFinder);
-    const zOrder = this._zOrderFinder.getHighestZOrder() + 1;
-
-    const newPos = roundPositionsToGrid(pos, this._instancesEditorSettings);
-    this._temporaryInstances = objectNames.flatMap((objectName) => {
-      const target = resolveInstanceLayer(this._placement, objectName, layer);
-      if (target === null) return [];
-      const instance: gdInitialInstance =
-        this._instances.insertNewInitialInstance();
-      instance.setObjectName(objectName);
-      instance.setX(newPos[0]);
-      instance.setY(newPos[1]);
-      instance.setLayer(target);
-      instance.setZOrder(zOrder);
-
-      return instance;
-    });
   };
 
   /**
@@ -245,12 +248,17 @@ export default class InstancesAdder {
    * (specified in scene coordinates). Useful when dragging these instances.
    */
   updateTemporaryInstancePositions = (
-    pos: [number, number]
+    pos: [number, number],
+    z?: number
   ): Array<gdInitialInstance> => {
-    const newPos = roundPositionsToGrid(pos, this._instancesEditorSettings);
+    const newPos =
+      z === undefined
+        ? roundPositionsToGrid(pos, this._instancesEditorSettings)
+        : pos;
     this._temporaryInstances.forEach((instance) => {
       instance.setX(newPos[0]);
       instance.setY(newPos[1]);
+      if (z !== undefined) instance.setZ(z);
     });
 
     return this._temporaryInstances;

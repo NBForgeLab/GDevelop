@@ -385,7 +385,7 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
                 instancesEditorShortcutsCallbacks={
                   props.instancesEditorShortcutsCallbacks
                 }
-                pauseRendering={!props.isActive}
+                pauseRendering={!props.isActive || props.gameView}
                 showObjectInstancesIn3D={values.use3DEditor}
                 showBasicProfilingCounters={values.showBasicProfilingCounters}
                 tileMapTileSelection={props.tileMapTileSelection}
@@ -632,7 +632,10 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
                     props.hotReloadPreviewButtonProps
                   }
                   onBackgroundColorChanged={props.onBackgroundColorChanged}
-                  gameEditorMode={props.gameEditorMode}
+                  showEnvironmentControls={
+                    props.instancesEditorSettings.editorMode === '3d-editor' ||
+                    props.gameEditorMode === 'embedded-game'
+                  }
                 />
               )}
             </SwipeableDrawer>

@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 export type UnsavedChanges = {
+  subscribe?: (listener: () => void) => () => void;
   hasUnsavedChanges: boolean;
   sealUnsavedChanges: () => void;
   triggerUnsavedChanges: () => void;
@@ -33,12 +34,21 @@ export const UnsavedChangesContextProvider = (
   const changesCount = React.useRef<number>(0); // Cannot be stored in a state variable, otherwise it re-renders children at each change.
   const timeOfFirstChangeSinceLastSave = React.useRef<number | null>(null); // Cannot be stored in a state variable, otherwise it re-renders children at each change.
 
+  const listeners = React.useRef(new Set<() => void>());
+  const subscribe = React.useCallback((listener: () => void) => {
+    listeners.current.add(listener);
+    return () => {
+      listeners.current.delete(listener);
+    };
+  }, []);
+
   const triggerUnsavedChanges = React.useCallback((): void => {
     if (changesCount.current === 0) {
       timeOfFirstChangeSinceLastSave.current = Date.now();
     }
     changesCount.current = changesCount.current + 1;
     setHasUnsavedChanges(true);
+    listeners.current.forEach((listener) => listener());
   }, []);
 
   const sealUnsavedChanges = React.useCallback((): void => {
@@ -56,6 +66,7 @@ export const UnsavedChangesContextProvider = (
   const value = React.useMemo(
     () => ({
       hasUnsavedChanges,
+      subscribe,
       triggerUnsavedChanges,
       sealUnsavedChanges,
       getChangesCount,
@@ -63,6 +74,7 @@ export const UnsavedChangesContextProvider = (
     }),
     [
       hasUnsavedChanges,
+      subscribe,
       triggerUnsavedChanges,
       sealUnsavedChanges,
       getChangesCount,
