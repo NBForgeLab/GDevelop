@@ -24,7 +24,7 @@ test('opens and cancels the new project dialog from the home page', async ({
   ).toBeVisible();
 });
 
-test('creates an empty project with an editable scene', async ({ editor }) => {
+test('opens Create by default and creates an editable 3D project directly', async ({ editor }) => {
   const name = 'Playwright Empty Game';
   await createEmptyProject(editor, name);
   await expect(
@@ -40,8 +40,9 @@ test('creates an empty project with an editable scene', async ({ editor }) => {
       windowHeight: 1280,
     });
     expect(project.layouts).toHaveLength(1);
-    expect(project.layouts[0].layers.map(layer => layer.renderingType)).toEqual(['2d']);
-    expect(project.layouts[0].environmentEffects || []).toHaveLength(0);
+    expect(project.layouts[0].layers.map(layer => layer.renderingType)).toEqual(['3d']);
+    expect(project.layouts[0].sceneCameras).toHaveLength(1);
+    expect(project.layouts[0].environmentEffects).toHaveLength(4);
   }
 });
 
@@ -52,7 +53,7 @@ test('creates a 3D scene, shares its environment and detaches a local copy', asy
   const name = 'Playwright Shared World';
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await createEmptyProject(editor, name, '3D');
+  await createEmptyProject(editor, name);
   await expect(page.getByLabel('3D scene',{exact:true})).toBeVisible();
   await expect(page.locator('iframe[title="Play scene"]')).toHaveCount(0);
   const share = () => page.getByRole('button', { name: 'Share this environment', exact: true });

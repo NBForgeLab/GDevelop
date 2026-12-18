@@ -24,7 +24,7 @@ test("edits live instances and reloads event code in the same Game document", as
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click({ timeout: 20000 });
-  await createEmptyProject(editor, "Live Game", "3D");
+  await createEmptyProject(editor, "Live Game");
   const view = page.getByLabel("3D scene", { exact: true });
   await expect(view).toBeVisible();
   await expect(page.locator('iframe[title="Play scene"]')).toHaveCount(0);

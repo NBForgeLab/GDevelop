@@ -30,7 +30,9 @@ describe('initial scene camera', () => {
       const source = createBlankScene(project, 'Source', 0, '2d');
       const target = createBlankScene(project, 'Target', 1, '2d');
       expect(project.shareEnvironment(source, 'Empty')).toBe(true);
-      expect(project.linkEnvironment(target, source.getEnvironmentId())).toBe(true);
+      expect(project.linkEnvironment(target, source.getEnvironmentId())).toBe(
+        true
+      );
       insertSceneLayer(project, target, 'World', 1, '3d');
       expect(source.getSceneCamerasCount()).toBe(0);
       expect(target.getSceneCamerasCount()).toBe(1);
@@ -47,7 +49,7 @@ describe('initial scene camera', () => {
       const { project } = createNewEmptyProject({
         creationSource: 'default',
         sceneName: 'Level',
-        sceneKind: path === 'project' ? '3d' : '2d',
+        sceneKind: path === 'project' ? undefined : '2d',
         resolution: { width: 720, height: 1280 },
       });
       if (!project) throw new Error('Missing project');
@@ -178,7 +180,9 @@ describe('scene-owned environment', () => {
     try {
       const scene = createBlankScene(project, 'Level', 0, kind);
       expect(scene.getLayersCount()).toBe(1);
-      expect(serializeToJSObject(scene.getAssociatedEditorSettings())).toMatchObject({
+      expect(
+        serializeToJSObject(scene.getAssociatedEditorSettings())
+      ).toMatchObject({
         gridColor: 0x9eb4ff,
         gridAlpha: 0.8,
         gridWidth: 32,

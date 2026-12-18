@@ -37,7 +37,7 @@ test('manage independent 3D cameras by ID and restore their lenses', async ({
       await button('3D cameras').click();
     await expect(page.locator('#scene-camera-selection')).toBeVisible();
   };
-  await createEmptyProject(editor, name, '3D');
+  await createEmptyProject(editor, name);
   await open();
   const selection = () => page.locator('#scene-camera-selection');
   const start = () => page.locator('#scene-camera-start');
@@ -158,7 +158,7 @@ test('pick a camera and drag the lens and move handles without changing the star
   const { page } = editor;
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await createEmptyProject(editor, 'Camera handles', '3D');
+  await createEmptyProject(editor, 'Camera handles');
   await expect(scene(page)).toBeVisible();
   const selection = page.locator('#scene-camera-selection');
   const button = (name) => page.getByRole('button', { name, exact: true });
@@ -263,7 +263,7 @@ test('look through is read only and pilot applies a single camera gesture', asyn
 }, testInfo) => {
   test.setTimeout(300000);
   const { page } = editor;
-  await createEmptyProject(editor, 'Camera navigation', '3D');
+  await createEmptyProject(editor, 'Camera navigation');
   const overlay = scene(page);
   await expect(overlay).toBeVisible();
   const button = (name) => page.getByRole('button', { name, exact: true });

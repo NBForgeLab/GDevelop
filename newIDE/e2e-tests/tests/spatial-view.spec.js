@@ -25,7 +25,7 @@ test("preserves the editor view across reopen and bounds Pilot rotation", async 
     );
   };
 
-  await createEmptyProject(editor, "Spatial navigation", "3D");
+  await createEmptyProject(editor, "Spatial navigation");
   await openCameraPanel();
   const initial = await viewPose();
   const rect = await view.boundingBox();

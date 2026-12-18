@@ -12,7 +12,7 @@ test('3D world grid visibility and settings stay independent of snapping', async
     if (message.type() === 'error' && /shader|WebGL/i.test(message.text()))
       errors.push(message.text());
   });
-  await createEmptyProject(editor, 'Grid test', '3D');
+  await createEmptyProject(editor, 'Grid test');
   const { scene, dropBox, selectedTransform } = require('../project-gizmo');
   const view = scene(page);
   await expect(view).toBeVisible();

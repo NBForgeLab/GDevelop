@@ -488,7 +488,7 @@ export const initialPreferences = {
     resourcesImporationBehavior: 'ask' as ResourceImportationBehavior,
     eventsSheetCancelInlineParameter: 'apply' as 'cancel' | 'apply',
     showExperimentalExtensions: false,
-    showCreateSectionByDefault: false,
+    showCreateSectionByDefault: true,
     showInAppTutorialDeveloperMode: false,
     openDiagnosticReportAutomatically: true,
     blockPreviewAndExportOnDiagnosticErrors: false,

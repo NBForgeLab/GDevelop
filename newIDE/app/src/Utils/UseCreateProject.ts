@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { t } from '@lingui/macro';
 import {
-  chooseSceneKind,
   createNewEmptyProject,
   createNewProjectFromExampleShortHeader,
   createNewProjectFromPrivateGameTemplate,
@@ -129,7 +128,7 @@ const useCreateProject = ({
   const profile = authenticatedUser.profile;
   const unsavedChanges = React.useContext(UnsavedChangesContext);
   const preferences = React.useContext(PreferencesContext);
-  const { showAlert, showYesNoCancel } = useAlertDialog();
+  const { showAlert } = useAlertDialog();
   const { getInAppTutorialShortHeader } =
     React.useContext(InAppTutorialContext);
   const { tutorials } = React.useContext(TutorialContext);
@@ -367,20 +366,18 @@ const useCreateProject = ({
 
   const createEmptyProject = React.useCallback(
     async (newProjectSetup: NewProjectSetup): Promise<CreateProjectResult> => {
-      const sceneKind = await chooseSceneKind(showYesNoCancel);
-      if (!sceneKind) return { createdProject: null };
       beforeCreatingProject();
       const newProjectSource = createNewEmptyProject({
         sceneName: initialSceneName,
-        sceneKind,
-        resolution: newProjectSetup.width && newProjectSetup.height
-          ? { width: newProjectSetup.width, height: newProjectSetup.height }
-          : undefined,
+        resolution:
+          newProjectSetup.width && newProjectSetup.height
+            ? { width: newProjectSetup.width, height: newProjectSetup.height }
+            : undefined,
         creationSource: newProjectSetup.creationSource,
       });
       return await createProject(newProjectSource, newProjectSetup);
     },
-    [beforeCreatingProject, createProject, initialSceneName, showYesNoCancel]
+    [beforeCreatingProject, createProject, initialSceneName]
   );
 
   const createProjectFromExample = React.useCallback(

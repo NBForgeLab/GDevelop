@@ -239,12 +239,12 @@ const getCompositeSlug = (
 export const createNewEmptyProject = ({
   creationSource,
   sceneName,
-  sceneKind,
+  sceneKind = '3d',
   resolution,
 }: {
   creationSource: NewProjectCreationSource;
   sceneName: string;
-  sceneKind: SceneLayerKind;
+  sceneKind?: SceneLayerKind;
   resolution?: { width: number; height: number };
 }): NewProjectSource => {
   const project: gdProject = gd.ProjectHelper.createNewGDJSProject();

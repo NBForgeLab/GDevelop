@@ -6,7 +6,7 @@ const startProject = async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Unable to open the project' })
   ).toBeHidden();
-  await createTab.click();
+  await expect(page.locator('#home-create-project-button')).toBeVisible();
   await page.locator('#home-create-project-button').click();
   return page.locator('#project-pre-creation-dialog');
 };
@@ -28,17 +28,15 @@ const selectProjectStorage = async (editor, dialog) => {
 const createButton = (dialog) =>
   dialog.getByRole('button', { name: 'Create new game', exact: true });
 
-const expectSceneEditor = async ({ page }, dialog, kind = '2D') => {
-  await page
-    .getByRole('button', { name: kind + ' scene', exact: true })
-    .click();
+const expectSceneEditor = async ({ page }, dialog) => {
   await expect(dialog).toBeHidden();
+  await expect(page.getByLabel('3D scene', { exact: true })).toBeVisible();
   await expect(
     page.locator('#scene-editor[data-active="true"] #objects-list')
   ).toBeVisible();
 };
 
-const createEmptyProject = async (editor, name, kind = '2D') => {
+const createEmptyProject = async (editor, name) => {
   const dialog = await startProject(editor);
   await dialog.locator('#empty-project-tile').click();
   const portraitSize = dialog.getByRole('button', {
@@ -49,7 +47,7 @@ const createEmptyProject = async (editor, name, kind = '2D') => {
   await dialog.getByRole('textbox', { name: 'Project name' }).fill(name);
   await selectProjectStorage(editor, dialog);
   await createButton(dialog).click();
-  await expectSceneEditor(editor, dialog, kind);
+  await expectSceneEditor(editor, dialog);
 };
 
 module.exports = {
