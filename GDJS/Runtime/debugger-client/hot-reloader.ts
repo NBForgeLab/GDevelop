@@ -23,6 +23,8 @@ namespace gdjs {
 
   type HotReloadOptions = {
     shouldReloadResources: boolean;
+    /** Files changed on disk even though their project entries are identical. */
+    changedResourceNames?: string[];
     projectData: ProjectData;
     runtimeGameOptions: RuntimeGameOptions;
   };
@@ -349,11 +351,14 @@ namespace gdjs {
             oldBehaviorConstructors,
             gdjs.behaviorsTypes.items
           );
-          await this._hotReloadRuntimeGame(
-            oldProjectData,
-            newProjectData,
-            changedRuntimeBehaviors,
-            this._runtimeGame
+          await this._runtimeGame.withSceneRenderingSuspended(() =>
+            this._hotReloadRuntimeGame(
+              oldProjectData,
+              newProjectData,
+              changedRuntimeBehaviors,
+              this._runtimeGame,
+              options.changedResourceNames
+            )
           );
         }
       } catch (e) {
@@ -526,11 +531,24 @@ namespace gdjs {
       return Promise.all(reloadPromises);
     }
 
+    private _refreshResources(
+      container: RuntimeInstanceContainer,
+      names: ReadonlySet<string>
+    ): void {
+      for (const instance of container.getAdhocListOfAllInstances()) {
+        const data = container._objects.get(instance.getName());
+        if (data) instance.onResourcesReloaded(data, names);
+        if (instance instanceof gdjs.CustomRuntimeObject)
+          this._refreshResources(instance.getChildrenContainer(), names);
+      }
+    }
+
     async _hotReloadRuntimeGame(
       oldProjectData: ProjectData,
       newProjectData: ProjectData,
       changedRuntimeBehaviors: ChangedRuntimeBehavior[],
-      runtimeGame: gdjs.RuntimeGame
+      runtimeGame: gdjs.RuntimeGame,
+      changedResourceNames: string[] = []
     ): Promise<void> {
       const sceneStack = runtimeGame.getSceneStack();
       const currentScene = sceneStack.getCurrentScene();
@@ -544,7 +562,27 @@ namespace gdjs {
       }
       // Update project data and re-load assets (sound/image/font/json managers
       // will take care of reloading only what is needed).
-      runtimeGame.getResourceLoader().registerOptionalManagersForHotReload();
+      const loader = runtimeGame.getResourceLoader();
+      loader.registerOptionalManagersForHotReload();
+      // Resolve aliases and dispose using the old file and manager, before
+      // setProjectData replaces the resource table.
+      const changed = new Set(changedResourceNames);
+      const next = HotReloader.indexByName(newProjectData.resources.resources);
+      const changedFiles = new Set<string>();
+      for (const name of changedResourceNames) {
+        const file = next.get(name)?.file;
+        if (file) changedFiles.add(file);
+      }
+      for (const previous of oldProjectData.resources.resources) {
+        const replacement = next.get(previous.name);
+        if (
+          !replacement ||
+          changedFiles.has(previous.file) ||
+          !HotReloader.deepEqual(previous, replacement)
+        )
+          changed.add(previous.name);
+      }
+      loader.invalidateResources(changed);
       runtimeGame.setProjectData(newProjectData);
       await runtimeGame.loadFirstAssetsAndStartBackgroundLoading(
         currentScene.getName(),
@@ -602,6 +640,8 @@ namespace gdjs {
             changedRuntimeBehaviors,
             runtimeScene
           );
+
+          if (changed.size) this._refreshResources(runtimeScene, changed);
 
           // Update extension's scene variables.
           for (const newExtensionData of newProjectData.eventsFunctionsExtensions) {

@@ -235,6 +235,19 @@ namespace gdjs {
      */
     _paused: boolean = false;
 
+    // Pausing stops simulation but keeps rendering the inspector. During a
+    // resource replacement even a render-only frame would use disposed assets.
+    private _pendingSceneUpdates = 0;
+
+    async withSceneRenderingSuspended(update: () => Promise<void>): Promise<void> {
+      this._pendingSceneUpdates++;
+      try {
+        await update();
+      } finally {
+        this._pendingSceneUpdates--;
+      }
+    }
+
     /**
      * True during the first frame the game is back from being hidden.
      * This has nothing to do with `_paused`.
@@ -1383,6 +1396,10 @@ namespace gdjs {
             }
             const elapsedTime = accumulatedElapsedTime;
             accumulatedElapsedTime = 0;
+
+            // Keep the last complete frame until all scene objects have
+            // rebound their resources. Resize notifications must wait too.
+            if (this._pendingSceneUpdates > 0) return true;
 
             // Manage resize events.
             if (this._notifyScenesForGameResolutionResize) {

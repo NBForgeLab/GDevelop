@@ -43,6 +43,7 @@ namespace gdjs {
      * Map associating a resource name to the loaded PixiJS texture.
      */
     private _loadedTextures = new gdjs.ResourceCache<PIXI.Texture>();
+    private readonly _loadingTextures = new Map<string, Promise<void>>();
 
     /**
      * Map associating a resource name to the loaded 3D repeating PixiJS texture.
@@ -435,12 +436,26 @@ namespace gdjs {
     /**
      * Load the specified resources, so that textures are loaded and can then be
      * used by calling `getPIXITexture`.
-     * @param onProgress Callback called each time a new file is loaded.
      */
     async _loadTexture(resource: ResourceData): Promise<void> {
-      if (this._loadedTextures.get(resource)) {
-        return;
+      if (this._loadedTextures.get(resource)) return;
+      // Concurrent requests for aliases must share the same texture, just
+      // like requests made after the first load has completed.
+      const pending = this._loadingTextures.get(resource.file);
+      if (pending) {
+        await pending;
+        if (this._loadedTextures.get(resource)) return;
       }
+      const loading = this._loadUncachedTexture(resource);
+      this._loadingTextures.set(resource.file, loading);
+      try {
+        await loading;
+      } finally {
+        this._loadingTextures.delete(resource.file);
+      }
+    }
+
+    private async _loadUncachedTexture(resource: ResourceData): Promise<void> {
       const resourceUrl = this._resourceLoader.getFullUrl(resource.file);
       try {
         if (resource.kind === 'video') {

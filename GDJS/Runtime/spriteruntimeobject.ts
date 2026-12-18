@@ -114,6 +114,20 @@ namespace gdjs {
       this.onCreated();
     }
 
+    override onResourcesReloaded(
+      data: SpriteObjectData,
+      names: ReadonlySet<string>
+    ) {
+      if (
+        data.animations.some((animation) =>
+          animation.directions.some((direction) =>
+            direction.sprites.some((frame) => names.has(frame.image))
+          )
+        )
+      )
+        this.updateFromObjectData(data, data);
+    }
+
     updateFromObjectData(
       oldObjectData: SpriteObjectData,
       newObjectData: SpriteObjectData

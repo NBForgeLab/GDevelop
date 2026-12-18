@@ -266,6 +266,66 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
     return currentFrame ? currentFrame.image : null;
   };
 
+  it('refreshes replaced images on live sprites and preserves unchanged textures', async () => {
+    /** @param {number} width */
+    const project = (width) => {
+      const data = createProjectData({
+        layouts: [createSceneData({ instances: [{ persistentUuid: '1' }] })],
+      });
+      /** @param {string} name @param {number} w @returns {ResourceData} */
+      const image = (name, w) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = 8;
+        return {
+          name,
+          file: canvas.toDataURL(),
+          kind: 'image',
+          smoothed: true,
+          metadata: '',
+          userAdded: true,
+        };
+      };
+      data.resources.resources = [image('ResourceA', width), image('Other', 7)];
+      data.usedResources = [{ name: 'ResourceA' }, { name: 'Other' }];
+      return data;
+    };
+    const old = project(13);
+    const game = new gdjs.RuntimeGame(old);
+    await game.loadFirstAssetsAndStartBackgroundLoading('Scene1', () => {});
+    game._sceneStack.push('Scene1');
+    const scene = game.getSceneStack().getCurrentScene();
+    if (!scene) throw new Error('Missing scene');
+    const sprite = scene.getInstancesOf('MyObject')[0];
+    const manager = game.getImageManager();
+    const other = manager.getPIXITexture('Other');
+    expect(sprite.getWidth()).to.be(13);
+    const reloader = new gdjs.HotReloader(game);
+    const replacement = project(27);
+    await reloader._hotReloadRuntimeGame(old, replacement, [], game);
+    expect(manager.getPIXITexture('ResourceA').width).to.be(27);
+    expect(sprite.getWidth()).to.be(27);
+    expect(manager.getPIXITexture('Other')).to.be(other);
+
+    // A watcher can report only one name for a file shared by two resources.
+    const shared = project(27);
+    shared.resources.resources.push({
+      ...shared.resources.resources[0],
+      name: 'Alias',
+    });
+    shared.usedResources.push({ name: 'Alias' });
+    await reloader._hotReloadRuntimeGame(replacement, shared, [], game);
+    const previous = manager.getPIXITexture('ResourceA');
+    expect(manager.getPIXITexture('Alias')).to.be(previous);
+    await reloader._hotReloadRuntimeGame(shared, shared, [], game, ['Alias']);
+    expect(manager.getPIXITexture('ResourceA')).not.to.be(previous);
+    expect(manager.getPIXITexture('Alias')).to.be(
+      manager.getPIXITexture('ResourceA')
+    );
+    expect(sprite.getWidth()).to.be(27);
+    expect(manager.getPIXITexture('Other')).to.be(other);
+  });
+
   it('creates layer destinations before moving and adding instances on a reload', async () => {
     const original = createSceneData({
       instances: [{ persistentUuid: '1', layer: 'Old' }],

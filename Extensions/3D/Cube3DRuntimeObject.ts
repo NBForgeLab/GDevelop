@@ -286,6 +286,15 @@ namespace gdjs {
       // Bottom texture should not change based on that setting.
     }
 
+    override onResourcesReloaded(
+      data: Cube3DObjectData,
+      names: ReadonlySet<string>
+    ) {
+      this._faceResourceNames.forEach((name, index) => {
+        if (names.has(name)) this._renderer.updateFace(index);
+      });
+    }
+
     updateFromObjectData(
       oldObjectData: Cube3DObjectData,
       newObjectData: Cube3DObjectData

@@ -606,6 +606,9 @@ namespace gdjs {
       initialInstanceData: InstanceData
     ): void {}
 
+    /** Rebind assets whose contents changed without an object definition edit. */
+    onResourcesReloaded(data: ObjectData, names: ReadonlySet<string>): void {}
+
     /**
      * Called when the object must be updated using the specified objectData. This is the
      * case during hot-reload, and is only called if the object was modified.

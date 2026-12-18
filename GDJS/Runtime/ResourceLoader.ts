@@ -171,6 +171,7 @@ namespace gdjs {
     private _spineManager: SpineManager | null = null;
     private _svgManager: InternalInGameEditorOnlySvgManager;
 
+    private readonly _resourceRevisions = new Map<string, number>();
     private privateResourceManager = new PrivateResourceManager(this);
     private sceneResourceLoadingQueue = new ResourceLoadingQueue(
       'scene',
@@ -587,6 +588,17 @@ namespace gdjs {
     /**
      * To be called when hot-reloading resources.
      */
+    invalidateResources(names: ReadonlySet<string>): void {
+      for (const name of names) {
+        const resource = this.getResource(name);
+        if (!resource) continue;
+        this.privateResourceManager._unloadResource(name);
+        // Inline data and immutable remote URLs cannot be cache-busted.
+        if (!/^(?:https?:|data:|blob:)/i.test(resource.file))
+          this._resourceRevisions.set(resource.file, Date.now());
+      }
+    }
+
     unloadAllResources(): void {
       debugLogger.log(`Unloading of all resources was requested.`);
       for (const resource of this.privateResourceManager._resources.values()) {
@@ -640,13 +652,12 @@ namespace gdjs {
      * the resource (this can be for example a token needed to access the resource).
      */
     getFullUrl(url: string) {
+      const revision = this._resourceRevisions.get(url);
       url = encodeLocalFileNameForUrl(url);
-      if (this._runtimeGame.isInGameEdition()) {
-        // Avoid adding cache burst to URLs which are assumed to be immutable files,
-        // to avoid costly useless requests each time the game is hot-reloaded.
-        if (url.startsWith('file://') || !url.startsWith('http')) {
-          url = addSearchParameterToUrl(url, 'cache', '' + Date.now());
-        }
+      if (this._runtimeGame.isInGameEdition() && !url.startsWith('http')) {
+        url = addSearchParameterToUrl(url, 'cache', String(Date.now()));
+      } else if (revision) {
+        url = addSearchParameterToUrl(url, 'cache', String(revision));
       }
       const { gdevelopResourceToken } = this._runtimeGame._options;
       if (!gdevelopResourceToken) return url;

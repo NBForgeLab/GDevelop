@@ -171,6 +171,13 @@ namespace gdjs {
       // `_updateModel` has a different logic to evaluate them using `keepAspectRatio`.
     }
 
+    override onResourcesReloaded(
+      data: Model3DObjectData,
+      names: ReadonlySet<string>
+    ) {
+      if (names.has(this._modelResourceName)) this._reloadModel(data);
+    }
+
     updateFromObjectData(
       oldObjectData: Model3DObjectData,
       newObjectData: Model3DObjectData

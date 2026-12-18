@@ -1,13 +1,15 @@
 namespace gdjs {
-  class OldFilmFilter extends gdjs.GrainFilter {
-    sepia = 0.3;
-    scratch = 0.5;
-    scratchDensity = 0.3;
-    scratchWidth = 1;
-    constructor(target: EffectsTarget) {
-      super(
-        target,
-        `
+  // Preview scripts may register effects before loading their dependencies.
+  const defineOldFilmFilter = () =>
+    class OldFilmFilter extends gdjs.GrainFilter {
+      sepia = 0.3;
+      scratch = 0.5;
+      scratchDensity = 0.3;
+      scratchWidth = 1;
+      constructor(target: EffectsTarget) {
+        super(
+          target,
+          `
         if (uGrade.x > 0.0 && source.a > 0.0) {
           float gray = dot(color, vec3(1.0/3.0)) / source.a;
           vec3 ink = vec3(112.0,66.0,20.0)/255.0;
@@ -26,7 +28,7 @@ namespace gdjs {
             color *= clamp(1.1 + uGrade.y + side * line / period,limit,limit+1.0);
           }
         }`,
-        `
+          `
         if (grade.x > 0.0 && source.a > 0.0) {
           let gray = dot(color, vec3f(1.0/3.0)) / source.a;
           let ink = vec3f(112.0,66.0,20.0)/255.0;
@@ -45,15 +47,18 @@ namespace gdjs {
             color *= clamp(1.1 + grade.y + side * line / period,limit,limit+1.0);
           }
         }`
-      );
-    }
-    protected writeGrade(grade: Float32Array) {
-      grade[0] = this.sepia;
-      grade[1] = this.scratch;
-      grade[2] = this.scratchDensity;
-      grade[3] = this.scratchWidth;
-    }
-  }
+        );
+      }
+      protected writeGrade(grade: Float32Array) {
+        grade[0] = this.sepia;
+        grade[1] = this.scratch;
+        grade[2] = this.scratchDensity;
+        grade[3] = this.scratchWidth;
+      }
+    };
+  type OldFilmFilter = InstanceType<ReturnType<typeof defineOldFilmFilter>>;
+  let OldFilmFilterClass: ReturnType<typeof defineOldFilmFilter> | undefined;
+
   interface OldFilmFilterNetworkSyncData {
     se: number;
     n: number;
@@ -70,7 +75,8 @@ namespace gdjs {
     'OldFilm',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget) {
-        return new OldFilmFilter(target);
+        OldFilmFilterClass ??= defineOldFilmFilter();
+        return new OldFilmFilterClass(target);
       }
       updatePreRender(filter: OldFilmFilter, target: EffectsTarget) {
         filter.advance(target.getElapsedTime() / 1000);

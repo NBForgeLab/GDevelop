@@ -1,13 +1,15 @@
 namespace gdjs {
-  class CRTFilter extends gdjs.GrainFilter {
-    lineWidth = 1;
-    lineContrast = 0.25;
-    curvature = 1;
-    verticalLine = false;
-    constructor(target: EffectsTarget) {
-      super(
-        target,
-        `
+  // Preview scripts may register effects before loading their dependencies.
+  const defineCRTFilter = () =>
+    class CRTFilter extends gdjs.GrainFilter {
+      lineWidth = 1;
+      lineContrast = 0.25;
+      curvature = 1;
+      verticalLine = false;
+      constructor(target: EffectsTarget) {
+        super(
+          target,
+          `
         if (uGrade.x > 0.0) {
           vec2 dir = uv - 0.5;
           float c = uGrade.z > 0.0 ? uGrade.z : 1.0;
@@ -18,7 +20,7 @@ namespace gdjs {
           float scan = uGrade.w > 0.5 ? pixel.x : pixel.y;
           color *= 0.99 + ceil(mod(scan,4.0)) * 0.015;
         }`,
-        `
+          `
         if (grade.x > 0.0) {
           let dir = uv - 0.5;
           let c = select(1.0,grade.z,grade.z > 0.0);
@@ -29,16 +31,19 @@ namespace gdjs {
           let scan = select(pixel.y,pixel.x,grade.w > 0.5);
           color *= 0.99 + ceil(scan % 4.0) * 0.015;
         }`
-      );
-      this.animationSpeed = 1;
-    }
-    protected writeGrade(grade: Float32Array) {
-      grade[0] = this.lineWidth;
-      grade[1] = this.lineContrast;
-      grade[2] = this.curvature;
-      grade[3] = Number(this.verticalLine);
-    }
-  }
+        );
+        this.animationSpeed = 1;
+      }
+      protected writeGrade(grade: Float32Array) {
+        grade[0] = this.lineWidth;
+        grade[1] = this.lineContrast;
+        grade[2] = this.curvature;
+        grade[3] = Number(this.verticalLine);
+      }
+    };
+  type CRTFilter = InstanceType<ReturnType<typeof defineCRTFilter>>;
+  let CRTFilterClass: ReturnType<typeof defineCRTFilter> | undefined;
+
   interface CRTFilterNetworkSyncData {
     lw: number;
     lc: number;
@@ -57,7 +62,8 @@ namespace gdjs {
     'CRT',
     new (class extends gdjs.PixiFiltersTools.PixiFilterCreator {
       makePIXIFilter(target: EffectsTarget) {
-        return new CRTFilter(target);
+        CRTFilterClass ??= defineCRTFilter();
+        return new CRTFilterClass(target);
       }
       updatePreRender(filter: CRTFilter, target: EffectsTarget) {
         filter.advance(target.getElapsedTime() / 1000);
