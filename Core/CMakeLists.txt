@@ -100,4 +100,14 @@ if(BUILD_TESTS)
 	set_target_properties(GDCore_tests PROPERTIES BUILD_WITH_INSTALL_RPATH FALSE) # Allow finding dependencies directly from build path on Mac OS X.
 	target_link_libraries(GDCore_tests GDCore)
 	target_link_libraries(GDCore_tests ${CMAKE_DL_LIBS})
+	if(EMSCRIPTEN)
+		# Emscripten disables exception catching by default. It is required by
+		# the Catch2 runner and the UTF-8 tests that assert std::out_of_range.
+		set_source_files_properties(tests/main.cpp tests/Utf8Tests.cpp
+			PROPERTIES COMPILE_FLAGS "-fexceptions")
+		set(parser_fixture "${CMAKE_CURRENT_SOURCE_DIR}/tests/ExpressionParser2NaugtyStrings.cpp-blns.txt")
+		set_property(TARGET GDCore_tests APPEND PROPERTY LINK_DEPENDS "${parser_fixture}")
+		set_property(TARGET GDCore_tests APPEND_STRING PROPERTY LINK_FLAGS
+			" -O1 -fexceptions -sALLOW_MEMORY_GROWTH=1 --embed-file \"${parser_fixture}@/blns.txt\"")
+	endif()
 endif()

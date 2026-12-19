@@ -10,7 +10,9 @@
 #include "stdio.h"
 #include "stdlib.h"
 #include "string.h"
-#if defined(WINDOWS)
+#if defined(__EMSCRIPTEN__)
+#include <malloc.h>
+#elif defined(WINDOWS)
 #include "windows.h"
 #include "psapi.h"
 #endif
@@ -26,8 +28,13 @@ int parseLine(char* line) {
 }
 
 size_t SystemStats::GetUsedVirtualMemory() {
-#if defined(LINUX)
+#if defined(__EMSCRIPTEN__)
+  // WebAssembly has no process status file. Measure live allocations, not
+  // the entire linear memory reserved for the module.
+  return static_cast<size_t>(mallinfo().uordblks) / 1024;
+#elif defined(LINUX)
   FILE* file = fopen("/proc/self/status", "r");
+  if (!file) return 0;
   int result = -1;
   char line[128];
 

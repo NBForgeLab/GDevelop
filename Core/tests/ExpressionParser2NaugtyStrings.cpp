@@ -24,7 +24,11 @@ TEST_CASE("ExpressionParser2 - Naughty strings", "[common][events]") {
   gd::ExpressionParser2 parser;
 
   SECTION("Check that no naughty string crash the parser") {
-    std::string inputFile = std::string(__FILE__) + "-blns.txt";
+#if defined(__EMSCRIPTEN__)
+    const std::string inputFile = "/blns.txt";
+#else
+    const std::string inputFile = std::string(__FILE__) + "-blns.txt";
+#endif
     std::ifstream myfile (inputFile);
     std::cout << "Start checking naughty strings... " << std::endl;
     if (myfile.is_open()) {
