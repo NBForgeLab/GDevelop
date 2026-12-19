@@ -1,3 +1,4 @@
+import type { EditorId } from '../index';
 import * as React from 'react';
 import { Trans } from '@lingui/macro';
 import { I18n } from '@lingui/react';
@@ -21,7 +22,7 @@ import { FullSizeMeasurer } from '../../UI/FullSizeMeasurer';
 import PreferencesContext from '../../MainFrame/Preferences/PreferencesContext';
 import { useScreenType } from '../../UI/Responsive/ScreenTypeMeasurer';
 import Paper from '../../UI/Paper';
-import { type EditorId } from '../utils';
+import {} from '../utils';
 import {
   type SceneEditorsDisplayInterface,
   type SceneEditorsDisplayProps,
@@ -32,9 +33,7 @@ import {
   type InstanceOrObjectPropertiesEditorInterface,
 } from '../InstanceOrObjectPropertiesEditorContainer';
 import { useDoNowOrAfterRender } from '../../Utils/UseDoNowOrAfterRender';
-import { EmbeddedGameFrameHole } from '../../EmbeddedGame/EmbeddedGameFrameHole';
-import { InGameEditorUnavailableMessage } from '../../EmbeddedGame/InGameEditorUnavailableMessage';
-import { useInGameEditorUnavailabilityReason } from '../../EmbeddedGame/InGameEditorAvailability';
+
 import { exceptionallyGuardAgainstDeadObject } from '../../Utils/IsNullPtr';
 
 export const swipeableDrawerContainerId = 'swipeable-drawer-container';
@@ -55,8 +54,6 @@ const styles = {
     position: 'absolute' as const,
     bottom: 0,
     width: '100%',
-    // Restore pointer events that are removed when using the EmbeddedGameFrame.
-    pointerEvents: 'all' as const,
   },
   instancesListContainer: { display: 'flex', flex: 1 },
 };
@@ -67,7 +64,6 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
   SceneEditorsDisplayProps
 >((props, ref) => {
   const {
-    gameEditorMode,
     project,
     resourceManagementProps,
     layout,
@@ -88,10 +84,6 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
 
     onWillInstallExtension,
     onExtensionInstalled,
-    isActive,
-    onRestartInGameEditor,
-    onSwitchToInstancesEditor,
-    showRestartInGameEditorAfterErrorButton,
   } = props;
   const selectedInstances = props.instancesSelection.getSelectedInstances();
   const { values } = React.useContext(PreferencesContext);
@@ -109,8 +101,6 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
   const objectsListDoNowOrAfterRender = useDoNowOrAfterRender<
     ObjectsListInterface | null | undefined
   >(objectsListRef);
-  const bottomContainerRef = React.useRef<HTMLDivElement | null>(null);
-  const [bottomContainerHeight, setBottomContainerHeight] = React.useState(0);
 
   const [selectedEditorId, setSelectedEditorId] = React.useState<
     EditorId | null | undefined
@@ -228,15 +218,6 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
     []
   );
 
-  React.useLayoutEffect(() => {
-    if (bottomContainerRef.current) {
-      setBottomContainerHeight(bottomContainerRef.current.clientHeight || 0);
-    }
-  }, [drawerOpeningState]);
-
-  const inGameEditorUnavailabilityReason =
-    useInGameEditorUnavailabilityReason();
-
   React.useImperativeHandle(ref, () => {
     const { current: editor } = editorRef;
 
@@ -337,68 +318,46 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
             componentTitle={<Trans>Instances editor.</Trans>}
             scope="scene-editor-canvas"
           >
-            {gameEditorMode === 'embedded-game' &&
-            inGameEditorUnavailabilityReason ? (
-              <InGameEditorUnavailableMessage
-                reason={inGameEditorUnavailabilityReason}
-                marginBottom={bottomContainerHeight}
-                onSwitchToInstancesEditor={onSwitchToInstancesEditor}
-              />
-            ) : gameEditorMode === 'embedded-game' ? (
-              <EmbeddedGameFrameHole
-                marginBottom={bottomContainerHeight}
-                isActive={isActive}
-                onRestartInGameEditor={onRestartInGameEditor}
-                showRestartInGameEditorAfterErrorButton={
-                  showRestartInGameEditorAfterErrorButton
-                }
-              />
-            ) : (
-              <InstancesEditor
-                ref={editorRef}
-                height={height}
-                width={width}
-                project={project}
-                layout={layout}
-                eventsBasedObject={eventsBasedObject}
-                eventsBasedObjectVariant={eventsBasedObjectVariant}
-                globalObjectsContainer={globalObjectsContainer}
-                objectsContainer={objectsContainer}
-                layersContainer={layersContainer}
-                chosenLayer={chosenLayer}
-                screenType={screenType}
-                initialInstances={initialInstances}
-                instancesEditorSettings={props.instancesEditorSettings}
-                onInstancesEditorSettingsMutated={
-                  props.onInstancesEditorSettingsMutated
-                }
-                instancesSelection={props.instancesSelection}
-                onInstancesAdded={props.onInstancesAdded}
-                onInstancesSelected={props.onInstancesSelected}
-                onInstanceDoubleClicked={props.onInstanceDoubleClicked}
-                onInstancesMoved={props.onInstancesMoved}
-                onInstancesResized={props.onInstancesResized}
-                onInstancesRotated={props.onInstancesRotated}
-                selectedObjectNames={selectedObjectNames}
-                onContextMenu={props.onContextMenu}
-                isInstanceOf3DObject={props.isInstanceOf3DObject}
-                instancesEditorShortcutsCallbacks={
-                  props.instancesEditorShortcutsCallbacks
-                }
-                pauseRendering={!props.isActive || props.gameView}
-                showObjectInstancesIn3D={values.use3DEditor}
-                showBasicProfilingCounters={values.showBasicProfilingCounters}
-                tileMapTileSelection={props.tileMapTileSelection}
-                onSelectTileMapTile={props.onSelectTileMapTile}
-                editorViewPosition2D={props.editorViewPosition2D}
-              />
-            )}
+            <InstancesEditor
+              ref={editorRef}
+              height={height}
+              width={width}
+              project={project}
+              layout={layout}
+              eventsBasedObject={eventsBasedObject}
+              eventsBasedObjectVariant={eventsBasedObjectVariant}
+              globalObjectsContainer={globalObjectsContainer}
+              objectsContainer={objectsContainer}
+              layersContainer={layersContainer}
+              chosenLayer={chosenLayer}
+              screenType={screenType}
+              initialInstances={initialInstances}
+              instancesEditorSettings={props.instancesEditorSettings}
+              onInstancesEditorSettingsMutated={
+                props.onInstancesEditorSettingsMutated
+              }
+              instancesSelection={props.instancesSelection}
+              onInstancesAdded={props.onInstancesAdded}
+              onInstancesSelected={props.onInstancesSelected}
+              onInstanceDoubleClicked={props.onInstanceDoubleClicked}
+              onInstancesMoved={props.onInstancesMoved}
+              onInstancesResized={props.onInstancesResized}
+              onInstancesRotated={props.onInstancesRotated}
+              selectedObjectNames={selectedObjectNames}
+              onContextMenu={props.onContextMenu}
+              isInstanceOf3DObject={props.isInstanceOf3DObject}
+              instancesEditorShortcutsCallbacks={
+                props.instancesEditorShortcutsCallbacks
+              }
+              pauseRendering={!props.isActive || props.gameView}
+              showObjectInstancesIn3D={values.use3DEditor}
+              showBasicProfilingCounters={values.showBasicProfilingCounters}
+              tileMapTileSelection={props.tileMapTileSelection}
+              onSelectTileMapTile={props.onSelectTileMapTile}
+              editorViewPosition2D={props.editorViewPosition2D}
+            />
           </ErrorBoundary>
-          <div
-            style={styles.bottomContainer}
-            id={swipeableDrawerContainerId}
-            ref={bottomContainerRef}
-          >
+          <div style={styles.bottomContainer} id={swipeableDrawerContainerId}>
             <SwipeableDrawer
               maxHeight={height}
               title={title}
@@ -633,8 +592,7 @@ const SwipeableDrawerEditorsDisplay = React.forwardRef<
                   }
                   onBackgroundColorChanged={props.onBackgroundColorChanged}
                   showEnvironmentControls={
-                    props.instancesEditorSettings.editorMode === '3d-editor' ||
-                    props.gameEditorMode === 'embedded-game'
+                    props.instancesEditorSettings.editorMode === '3d-editor'
                   }
                 />
               )}

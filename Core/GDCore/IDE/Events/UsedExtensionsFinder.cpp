@@ -29,9 +29,6 @@ void UsedExtensionsResult::AddUsedExtension(const gd::PlatformExtension& extensi
                          extension.GetAllSourceFiles().begin(),
                          extension.GetAllSourceFiles().end());
 
-  for (auto &&inGameEditorResource : extension.GetInGameEditorResources()) {
-    AddUsedInGameEditorResource(inGameEditorResource);
-  }
 }
 
 void UsedExtensionsResult::AddUsedBuiltinExtension(const gd::Project& project, const gd::String& extensionName) {
@@ -108,12 +105,6 @@ void UsedExtensionsFinder::DoVisitObject(gd::Object &object) {
   result.AddUsedExtension(metadata.GetExtension());
   for (auto &&includeFile : metadata.GetMetadata().includeFiles) {
     result.AddUsedIncludeFiles(includeFile);
-  }
-  for (auto &&includeFile : metadata.GetMetadata().inGameEditorIncludeFiles) {
-    result.AddUsedInGameEditorIncludeFiles(includeFile);
-  }
-  for (auto &&inGameEditorResource : metadata.GetMetadata().GetInGameEditorResources()) {
-    result.AddUsedInGameEditorResource(inGameEditorResource);
   }
 };
 

@@ -65,11 +65,9 @@ export type RenderEditorContainerProps = {
   // The pane the editor is displayed in ('left', 'center' or 'right'), for
   // editors adapting their layout to their position.
   paneIdentifier: string;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
-  setGameEditorMode: (arg0: 'embedded-game' | 'instances-editor') => void;
-  setEditorMode: (arg0: '2d-editor' | '3d-editor') => void;
+
   projectItemName: string | null | undefined;
-  editorId: string;
+
   project: gdProject | null | undefined;
   fileMetadata: FileMetadata | null | undefined;
   storageProvider: StorageProvider;
@@ -92,8 +90,7 @@ export type RenderEditorContainerProps = {
   }) => void;
   previewDebuggerServer: PreviewDebuggerServer | null | undefined;
   hotReloadPreviewButtonProps: HotReloadPreviewButtonProps;
-  onRestartInGameEditor: (reason: string) => void;
-  showRestartInGameEditorAfterErrorButton: boolean;
+
   // Opening other editors:
   onOpenExternalEvents: (arg0: string) => void;
   onOpenLayout: (sceneName: string, options?: OpenLayoutOptions) => void;
@@ -121,9 +118,7 @@ export type RenderEditorContainerProps = {
   // Gameplay tests management:
   gameplayTestsCallbacks: GameplayTestsCallbacks;
   // Events function management:
-  onLoadEventsFunctionsExtensions: (arg0: {
-    shouldHotReloadEditor: boolean;
-  }) => Promise<void>;
+  onLoadEventsFunctionsExtensions: () => Promise<void>;
   onReloadEventsFunctionsExtensionMetadata: (
     extension: gdEventsFunctionsExtension
   ) => void;
@@ -247,7 +242,7 @@ export type RenderEditorContainerProps = {
     hasResourceChanged?: boolean
   ) => void;
   onSceneObjectsDeleted: (scene: gdLayout) => void;
-  triggerHotReloadInGameEditorIfNeeded: () => void;
+
   onInstancesModifiedOutsideEditor: (
     changes: InstancesOutsideEditorChanges
   ) => void;

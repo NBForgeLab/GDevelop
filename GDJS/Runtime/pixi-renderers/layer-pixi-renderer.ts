@@ -720,15 +720,8 @@ namespace gdjs {
       if (!this._view3D) {
         return false;
       }
-      const isInGameEdition = this._layer
-        .getInstanceContainer()
-        .getGame()
-        .isInGameEdition();
-      return (
-        isInGameEdition ||
-        this.has3DObjects() ||
-        this._view3D.background !== null
-      );
+
+      return this.has3DObjects() || this._view3D.background !== null;
     }
 
     /**

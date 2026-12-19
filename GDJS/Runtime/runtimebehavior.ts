@@ -61,10 +61,7 @@ namespace gdjs {
       this.type = behaviorData.type || '';
       this._nameId = gdjs.RuntimeObject.getNameIdentifier(this.name);
       this._syncOverNetwork = behaviorData.isSynchronizedOverNetwork !== false;
-      const game = instanceContainer.getGame();
-      this._activated =
-        !game.isInGameEdition() ||
-        !!game.isBehaviorActivatedByDefaultInEditor(this.type);
+      this._activated = true;
     }
 
     /**

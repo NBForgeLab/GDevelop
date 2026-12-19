@@ -38,7 +38,6 @@ public:
   static const gd::String atlasType;
   static const gd::String spineType;
   static const gd::String javaScriptType;
-  static const gd::String internalInGameEditorOnlySvgType;
 
   Resource(){};
   virtual ~Resource(){};
@@ -589,33 +588,6 @@ public:
   void UnserializeFrom(const SerializerElement &element) override;
 
 private:
-  gd::String file;
-};
-
-/**
- * \brief Describe a SVG file used by a project.
- * Currently only used in the in-game editor.
- *
- * \see Resource
- * \ingroup ResourcesManagement
- */
-class GD_CORE_API InternalInGameEditorOnlySvgResource : public Resource {
- public:
-  InternalInGameEditorOnlySvgResource() : Resource() { SetKind("internal-in-game-editor-only-svg"); };
-  virtual ~InternalInGameEditorOnlySvgResource(){};
-  virtual InternalInGameEditorOnlySvgResource* Clone() const override {
-    return new InternalInGameEditorOnlySvgResource(*this);
-  }
-
-  virtual const gd::String& GetFile() const override { return file; };
-  virtual void SetFile(const gd::String& newFile) override;
-
-  virtual bool UseFile() const override { return true; }
-  void SerializeTo(SerializerElement& element) const override;
-
-  void UnserializeFrom(const SerializerElement& element) override;
-
- private:
   gd::String file;
 };
 

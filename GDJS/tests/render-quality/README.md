@@ -33,12 +33,20 @@ node scripts/build.js
 npm.cmd run check-types
 Set-Location tests
 node render-quality/without-3d.cjs
-node node_modules/karma/bin/karma start --browsers ChromeHeadlessNoSandbox --single-run --pixiMigration --grep 'Pixi migration|Rendering snapshots|Scene3D::DirectionalLight|gdjs.Model3DRuntimeObject|gdjs.scene3d.camera|gdjs.Physics(Car|Character)?3DRuntimeBehavior|gdjs.InGameEditor.transformGizmo3D|2D effects|3D post-processing|findHighestFloorAndMoveOnTop'
+node node_modules/karma/bin/karma start --browsers ChromeHeadlessNoSandbox --single-run --pixiMigration --grep 'Pixi migration|Rendering snapshots|Scene3D::DirectionalLight|gdjs.Model3DRuntimeObject|gdjs.scene3d.camera|gdjs.Physics(Car|Character)?3DRuntimeBehavior|2D effects|3D post-processing|findHighestFloorAndMoveOnTop'
 node node_modules/karma/bin/karma start render-quality/karma.conf.js --single-run
 Pop-Location
 ```
 
 Each studio run prints its unique temporary directory. Keep the captures and log together. Run one Karma process at a time because the parent test configuration resets the regular results directory.
+
+For editor gizmos and scene surface queries, run the Playwright tests in `newIDE/e2e-tests` against the development editor.
+
+```powershell
+Push-Location newIDE/e2e-tests
+node node_modules/@playwright/test/cli.js test editor-3d-gizmo.spec.js editor-surfaces.spec.js
+Pop-Location
+```
 
 ## Editor and runtime property audit
 

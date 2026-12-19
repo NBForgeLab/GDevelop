@@ -69,7 +69,7 @@ type CommandHandlers = {
   onRunAllGameplayTests: () => Promise<void> | void;
   onOpenCommandPalette: () => void;
   onOpenProfile: () => void;
-  onRestartInGameEditor: (reason: string) => void;
+
   onOpenGlobalSearch: () => void;
   onOpenMemoryTrackerRegistry: () => void;
   onImportExtension: () => Promise<void>;
@@ -179,14 +179,6 @@ const useMainFrameCommands = (handlers: CommandHandlers) => {
 
   useCommand('IMPORT_EXTENSION', !!handlers.project, {
     handler: handlers.onImportExtension,
-  });
-
-  const onRestartInGameEditor = handlers.onRestartInGameEditor;
-  useCommand('RESTART_IN_GAME_EDITOR', true, {
-    handler: React.useCallback(
-      () => onRestartInGameEditor('relaunched-manually'),
-      [onRestartInGameEditor]
-    ),
   });
 
   useCommand('OPEN_MEMORY_TRACKER_REGISTRY', true, {

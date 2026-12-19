@@ -52,6 +52,16 @@ export const loadPreferencesFromLocalStorage = ():
     if (!persistedState) return null;
 
     const values = JSON.parse(persistedState);
+    // Preserve customized spatial shortcuts from earlier releases.
+    const shortcuts = values.userShortcutMap;
+    if (shortcuts) {
+      for (const key of Object.keys(shortcuts)) {
+        if (!key.startsWith('IN_GAME_EDITOR_')) continue;
+        const renamed = key.replace('IN_GAME_EDITOR_', 'SPATIAL_');
+        shortcuts[renamed] ??= shortcuts[key];
+        delete shortcuts[key];
+      }
+    }
 
     // "Migrate" non existing properties to their default values
     // (useful when upgrading the preferences to a new version where

@@ -19,22 +19,17 @@ it('keeps preview outputs separate and forgets other scenes, editors and closed 
     outputs
   );
   expect(sendMessage).toHaveBeenCalledWith('one', { command: 'getStatus' });
-  const status = (
-    id: string,
-    sceneName: string,
-    activeSceneCameraId: string,
-    isInGameEdition = false
-  ) =>
+  const status = (id: string, sceneName: string, activeSceneCameraId: string) =>
     callbacks.onHandleParsedMessage({
       id,
       parsedMessage: {
         command: 'status',
-        payload: { sceneName, activeSceneCameraId, isInGameEdition },
+        payload: { sceneName, activeSceneCameraId },
       },
     });
   status('one', 'A', 'start');
   status('two', 'A', 'side');
-  status('editor', 'A', 'start', true);
+  status('other', 'B', 'start');
   expect(outputs).toHaveBeenLastCalledWith(['start', 'side']);
   status('one', 'B', 'start');
   expect(outputs).toHaveBeenLastCalledWith(['side']);

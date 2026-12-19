@@ -372,25 +372,7 @@ namespace gdjs {
     updatePreRender(): void {
       this.updatePositionIfNeeded();
 
-      const game = this._object.getRuntimeScene().getGame();
-      if (
-        game.isInGameEdition() &&
-        this._graphics.context.instructions.length === 0
-      ) {
-        if (!this._placeholder && this._graphics.parent) {
-          const texture = game
-            .getImageManager()
-            .getPIXITexture('InGameEditor-ShapePainterIcon');
-          this._placeholder = new PIXI.Sprite(texture);
-          this._graphics.parent.addChild(this._placeholder);
-        }
-        if (this._placeholder) {
-          this._placeholder.position.set(
-            this._graphics.position.x,
-            this._graphics.position.y
-          );
-        }
-      } else if (this._placeholder) {
+      if (this._placeholder) {
         this._placeholder.removeFromParent();
         this._placeholder.destroy();
         this._placeholder = null;

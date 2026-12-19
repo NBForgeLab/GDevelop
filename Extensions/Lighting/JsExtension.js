@@ -180,12 +180,6 @@ module.exports = {
       .addDefaultBehavior('EffectCapability::EffectBehavior');
 
     object
-      .addInGameEditorResource()
-      .setResourceName('InGameEditor-LightIcon')
-      .setFilePath('Extensions/Lighting/InGameEditor/LightIcon.png')
-      .setKind('image');
-
-    object
       .addAction(
         'SetRadius',
         _('Light radius'),

@@ -9,9 +9,7 @@ import defaultShortcuts, {
   defaultSecondaryShortcuts,
   type ShortcutMap,
 } from './DefaultShortcuts';
-import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
 import optionalRequire from '../Utils/OptionalRequire';
-import { SafeExtractor } from '../Utils/SafeExtractor';
 const electron = optionalRequire('electron');
 
 // Valid action keys
@@ -249,7 +247,6 @@ export const useShortcutMap = (): ShortcutMap => {
 
 type UseKeyboardShortcutsProps = {
   onRunCommand: (commandName: CommandName) => void;
-  previewDebuggerServer: PreviewDebuggerServer | null | undefined;
   // For external windows — defaults to window.document
   targetDocument?: Document;
   // For external windows where Electron menu IPC doesn't reach
@@ -262,7 +259,6 @@ type UseKeyboardShortcutsProps = {
  */
 export const useKeyboardShortcuts = ({
   onRunCommand,
-  previewDebuggerServer,
   targetDocument,
   ignoreHandledByElectron,
 }: UseKeyboardShortcutsProps) => {
@@ -274,16 +270,13 @@ export const useKeyboardShortcuts = ({
       const shortcutData = getShortcutMetadataFromEvent(e);
       if (!shortcutData.isValid) return;
 
-      // Get corresponding command, if it exists. The commands handled by
-      // the in-game editor are ignored: their shortcuts are only active
-      // when the game preview has the focus, and are handled by the game.
       const commandName =
         (Object.keys(shortcutMap) as Array<CommandName>).find((name) => {
           // The user shortcut map can contain commands that don't exist anymore.
           const command = commandsList[name];
           return (
             !!command &&
-            !command.handledByInGameEditor &&
+            command.area !== 'SCENE_3D' &&
             shortcutMap[name] === shortcutData.shortcutString
           );
         }) ||
@@ -317,83 +310,6 @@ export const useKeyboardShortcuts = ({
     listenerDoc.addEventListener('keydown', handler);
     return () => listenerDoc.removeEventListener('keydown', handler);
   }, [onRunCommand, shortcutMap, targetDocument, ignoreHandledByElectron]);
-
-  React.useEffect(() => {
-    if (!previewDebuggerServer) return;
-
-    const unregister = previewDebuggerServer.registerCallbacks({
-      onErrorReceived: () => {},
-      onServerStateChanged: () => {},
-      onConnectionClosed: () => {},
-      onConnectionOpened: () => {},
-      onConnectionErrored: () => {},
-      onHandleParsedMessage: ({ id, parsedMessage }) => {
-        if (
-          parsedMessage.command !== 'handleKeyboardShortcutFromInGameEditor'
-        ) {
-          return;
-        }
-
-        const keyEventLike = parsedMessage.payload;
-        const metaKey =
-          SafeExtractor.extractBooleanProperty(keyEventLike, 'metaKey') ||
-          false;
-        const ctrlKey =
-          SafeExtractor.extractBooleanProperty(keyEventLike, 'ctrlKey') ||
-          false;
-        const altKey =
-          SafeExtractor.extractBooleanProperty(keyEventLike, 'altKey') || false;
-        const shiftKey =
-          SafeExtractor.extractBooleanProperty(keyEventLike, 'shiftKey') ||
-          false;
-        const keyCode = SafeExtractor.extractNumberProperty(
-          keyEventLike,
-          'keyCode'
-        );
-
-        if (!keyCode) return;
-
-        const shortcutData = getShortcutMetadataFromEvent({
-          keyCode,
-          metaKey,
-          ctrlKey,
-          altKey,
-          shiftKey,
-        });
-        if (!shortcutData.isValid) return;
-
-        // Get corresponding command, if it exists
-        const commandName =
-          (Object.keys(shortcutMap) as Array<CommandName>).find(
-            (name) => shortcutMap[name] === shortcutData.shortcutString
-          ) ||
-          (Object.keys(defaultSecondaryShortcuts) as Array<CommandName>).find(
-            (name) =>
-              defaultSecondaryShortcuts[name] === shortcutData.shortcutString
-          );
-        if (!commandName) return;
-
-        const command = commandsList[commandName];
-        if (!command) return;
-
-        if (isUserTyping() || isDialogOpen()) {
-          console.warn(
-            'Shortcut received from the in-game editor, despite the user having a dialog opened or being typing. Ignoring. Still double check why this shortcut was received.'
-          );
-          return;
-        }
-
-        // console.info(
-        //   `Command ${commandName} triggered from a in-game editor shortcut.`
-        // );
-        onRunCommand(commandName);
-      },
-    });
-
-    return () => {
-      unregister();
-    };
-  }, [previewDebuggerServer, shortcutMap, onRunCommand]);
 };
 
 /**

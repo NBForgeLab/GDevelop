@@ -2290,7 +2290,6 @@ interface ObjectMetadata {
     [Ref] ObjectMetadata SetHelpPath([Const] DOMString helpPath);
     [Ref] ObjectMetadata SetCategory([Const] DOMString categoryFullName);
     [Ref] ObjectMetadata SetAssetStoreTag([Const] DOMString assetStoreTag);
-    [Ref] InGameEditorResourceMetadata AddInGameEditorResource();
 
     [Const, Ref] InstructionMetadata AddScopedCondition([Const] DOMString name,
                                         [Const] DOMString fullname,
@@ -2363,7 +2362,6 @@ interface ObjectMetadata {
 
     [Ref] ObjectMetadata SetIncludeFile([Const] DOMString includeFile);
     [Ref] ObjectMetadata AddIncludeFile([Const] DOMString includeFile);
-    [Ref] ObjectMetadata AddInGameEditorIncludeFile([Const] DOMString includeFile);
 
     [Const, Ref] SetString GetDefaultBehaviors();
     boolean HasDefaultBehavior([Const] DOMString behaviorType);
@@ -2383,12 +2381,6 @@ interface ObjectMetadata {
 
     [Ref] ObjectMetadata AddPropertyGroup([Const] DOMString group);
     [Const, Ref] VectorString GetPropertyGroups();
-};
-
-interface InGameEditorResourceMetadata {
-    [Ref] InGameEditorResourceMetadata SetResourceName([Const] DOMString resourceName);
-    [Ref] InGameEditorResourceMetadata SetFilePath([Const] DOMString relativeFilePath);
-    [Ref] InGameEditorResourceMetadata SetKind([Const] DOMString kind);
 };
 
 interface Screenshot {
@@ -2515,9 +2507,6 @@ interface BehaviorMetadata {
 
     boolean IsRelevantForChildObjects();
     [Ref] BehaviorMetadata MarkAsIrrelevantForChildObjects();
-
-    boolean IsActivatedByDefaultInEditor();
-    [Ref] BehaviorMetadata MarkAsActivatedByDefaultInEditor();
 
     boolean IsSynchronizedByDefault();
     [Ref] BehaviorMetadata SetNotSynchronizedByDefault();
@@ -4719,21 +4708,6 @@ interface PreviewExportOptions {
     [Ref] PreviewExportOptions SetNativeMobileApp(boolean enable);
     [Ref] PreviewExportOptions SetFullLoadingScreen(boolean enable);
     [Ref] PreviewExportOptions SetIsDevelopmentEnvironment(boolean enable);
-    [Ref] PreviewExportOptions SetIsInGameEdition(boolean enable);
-    [Ref] PreviewExportOptions SetInGameEditorSettingsJson([Const] DOMString inGameEditorSettingsJson);
-    [Ref] PreviewExportOptions SetEditorId([Const] DOMString editorId);
-    [Ref] PreviewExportOptions SetEditorCameraState3D(
-        [Const] DOMString cameraMode,
-        double positionX,
-        double positionY,
-        double positionZ,
-        double rotationAngle,
-        double elevationAngle,
-        double distance);
-    [Ref] PreviewExportOptions SetEditorCameraState2D(
-        double centerX,
-        double centerY,
-        double zoom);
     [Ref] PreviewExportOptions SetNonRuntimeScriptsCacheBurst(unsigned long value);
     [Ref] PreviewExportOptions SetElectronRemoteRequirePath([Const] DOMString electronRemoteRequirePath);
     [Ref] PreviewExportOptions SetGDevelopResourceToken([Const] DOMString gdevelopResourceToken);

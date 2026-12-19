@@ -1,4 +1,4 @@
-import { GameView, GameViewContext } from '../EmbeddedGame/GameView';
+import { GameView, GameViewContext } from '../GameView/GameView';
 import SpatialViewport from './Spatial/SpatialViewport';
 import { SpatialCamera } from './Spatial/Camera';
 import React, { Component } from 'react';

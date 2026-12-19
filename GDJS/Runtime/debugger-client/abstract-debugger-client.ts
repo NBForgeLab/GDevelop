@@ -141,13 +141,6 @@ namespace gdjs {
     );
   };
 
-  type DebuggerVisibleScreenArea = {
-    minX: float;
-    minY: float;
-    maxX: float;
-    maxY: float;
-  };
-
   type DebuggerCommand =
     | { command: 'play' }
     | { command: 'pause' }
@@ -162,111 +155,7 @@ namespace gdjs {
         payload: {
           projectData: ProjectData;
           runtimeGameOptions: RuntimeGameOptions;
-          shouldReloadResources?: boolean;
         };
-      }
-    | {
-        command: 'hotReloadObjects';
-        payload: { updatedObjects: ObjectData[] };
-      }
-    | {
-        command: 'hotReloadLayers';
-        payload: {
-          layers: LayerData[];
-          areEffectsHidden: boolean;
-          rendering?: Pick<LayoutData, 'sceneCameras' | 'activeSceneCameraId' | 'environmentEffects'>;
-        };
-      }
-    | {
-        command: 'setBackgroundColor';
-        payload: { backgroundColor?: [number, number, number] };
-      }
-    | {
-        command: 'setRenderer3DWorldScale';
-        payload: { renderer3DWorldScale?: number };
-      }
-    | {
-        command: 'hotReloadAllInstances';
-        payload: { instances: InstanceData[] };
-      }
-    | {
-        command: 'switchForInGameEdition';
-        editorId?: string | null;
-        sceneName?: string | null;
-        externalLayoutName?: string | null;
-        eventsBasedObjectType?: string | null;
-        eventsBasedObjectVariantName?: string | null;
-        editorCamera3D?: EditorCameraState | null;
-      }
-    | { command: 'setVisibleStatus'; visible: boolean }
-    | { command: 'updateInstances'; payload: { instances: InstanceData[] } }
-    | {
-        command: 'addInstances';
-        payload: { instances: InstanceData[]; moveUnderCursor?: boolean };
-      }
-    | { command: 'deleteSelection' }
-    | {
-        command: 'dragNewInstance';
-        x: number;
-        y: number;
-        name: string;
-        dropped: boolean;
-        isAltPressed: boolean;
-      }
-    | { command: 'cancelDragNewInstance' }
-    | {
-        command: 'setInGameEditorSettings';
-        payload?: { inGameEditorSettings?: InGameEditorSettings };
-      }
-    | {
-        command: 'setInstancesEditorSettings';
-        payload: { instancesEditorSettings: InstancesEditorSettings };
-      }
-    | {
-        command: 'zoomToInitialPosition';
-        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
-      }
-    | {
-        command: 'zoomToFitContent';
-        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
-      }
-    | {
-        command: 'setVisibleScreenArea';
-        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
-      }
-    | { command: 'setSelectedLayer'; payload: { layerName: string } }
-    | {
-        command: 'zoomToFitSelection';
-        payload: { visibleScreenArea: DebuggerVisibleScreenArea };
-      }
-    | { command: 'zoomBy'; payload: { zoomFactor: float } }
-    | { command: 'setZoom'; payload: { zoom: float } }
-    | { command: 'setSelectedInstances'; payload: { instanceUuids: string[] } }
-    | { command: 'centerViewOnLastSelectedInstance' }
-    | {
-        command: 'updateInnerArea';
-        payload: {
-          areaMinX: float;
-          areaMinY: float;
-          areaMinZ: float;
-          areaMaxX: float;
-          areaMaxY: float;
-          areaMaxZ: float;
-        };
-      }
-    | { command: 'navigateSceneCamera'; payload: {scene:string; id:string; mode:gdjs.CameraNavigationMode; labels:gdjs.CameraNavigationLabels} }
-    | { command: 'sceneCameraHelpers'; payload: gdjs.CameraHelperSettings }
-    | { command: 'sceneCameraView'; messageId: number; payload: { scene: string; focusId?: string } }
-    | { command: 'getSelectionAABB'; messageId: number }
-    | {
-        command: 'raycast';
-        messageId: number;
-        payload: gdjs.InGameEditorRaycastRequest;
-      }
-    | {
-        command: 'sendExtensionMessage';
-        extension: string;
-        payload: gdjs.AbstractDebuggerClient.ExtensionMessage;
       }
     | {
         command: 'gameplayTest.run';
@@ -296,12 +185,8 @@ namespace gdjs {
     exception: Error,
     runtimeGame: gdjs.RuntimeGame
   ) => {
-    const currentScene = runtimeGame.isInGameEdition()
-      ? runtimeGame.getInGameEditor()?.getCurrentScene()
-      : runtimeGame.getSceneStack().getCurrentScene();
-    const sceneNames = runtimeGame.isInGameEdition()
-      ? [currentScene?.getName()]
-      : runtimeGame.getSceneStack().getAllSceneNames();
+    const currentScene = runtimeGame.getSceneStack().getCurrentScene();
+    const sceneNames = runtimeGame.getSceneStack().getAllSceneNames();
     return {
       type: 'javascript-uncaught-exception',
       exception,
@@ -309,7 +194,6 @@ namespace gdjs {
       playerId: runtimeGame.getPlayerId(),
       sessionId: runtimeGame.getSessionId(),
       isPreview: runtimeGame.isPreview(),
-      isInGameEdition: runtimeGame.isInGameEdition(),
       gdevelop: {
         previewContext: runtimeGame.getAdditionalOptions().previewContext,
         isNativeMobileApp: runtimeGame.getAdditionalOptions().nativeMobileApp,
@@ -356,17 +240,6 @@ namespace gdjs {
     _inGameDebugger: gdjs.InGameDebugger;
 
     _hasLoggedUncaughtException = false;
-    /** The errors of the code of extensions in the in-game editor, by key. */
-    _inGameEditorExtensionErrors = new Map<
-      string,
-      { count: integer; lastSentTime: number }
-    >();
-
-    private extensionMessageListeners = new Map<
-      string,
-      gdjs.AbstractDebuggerClient.ExtensionMessageListener
-    >();
-
     constructor(runtimeGame: RuntimeGame) {
       this._runtimegame = runtimeGame;
       this._hotReloader = new gdjs.HotReloader(runtimeGame);
@@ -439,7 +312,6 @@ namespace gdjs {
     protected handleCommand(rawData: unknown) {
       const that = this;
       const runtimeGame = this._runtimegame;
-      const inGameEditor = runtimeGame.getInGameEditor();
       if (
         !rawData ||
         typeof rawData !== 'object' ||
@@ -506,300 +378,15 @@ namespace gdjs {
         } else if (data.command === 'hotReload') {
           const runtimeGameOptions: RuntimeGameOptions =
             data.payload.runtimeGameOptions;
-          if (
-            (runtimeGameOptions.initialRuntimeGameStatus?.isInGameEdition ||
-              false) === runtimeGame.isInGameEdition()
-          ) {
-            this._hasLoggedUncaughtException = false;
-            this._inGameEditorExtensionErrors.clear();
-            that._hotReloader
-              .hotReload({
-                projectData: data.payload.projectData,
-                runtimeGameOptions,
-                shouldReloadResources:
-                  data.payload.shouldReloadResources || false,
-              })
-              .then((logs) => {
-                that.sendHotReloaderLogs(logs);
-              });
-          }
-        } else if (data.command === 'hotReloadObjects') {
-          if (inGameEditor) {
-            const editedInstanceContainer =
-              inGameEditor.getEditedInstanceContainer();
-            if (editedInstanceContainer) {
-              that._hotReloader.hotReloadRuntimeSceneObjects(
-                data.payload.updatedObjects,
-                editedInstanceContainer
-              );
-            }
-          }
-        } else if (data.command === 'hotReloadLayers') {
-          if (inGameEditor) {
-            const editedInstanceContainer =
-              inGameEditor.getEditedInstanceContainer();
-            const editedLayerDataList = inGameEditor.getEditedLayerDataList();
-            if (editedInstanceContainer) {
-              const sceneData = editedInstanceContainer instanceof gdjs.RuntimeScene
-                ? runtimeGame.getSceneData(editedInstanceContainer.getName()) : null;
-              if (sceneData && data.payload.rendering) {
-                Object.assign(sceneData, data.payload.rendering);
-                delete sceneData._hiddenEnvironmentEffects;
-              }
-              inGameEditor.onLayersDataChange(
-                data.payload.layers,
-                data.payload.areEffectsHidden
-              );
-              that._hotReloader.hotReloadRuntimeSceneLayers(
-                data.payload.layers,
-                editedLayerDataList,
-                editedInstanceContainer
-              );
-              // Apply `areEffectsHidden` to all the layers of the project data.
-              // It avoids inconsistency when switching scene later on.
-              // We do it after `hotReloadRuntimeSceneLayers` because it relies
-              // on the differences with old project data.
-              inGameEditor.setEffectsHiddenInEditor(
-                data.payload.areEffectsHidden
-              );
-              if (sceneData && editedInstanceContainer instanceof gdjs.RuntimeScene)
-                that._hotReloader.hotReloadSceneRendering(editedInstanceContainer, sceneData);
-            }
-          }
-        } else if (data.command === 'setBackgroundColor') {
-          if (inGameEditor) {
-            const editedInstanceContainer =
-              inGameEditor.getEditedInstanceContainer();
-            if (editedInstanceContainer) {
-              const backgroundColor = data.payload.backgroundColor;
-              if (
-                backgroundColor &&
-                editedInstanceContainer instanceof gdjs.RuntimeScene
-              ) {
-                const sceneData = runtimeGame.getSceneData(
-                  editedInstanceContainer.getScene().getName()
-                );
-                if (sceneData) {
-                  editedInstanceContainer._backgroundColor =
-                    gdjs.rgbToHexNumber(
-                      backgroundColor[0],
-                      backgroundColor[1],
-                      backgroundColor[2]
-                    );
-                  sceneData.r = backgroundColor[0];
-                  sceneData.v = backgroundColor[1];
-                  sceneData.b = backgroundColor[2];
-                }
-              }
-            }
-          }
-        } else if (data.command === 'setRenderer3DWorldScale') {
-          if (inGameEditor) {
-            const editedInstanceContainer =
-              inGameEditor.getEditedInstanceContainer();
-            if (editedInstanceContainer) {
-              const renderer3DWorldScale = data.payload.renderer3DWorldScale;
-              if (
-                renderer3DWorldScale &&
-                editedInstanceContainer instanceof gdjs.RuntimeScene
-              ) {
-                const sceneData = runtimeGame.getSceneData(
-                  editedInstanceContainer.getScene().getName()
-                );
-                if (sceneData) {
-                  editedInstanceContainer.setRenderer3DWorldScale(
-                    renderer3DWorldScale
-                  );
-                }
-              }
-            }
-          }
-        } else if (data.command === 'hotReloadAllInstances') {
-          if (inGameEditor) {
-            const editedInstanceContainer =
-              inGameEditor.getEditedInstanceContainer();
-            if (editedInstanceContainer) {
-              that._hotReloader.hotReloadRuntimeInstances(
-                inGameEditor.getEditedInstanceDataList(),
-                data.payload.instances,
-                editedInstanceContainer
-              );
-            }
-          }
-        } else if (data.command === 'switchForInGameEdition') {
-          if (!this._runtimegame.isInGameEdition()) return;
-
-          const sceneName = data.sceneName || null;
-          const eventsBasedObjectType = data.eventsBasedObjectType || null;
-          if (!sceneName && !eventsBasedObjectType) {
-            logger.warn(
-              'No scene name specified, switchForInGameEdition aborted'
-            );
-            return;
-          }
-          if (inGameEditor) {
-            const wasPaused = this._runtimegame.isPaused();
-            this._runtimegame.pause(true);
-            inGameEditor.switchToSceneOrVariant(
-              data.editorId || null,
-              sceneName,
-              data.externalLayoutName || null,
-              eventsBasedObjectType,
-              data.eventsBasedObjectVariantName || null,
-              data.editorCamera3D || null
-            );
-            this._runtimegame.pause(wasPaused);
-          }
-        } else if (data.command === 'setVisibleStatus') {
-          if (inGameEditor) {
-            inGameEditor.setVisibleStatus(data.visible);
-          }
-        } else if (data.command === 'updateInstances') {
-          if (inGameEditor) {
-            inGameEditor.reloadInstances(data.payload.instances);
-          }
-        } else if (data.command === 'addInstances') {
-          if (inGameEditor) {
-            const instances: InstanceData[] = data.payload.instances;
-            inGameEditor.addInstances(instances);
-            inGameEditor.setSelectedObjects(
-              instances.map((instance) => instance.persistentUuid)
-            );
-            if (data.payload.moveUnderCursor) {
-              inGameEditor.moveSelectionUnderCursor();
-            }
-          }
-        } else if (data.command === 'deleteSelection') {
-          if (inGameEditor) {
-            inGameEditor.deleteSelection();
-          }
-        } else if (data.command === 'dragNewInstance') {
-          const gameCoords = runtimeGame
-            .getRenderer()
-            .convertPageToGameCoords(data.x, data.y);
-          runtimeGame
-            .getInputManager()
-            .onMouseMove(gameCoords[0], gameCoords[1]);
-
-          if (inGameEditor)
-            inGameEditor.dragNewInstance({
-              name: data.name,
-              dropped: data.dropped,
-              isAltPressed: data.isAltPressed,
+          this._hasLoggedUncaughtException = false;
+          that._hotReloader
+            .hotReload({
+              projectData: data.payload.projectData,
+              runtimeGameOptions,
+            })
+            .then((logs) => {
+              that.sendHotReloaderLogs(logs);
             });
-        } else if (data.command === 'cancelDragNewInstance') {
-          if (inGameEditor) inGameEditor.cancelDragNewInstance();
-        } else if (data.command === 'setInGameEditorSettings') {
-          if (inGameEditor && data.payload?.inGameEditorSettings) {
-            inGameEditor.setInGameEditorSettings(
-              data.payload.inGameEditorSettings
-            );
-          }
-        } else if (data.command === 'setInstancesEditorSettings') {
-          if (inGameEditor)
-            inGameEditor.updateInstancesEditorSettings(
-              data.payload.instancesEditorSettings
-            );
-        } else if (data.command === 'zoomToInitialPosition') {
-          if (inGameEditor) {
-            inGameEditor.zoomToInitialPosition(data.payload.visibleScreenArea);
-          }
-        } else if (data.command === 'zoomToFitContent') {
-          if (inGameEditor) {
-            inGameEditor.zoomToFitContent(data.payload.visibleScreenArea);
-          }
-        } else if (data.command === 'setVisibleScreenArea') {
-          if (inGameEditor) {
-            inGameEditor.setVisibleScreenArea(data.payload.visibleScreenArea);
-          }
-        } else if (data.command === 'setSelectedLayer') {
-          if (inGameEditor) {
-            inGameEditor.setSelectedLayerName(data.payload.layerName);
-          }
-        } else if (data.command === 'zoomToFitSelection') {
-          if (inGameEditor) {
-            inGameEditor.zoomToFitSelection(data.payload.visibleScreenArea);
-          }
-        } else if (data.command === 'zoomBy') {
-          if (inGameEditor) {
-            inGameEditor.zoomBy(data.payload.zoomFactor);
-          }
-        } else if (data.command === 'setZoom') {
-          if (inGameEditor) {
-            inGameEditor.setZoom(data.payload.zoom);
-          }
-        } else if (data.command === 'setSelectedInstances') {
-          if (inGameEditor) {
-            inGameEditor.setSelectedObjects(data.payload.instanceUuids);
-          }
-        } else if (data.command === 'centerViewOnLastSelectedInstance') {
-          if (inGameEditor) {
-            // TODO: use data.payload.visibleScreenArea
-            inGameEditor.centerViewOnLastSelectedInstance();
-          }
-        } else if (data.command === 'updateInnerArea') {
-          if (inGameEditor) {
-            inGameEditor.updateInnerArea(
-              data.payload.areaMinX,
-              data.payload.areaMinY,
-              data.payload.areaMinZ,
-              data.payload.areaMaxX,
-              data.payload.areaMaxY,
-              data.payload.areaMaxZ
-            );
-          }
-        } else if (data.command === 'navigateSceneCamera') {
-          if (inGameEditor) this._hotReloader.onceIdle(()=>{
-            const { scene,id,mode,labels } = data.payload;
-            if (inGameEditor.getCurrentScene()?.getName()===scene) inGameEditor.enterCameraNavigation(id,mode,labels);
-          });
-        } else if (data.command === 'sceneCameraHelpers') {
-          if (inGameEditor) this._hotReloader.onceIdle(() => inGameEditor.setCameraHelpers(data.payload));
-        } else if (data.command === 'sceneCameraView') {
-          if (inGameEditor) {
-            const { messageId, payload } = data;
-            this._hotReloader.onceIdle(() => {
-              this._sendMessage(circularSafeStringify({
-                command: 'sceneCameraView',
-                editorId: inGameEditor.getEditorId(),
-                messageId,
-                payload: inGameEditor.getNavigationPose(payload.scene, payload.focusId),
-              }));
-            });
-          }
-        } else if (data.command === 'getSelectionAABB') {
-          if (inGameEditor) {
-            this.sendSelectionAABB(data.messageId);
-          }
-        } else if (data.command === 'raycast') {
-          if (inGameEditor) {
-            // Rays must hit the instances as the editor last sent them.
-            this._hotReloader.onceIdle(() =>
-              this.sendRaycastResult(data.messageId, data.payload)
-            );
-          }
-        } else if (data.command === 'sendExtensionMessage') {
-          if (inGameEditor) {
-            let extensionMessageListener = this.extensionMessageListeners.get(
-              data.extension
-            );
-            if (!extensionMessageListener) {
-              extensionMessageListener =
-                gdjs.AbstractDebuggerClient.createExtensionMessageListener(
-                  data.extension,
-                  inGameEditor
-                );
-              if (extensionMessageListener) {
-                this.extensionMessageListeners.set(
-                  data.extension,
-                  extensionMessageListener
-                );
-              }
-            }
-            if (extensionMessageListener) {
-              extensionMessageListener.handleCommand(data.payload);
-            }
-          }
         } else if (data.command === 'gameplayTest.run') {
           if (gdjs.gameplayTests) {
             gdjs.gameplayTests
@@ -843,16 +430,6 @@ namespace gdjs {
       } catch (error) {
         this.onUncaughtException(error as Error);
       }
-    }
-
-    registerExtensionMessageListener(
-      extensionName: string,
-      extensionMessageListener: gdjs.AbstractDebuggerClient.ExtensionMessageListener
-    ) {
-      this.extensionMessageListeners.set(
-        extensionName,
-        extensionMessageListener
-      );
     }
 
     /**
@@ -915,10 +492,7 @@ namespace gdjs {
     onUncaughtException(exception: Error): void {
       logger.error('Uncaught exception: ', exception, exception.stack);
 
-      const runtimeGame = this._runtimegame;
-      if (!runtimeGame.isInGameEdition()) {
-        this._inGameDebugger.setUncaughtException(exception);
-      }
+      this._inGameDebugger.setUncaughtException(exception);
 
       if (!this._hasLoggedUncaughtException) {
         // Only log an uncaught exception once, to avoid spamming the debugger server
@@ -927,81 +501,6 @@ namespace gdjs {
 
         this._reportCrash(exception);
       }
-    }
-
-    /**
-     * The extension whose generated code is in a stack: the files and the
-     * functions of the code of an extension are named after it
-     * (`gdjs.evtsExt__Extension__Function`, lowercased in file names). The
-     * longest name wins ("Terrain3DFork" over "Terrain3D").
-     */
-    private _findExtensionNameInStack(stack: string): string | null {
-      const normalize = (text: string) =>
-        text.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const normalizedStack = normalize(stack);
-      let extensionName: string | null = null;
-      for (const extensionData of this._runtimegame.getGameData()
-        .eventsFunctionsExtensions) {
-        if (
-          normalizedStack.includes('evtsext' + normalize(extensionData.name)) &&
-          (!extensionName || extensionData.name.length > extensionName.length)
-        ) {
-          extensionName = extensionData.name;
-        }
-      }
-      return extensionName;
-    }
-
-    /**
-     * Send an error thrown by the code of an extension in the in-game editor,
-     * which went on working. An error thrown at every frame is sent at most
-     * once per second, with the number of times it was thrown.
-     * @param error What was thrown.
-     * @param origin Where: the phase (`onCreated`, `doStepPostEvents`...), and
-     * the type of the object or behavior running it, if any.
-     */
-    reportInGameEditorExtensionError(
-      error: unknown,
-      origin: { phase: string; type?: string }
-    ): void {
-      const message = error instanceof Error ? error.message : String(error);
-      const stack = error instanceof Error && error.stack ? error.stack : '';
-      const extensionName =
-        origin.type && origin.type.includes('::')
-          ? origin.type.split('::')[0]
-          : this._findExtensionNameInStack(stack);
-      const key = [origin.phase, origin.type, extensionName, message].join('|');
-      let reportedError = this._inGameEditorExtensionErrors.get(key);
-      if (!reportedError) {
-        reportedError = { count: 0, lastSentTime: 0 };
-        this._inGameEditorExtensionErrors.set(key, reportedError);
-        logger.error(
-          `Error in the code of an extension (${extensionName || 'unknown'}, ${
-            origin.phase
-          }):`,
-          error
-        );
-      }
-      reportedError.count++;
-      const now = Date.now();
-      if (reportedError.count > 1 && now - reportedError.lastSentTime < 1000) {
-        return;
-      }
-      reportedError.lastSentTime = now;
-      this._sendMessage(
-        JSON.stringify({
-          command: 'inGameEditor.extensionError',
-          payload: {
-            key,
-            extensionName,
-            phase: origin.phase,
-            type: origin.type || null,
-            message,
-            stack: stack.split('\n').slice(0, 20).join('\n'),
-            count: reportedError.count,
-          },
-        })
-      );
     }
 
     /**
@@ -1107,7 +606,6 @@ namespace gdjs {
           command: 'status',
           payload: {
             isPaused: this._runtimegame.isPaused(),
-            isInGameEdition: this._runtimegame.isInGameEdition(),
             sceneName: currentScene ? currentScene.getName() : null,
             activeSceneCameraId: currentScene?.getActiveSceneCameraId() || null,
             gameFrameLoadId: getGameFrameLoadId(),
@@ -1223,7 +721,6 @@ namespace gdjs {
         circularSafeStringify({
           command: 'hotReloader.logs',
           payload: {
-            isInGameEdition: this._runtimegame.isInGameEdition(),
             logs,
           },
         })
@@ -1254,179 +751,6 @@ namespace gdjs {
       );
     }
 
-    sendInstanceChanges(changes: {
-      isSendingBackSelectionForDefaultSize: boolean;
-      updatedInstances: Array<InstanceData>;
-      addedInstances: Array<InstanceData>;
-      selectedInstances: Array<InstancePersistentUuidData>;
-      removedInstances: Array<InstancePersistentUuidData>;
-      objectNameToEdit: string | null;
-    }): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'updateInstances',
-          editorId: inGameEditor.getEditorId(),
-          payload: changes,
-        })
-      );
-    }
-
-    sendSceneCameraEdit(id: string, pose?: Record<string,number>, pilot = false) {
-      const editor = this._runtimegame.getInGameEditor();
-      if (!editor) return;
-      this._sendMessage(circularSafeStringify({
-        command: 'sceneCameraEdit',
-        editorId: editor.getEditorId(),
-        payload: {id, pose, pilot, scene: editor.getCurrentScene()?.getName()},
-      }));
-    }
-
-    sendObjectPropertiesChanges(
-      objectName: string,
-      properties: { [propertyName: string]: string }
-    ): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'updateObjectProperties',
-          editorId: inGameEditor.getEditorId(),
-          payload: { objectName, properties },
-        })
-      );
-    }
-
-    sendOpenContextMenu(
-      cursorX: float,
-      cursorY: float,
-      cursorScenePosition: [float, float, float] | null
-    ): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'openContextMenu',
-          editorId: inGameEditor.getEditorId(),
-          payload: { cursorX, cursorY, cursorScenePosition },
-        })
-      );
-    }
-
-    sendCameraState(cameraState: EditorCameraState): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'setCameraState',
-          editorId: inGameEditor.getEditorId(),
-          payload: cameraState,
-        })
-      );
-    }
-
-    sendUndo(): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'undo',
-          editorId: inGameEditor.getEditorId(),
-          payload: {},
-        })
-      );
-    }
-
-    sendRedo(): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'redo',
-          editorId: inGameEditor.getEditorId(),
-          payload: {},
-        })
-      );
-    }
-
-    sendCopy(): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'copy',
-          editorId: inGameEditor.getEditorId(),
-          payload: {},
-        })
-      );
-    }
-
-    sendPaste(cursorScenePosition: [float, float, float] | null): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'paste',
-          editorId: inGameEditor.getEditorId(),
-          payload: { cursorScenePosition },
-        })
-      );
-    }
-
-    sendCut(): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'cut',
-          editorId: inGameEditor.getEditorId(),
-          payload: {},
-        })
-      );
-    }
-
-    sendKeyboardShortcut(keyEventLike: {
-      keyCode: number;
-      metaKey: boolean;
-      ctrlKey: boolean;
-      altKey: boolean;
-      shiftKey: boolean;
-    }): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'handleKeyboardShortcutFromInGameEditor',
-          editorId: inGameEditor.getEditorId(),
-          payload: keyEventLike,
-        })
-      );
-    }
-
-    /**
-     * Send a progress update about the gameplay test being run.
-     */
     sendGameplayTestProgress(
       messageId: number,
       progress: gdjs.gameplayTests.GameplayTestProgress
@@ -1449,73 +773,6 @@ namespace gdjs {
           command: 'gameplayTest.result',
           messageId,
           payload: result,
-        })
-      );
-    }
-
-    /**
-     * Send the instances hit by rays in the scene shown by the in-game editor.
-     */
-    sendRaycastResult(
-      messageId: number,
-      request: gdjs.InGameEditorRaycastRequest
-    ): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'raycastResult',
-          editorId: inGameEditor.getEditorId(),
-          messageId,
-          payload: inGameEditor.raycast(request),
-        })
-      );
-    }
-
-    sendSelectionAABB(messageId: number): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      const selectionAABB = inGameEditor.getSelectionAABB();
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'selectionAABB',
-          editorId: inGameEditor.getEditorId(),
-          messageId,
-          payload: selectionAABB
-            ? {
-                minX: selectionAABB.min[0],
-                minY: selectionAABB.min[1],
-                minZ: selectionAABB.min[2],
-                maxX: selectionAABB.max[0],
-                maxY: selectionAABB.max[1],
-                maxZ: selectionAABB.max[2],
-              }
-            : {
-                minX: 0,
-                minY: 0,
-                minZ: 0,
-                maxX: 0,
-                maxY: 0,
-                maxZ: 0,
-              },
-        })
-      );
-    }
-
-    sendGraphicsContextLost(): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'notifyGraphicsContextLost',
-          editorId: inGameEditor.getEditorId(),
-          payload: {},
         })
       );
     }
@@ -1549,19 +806,16 @@ namespace gdjs {
           this._runtimegame.getAdditionalOptions().initialRuntimeGameStatus;
         // We use empty strings to avoid `null` to become `"null"`.
         const runtimeGameStatus: RuntimeGameStatus = {
-          editorId: initialRuntimeGameStatus?.editorId || '',
           isPaused: this._runtimegame.isPaused(),
-          isInGameEdition: this._runtimegame.isInGameEdition(),
           sceneName: initialRuntimeGameStatus?.sceneName || '',
           injectedExternalLayoutName:
             initialRuntimeGameStatus?.injectedExternalLayoutName || '',
           skipCreatingInstancesFromScene:
-            initialRuntimeGameStatus?.skipCreatingInstancesFromScene || false,
+            initialRuntimeGameStatus?.skipCreatingInstancesFromScene ?? false,
           eventsBasedObjectType:
             initialRuntimeGameStatus?.eventsBasedObjectType || '',
           eventsBasedObjectVariantName:
             initialRuntimeGameStatus?.eventsBasedObjectVariantName || '',
-          editorCamera: this._runtimegame.getInGameEditor()?.getCameraState(),
         };
 
         reloadUrl.searchParams.set(
@@ -1577,71 +831,6 @@ namespace gdjs {
         location.reload();
       }
     }
-
-    sendExtensionMessage(
-      editorExtensionName: string,
-      extensionMessage: gdjs.AbstractDebuggerClient.ExtensionMessage
-    ): void {
-      const inGameEditor = this._runtimegame.getInGameEditor();
-      if (!inGameEditor) {
-        return;
-      }
-      this._sendMessage(
-        circularSafeStringify({
-          command: 'handleExtensionMessage',
-          editorId: inGameEditor.getEditorId(),
-          extension: editorExtensionName,
-          payload: extensionMessage,
-        })
-      );
-    }
-  }
-
-  export namespace AbstractDebuggerClient {
-    /** @internal */
-    export interface ExtensionMessage {
-      command: string;
-      payload: unknown;
-    }
-
-    /** @internal */
-    export class ExtensionMessageListener {
-      inGameEditor: gdjs.InGameEditor;
-
-      constructor(inGameEditor: gdjs.InGameEditor) {
-        this.inGameEditor = inGameEditor;
-      }
-      handleCommand(data: unknown): void {}
-    }
-
-    /** @internal */
-    export const extensionMessageListenerClasses = new Map<
-      string,
-      typeof ExtensionMessageListener
-    >();
-
-    /** @internal */
-    export const createExtensionMessageListener = (
-      editorExtensionName: string,
-      inGameEditor: gdjs.InGameEditor
-    ): ExtensionMessageListener | undefined => {
-      const listenerClass =
-        gdjs.AbstractDebuggerClient.extensionMessageListenerClasses.get(
-          editorExtensionName
-        );
-      return listenerClass ? new listenerClass(inGameEditor) : undefined;
-    };
-
-    /** @internal */
-    export const registerExtensionMessageListener = (
-      editorExtensionName: string,
-      Ctor: typeof ExtensionMessageListener
-    ): void => {
-      gdjs.AbstractDebuggerClient.extensionMessageListenerClasses.set(
-        editorExtensionName,
-        Ctor
-      );
-    };
   }
 
   /**

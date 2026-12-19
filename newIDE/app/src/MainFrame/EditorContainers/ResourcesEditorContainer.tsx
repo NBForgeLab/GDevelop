@@ -13,10 +13,6 @@ import {
 } from '../../EditorFunctions/OutsideEditorChanges';
 import ResourcesEditor from '../../ResourcesEditor';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import {
-  setEditorHotReloadNeeded,
-  type HotReloadSteps,
-} from '../../EmbeddedGame/EmbeddedGameFrame';
 
 export class ResourcesEditorContainer extends React.Component<RenderEditorContainerProps> {
   editor: ResourcesEditor | null | undefined;
@@ -79,12 +75,6 @@ export class ResourcesEditorContainer extends React.Component<RenderEditorContai
   selectAllInsideEditor() {
     // No thing to be done.
   }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    setEditorHotReloadNeeded(hotReloadSteps);
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {}
 
   onInstancesModifiedOutsideEditor(changes: InstancesOutsideEditorChanges) {
     // No thing to be done.

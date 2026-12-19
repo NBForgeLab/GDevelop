@@ -22,7 +22,7 @@ import Window from '../../../Utils/Window';
 import { getGDevelopResourceJwtToken } from '../../../Utils/GDevelopServices/Project';
 import { isNativeMobileApp } from '../../../Utils/Platform';
 import { getIDEVersionWithHash } from '../../../Version';
-import { setEmbeddedGameFramePreviewLocation } from '../../../EmbeddedGame/EmbeddedGameFrame';
+
 import { immediatelyOpenNewPreviewWindow } from '../BrowserPreview/BrowserPreviewWindow';
 
 type State = {
@@ -83,9 +83,8 @@ export default class BrowserS3PreviewLauncher extends React.Component<
       );
     }
 
-    const debuggerIds = previewOptions.isForInGameEdition
-      ? this.getPreviewDebuggerServer().getExistingEmbeddedGameFrameDebuggerIds()
-      : this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
+    const debuggerIds =
+      this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
     const lastDebuggerId = debuggerIds.length
       ? debuggerIds[debuggerIds.length - 1]
       : null;
@@ -142,10 +141,7 @@ export default class BrowserS3PreviewLauncher extends React.Component<
           exporter.setCodeOutputDirectory(outputDir);
           previewExportOptions.setLayoutName(sceneName);
           previewExportOptions.setIsDevelopmentEnvironment(Window.isDev());
-          previewExportOptions.setIsInGameEdition(
-            previewOptions.isForInGameEdition
-          );
-          previewExportOptions.setEditorId(previewOptions.editorId || '');
+
           if (externalLayoutName) {
             previewExportOptions.setExternalLayoutName(externalLayoutName);
           }
@@ -226,28 +222,6 @@ export default class BrowserS3PreviewLauncher extends React.Component<
               previewOptions.captureOptions.previewVideo.isRecordedByUser
             );
           }
-          const editorCameraState = previewOptions.editorCameraState;
-          if (editorCameraState) {
-            previewExportOptions.setEditorCameraState3D(
-              editorCameraState.camera3D.cameraMode,
-              editorCameraState.camera3D.positionX,
-              editorCameraState.camera3D.positionY,
-              editorCameraState.camera3D.positionZ,
-              editorCameraState.camera3D.rotationAngle,
-              editorCameraState.camera3D.elevationAngle,
-              editorCameraState.camera3D.distance
-            );
-            previewExportOptions.setEditorCameraState2D(
-              editorCameraState.camera2D.centerX,
-              editorCameraState.camera2D.centerY,
-              editorCameraState.camera2D.zoom
-            );
-          }
-          if (previewOptions.inGameEditorSettings) {
-            previewExportOptions.setInGameEditorSettingsJson(
-              JSON.stringify(previewOptions.inGameEditorSettings)
-            );
-          }
 
           // The token, if any, to be used to read resources on GDevelop Cloud buckets.
           const gdevelopResourceToken = getGDevelopResourceJwtToken();
@@ -281,20 +255,15 @@ export default class BrowserS3PreviewLauncher extends React.Component<
       }
       if (previewOptions.gameView) {
         previewOptions.gameView.onReady(outputDir + '/index.html');
-      } else if (previewOptions.isForInGameEdition) {
-        setEmbeddedGameFramePreviewLocation({
-          previewIndexHtmlLocation: outputDir + '/index.html',
+      } else
+        // Change the HTML file displayed by the preview window so that it starts loading
+        // the game.
+        previewWindows.forEach((previewWindow: WindowProxy) => {
+          previewWindow.location = outputDir + '/index.html';
+          try {
+            previewWindow.focus();
+          } catch {}
         });
-      }
-
-      // Change the HTML file displayed by the preview window so that it starts loading
-      // the game.
-      previewWindows.forEach((previewWindow: WindowProxy) => {
-        previewWindow.location = outputDir + '/index.html';
-        try {
-          previewWindow.focus();
-        } catch {}
-      });
 
       // If the preview windows are new, register them so that they can be accessed
       // by the debugger and for the captures to be detected when they close.

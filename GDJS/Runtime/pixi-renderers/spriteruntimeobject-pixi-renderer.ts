@@ -59,10 +59,7 @@ namespace gdjs {
      */
     _updatePIXISprite() {
       const animationFrame = this._object._animator.getCurrentFrame();
-      if (
-        animationFrame === null &&
-        !this._object.getInstanceContainer().getGame().isInGameEdition()
-      ) {
+      if (animationFrame === null) {
         // Sprites without any animation are hidden at runtime.
         this._sprite.visible = false;
         this._sprite.alpha = 0;

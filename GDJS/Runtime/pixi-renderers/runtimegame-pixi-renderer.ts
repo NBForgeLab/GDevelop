@@ -728,12 +728,6 @@ namespace gdjs {
           e.preventDefault();
         }
 
-        if (this._game.isInGameEdition()) {
-          // When in in-game edition, prevent all the keys to have their default behavior
-          // so that the shortcuts are all handled by the editor (apart from OS-level shortcuts).
-          e.preventDefault();
-        }
-
         if (e.repeat) {
           // If `repeat` is true, this is not the first press of the key.
           // We only communicate the changes of states ("first" key down, key up)
@@ -767,12 +761,6 @@ namespace gdjs {
             }
             keysPressedWithMetaPressedByCode.clear();
           }
-        }
-
-        if (this._game.isInGameEdition()) {
-          // When in in-game edition, prevent all the keys to have their default behavior
-          // so that the shortcuts are all handled by the editor (apart from OS-level shortcuts).
-          e.preventDefault();
         }
 
         if (defaultPreventedKeyCodes.includes(e.keyCode)) {

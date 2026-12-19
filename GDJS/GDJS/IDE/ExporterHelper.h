@@ -24,7 +24,6 @@ class SourceFileMetadata;
 class WholeProjectDiagnosticReport;
 class CaptureOptions;
 class Screenshot;
-class InGameEditorResourceMetadata;
 }  // namespace gd
 
 namespace gdjs {
@@ -45,7 +44,6 @@ struct PreviewExportOptions {
         nativeMobileApp(false),
         fullLoadingScreen(false),
         isDevelopmentEnvironment(false),
-        isInGameEdition(false),
         nonRuntimeScriptsCacheBurst(0),
         inAppTutorialMessageInPreview(""),
         inAppTutorialMessagePositionInPreview(""),
@@ -227,59 +225,6 @@ struct PreviewExportOptions {
   }
 
   /**
-   * \brief Set if the export is made for being edited in the editor.
-   */
-  PreviewExportOptions &SetIsInGameEdition(bool enable) {
-    isInGameEdition = enable;
-    return *this;
-  }
-
-  /**
-   * \brief Set the JSON string representation of the in-game editor settings.
-   */
-  PreviewExportOptions &SetInGameEditorSettingsJson(const gd::String &inGameEditorSettingsJson_) {
-    inGameEditorSettingsJson = inGameEditorSettingsJson_;
-    return *this;
-  }
-
-  /**
-   * \brief Set the in-game editor identifier.
-   */
-  PreviewExportOptions &SetEditorId(const gd::String &editorId_) {
-    editorId = editorId_;
-    return *this;
-  }
-
-  /**
-   * \brief Set the 3D camera state to use in the in-game editor.
-   */
-  PreviewExportOptions &
-  SetEditorCameraState3D(const gd::String &cameraMode, double positionX,
-                         double positionY, double positionZ,
-                         double rotationAngle, double elevationAngle,
-                         double distance) {
-    editorCamera3DCameraMode = cameraMode;
-    editorCamera3DPositionX = positionX;
-    editorCamera3DPositionY = positionY;
-    editorCamera3DPositionZ = positionZ;
-    editorCamera3DRotationAngle = rotationAngle;
-    editorCamera3DElevationAngle = elevationAngle;
-    editorCamera3DDistance = distance;
-    return *this;
-  }
-
-  /**
-   * \brief Set the 2D camera state to use in the in-game editor.
-   */
-  PreviewExportOptions &SetEditorCameraState2D(double centerX, double centerY,
-                                               double zoom) {
-    editorCamera2DCenterX = centerX;
-    editorCamera2DCenterY = centerY;
-    editorCamera2DZoom = zoom;
-    return *this;
-  }
-
-  /**
    * \brief If set to a non zero value, the exported script URLs will have an
    * extra search parameter added (with the given value) to ensure browser cache
    * is bypassed when they are loaded.
@@ -412,19 +357,6 @@ struct PreviewExportOptions {
   bool shouldGenerateScenesEventsCode = true;
   bool fullLoadingScreen;
   bool isDevelopmentEnvironment;
-  bool isInGameEdition;
-  gd::String editorId;
-  gd::String editorCamera3DCameraMode;
-  gd::String inGameEditorSettingsJson;
-  double editorCamera3DPositionX = 0;
-  double editorCamera3DPositionY = 0;
-  double editorCamera3DPositionZ = 0;
-  double editorCamera3DRotationAngle = 0;
-  double editorCamera3DElevationAngle = 0;
-  double editorCamera3DDistance = 0;
-  double editorCamera2DCenterX = 0;
-  double editorCamera2DCenterY = 0;
-  double editorCamera2DZoom = 1;
   unsigned int nonRuntimeScriptsCacheBurst;
   gd::String electronRemoteRequirePath;
   gd::String gdevelopResourceToken;
@@ -512,8 +444,7 @@ class ExporterHelper {
   static gd::String
   ExportProjectData(gd::AbstractFileSystem &fs, const gd::String &gdjsRoot,
                     gd::Project &project, gd::String filename,
-                    const gd::SerializerElement &runtimeGameOptions,
-                    bool isInGameEdition);
+                    const gd::SerializerElement &runtimeGameOptions);
 
   /**
    * \brief Serialize a project without its events to JSON
@@ -523,7 +454,6 @@ class ExporterHelper {
    * \param project The project to be exported.
    * \param options The content of the extra configuration
    * \param projectDataElement The element where the project data is serialized
-   * \param inGameEditorResources The list of in-game editor resources to be used.
    */
   static void SerializeProjectData(gd::AbstractFileSystem &fs,
                                    const gd::String &gdjsRoot,
@@ -531,19 +461,6 @@ class ExporterHelper {
                                    const PreviewExportOptions &options,
                                    gd::SerializerElement &projectDataElement);
 
-  /**
-   * List all the in-game editor resources, so they can be later included in the
-   * exported project resources.
-   * \param fs The abstract file system to use to write the file
-   * \param gdjsRoot The root directory of GDJS, used to copy runtime files.
-   * \param project The project to be exported.
-   * \param inGameEditorResources The resources list where the in-game editor
-   * resources are added
-   */
-  static void AddAllInGameEditorResources(
-      gd::AbstractFileSystem &fs, const gd::String &gdjsRoot,
-      const gd::Project &project,
-      std::vector<gd::InGameEditorResourceMetadata> &inGameEditorResources);
 
   /**
    * \brief Serialize the content of the extra configuration to store
@@ -584,7 +501,6 @@ class ExporterHelper {
    */
   void AddLibsInclude(bool pixiRenderers,
                       bool includePixi3D,
-                      bool isInGameEdition,
                       bool includeWebsocketDebuggerClient,
                       bool includeWindowMessageDebuggerClient,
                       bool includeMinimalDebuggerClient,
@@ -807,29 +723,13 @@ class ExporterHelper {
        std::unordered_map<gd::String, std::set<gd::String>>
            &layersUsedResources);
 
-   static void SerializeUsedResourcesForInGameEditor(
-       gd::Project &project, gd::SerializerElement &rootElement,
-       std::unordered_map<gd::String, std::set<gd::String>>
-           &eventsBasedObjectVariantsUsedResources);
-
    static void SerializeUsedResources(gd::SerializerElement &element,
                                       std::set<gd::String> &usedResources);
    /**
     * \brief Strip a project and serialize it to JSON.
     */
    static void StripAndSerializeProjectData(gd::Project &project,
-                                             gd::SerializerElement &rootElement,
-                                             bool isInGameEdition,
-                                             const std::vector<gd::InGameEditorResourceMetadata> &inGameEditorResources);
-
-   /**
-    * \brief Add additional resources that are used by the in-game editor to the
-    * project.
-    */
-   static void
-   AddInGameEditorResources(gd::Project &project,
-                            std::set<gd::String> &projectUsedResources,
-                            const std::vector<gd::InGameEditorResourceMetadata> &inGameEditorResources);
+                                            gd::SerializerElement &rootElement);
 };
 
 }  // namespace gdjs

@@ -86,10 +86,6 @@ const PoppedOutEditorContainerWindow = (props: Props): React.ReactNode => {
   // Register keyboard shortcuts in the external window.
   useKeyboardShortcuts({
     targetDocument: externalWindowDocument || undefined,
-    // Shortcuts pressed in the in-game editor are handled by the main window
-    // (where the in-game editor is displayed): don't listen to them here, or
-    // they would be run once per window.
-    previewDebuggerServer: null,
     ignoreHandledByElectron: true,
     onRunCommand: React.useCallback((commandName) => {
       if (commandName === 'OPEN_COMMAND_PALETTE') {
@@ -199,12 +195,9 @@ const PoppedOutEditorContainerWindow = (props: Props): React.ReactNode => {
                       scope={errorBoundaryProps.scope}
                     >
                       {editorTab.renderEditorContainer({
-                        editorId: editorTab.id,
                         // The editor has its own window: a full width layout.
                         paneIdentifier: 'center',
-                        gameEditorMode: props.gameEditorMode,
-                        setGameEditorMode: props.setGameEditorMode,
-                        setEditorMode: props.setEditorMode,
+
                         isActive: true,
                         extraEditorProps: editorTab.extraEditorProps,
                         project: props.currentProject,
@@ -251,9 +244,7 @@ const PoppedOutEditorContainerWindow = (props: Props): React.ReactNode => {
                         previewDebuggerServer: props.previewDebuggerServer,
                         hotReloadPreviewButtonProps:
                           props.hotReloadPreviewButtonProps,
-                        onRestartInGameEditor: props.onRestartInGameEditor,
-                        showRestartInGameEditorAfterErrorButton:
-                          props.showRestartInGameEditorAfterErrorButton,
+
                         resourceManagementProps:
                           poppedOutResourceManagementProps,
                         onSave: props.saveProject,
@@ -402,8 +393,7 @@ const PoppedOutEditorContainerWindow = (props: Props): React.ReactNode => {
                         onObjectListsModified: props.onObjectListsModified,
                         onExternalLayoutAssociationChanged:
                           props.onExternalLayoutAssociationChanged,
-                        triggerHotReloadInGameEditorIfNeeded:
-                          props.triggerHotReloadInGameEditorIfNeeded,
+
                         gamesList: props.gamesList,
                         gamesPlatformFrameTools: props.gamesPlatformFrameTools,
                       })}

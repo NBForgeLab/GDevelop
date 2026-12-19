@@ -18,7 +18,6 @@ declare interface ProjectData {
   layouts: LayoutData[];
   externalLayouts: ExternalLayoutData[];
   eventsFunctionsExtensions: EventsFunctionsExtensionData[];
-  activatedByDefaultInEditorBehaviors?: Array<string>;
   namedEasings?: NamedEasingData[];
 }
 
@@ -348,7 +347,6 @@ declare interface LayoutData extends InstanceContainerData {
 
 declare interface InstancesEditorSettings {
   editorMode?: '2d-editor' | '3d-editor';
-  gameEditorMode?: 'instances-editor' | 'embedded-game';
   /** Independent visibility for the spatial reference plane. */
   worldGridVisible?: boolean;
   worldGridPlane?: 'XY' | 'XZ' | 'YZ';
@@ -539,8 +537,6 @@ declare interface LayerData {
   visibility: boolean;
   cameras: CameraData[];
   effects: EffectData[];
-  /** Used by `InGameEditor` to toggle effects */
-  _hiddenEffects?: EffectData[];
   ambientLightColorR: number;
   ambientLightColorG: number;
   ambientLightColorB: number;
@@ -683,5 +679,4 @@ declare type ResourceKind =
   | 'model3D'
   | 'atlas'
   | 'spine'
-  | 'internal-in-game-editor-only-svg'
   | 'fake-resource-kind-for-testing-only';

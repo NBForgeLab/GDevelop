@@ -1,3 +1,8 @@
+import { getShortcutStringFromEvent } from '../../KeyboardShortcuts';
+import defaultShortcuts, {
+  type ShortcutMap,
+} from '../../KeyboardShortcuts/DefaultShortcuts';
+import type { CommandName } from '../../CommandPalette/CommandsList';
 import { getGizmoSettings, subscribeGizmo } from './GizmoOptions';
 import {
   beginGesture,
@@ -126,6 +131,10 @@ function SpatialViewPreference({
   ]);
   return null;
 }
+
+const spatialCommands = (Object.keys(defaultShortcuts) as CommandName[]).filter(
+  (name) => name.startsWith('SPATIAL_')
+);
 
 export default class SpatialViewport extends React.Component<Props, State> {
   static contextType = SceneCameraSelection;
@@ -266,7 +275,55 @@ export default class SpatialViewport extends React.Component<Props, State> {
   hover?: number;
   private pointer?: Point;
   drag: Drag | null = null;
-  keys = new Set<string>();
+  private keys = new Map<string, CommandName>();
+  private fast = false;
+
+  private handleShortcut(
+    e: React.KeyboardEvent<HTMLCanvasElement>,
+    shortcuts: ShortcutMap
+  ) {
+    this.fast = e.shiftKey;
+    if (e.key === 'Escape' && (this.drag || this.camera.lens)) {
+      this.finish(false);
+      if (this.camera.lens) this.exitCamera();
+      e.stopPropagation();
+      return;
+    }
+    const shortcut = getShortcutStringFromEvent(e);
+    const binding = (name: CommandName) =>
+      shortcuts[name] ?? defaultShortcuts[name];
+    const command =
+      spatialCommands.find((name) => binding(name) === shortcut) ??
+      (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey
+        ? spatialCommands.find(
+            (name) =>
+              name.startsWith('SPATIAL_MOVE_CAMERA_') &&
+              binding(name) === e.code
+          )
+        : undefined);
+    if (!command || this.drag?.handle) return;
+    if (command.startsWith('SPATIAL_MOVE_CAMERA_')) {
+      this.keys.set(e.code, command);
+      this.props.wake();
+    } else if (!this.camera.lens && !e.repeat) {
+      if (command === 'SPATIAL_FOCUS_ON_SELECTION') this.focus();
+      else if (command === 'SPATIAL_ORBIT_CAMERA')
+        this.setState({ freeCamera: false });
+      else {
+        const tool =
+          command === 'SPATIAL_TRANSLATE_MODE'
+            ? 'Move'
+            : command === 'SPATIAL_ROTATE_MODE'
+              ? 'Rotate'
+              : 'Scale';
+        if (tool === 'Scale' && this.editingCamera) return;
+        this.hover = undefined;
+        this.setState({ tool }, this.props.wake);
+      }
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }
   lastTime = 0;
   get camera() {
     return this.props.camera;
@@ -311,12 +368,13 @@ export default class SpatialViewport extends React.Component<Props, State> {
     this.lastTime = now;
     if (this.keys.size && !this.drag?.handle) {
       const c = this.camera;
-      const axis = (a: string, b: string) =>
-        Number(this.keys.has(a)) - Number(this.keys.has(b));
+      const pressed = new Set(this.keys.values());
+      const axis = (a: CommandName, b: CommandName) =>
+        Number(pressed.has(a)) - Number(pressed.has(b));
       const span = c.lens
         ? this.props.editor.project.getGameResolutionHeight()
         : c.distance;
-      const step = span * dt * (this.keys.has('ShiftLeft') ? 2 : 0.65);
+      const step = span * dt * (this.fast ? 2 : 0.65);
       if (c.lens) {
         if (!this.state.navigation?.pilot) return;
         const p = c.lens.pose,
@@ -324,24 +382,38 @@ export default class SpatialViewport extends React.Component<Props, State> {
         const pos: Vec = [p.x, p.y, p.z];
         [p.x, p.y, p.z] = add(
           add(
-            add(pos, basis.forward, axis('KeyW', 'KeyS') * step),
+            add(
+              pos,
+              basis.forward,
+              axis(
+                'SPATIAL_MOVE_CAMERA_FORWARD',
+                'SPATIAL_MOVE_CAMERA_BACKWARD'
+              ) * step
+            ),
             basis.right,
-            axis('KeyD', 'KeyA') * step
+            axis('SPATIAL_MOVE_CAMERA_RIGHT', 'SPATIAL_MOVE_CAMERA_LEFT') * step
           ),
           basis.up,
-          axis('KeyE', 'KeyQ') * step
+          axis('SPATIAL_MOVE_CAMERA_UP', 'SPATIAL_MOVE_CAMERA_DOWN') * step
         );
         this.props.wake();
         return;
       }
       c.target = add(
         add(
-          add(c.target, c.forward, axis('KeyW', 'KeyS') * step),
+          add(
+            c.target,
+            c.forward,
+            axis(
+              'SPATIAL_MOVE_CAMERA_FORWARD',
+              'SPATIAL_MOVE_CAMERA_BACKWARD'
+            ) * step
+          ),
           c.right,
-          axis('KeyD', 'KeyA') * step
+          axis('SPATIAL_MOVE_CAMERA_RIGHT', 'SPATIAL_MOVE_CAMERA_LEFT') * step
         ),
         axes[2],
-        axis('KeyE', 'KeyQ') * step
+        axis('SPATIAL_MOVE_CAMERA_UP', 'SPATIAL_MOVE_CAMERA_DOWN') * step
       );
       this.props.wake();
     }
@@ -800,82 +872,66 @@ export default class SpatialViewport extends React.Component<Props, State> {
           editor={this.props.editor}
           camera={this.camera}
         />
-        <canvas
-          ref={this.canvas}
-          width={width}
-          height={height}
-          tabIndex={0}
-          aria-label="3D scene"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 1,
-            touchAction: 'none',
-            outline: 'none',
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-          onPointerDown={this.down}
-          onPointerMove={this.move}
-          onPointerLeave={() => {
-            this.pointer = undefined;
-            this.updateHover();
-          }}
-          onPointerUp={this.up}
-          onPointerCancel={this.cancelPointer}
-          onLostPointerCapture={this.cancelPointer}
-          onDoubleClick={(e) => {
-            if (this.camera.lens) return;
-            const hit = this.pick([
-              e.nativeEvent.offsetX,
-              e.nativeEvent.offsetY,
-            ]);
-            if (hit) this.focus([hit]);
-          }}
-          onBlur={(event) => {
-            if (
-              this.camera.lens &&
-              event.relatedTarget instanceof HTMLElement &&
-              event.relatedTarget.matches(
-                'input,textarea,select,[contenteditable=true]'
-              )
-            )
-              this.exitCamera();
-            this.keys.clear();
-            this.finish(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.ctrlKey || e.altKey || e.metaKey) return;
-            if (e.key === 'Escape' && (this.drag || this.camera.lens)) {
-              this.finish(false);
-              if (this.camera.lens) this.exitCamera();
-              e.stopPropagation();
-            }
-            if (!this.camera.lens && e.code === 'KeyF') this.focus();
-            if (
-              [
-                'KeyW',
-                'KeyA',
-                'KeyS',
-                'KeyD',
-                'KeyQ',
-                'KeyE',
-                'ShiftLeft',
-              ].includes(e.code)
-            ) {
-              this.keys.add(e.code);
-              this.props.wake();
-              e.preventDefault();
-            }
-          }}
-          onKeyUp={(e) => this.keys.delete(e.code)}
-          onWheel={(e) => {
-            if (this.camera.lens || this.drag) return;
-            this.camera.zoom(
-              Math.exp(Math.max(-1, Math.min(1, e.deltaY * 0.0015)))
-            );
-            this.props.wake();
-          }}
-        />
+        <PreferencesContext.Consumer>
+          {({ values }) => (
+            <canvas
+              ref={this.canvas}
+              width={width}
+              height={height}
+              tabIndex={0}
+              aria-label="3D scene"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 1,
+                touchAction: 'none',
+                outline: 'none',
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={this.down}
+              onPointerMove={this.move}
+              onPointerLeave={() => {
+                this.pointer = undefined;
+                this.updateHover();
+              }}
+              onPointerUp={this.up}
+              onPointerCancel={this.cancelPointer}
+              onLostPointerCapture={this.cancelPointer}
+              onDoubleClick={(e) => {
+                if (this.camera.lens) return;
+                const hit = this.pick([
+                  e.nativeEvent.offsetX,
+                  e.nativeEvent.offsetY,
+                ]);
+                if (hit) this.focus([hit]);
+              }}
+              onBlur={(event) => {
+                if (
+                  this.camera.lens &&
+                  event.relatedTarget instanceof HTMLElement &&
+                  event.relatedTarget.matches(
+                    'input,textarea,select,[contenteditable=true]'
+                  )
+                )
+                  this.exitCamera();
+                this.keys.clear();
+                this.finish(false);
+              }}
+              onKeyDown={(e) => this.handleShortcut(e, values.userShortcutMap)}
+              onKeyUp={(e) => {
+                this.keys.delete(e.code);
+                this.fast = e.shiftKey;
+              }}
+              onWheel={(e) => {
+                if (this.camera.lens || this.drag) return;
+                this.camera.zoom(
+                  Math.exp(Math.max(-1, Math.min(1, e.deltaY * 0.0015)))
+                );
+                this.props.wake();
+              }}
+            />
+          )}
+        </PreferencesContext.Consumer>
         <PreferencesContext.Consumer>
           {(preferences) => {
             const locked = (id: string) =>

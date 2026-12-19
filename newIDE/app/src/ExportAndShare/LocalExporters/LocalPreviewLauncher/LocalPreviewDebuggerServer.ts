@@ -18,8 +18,6 @@ const responseCallbacks = new Map<
 >();
 let nextMessageWithResponseId = 1;
 
-let embeddedGameFrameWindow: WindowProxy | null = null;
-let isEmbeddedGameFrameReady = false;
 let gameplayTestFrameWindow: WindowProxy | null = null;
 let isWindowMessageListenerRegistered = false;
 
@@ -33,17 +31,12 @@ const setDebuggerServerState = (
 };
 
 const getExistingDebuggerIds = (): Array<DebuggerId> => [
-  ...getExistingEmbeddedGameFrameDebuggerIds(),
   ...getExistingGameplayTestFrameDebuggerIds(),
   ...getExistingPreviewDebuggerIds(),
 ];
 
 // A frame that has a location loaded but no game running in it yet (or a game that
 // failed to start) can't be hot-reloaded: messages sent to it are silently lost.
-const getExistingEmbeddedGameFrameDebuggerIds = (): Array<DebuggerId> =>
-  embeddedGameFrameWindow && isEmbeddedGameFrameReady
-    ? ['embedded-game-frame']
-    : [];
 
 const getExistingGameplayTestFrameDebuggerIds = (): Array<DebuggerId> =>
   gameplayTestFrameWindow ? ['gameplay-test-frame'] : [];
@@ -108,12 +101,9 @@ class LocalPreviewDebuggerServer {
     if (!isWindowMessageListenerRegistered) {
       window.addEventListener('message', (event) => {
         const id =
-          embeddedGameFrameWindow && event.source === embeddedGameFrameWindow
-            ? 'embedded-game-frame'
-            : gameplayTestFrameWindow &&
-                event.source === gameplayTestFrameWindow
-              ? 'gameplay-test-frame'
-              : null;
+          gameplayTestFrameWindow && event.source === gameplayTestFrameWindow
+            ? 'gameplay-test-frame'
+            : null;
         if (!id) return;
 
         let parsedMessage = null;
@@ -241,25 +231,6 @@ class LocalPreviewDebuggerServer {
     return Promise.race([serverStartPromise, serverStartTimeoutPromise]);
   }
   sendMessage(id: DebuggerId, message: Record<string, unknown>) {
-    if (id === 'embedded-game-frame') {
-      const theEmbeddedGameFrameWindow = embeddedGameFrameWindow;
-      if (!theEmbeddedGameFrameWindow) {
-        console.error(
-          'Cannot send message to the embedded game frame as it is not registered.'
-        );
-        return;
-      }
-
-      if (message.command === 'hardReload') {
-        // The game is about to navigate away: it can't be considered as running - and
-        // so can't be hot-reloaded or have its files re-exported - until it announces
-        // itself again.
-        this.setEmbeddedGameFrameReady(false);
-      }
-
-      theEmbeddedGameFrameWindow.postMessage(message, '*');
-      return;
-    }
     if (id === 'gameplay-test-frame') {
       if (!gameplayTestFrameWindow) {
         console.error(
@@ -315,9 +286,7 @@ class LocalPreviewDebuggerServer {
   getExistingDebuggerIds(): Array<DebuggerId> {
     return getExistingDebuggerIds();
   }
-  getExistingEmbeddedGameFrameDebuggerIds(): Array<DebuggerId> {
-    return getExistingEmbeddedGameFrameDebuggerIds();
-  }
+
   getExistingPreviewDebuggerIds(): Array<DebuggerId> {
     return getExistingPreviewDebuggerIds();
   }
@@ -329,46 +298,7 @@ class LocalPreviewDebuggerServer {
       if (callbacksIndex !== -1) callbacksList.splice(callbacksIndex, 1);
     };
   }
-  registerEmbeddedGameFrame(embeddedWindow: WindowProxy) {
-    if (embeddedWindow === embeddedGameFrameWindow) return;
 
-    if (embeddedGameFrameWindow) {
-      console.warn(
-        'An embedded game frame window was already registered. It will be replaced by the new one.'
-      );
-    }
-
-    embeddedGameFrameWindow = embeddedWindow;
-  }
-  setEmbeddedGameFrameReady(isReady: boolean) {
-    if (isEmbeddedGameFrameReady === isReady) return;
-
-    isEmbeddedGameFrameReady = isReady;
-    if (isReady) {
-      callbacksList.forEach(({ onConnectionOpened }) =>
-        onConnectionOpened({
-          id: 'embedded-game-frame',
-          debuggerIds: getExistingDebuggerIds(),
-        })
-      );
-    } else {
-      notifyConnectionClosed('embedded-game-frame');
-    }
-  }
-  unregisterEmbeddedGameFrame(embeddedWindow: WindowProxy) {
-    if (embeddedGameFrameWindow !== embeddedWindow) {
-      if (!!embeddedGameFrameWindow) {
-        console.warn(
-          'The embedded game frame window to unregister is not the same as the one registered. Ignoring the unregistration.'
-        );
-      }
-      return;
-    }
-
-    embeddedGameFrameWindow = null;
-    isEmbeddedGameFrameReady = false;
-    notifyConnectionClosed('embedded-game-frame');
-  }
   registerGameplayTestFrame(embeddedWindow: WindowProxy) {
     if (embeddedWindow === gameplayTestFrameWindow) return;
 
@@ -411,12 +341,6 @@ class LocalPreviewDebuggerServer {
 
     if (ipcRenderer && previousDebuggerIds.length) {
       ipcRenderer.send('debugger-close-all-connections');
-    }
-
-    if (embeddedGameFrameWindow) {
-      embeddedGameFrameWindow = null;
-      isEmbeddedGameFrameReady = false;
-      notifyConnectionClosed('embedded-game-frame');
     }
 
     if (gameplayTestFrameWindow) {

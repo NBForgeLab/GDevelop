@@ -264,100 +264,95 @@ namespace gdjs {
     }
 
     update(delta: float): void {
-      if (
-        !this.runtimeObject.getInstanceContainer().getGame().isInGameEdition()
-      ) {
-        let childrenChanged = false;
+      let childrenChanged = false;
 
-        // Advance active particles first and compact dead ones back to the pool.
-        let writeIndex = 0;
-        const activeCount = this._activeParticles.length;
-        for (let i = 0; i < activeCount; i++) {
-          const state = this._activeParticles[i];
-          state.age += delta;
-          if (state.age >= state.maxLife) {
-            this._particlePool.push(state.particle);
-            childrenChanged = true;
-            continue;
-          }
-
-          state.vx += this._accelX * delta;
-          state.vy += this._accelY * delta;
-          state.particle.x += state.vx * delta;
-          state.particle.y += state.vy * delta;
-          if (this._rotateToVelocity) {
-            state.particle.rotation = Math.atan2(state.vy, state.vx);
-          } else if (state.rotSpeed !== 0) {
-            state.particle.rotation += state.rotSpeed * delta;
-          }
-
-          this._updateParticleVisuals(state, state.age / state.maxLife);
-          this._activeParticles[writeIndex] = state;
-          this._particleContainer.particleChildren[writeIndex] =
-            state.particle;
-          writeIndex++;
-        }
-        if (writeIndex !== activeCount) {
-          this._activeParticles.length = writeIndex;
-          this._particleContainer.particleChildren.length = writeIndex;
+      // Advance active particles first and compact dead ones back to the pool.
+      let writeIndex = 0;
+      const activeCount = this._activeParticles.length;
+      for (let i = 0; i < activeCount; i++) {
+        const state = this._activeParticles[i];
+        state.age += delta;
+        if (state.age >= state.maxLife) {
+          this._particlePool.push(state.particle);
           childrenChanged = true;
+          continue;
         }
 
-        // Emit new particles before decrementing `_emitterLife` so finite-tank
-        // bursts whose lifetime is shorter than `delta` still emit.
-        if (this._emit) {
-          if (!this.started) {
-            this.started = true;
+        state.vx += this._accelX * delta;
+        state.vy += this._accelY * delta;
+        state.particle.x += state.vx * delta;
+        state.particle.y += state.vy * delta;
+        if (this._rotateToVelocity) {
+          state.particle.rotation = Math.atan2(state.vy, state.vx);
+        } else if (state.rotSpeed !== 0) {
+          state.particle.rotation += state.rotSpeed * delta;
+        }
+
+        this._updateParticleVisuals(state, state.age / state.maxLife);
+        this._activeParticles[writeIndex] = state;
+        this._particleContainer.particleChildren[writeIndex] = state.particle;
+        writeIndex++;
+      }
+      if (writeIndex !== activeCount) {
+        this._activeParticles.length = writeIndex;
+        this._particleContainer.particleChildren.length = writeIndex;
+        childrenChanged = true;
+      }
+
+      // Emit new particles before decrementing `_emitterLife` so finite-tank
+      // bursts whose lifetime is shorter than `delta` still emit.
+      if (this._emit) {
+        if (!this.started) {
+          this.started = true;
+        }
+
+        const emitDelta =
+          this._emitterLifetime >= 0
+            ? Math.min(delta, Math.max(0, this._emitterLife))
+            : delta;
+
+        if (
+          emitDelta > 0 &&
+          this._particlesPerWave > 0 &&
+          Number.isFinite(this._frequency) &&
+          this._frequency > 0
+        ) {
+          this._spawnTimer -= emitDelta;
+          const prevCount = this._activeParticles.length;
+          while (this._emit && this._spawnTimer <= 0) {
+            if (this._activeParticles.length >= this._maxParticles) {
+              this._spawnTimer = 0;
+              break;
+            }
+            const initialAge = Math.max(0, -this._spawnTimer);
+            for (
+              let i = 0;
+              i < this._particlesPerWave &&
+              this._activeParticles.length < this._maxParticles;
+              i++
+            ) {
+              this._spawnParticle(initialAge);
+            }
+            this._spawnTimer += this._frequency;
           }
-
-          const emitDelta =
-            this._emitterLifetime >= 0
-              ? Math.min(delta, Math.max(0, this._emitterLife))
-              : delta;
-
-          if (
-            emitDelta > 0 &&
-            this._particlesPerWave > 0 &&
-            Number.isFinite(this._frequency) &&
-            this._frequency > 0
-          ) {
-            this._spawnTimer -= emitDelta;
-            const prevCount = this._activeParticles.length;
-            while (this._emit && this._spawnTimer <= 0) {
-              if (this._activeParticles.length >= this._maxParticles) {
-                this._spawnTimer = 0;
-                break;
-              }
-              const initialAge = Math.max(0, -this._spawnTimer);
-              for (
-                let i = 0;
-                i < this._particlesPerWave &&
-                this._activeParticles.length < this._maxParticles;
-                i++
-              ) {
-                this._spawnParticle(initialAge);
-              }
-              this._spawnTimer += this._frequency;
-            }
-            if (this._activeParticles.length !== prevCount) {
-              childrenChanged = true;
-            }
-          }
-
-          if (this._emitterLifetime >= 0) {
-            this._emitterLife -= delta;
-            if (this._emitterLife <= 0) {
-              this.stop();
-              this._emitterLife = this._emitterLifetime;
-            }
+          if (this._activeParticles.length !== prevCount) {
+            childrenChanged = true;
           }
         }
 
-        this._updateBoundsArea();
-
-        if (childrenChanged) {
-          this._particleContainer.update();
+        if (this._emitterLifetime >= 0) {
+          this._emitterLife -= delta;
+          if (this._emitterLife <= 0) {
+            this.stop();
+            this._emitterLife = this._emitterLifetime;
+          }
         }
+      }
+
+      this._updateBoundsArea();
+
+      if (childrenChanged) {
+        this._particleContainer.update();
       }
 
       if (this.helperGraphics) {
@@ -375,15 +370,9 @@ namespace gdjs {
 
         this.helperGraphics
           .moveTo(0, 0)
-          .lineTo(
-            Math.cos(line1Angle) * length,
-            Math.sin(line1Angle) * length
-          )
+          .lineTo(Math.cos(line1Angle) * length, Math.sin(line1Angle) * length)
           .moveTo(0, 0)
-          .lineTo(
-            Math.cos(line2Angle) * length,
-            Math.sin(line2Angle) * length
-          )
+          .lineTo(Math.cos(line2Angle) * length, Math.sin(line2Angle) * length)
           .stroke({
             width: 3,
             color: this.runtimeObject.getParticleColorEnd(),

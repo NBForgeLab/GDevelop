@@ -138,9 +138,6 @@ type Props = {
 /**
  * A react-dnd provider using react-dnd-touch-backend which supports
  * both touch and mouse events (with enableMouseEvents: true).
- *
- * HTML5 backend was removed because it doesn't work with the iframe
- * showing the embedded game.
  */
 const DragAndDropContextProvider = ({
   children,

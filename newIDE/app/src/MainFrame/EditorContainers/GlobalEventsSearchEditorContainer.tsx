@@ -12,7 +12,7 @@ import type {
   ExtensionsOutsideEditorChanges,
 } from '../../EditorFunctions/OutsideEditorChanges';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import { type HotReloadSteps } from '../../EmbeddedGame/EmbeddedGameFrame';
+
 import {
   GlobalEventsSearchEditor,
   type GlobalEventsSearchEditorInterface,
@@ -81,14 +81,6 @@ export class GlobalEventsSearchEditorContainer extends React.Component<RenderEdi
   }
 
   onSceneEventsModifiedOutsideEditor(changes: SceneEventsOutsideEditorChanges) {
-    // Nothing to do.
-  }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    // Nothing to do.
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {
     // Nothing to do.
   }
 

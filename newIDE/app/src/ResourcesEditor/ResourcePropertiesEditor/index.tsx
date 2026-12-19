@@ -322,7 +322,7 @@ const ResourcePropertiesEditor = React.forwardRef<
         onUpdateProperty: (resource: gdResource, name, value) => {
           resource.updateProperty(name, value);
           // Properties (like smoothing) change how the resource is displayed:
-          // let the editors (scene editors, in-game editor...) reload it.
+          // let the editors reload it.
           triggerOnResourceExternallyChanged({
             identifier: resource.getFile(),
           });

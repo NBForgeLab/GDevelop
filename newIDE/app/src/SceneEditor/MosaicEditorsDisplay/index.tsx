@@ -1,3 +1,4 @@
+import type { EditorId } from '../index';
 import * as React from 'react';
 import { t } from '@lingui/macro';
 import { I18n } from '@lingui/react';
@@ -23,7 +24,7 @@ import InstancesList, {
 import ObjectsRenderingService from '../../ObjectsRendering/ObjectsRenderingService';
 
 import Rectangle from '../../Utils/Rectangle';
-import { type EditorId } from '../utils';
+import {} from '../utils';
 import {
   type SceneEditorsDisplayProps,
   type SceneEditorsDisplayInterface,
@@ -33,10 +34,7 @@ import {
   type InstanceOrObjectPropertiesEditorInterface,
 } from '../../SceneEditor/InstanceOrObjectPropertiesEditorContainer';
 import { useDoNowOrAfterRender } from '../../Utils/UseDoNowOrAfterRender';
-import { preventGameFramePointerEvents } from '../../EmbeddedGame/EmbeddedGameFrame';
-import { EmbeddedGameFrameHole } from '../../EmbeddedGame/EmbeddedGameFrameHole';
-import { InGameEditorUnavailableMessage } from '../../EmbeddedGame/InGameEditorUnavailableMessage';
-import { useInGameEditorUnavailabilityReason } from '../../EmbeddedGame/InGameEditorAvailability';
+
 import { exceptionallyGuardAgainstDeadObject } from '../../Utils/IsNullPtr';
 
 const initialMosaicEditorNodes: EditorMosaicNode = {
@@ -80,7 +78,6 @@ const MosaicEditorsDisplay = React.forwardRef<
   SceneEditorsDisplayProps
 >((props, ref) => {
   const {
-    gameEditorMode,
     project,
     resourceManagementProps,
     layout,
@@ -101,10 +98,6 @@ const MosaicEditorsDisplay = React.forwardRef<
     onWillInstallExtension,
     onExtensionInstalled,
     onCreateNewExtensionWithBehavior,
-    isActive,
-    onRestartInGameEditor,
-    onSwitchToInstancesEditor,
-    showRestartInGameEditorAfterErrorButton,
   } = props;
   const { getDefaultEditorMosaicNode, setDefaultEditorMosaicNode } =
     React.useContext(PreferencesContext);
@@ -215,9 +208,6 @@ const MosaicEditorsDisplay = React.forwardRef<
       }
     );
   }, [isEditorVisible, toggleEditorView, objectsListDoNowOrAfterRender]);
-
-  const inGameEditorUnavailabilityReason =
-    useInGameEditorUnavailabilityReason();
 
   React.useImperativeHandle(ref, () => {
     const { current: editor } = editorRef;
@@ -412,8 +402,7 @@ const MosaicEditorsDisplay = React.forwardRef<
           hotReloadPreviewButtonProps={props.hotReloadPreviewButtonProps}
           onBackgroundColorChanged={props.onBackgroundColorChanged}
           showEnvironmentControls={
-            props.instancesEditorSettings.editorMode === '3d-editor' ||
-            props.gameEditorMode === 'embedded-game'
+            props.instancesEditorSettings.editorMode === '3d-editor'
           }
         />
       ),
@@ -431,76 +420,48 @@ const MosaicEditorsDisplay = React.forwardRef<
         />
       ),
     },
-    'instances-editor':
-      gameEditorMode === 'embedded-game' && inGameEditorUnavailabilityReason
-        ? {
-            type: 'primary',
-            noTitleBar: true,
-            noSoftKeyboardAvoidance: true,
-            renderEditor: () => (
-              <InGameEditorUnavailableMessage
-                reason={inGameEditorUnavailabilityReason}
-                onSwitchToInstancesEditor={onSwitchToInstancesEditor}
-              />
-            ),
+    'instances-editor': {
+      type: 'primary',
+      noTitleBar: true,
+      noSoftKeyboardAvoidance: true,
+      renderEditor: () => (
+        <FullSizeInstancesEditorWithScrollbars
+          project={project}
+          layout={layout}
+          eventsBasedObject={eventsBasedObject}
+          eventsBasedObjectVariant={eventsBasedObjectVariant}
+          globalObjectsContainer={globalObjectsContainer}
+          objectsContainer={objectsContainer}
+          layersContainer={layersContainer}
+          chosenLayer={chosenLayer}
+          initialInstances={initialInstances}
+          instancesEditorSettings={props.instancesEditorSettings}
+          onInstancesEditorSettingsMutated={
+            props.onInstancesEditorSettingsMutated
           }
-        : gameEditorMode === 'embedded-game'
-          ? {
-              type: 'primary',
-              noTitleBar: true,
-              noSoftKeyboardAvoidance: true,
-              renderEditor: () => (
-                <EmbeddedGameFrameHole
-                  isActive={isActive}
-                  onRestartInGameEditor={onRestartInGameEditor}
-                  showRestartInGameEditorAfterErrorButton={
-                    showRestartInGameEditorAfterErrorButton
-                  }
-                />
-              ),
-            }
-          : {
-              type: 'primary',
-              noTitleBar: true,
-              noSoftKeyboardAvoidance: true,
-              renderEditor: () => (
-                <FullSizeInstancesEditorWithScrollbars
-                  project={project}
-                  layout={layout}
-                  eventsBasedObject={eventsBasedObject}
-                  eventsBasedObjectVariant={eventsBasedObjectVariant}
-                  globalObjectsContainer={globalObjectsContainer}
-                  objectsContainer={objectsContainer}
-                  layersContainer={layersContainer}
-                  chosenLayer={chosenLayer}
-                  initialInstances={initialInstances}
-                  instancesEditorSettings={props.instancesEditorSettings}
-                  onInstancesEditorSettingsMutated={
-                    props.onInstancesEditorSettingsMutated
-                  }
-                  instancesSelection={props.instancesSelection}
-                  onInstancesAdded={props.onInstancesAdded}
-                  onInstancesSelected={props.onInstancesSelected}
-                  onInstanceDoubleClicked={props.onInstanceDoubleClicked}
-                  onInstancesMoved={props.onInstancesMoved}
-                  onInstancesResized={props.onInstancesResized}
-                  onInstancesRotated={props.onInstancesRotated}
-                  selectedObjectNames={selectedObjectNames}
-                  onContextMenu={props.onContextMenu}
-                  isInstanceOf3DObject={props.isInstanceOf3DObject}
-                  instancesEditorShortcutsCallbacks={
-                    props.instancesEditorShortcutsCallbacks
-                  }
-                  wrappedEditorRef={(editor) => {
-                    editorRef.current = editor || null;
-                  }}
-                  pauseRendering={!props.isActive || props.gameView}
-                  tileMapTileSelection={props.tileMapTileSelection}
-                  onSelectTileMapTile={props.onSelectTileMapTile}
-                  editorViewPosition2D={props.editorViewPosition2D}
-                />
-              ),
-            },
+          instancesSelection={props.instancesSelection}
+          onInstancesAdded={props.onInstancesAdded}
+          onInstancesSelected={props.onInstancesSelected}
+          onInstanceDoubleClicked={props.onInstanceDoubleClicked}
+          onInstancesMoved={props.onInstancesMoved}
+          onInstancesResized={props.onInstancesResized}
+          onInstancesRotated={props.onInstancesRotated}
+          selectedObjectNames={selectedObjectNames}
+          onContextMenu={props.onContextMenu}
+          isInstanceOf3DObject={props.isInstanceOf3DObject}
+          instancesEditorShortcutsCallbacks={
+            props.instancesEditorShortcutsCallbacks
+          }
+          wrappedEditorRef={(editor) => {
+            editorRef.current = editor || null;
+          }}
+          pauseRendering={!props.isActive || props.gameView}
+          tileMapTileSelection={props.tileMapTileSelection}
+          onSelectTileMapTile={props.onSelectTileMapTile}
+          editorViewPosition2D={props.editorViewPosition2D}
+        />
+      ),
+    },
     'objects-list': {
       type: 'secondary',
       title: t`Objects`,
@@ -608,15 +569,6 @@ const MosaicEditorsDisplay = React.forwardRef<
       initialNodes={
         getDefaultEditorMosaicNode('scene-editor') || initialMosaicEditorNodes
       }
-      isTransparent={
-        gameEditorMode === 'embedded-game' && !inGameEditorUnavailabilityReason
-      }
-      onDragOrResizedStarted={() => {
-        preventGameFramePointerEvents(true);
-      }}
-      onDragOrResizedEnded={() => {
-        preventGameFramePointerEvents(false);
-      }}
       onOpenedEditorsChanged={props.onOpenedEditorsChanged}
       onPersistNodes={(node) =>
         setDefaultEditorMosaicNode('scene-editor', node)

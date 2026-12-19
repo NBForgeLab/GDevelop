@@ -277,7 +277,7 @@ export const installAnalyticsEvents = () => {
     // an event rather than with `identify`, which would otherwise be required for this).
     person_profiles: 'always',
     session_recording: {
-      // Iframes (in-game editor, gameplay tests) are not recorded: the recording would
+      // Iframes (Game view, gameplay tests) are not recorded: the recording would
       // keep a reference to every document loaded in them (including game WebAssembly memories).
       blockSelector: 'iframe',
     },

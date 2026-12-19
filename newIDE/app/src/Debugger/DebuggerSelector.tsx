@@ -19,10 +19,8 @@ type Props = {
 export default class DebuggerSelector extends React.Component<Props> {
   render(): React.ReactNode {
     const debuggerIds = Object.keys(this.props.debuggerStatus);
-    const debuggerIdsWithoutInGameEdition = debuggerIds.filter(
-      (id) => !this.props.debuggerStatus[id].isInGameEdition
-    );
-    const hasDebuggers = !!debuggerIdsWithoutInGameEdition.length;
+
+    const hasDebuggers = !!debuggerIds.length;
     return (
       <I18n>
         {({ i18n }) => (
@@ -32,7 +30,7 @@ export default class DebuggerSelector extends React.Component<Props> {
             onChange={(e, i, value) => this.props.onChooseDebugger(value)}
             disabled={!hasDebuggers}
           >
-            {debuggerIdsWithoutInGameEdition.map((id) => {
+            {debuggerIds.map((id) => {
               const status = this.props.debuggerStatus[id];
               const statusText = status.isPaused ? t`Paused` : t`Playing`;
 

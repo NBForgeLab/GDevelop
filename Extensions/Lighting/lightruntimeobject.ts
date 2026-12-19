@@ -169,17 +169,9 @@ namespace gdjs {
       return this._requestedWidth || 2 * this._radius;
     }
 
-    override setWidth(width: float) {
-      if (this.getInstanceContainer().getGame().isInGameEdition()) {
-        this._requestedWidth = width;
-      }
-    }
+    override setWidth(width: float) {}
 
-    override setHeight(height: float) {
-      if (this.getInstanceContainer().getGame().isInGameEdition()) {
-        this._requestedHeight = height;
-      }
-    }
+    override setHeight(height: float) {}
 
     override getOriginalWidth(): float {
       return 2 * this._radius;

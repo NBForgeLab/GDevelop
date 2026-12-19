@@ -1,4 +1,4 @@
-import { GameViewContext } from '../EmbeddedGame/GameView';
+import { GameViewContext } from '../GameView/GameView';
 import type { SceneCameraChange } from './SceneCameraHistory';
 import * as React from 'react';
 import { type I18n as I18nType } from '@lingui/core';

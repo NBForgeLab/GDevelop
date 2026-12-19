@@ -22,7 +22,6 @@ import BlockingLayerWithHoles from './BlockingLayerWithHoles';
 import useIsElementVisibleInScroll from '../Utils/UseIsElementVisibleInScroll';
 import { instancesEditorId } from '../InstancesEditor';
 import { swipeableDrawerContainerId } from '../SceneEditor/SwipeableDrawerEditorsDisplay';
-import { embeddedGameFrameHoleId } from '../EmbeddedGame/EmbeddedGameFrameHole';
 
 const styles = {
   avatarContainer: {
@@ -330,9 +329,6 @@ function InAppTutorialStepDisplayer({
   const activeInstancesEditorCanvas = document.querySelector<HTMLElement>(
     `#scene-editor[data-active=true] #${instancesEditorId}`
   );
-  const activeEmbeddedGameFrameHole = document.querySelector<HTMLElement>(
-    `#scene-editor[data-active=true] #${embeddedGameFrameHoleId}`
-  );
   const swipeableDrawerContainer = document.querySelector<HTMLElement>(
     `#${swipeableDrawerContainerId}`
   );
@@ -354,10 +350,7 @@ function InAppTutorialStepDisplayer({
           if (tooltip && tooltip.standalone && assistantImage) {
             holes.push(assistantImage);
           }
-          if (
-            interactsWithCanvas &&
-            (activeInstancesEditorCanvas || activeEmbeddedGameFrameHole)
-          ) {
+          if (interactsWithCanvas && activeInstancesEditorCanvas) {
             // If the swipeable drawer exists, we are on mobile and as the drawers are on top
             // of the canvas, let's avoid creating holes as it will produce the opposite effect.
             if (swipeableDrawerContainer) {
@@ -365,9 +358,6 @@ function InAppTutorialStepDisplayer({
             } else {
               if (activeInstancesEditorCanvas) {
                 holes.push(activeInstancesEditorCanvas);
-              }
-              if (activeEmbeddedGameFrameHole) {
-                holes.push(activeEmbeddedGameFrameHole);
               }
             }
           }
@@ -387,7 +377,6 @@ function InAppTutorialStepDisplayer({
       assistantImage,
       tooltip,
       swipeableDrawerContainer,
-      activeEmbeddedGameFrameHole,
     ]
   );
 

@@ -23,7 +23,6 @@ export type CommandName =
   | 'INVITE_COLLABORATORS'
   | 'OPEN_RECENT_PROJECT'
   | 'OPEN_COMMAND_PALETTE'
-  | 'RESTART_IN_GAME_EDITOR'
   | 'OPEN_PROJECT_PROPERTIES'
   | 'OPEN_PROJECT_LOADING_SCREEN'
   | 'OPEN_PROJECT_VARIABLES'
@@ -83,17 +82,17 @@ export type CommandName =
   | 'TILEMAP_ERASE'
   | 'TILEMAP_FLIP_HORIZONTALLY'
   | 'TILEMAP_FLIP_VERTICALLY'
-  | 'IN_GAME_EDITOR_TRANSLATE_MODE'
-  | 'IN_GAME_EDITOR_ROTATE_MODE'
-  | 'IN_GAME_EDITOR_SCALE_MODE'
-  | 'IN_GAME_EDITOR_FOCUS_ON_SELECTION'
-  | 'IN_GAME_EDITOR_MOVE_CAMERA_FORWARD'
-  | 'IN_GAME_EDITOR_MOVE_CAMERA_BACKWARD'
-  | 'IN_GAME_EDITOR_MOVE_CAMERA_LEFT'
-  | 'IN_GAME_EDITOR_MOVE_CAMERA_RIGHT'
-  | 'IN_GAME_EDITOR_MOVE_CAMERA_UP'
-  | 'IN_GAME_EDITOR_MOVE_CAMERA_DOWN'
-  | 'IN_GAME_EDITOR_ORBIT_CAMERA';
+  | 'SPATIAL_TRANSLATE_MODE'
+  | 'SPATIAL_ROTATE_MODE'
+  | 'SPATIAL_SCALE_MODE'
+  | 'SPATIAL_FOCUS_ON_SELECTION'
+  | 'SPATIAL_MOVE_CAMERA_FORWARD'
+  | 'SPATIAL_MOVE_CAMERA_BACKWARD'
+  | 'SPATIAL_MOVE_CAMERA_LEFT'
+  | 'SPATIAL_MOVE_CAMERA_RIGHT'
+  | 'SPATIAL_MOVE_CAMERA_UP'
+  | 'SPATIAL_MOVE_CAMERA_DOWN'
+  | 'SPATIAL_ORBIT_CAMERA';
 
 export const commandAreas = {
   GENERAL: t`General`,
@@ -126,13 +125,6 @@ type CommandMetadata = {
   ghost?: boolean;
   // If true, command shortcut is handled by Electron in desktop app
   handledByElectron?: boolean;
-  /**
-   * If true, the shortcut is handled by the in-game editor (the game running
-   * in the embedded preview), which has the keyboard focus when it's used.
-   * The IDE ignores these shortcuts, and the ones without modifier can't
-   * clash with the IDE ones.
-   */
-  handledByInGameEditor?: boolean;
 };
 
 const commandsList: {
@@ -229,10 +221,6 @@ const commandsList: {
     area: 'GENERAL',
     displayText: t`Open command palette`,
     ghost: true,
-  },
-  RESTART_IN_GAME_EDITOR: {
-    area: 'SCENE_3D',
-    displayText: t`Restart 3D editor`,
   },
   INSTALL_CLI_IN_PATH: {
     area: 'GENERAL',
@@ -462,73 +450,60 @@ const commandsList: {
     displayText: t`Flip tile vertically`,
   },
 
-  // In-game (3D) editor commands. Their shortcuts are handled by the game
-  // running in the embedded preview: the IDE only sends them the shortcuts.
-  IN_GAME_EDITOR_TRANSLATE_MODE: {
+  SPATIAL_TRANSLATE_MODE: {
     area: 'SCENE_3D',
     displayText: t`Move tool`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_ROTATE_MODE: {
+  SPATIAL_ROTATE_MODE: {
     area: 'SCENE_3D',
     displayText: t`Rotate tool`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_SCALE_MODE: {
+  SPATIAL_SCALE_MODE: {
     area: 'SCENE_3D',
     displayText: t`Scale tool`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_FOCUS_ON_SELECTION: {
+  SPATIAL_FOCUS_ON_SELECTION: {
     area: 'SCENE_3D',
     displayText: t`Focus the camera on the selection`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_MOVE_CAMERA_FORWARD: {
+  SPATIAL_MOVE_CAMERA_FORWARD: {
     area: 'SCENE_3D',
     displayText: t`Move the camera forward`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_MOVE_CAMERA_BACKWARD: {
+  SPATIAL_MOVE_CAMERA_BACKWARD: {
     area: 'SCENE_3D',
     displayText: t`Move the camera backward`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_MOVE_CAMERA_LEFT: {
+  SPATIAL_MOVE_CAMERA_LEFT: {
     area: 'SCENE_3D',
     displayText: t`Move the camera to the left`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_MOVE_CAMERA_RIGHT: {
+  SPATIAL_MOVE_CAMERA_RIGHT: {
     area: 'SCENE_3D',
     displayText: t`Move the camera to the right`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_MOVE_CAMERA_UP: {
+  SPATIAL_MOVE_CAMERA_UP: {
     area: 'SCENE_3D',
     displayText: t`Move the camera up`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_MOVE_CAMERA_DOWN: {
+  SPATIAL_MOVE_CAMERA_DOWN: {
     area: 'SCENE_3D',
     displayText: t`Move the camera down`,
     ghost: true,
-    handledByInGameEditor: true,
   },
-  IN_GAME_EDITOR_ORBIT_CAMERA: {
+  SPATIAL_ORBIT_CAMERA: {
     area: 'SCENE_3D',
     displayText: t`Orbit mode`,
     ghost: true,
-    handledByInGameEditor: true,
   },
 
   // Debug commands
@@ -540,15 +515,5 @@ const commandsList: {
     ghost: !Window.isDev(),
   },
 };
-
-/**
- * The names of the commands whose shortcuts are handled by the in-game editor.
- * The shortcuts of these commands are sent to the in-game editor (see
- * `InGameEditorSettings`) instead of being handled by the IDE.
- */
-export const getCommandNamesHandledByInGameEditor = (): Array<CommandName> =>
-  (Object.keys(commandsList) as Array<CommandName>).filter(
-    (commandName) => !!commandsList[commandName]?.handledByInGameEditor
-  );
 
 export default commandsList;

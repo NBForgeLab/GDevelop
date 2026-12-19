@@ -132,7 +132,9 @@ namespace gdjs {
         // Add a default layer
         this.addLayer({
           name: '',
-          renderingType: gdjs.Base3DHandler.is3D(this._customObject) ? '3d' : '2d',
+          renderingType: gdjs.Base3DHandler.is3D(this._customObject)
+            ? '3d'
+            : '2d',
           visibility: true,
           cameras: [
             {
@@ -199,10 +201,7 @@ namespace gdjs {
     private _setOriginalInnerArea(
       eventsBasedObjectData: EventsBasedObjectVariantData
     ) {
-      if (
-        eventsBasedObjectData.instances.length > 0 ||
-        this.getGame().isInGameEdition()
-      ) {
+      if (eventsBasedObjectData.instances.length > 0) {
         if (!eventsBasedObjectData._initialInnerArea) {
           eventsBasedObjectData._initialInnerArea = {
             min: [

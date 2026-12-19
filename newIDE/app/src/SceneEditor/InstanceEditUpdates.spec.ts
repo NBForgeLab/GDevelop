@@ -14,7 +14,7 @@ jest.mock('../ObjectsRendering/ObjectsRenderingService', () => ({}));
 jest.mock('./MosaicEditorsDisplay', () => () => null);
 jest.mock('./SwipeableDrawerEditorsDisplay', () => () => null);
 
-it('refreshes instance panels and serializes each edit once across previews', () => {
+it('refreshes instance panels without serializing edits to previews', () => {
   const project = (
     global.gd as libGDevelop
   ).ProjectHelper.createNewGDJSProject();
@@ -22,7 +22,6 @@ it('refreshes instance panels and serializes each edit once across previews', ()
   const instances = layout.getInitialInstances();
   const instance = instances.insertNewInitialInstance();
   const preview = {
-    getExistingEmbeddedGameFrameDebuggerIds: jest.fn().mockReturnValue([]),
     sendMessage: jest.fn(),
   };
   try {
@@ -44,23 +43,11 @@ it('refreshes instance panels and serializes each edit once across previews', ()
     const serialize = jest.spyOn(instance, 'serializeTo');
     editor._onInstancesModified([instance]);
     expect(serialize).not.toHaveBeenCalled();
-    preview.getExistingEmbeddedGameFrameDebuggerIds.mockReturnValue([
-      'one',
-      'two',
-    ]);
     instance.setX(42);
     editor._onInstancesModified([instance]);
-    expect(serialize).toHaveBeenCalledTimes(1);
-    expect(
-      preview.sendMessage.mock.calls.map(([id, message]) => [
-        id,
-        message.payload.instances[0].x,
-      ])
-    ).toEqual([
-      ['one', 42],
-      ['two', 42],
-    ]);
     expect(renderScene).not.toHaveBeenCalled();
+    expect(serialize).not.toHaveBeenCalled();
+    expect(preview.sendMessage).not.toHaveBeenCalled();
     expect(editorDisplay.forceUpdateInstancesList).toHaveBeenCalledTimes(2);
     expect(editorDisplay.forceUpdatePropertiesEditor).toHaveBeenCalledTimes(2);
   } finally {

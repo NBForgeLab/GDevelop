@@ -27,7 +27,7 @@ export type InstancesEditorSettings = {
   windowMask: boolean;
   /** The name of the layer selected to place instances on. */
   selectedLayer: string;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
+
   editorMode: '2d-editor' | '3d-editor';
 };
 
@@ -103,7 +103,7 @@ export const prepareInstancesEditorSettings = (
       typeof object.windowMask === 'boolean' ? object.windowMask : false,
     selectedLayer:
       typeof object.selectedLayer === 'string' ? object.selectedLayer : '',
-    gameEditorMode: 'instances-editor',
+
     editorMode: object.editorMode === '3d-editor' ? '3d-editor' : '2d-editor',
   };
 };

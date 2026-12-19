@@ -1141,9 +1141,7 @@ const defineSimpleTileMap = function (extension, _, gd) {
     .addIncludeFile('Extensions/TileMap/pixi-tilemap/dist/pixi-tilemap.umd.js')
     .addIncludeFile('Extensions/TileMap/collision/TransformedTileMap.js')
     .addIncludeFile('Extensions/TileMap/pako/dist/pako.min.js')
-    .addIncludeFile('Extensions/TileMap/helper/TileMapHelper.js')
-
-    .addInGameEditorIncludeFile('Extensions/TileMap/SimpleTileMapEditor.js');
+    .addIncludeFile('Extensions/TileMap/helper/TileMapHelper.js');
 
   object
     .addExpression(

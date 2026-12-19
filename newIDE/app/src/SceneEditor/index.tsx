@@ -1,5 +1,5 @@
-import { GameViewContext, GameSession } from '../EmbeddedGame/GameView';
-import { CameraHelperBridge } from './CameraHelperBridge';
+import { GameViewContext, GameSession } from '../GameView/GameView';
+
 import { SceneCameraSelection, type CameraView } from './SceneCameraSelection';
 import AlertDialog from '../UI/Alert/AlertDialog';
 import { restoreCameraChange } from './SceneCameraCommands';
@@ -27,7 +27,7 @@ import MosaicEditorsDisplayToolbar from './MosaicEditorsDisplay/Toolbar';
 import SwipeableDrawerEditorsDisplayToolbar from './SwipeableDrawerEditorsDisplay/Toolbar';
 import { serializeToJSObject } from '../Utils/Serializer';
 import Clipboard from '../Utils/Clipboard';
-import { SafeExtractor, isPlainRecord } from '../Utils/SafeExtractor';
+import { SafeExtractor } from '../Utils/SafeExtractor';
 import Window from '../Utils/Window';
 import { ResponsiveWindowMeasurer } from '../UI/Responsive/ResponsiveWindowMeasurer';
 import DismissableInfoBar from '../UI/Messages/DismissableInfoBar';
@@ -39,10 +39,7 @@ import UseSceneEditorCommands from './UseSceneEditorCommands';
 import { type InstancesEditorSettings } from '../InstancesEditor/InstancesEditorSettings';
 import { type ResourceManagementProps } from '../ResourcesList/ResourceSource';
 import { type PreviewDebuggerServer } from '../ExportAndShare/PreviewLauncher';
-import {
-  captureSceneCameras,
-  type SceneCameraChange,
-} from './SceneCameraHistory';
+import { type SceneCameraChange } from './SceneCameraHistory';
 import {
   captureEnvironment,
   restoreEnvironment,
@@ -78,10 +75,7 @@ import EventsRootVariablesFinder from '../Utils/EventsRootVariablesFinder';
 import { MOVEMENT_BIG_DELTA } from '../UI/KeyboardShortcuts';
 import { shouldCloseOrCancel } from '../UI/KeyboardShortcuts/InteractionKeys';
 import isDialogOpen from '../UI/OpenedDialogChecker';
-import {
-  getInstanceInLayoutWithPersistentUuid,
-  getInstancesInLayoutForObject,
-} from '../Utils/Layout';
+import { getInstancesInLayoutForObject } from '../Utils/Layout';
 import { zoomInFactor, zoomOutFactor } from '../Utils/ZoomUtils';
 import debounce from 'lodash/debounce';
 import { mapFor } from '../Utils/MapFor';
@@ -104,21 +98,14 @@ import {
   registerOnResourceExternallyChangedCallback,
   unregisterOnResourceExternallyChangedCallback,
 } from '../MainFrame/ResourcesWatcher';
-import {
-  unserializeFromJSObject,
-  serializeObjectWithCleanDefaultBehaviorFlags,
-} from '../Utils/Serializer';
+import { unserializeFromJSObject } from '../Utils/Serializer';
 import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/EventsScope';
 import { type TileMapTileSelection } from '../InstancesEditor/TileSetVisualizer';
 import { extractAsCustomObject } from './CustomObjectExtractor/CustomObjectExtractor';
 import { isVariantEditable } from '../ObjectEditor/Editors/CustomObjectPropertiesEditor';
 import { addSerializedInstances } from '../InstancesEditor/InstancesAdder';
 import { type EditorViewPosition2D } from '../InstancesEditor';
-import {
-  changeViewPosition,
-  setCameraState,
-  type EditorCameraState,
-} from '../EmbeddedGame/EmbeddedGameFrame';
+
 import Rectangle from '../Utils/Rectangle';
 import { exceptionallyGuardAgainstDeadObject } from '../Utils/IsNullPtr';
 import { type WillDeleteObjectChanges } from '../EditorFunctions/OutsideEditorChanges';
@@ -134,105 +121,6 @@ const gd: libGDevelop = global.gd;
 
 const BASE_LAYER_NAME = '';
 const INSTANCES_CLIPBOARD_KIND = 'Instances';
-
-interface InstancePersistentUuidData {
-  persistentUuid: string;
-}
-
-interface SelectedInstanceData {
-  persistentUuid: string;
-  defaultWidth: number;
-  defaultHeight: number;
-  // Not defined for 2D instances.
-  defaultDepth?: number;
-}
-
-interface InstanceNumberProperty {
-  name: string;
-  value: number;
-}
-
-interface InstanceStringProperty {
-  name: string;
-  value: string;
-}
-
-interface InstanceData extends InstancePersistentUuidData {
-  layer: string;
-  locked?: boolean;
-  sealed?: boolean;
-  name: string;
-  x: number;
-  y: number;
-  z?: number;
-  angle: number;
-  rotationX?: number;
-  rotationY?: number;
-  zOrder: number;
-  opacity?: number;
-  flippedX?: boolean;
-  flippedY?: boolean;
-  flippedZ?: boolean;
-  customSize: boolean;
-  width: number;
-  height: number;
-  depth?: number;
-  defaultWidth: number;
-  defaultHeight: number;
-  defaultDepth: number;
-  numberProperties: InstanceNumberProperty[];
-  stringProperties: InstanceStringProperty[];
-  initialVariables: Array<Record<string, unknown>>;
-}
-
-type InstanceChanges = {
-  isSendingBackSelectionForDefaultSize: boolean;
-  updatedInstances: Array<InstanceData>;
-  addedInstances: Array<InstanceData>;
-  selectedInstances: Array<SelectedInstanceData>;
-  removedInstances: Array<InstancePersistentUuidData>;
-  objectNameToEdit: string | null;
-};
-
-const isTuple3Numbers = (value: unknown): value is [number, number, number] =>
-  Array.isArray(value) &&
-  value.length === 3 &&
-  typeof value[0] === 'number' &&
-  typeof value[1] === 'number' &&
-  typeof value[2] === 'number';
-
-const isEditorCameraState = (value: unknown): value is EditorCameraState =>
-  isPlainRecord(value) &&
-  isPlainRecord(value.camera2D) &&
-  typeof value.camera2D.centerX === 'number' &&
-  typeof value.camera2D.centerY === 'number' &&
-  typeof value.camera2D.zoom === 'number' &&
-  isPlainRecord(value.camera3D) &&
-  (value.camera3D.cameraMode === 'free' ||
-    value.camera3D.cameraMode === 'orbit') &&
-  typeof value.camera3D.positionX === 'number' &&
-  typeof value.camera3D.positionY === 'number' &&
-  typeof value.camera3D.positionZ === 'number' &&
-  typeof value.camera3D.rotationAngle === 'number' &&
-  typeof value.camera3D.elevationAngle === 'number' &&
-  typeof value.camera3D.distance === 'number';
-
-const isInstanceChanges = (value: unknown): value is InstanceChanges =>
-  isPlainRecord(value) &&
-  Array.isArray(value.updatedInstances) &&
-  Array.isArray(value.addedInstances) &&
-  Array.isArray(value.selectedInstances) &&
-  Array.isArray(value.removedInstances);
-
-const isObjectPropertiesChanges = (
-  value: unknown
-): value is {
-  objectName: string;
-  properties: { [propertyName: string]: string };
-} =>
-  isPlainRecord(value) &&
-  typeof value.objectName === 'string' &&
-  isPlainRecord(value.properties);
 
 export type EditorId =
   | 'objects-list'
@@ -251,12 +139,6 @@ const styles = {
 };
 
 type Props = {
-  editorId: string;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
-  setGameEditorMode: (arg0: 'embedded-game' | 'instances-editor') => void;
-  setEditorMode: (arg0: '2d-editor' | '3d-editor') => void;
-  onRestartInGameEditor: (reason: string) => void;
-  showRestartInGameEditorAfterErrorButton: boolean;
   project: gdProject;
   projectScopedContainersAccessor: ProjectScopedContainersAccessor;
   layout: gdLayout | null;
@@ -314,7 +196,7 @@ type Props = {
   onEffectAdded: () => void;
   onLayerRenamedOrRemoved: () => void;
   onObjectListsModified: (arg0: { isNewObjectTypeUsed: boolean }) => void;
-  triggerHotReloadInGameEditorIfNeeded: () => void;
+
   // Preview:
   hotReloadPreviewButtonProps: HotReloadPreviewButtonProps;
   previewDebuggerServer: PreviewDebuggerServer | null | undefined;
@@ -373,7 +255,6 @@ type State = {
 type CopyCutPasteOptions = {
   useLastCursorPosition?: boolean;
   pasteInTheForeground?: boolean;
-  embeddedGameCursorScenePosition?: [number, number, number] | null;
 };
 
 const editSceneIconReactNode = <EditSceneIcon />;
@@ -391,11 +272,9 @@ export default class SceneEditor extends React.Component<Props, State> {
     | undefined;
   editorDisplay: SceneEditorsDisplayInterface | null | undefined;
   resourceExternallyChangedCallbackId: string | null | undefined;
-  unregisterDebuggerCallback: (() => void) | null = null;
+
   editorViewPosition2D: EditorViewPosition2D = { viewX: null, viewY: null };
   _reloadResourcesCounter: number = 0;
-  _lastEmbeddedGameContextMenuScenePosition:
-    [number, number, number] | null | undefined = null;
 
   constructor(props: Props) {
     super(props);
@@ -465,122 +344,16 @@ export default class SceneEditor extends React.Component<Props, State> {
         this.props.unsavedChanges.triggerUnsavedChanges();
   }
 
-  _isGameEditorEmbedded(): boolean {
-    return (
-      this.state.instancesEditorSettings.gameEditorMode === 'embedded-game'
-    );
-  }
-
   componentDidMount() {
     this._stopObservingEnvironment = observeEnvironment(
       this.props.project,
       this._refreshSharedEnvironment
     );
-    // Sync the saved gameEditorMode from instancesEditorSettings to MainFrame.
-    if (
-      this.props.isActive &&
-      this.state.instancesEditorSettings.gameEditorMode
-    ) {
-      this.props.setGameEditorMode(
-        this.state.instancesEditorSettings.gameEditorMode
-      );
-    }
-    if (this.props.isActive && this.state.instancesEditorSettings.editorMode) {
-      this.props.setEditorMode(this.state.instancesEditorSettings.editorMode);
-    }
 
     this.resourceExternallyChangedCallbackId =
       registerOnResourceExternallyChangedCallback(
         this.onResourceExternallyChanged.bind(this)
       );
-    if (this.props.previewDebuggerServer && !this.unregisterDebuggerCallback) {
-      this.unregisterDebuggerCallback =
-        this.props.previewDebuggerServer.registerCallbacks({
-          onErrorReceived: () => {},
-          onConnectionClosed: () => {},
-          onConnectionOpened: () => {},
-          onConnectionErrored: () => {},
-          onServerStateChanged: () => {},
-          onHandleParsedMessage: ({ id, parsedMessage }) => {
-            if (parsedMessage.editorId !== this.props.editorId) {
-              return; // Message is not for this editor - ignore it.
-            }
-
-            if (parsedMessage.command === 'notifyGraphicsContextLost') {
-              // Even if the in0game editor is not visible, a lost context needs
-              // to have the in-game editor restarted as it is impossible to use for the user.
-              console.info(
-                'Embedded game frame notified the graphics context was lost, restarting the editor...'
-              );
-              this.props.onRestartInGameEditor(
-                'relaunched-because-graphics-context-lost'
-              );
-            }
-
-            // The rest of the messages are only relevant when the embedded game editor is visible.
-            if (!this._isGameEditorEmbedded()) {
-              return;
-            }
-            if (parsedMessage.command === 'updateInstances') {
-              if (isInstanceChanges(parsedMessage.payload)) {
-                this.onReceiveInstanceChanges(parsedMessage.payload);
-              }
-            } else if (parsedMessage.command === 'updateObjectProperties') {
-              if (isObjectPropertiesChanges(parsedMessage.payload)) {
-                this.onReceiveObjectPropertiesChanges(parsedMessage.payload);
-              }
-            } else if (parsedMessage.command === 'setCameraState') {
-              if (
-                typeof parsedMessage.editorId === 'string' &&
-                isEditorCameraState(parsedMessage.payload)
-              ) {
-                setCameraState(parsedMessage.editorId, parsedMessage.payload);
-              }
-            } else if (parsedMessage.command === 'openContextMenu') {
-              const payload = SafeExtractor.extractObject(
-                parsedMessage.payload
-              );
-              const cursorX = SafeExtractor.extractNumberProperty(
-                payload,
-                'cursorX'
-              );
-              const cursorY = SafeExtractor.extractNumberProperty(
-                payload,
-                'cursorY'
-              );
-              this._lastEmbeddedGameContextMenuScenePosition =
-                payload && isTuple3Numbers(payload.cursorScenePosition)
-                  ? payload.cursorScenePosition
-                  : null;
-              if (cursorX !== null && cursorY !== null) {
-                this._onContextMenu(cursorX, cursorY);
-              }
-            } else if (parsedMessage.command === 'undo') {
-              if (canUndo(this.state.history)) {
-                this.undo();
-              }
-            } else if (parsedMessage.command === 'redo') {
-              if (canRedo(this.state.history)) {
-                this.redo();
-              }
-            } else if (parsedMessage.command === 'copy') {
-              this.copySelection();
-            } else if (parsedMessage.command === 'paste') {
-              const payload = SafeExtractor.extractObject(
-                parsedMessage.payload
-              );
-              this.paste({
-                embeddedGameCursorScenePosition:
-                  payload && isTuple3Numbers(payload.cursorScenePosition)
-                    ? payload.cursorScenePosition
-                    : null,
-              });
-            } else if (parsedMessage.command === 'cut') {
-              this.cutSelection();
-            }
-          },
-        });
-    }
   }
 
   componentWillUnmount() {
@@ -588,175 +361,12 @@ export default class SceneEditor extends React.Component<Props, State> {
     unregisterOnResourceExternallyChangedCallback(
       this.resourceExternallyChangedCallbackId
     );
-    if (this.unregisterDebuggerCallback) {
-      this.unregisterDebuggerCallback();
-      this.unregisterDebuggerCallback = null;
-    }
   }
 
-  onEditorReloaded() {
-    this._sendSelectedInstances();
-  }
+  onEditorReloaded() {}
 
   getInstancesEditorSettings(): InstancesEditorSettings {
     return this.state.instancesEditorSettings;
-  }
-
-  onReceiveInstanceChanges(changes: InstanceChanges) {
-    // TODO: adapt all of this to get all instances in one shot.
-    // and reorganize this.
-    const modifiedInstances: gdInitialInstance[] = [];
-    changes.updatedInstances.forEach((instanceData) => {
-      const {
-        persistentUuid,
-        x,
-        y,
-        z,
-        angle,
-        rotationY,
-        rotationX,
-        customSize,
-        width,
-        height,
-        depth,
-        defaultWidth,
-        defaultHeight,
-        defaultDepth,
-        stringProperties,
-        numberProperties,
-      } = instanceData;
-      const instance = getInstanceInLayoutWithPersistentUuid(
-        this.props.initialInstances,
-        persistentUuid
-      );
-      if (!instance) return;
-
-      instance.setX(x);
-      instance.setY(y);
-      if (z !== undefined && Number.isFinite(z)) {
-        instance.setZ(z);
-      }
-      instance.setAngle(angle);
-      if (rotationY !== undefined && Number.isFinite(rotationY)) {
-        instance.setRotationY(rotationY);
-      }
-      if (rotationX !== undefined && Number.isFinite(rotationX)) {
-        instance.setRotationX(rotationX);
-      }
-      instance.setHasCustomSize(customSize);
-      if (customSize) {
-        instance.setCustomWidth(width || 0);
-        instance.setCustomHeight(height || 0);
-      }
-      const hasCustomDepth = Number.isFinite(depth);
-      instance.setHasCustomDepth(hasCustomDepth);
-      if (hasCustomDepth && depth !== undefined && Number.isFinite(depth)) {
-        instance.setCustomDepth(depth);
-      }
-      instance.setDefaultWidth(defaultWidth || 0);
-      instance.setDefaultHeight(defaultHeight || 0);
-      instance.setDefaultDepth(defaultDepth || 0);
-
-      for (const property of stringProperties) {
-        instance.setRawStringProperty(property.name, property.value);
-      }
-      for (const property of numberProperties) {
-        instance.setRawDoubleProperty(property.name, property.value);
-      }
-
-      modifiedInstances.push(instance);
-    });
-    if (modifiedInstances.length > 0) {
-      this._onInstancesTransformed(modifiedInstances);
-    }
-
-    const newlySelectedInstances = changes.selectedInstances
-      .map((selectedInstanceData) => {
-        const { persistentUuid, defaultWidth, defaultHeight, defaultDepth } =
-          selectedInstanceData;
-        const instance = getInstanceInLayoutWithPersistentUuid(
-          this.props.initialInstances,
-          persistentUuid
-        );
-        if (instance) {
-          instance.setDefaultWidth(defaultWidth);
-          instance.setDefaultHeight(defaultHeight);
-          instance.setDefaultDepth(defaultDepth || 0);
-        }
-        return instance || null;
-      })
-      .filter((instance): instance is gdInitialInstance => Boolean(instance));
-
-    const justRemovedInstances = changes.removedInstances
-      .map((removedInstanceData) => {
-        const { persistentUuid } = removedInstanceData;
-        const instance = getInstanceInLayoutWithPersistentUuid(
-          this.props.initialInstances,
-          persistentUuid
-        );
-        return instance || null;
-      })
-      .filter((instance): instance is gdInitialInstance => Boolean(instance));
-
-    if (justRemovedInstances.length) {
-      // Make sure no deleted instance stays selected.
-      this.instancesSelection.selectInstances({
-        instances: [],
-        layersLocks: null,
-        multiSelect: false,
-      });
-
-      // Immediately update the properties editor to ensure they keep no reference
-      // to the deleted instances.
-      this.forceUpdatePropertiesEditor();
-
-      justRemovedInstances.forEach((instance) => {
-        this.props.initialInstances.removeInstance(instance);
-      });
-
-      this.setState(
-        {
-          selectedObjectFolderOrObjectsWithContext: [],
-          history: saveToHistory(
-            this.state.history,
-            this.props.initialInstances,
-            'DELETE'
-          ),
-        },
-        () => {
-          this.updateToolbar();
-        }
-      );
-    }
-
-    const justAddedInstances = changes.addedInstances.map((addedInstance) => {
-      const instance: gdInitialInstance =
-        this.props.initialInstances.insertNewInitialInstance();
-      unserializeFromJSObject(
-        instance,
-        addedInstance,
-        'unserializeFrom',
-        this.props.project
-      );
-      return instance;
-    });
-    if (justAddedInstances.length) {
-      this._onInstancesAdded(justAddedInstances);
-    }
-
-    if (!changes.isSendingBackSelectionForDefaultSize) {
-      this.instancesSelection.selectInstances({
-        instances: newlySelectedInstances,
-        multiSelect: false,
-        layersLocks: null,
-        ignoreSeal: true,
-      });
-      this._selectObjectOfInstances(newlySelectedInstances);
-    }
-
-    if (changes.objectNameToEdit) {
-      this.editObjectInPropertiesPanel(changes.objectNameToEdit);
-    }
   }
 
   // A human-readable name of the edited scene / external layout / custom object
@@ -905,8 +515,6 @@ export default class SceneEditor extends React.Component<Props, State> {
     if (this.editorDisplay)
       this.editorDisplay.instancesHandlers.forceRemountInstancesRenderers();
     this.updateToolbar();
-
-    this._sendHotReloadAllInstances();
   };
 
   onObjectsModifiedOutsideEditor = () => {
@@ -1048,17 +656,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       this.openSceneProperties(false);
     }
     if (!this.props.isActive && nextProps.isActive) {
-      // Sync the saved gameEditorMode from instancesEditorSettings to mainframe
-      // when the editor becomes active again
-      if (this.state.instancesEditorSettings.gameEditorMode) {
-        this.props.setGameEditorMode(
-          this.state.instancesEditorSettings.gameEditorMode
-        );
-      }
-      if (this.state.instancesEditorSettings.editorMode) {
-        this.props.setEditorMode(this.state.instancesEditorSettings.editorMode);
-      }
-
       // When the scene is refocused, the selections are cleaned
       // to avoid cases where we hold references to instances or objects
       // deleted by something outside of the scene (for example,
@@ -1133,7 +730,6 @@ export default class SceneEditor extends React.Component<Props, State> {
   };
 
   openGame = () => {
-    this.props.setGameEditorMode('instances-editor');
     this.setState(
       ({ gameSession }) => ({
         gameView: true,
@@ -1151,21 +747,9 @@ export default class SceneEditor extends React.Component<Props, State> {
     this.setState({ gameView: false });
     this.setInstancesEditorSettings({
       ...this.state.instancesEditorSettings,
-      gameEditorMode: 'instances-editor',
+
       editorMode: newMode,
     });
-    this.props.setGameEditorMode('instances-editor');
-    this.props.setEditorMode(newMode);
-  };
-
-  setGameEditorMode = (newMode: 'instances-editor' | 'embedded-game') => {
-    this.setInstancesEditorSettings({
-      ...this.state.instancesEditorSettings,
-      gameEditorMode: newMode,
-    });
-
-    // Call the setGameEditorMode from mainframe so it can make some global changes. (ex: hot reload)
-    this.props.setGameEditorMode(newMode);
   };
 
   openSetupGrid = (open: boolean = true) => {
@@ -1409,19 +993,6 @@ export default class SceneEditor extends React.Component<Props, State> {
         this.props.saveUiSettings();
       }
     );
-    const { previewDebuggerServer } = this.props;
-    if (!previewDebuggerServer) return;
-
-    previewDebuggerServer
-      .getExistingEmbeddedGameFrameDebuggerIds()
-      .forEach((debuggerId) => {
-        previewDebuggerServer.sendMessage(debuggerId, {
-          command: 'setInstancesEditorSettings',
-          payload: {
-            instancesEditorSettings,
-          },
-        });
-      });
   };
 
   /**
@@ -1513,7 +1084,6 @@ export default class SceneEditor extends React.Component<Props, State> {
         if (change.kind === 'cameras') this.forceUpdatePropertiesEditor();
       }
     );
-    this._sendHotReloadLayers();
   };
 
   _onEnvironmentChanged = () => {
@@ -1541,7 +1111,6 @@ export default class SceneEditor extends React.Component<Props, State> {
     if (before && JSON.stringify(before) !== JSON.stringify(after)) {
       this._saveSceneChange({ kind: 'environment', before, after });
     } else {
-      this._sendHotReloadLayers();
     }
   };
 
@@ -1592,8 +1161,7 @@ export default class SceneEditor extends React.Component<Props, State> {
       () => {
         this.updateToolbar();
         this.forceUpdatePropertiesEditor();
-        if (isCameraChange) this._sendHotReloadLayers();
-        else this.props.onEffectAdded();
+        if (!isCameraChange) this.props.onEffectAdded();
       }
     );
     return true;
@@ -1618,7 +1186,6 @@ export default class SceneEditor extends React.Component<Props, State> {
         if (this.editorDisplay)
           this.editorDisplay.instancesHandlers.forceRemountInstancesRenderers();
         this.updateToolbar();
-        this._sendHotReloadAllInstances();
       }
     );
   };
@@ -1642,27 +1209,8 @@ export default class SceneEditor extends React.Component<Props, State> {
         if (this.editorDisplay)
           this.editorDisplay.instancesHandlers.forceRemountInstancesRenderers();
         this.updateToolbar();
-        this._sendHotReloadAllInstances();
       }
     );
-  };
-
-  _sendHotReloadAllInstances = () => {
-    const { previewDebuggerServer } = this.props;
-    if (!previewDebuggerServer) return;
-
-    const instances = serializeToJSObject(this.props.initialInstances);
-
-    previewDebuggerServer
-      .getExistingEmbeddedGameFrameDebuggerIds()
-      .forEach((debuggerId) => {
-        previewDebuggerServer.sendMessage(debuggerId, {
-          command: 'hotReloadAllInstances',
-          payload: {
-            instances,
-          },
-        });
-      });
   };
 
   _onObjectFolderOrObjectsWithContextSelected = (
@@ -1773,7 +1321,6 @@ export default class SceneEditor extends React.Component<Props, State> {
     instances: Array<gdInitialInstance>
   ) => {
     this._onInstancesAdded(instances);
-    this._sendAddedInstances(instances);
   };
 
   _onInstancesAdded = (instances: Array<gdInitialInstance>) => {
@@ -1825,27 +1372,7 @@ export default class SceneEditor extends React.Component<Props, State> {
     });
   };
 
-  _sendAddedInstances = (instances: Array<gdInitialInstance>) => {
-    const { previewDebuggerServer } = this.props;
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'addInstances',
-            payload: {
-              instances: instances.map((instance) =>
-                serializeToJSObject(instance)
-              ),
-              moveUnderCursor: false,
-            },
-          });
-        });
-    }
-  };
-
   _onInstancesSelected = (instances: Array<gdInitialInstance>) => {
-    this._sendSelectedInstances();
     this._selectObjectOfInstances(instances);
   };
 
@@ -1977,7 +1504,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       }),
       () => this.forceUpdatePropertiesEditor()
     );
-    this._sendUpdatedInstances(instances);
   };
 
   _exportDataOnly = debounce(() => {
@@ -1985,93 +1511,18 @@ export default class SceneEditor extends React.Component<Props, State> {
   }, 250);
 
   _onInstancesModified = (instances: Array<gdInitialInstance>) => {
-    this._sendUpdatedInstances(instances);
     this.forceUpdateInstancesList();
     this.forceUpdatePropertiesEditor();
     //TODO: Save for redo with debounce (and cancel on unmount)
   };
 
-  _sendUpdatedInstances = (instances: Array<gdInitialInstance>) => {
-    const { previewDebuggerServer } = this.props;
-    if (!previewDebuggerServer) return;
-
-    const debuggerIds =
-      previewDebuggerServer.getExistingEmbeddedGameFrameDebuggerIds();
-    if (!debuggerIds.length) return;
-    const serializedInstances = instances.map((instance) =>
-      serializeToJSObject(instance)
-    );
-    debuggerIds.forEach((debuggerId) => {
-      previewDebuggerServer.sendMessage(debuggerId, {
-        command: 'updateInstances',
-        payload: { instances: serializedInstances },
-      });
-    });
-  };
-
-  onReceiveObjectPropertiesChanges = ({
-    objectName,
-    properties,
-  }: {
-    objectName: string;
-    properties: {
-      [propertyName: string]: string;
-    };
-  }) => {
-    const { globalObjectsContainer, objectsContainer } = this.props;
-    const object = getObjectByName(
-      globalObjectsContainer,
-      objectsContainer,
-      objectName
-    );
-    if (!object) return;
-
-    const objectConfiguration = object.getConfiguration();
-    let hasChanged = false;
-    for (const propertyName in properties) {
-      hasChanged =
-        objectConfiguration.updateProperty(
-          propertyName,
-          properties[propertyName]
-        ) || hasChanged;
-    }
-    if (!hasChanged) return;
-
-    if (this.props.unsavedChanges)
-      this.props.unsavedChanges.triggerUnsavedChanges();
-    this.forceUpdatePropertiesEditor();
-    this._onObjectsModified([object]);
-  };
-
   _onObjectsModified = (objects: Array<gdObject>) => {
-    this._hotReloadObjects({ updatedObjects: objects });
+    for (const object of objects)
+      this.forceUpdateRenderedInstancesOfObject(object, false);
   };
 
   _onSetAsGlobalObject = (object: gdObject) => {
     this.props.onObjectListsModified({ isNewObjectTypeUsed: false });
-  };
-
-  _hotReloadObjects = ({
-    updatedObjects,
-  }: {
-    updatedObjects: Array<gdObject>;
-  }) => {
-    const serializedObjects = updatedObjects
-      .filter((object) => !!exceptionallyGuardAgainstDeadObject(object))
-      .map((object) => serializeObjectWithCleanDefaultBehaviorFlags(object));
-    const { previewDebuggerServer } = this.props;
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'hotReloadObjects',
-            payload: {
-              updatedObjects: serializedObjects,
-            },
-          });
-        });
-    }
   };
 
   _onObjectEdited = (
@@ -2105,10 +1556,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       // ObjectEditorDialog intercepts onResourceUsageChanged callbacks.
       // Send it now that the dialog changes are accepted.
       resourceManagementProps.onResourceUsageChanged();
-    } else {
-      this._hotReloadObjects({
-        updatedObjects: [objectWithContext.object],
-      });
     }
   };
 
@@ -2116,22 +1563,6 @@ export default class SceneEditor extends React.Component<Props, State> {
     tileMapTileSelection: TileMapTileSelection | null | undefined
   ) => {
     this.setState({ tileMapTileSelection });
-
-    const { previewDebuggerServer } = this.props;
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'sendExtensionMessage',
-            extension: 'TileMap::SimpleTileMap',
-            payload: {
-              command: 'setTool',
-              payload: tileMapTileSelection,
-            },
-          });
-        });
-    }
   };
 
   _setSelectedInstances = (
@@ -2145,24 +1576,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       ignoreSeal: true,
     });
     this._onInstancesSelected(instances);
-  };
-
-  _sendSelectedInstances = () => {
-    const { previewDebuggerServer } = this.props;
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'setSelectedInstances',
-            payload: {
-              instanceUuids: this.instancesSelection
-                .getSelectedInstances()
-                .map((instance) => instance.getPersistentUuid()),
-            },
-          });
-        });
-    }
   };
 
   _onSelectInstances = (
@@ -2181,10 +1594,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       }
 
       viewControls.centerViewOnLastInstance(instances, offset);
-    }
-
-    if (this._isGameEditorEmbedded()) {
-      changeViewPosition('centerViewOnLastSelectedInstance');
     }
   };
 
@@ -2208,7 +1617,7 @@ export default class SceneEditor extends React.Component<Props, State> {
     }
     // Objects from the asset store can come with behaviors needing shared
     // data (like the 3D physics), which must be in the scene before it's
-    // previewed or reloaded in the in-game editor.
+    // previewed or reloaded in Game view.
     this.updateBehaviorsSharedData();
     // Run the per-object-type additional work for every created object (for
     // instance, a lighting layer is created for a light object): bulk paste
@@ -2327,87 +1736,9 @@ export default class SceneEditor extends React.Component<Props, State> {
     }
   };
 
-  _sendHotReloadLayers = () => {
-    const { previewDebuggerServer, layersContainer, project, layout } =
-      this.props;
-    const rendering =
-      layout && !this.props.eventsBasedObject
-        ? {
-            ...captureSceneCameras(layout),
-            environmentEffects: mapFor(
-              0,
-              layout.getEnvironmentEffects().getEffectsCount(),
-              (i) =>
-                serializeToJSObject(
-                  layout.getEnvironmentEffects().getEffectAt(i)
-                )
-            ),
-          }
-        : undefined;
-    const layers = mapFor(0, layersContainer.getLayersCount(), (i) => {
-      const layer = layersContainer.getLayerAt(i);
-      return serializeToJSObject(layer);
-    });
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'hotReloadLayers',
-            payload: {
-              layers,
-              rendering,
-              areEffectsHidden: project.areEffectsHiddenInEditor(),
-            },
-          });
-        });
-    }
-  };
-
-  _sendSetBackgroundColor = () => {
+  _refreshScenePanels = () => {
     this.forceUpdatePropertiesEditor();
     this.forceUpdateLayersList();
-    const { previewDebuggerServer, layout } = this.props;
-    if (!layout) {
-      return;
-    }
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'setBackgroundColor',
-            payload: {
-              backgroundColor: [
-                layout.getBackgroundColorRed(),
-                layout.getBackgroundColorGreen(),
-                layout.getBackgroundColorBlue(),
-              ],
-            },
-          });
-        });
-    }
-  };
-
-  _sendSetRenderer3DWorldScale = () => {
-    this.forceUpdatePropertiesEditor();
-    this.forceUpdateLayersList();
-    const { previewDebuggerServer, layout } = this.props;
-    if (!layout) {
-      return;
-    }
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'setRenderer3DWorldScale',
-            payload: {
-              renderer3DWorldScale: [layout.getRenderer3DWorldScale()],
-            },
-          });
-        });
-    }
   };
 
   _onLayersModified = (hasAnyEffectBeenAdded: boolean) => {
@@ -2415,35 +1746,19 @@ export default class SceneEditor extends React.Component<Props, State> {
     if (layout && !this.props.eventsBasedObject)
       this._lastEnvironment = captureEnvironment(layout);
     if (hasAnyEffectBeenAdded) {
-      // This triggers a full hot-reload. We don't need to reload layers specifically.
       onEffectAdded();
-    } else {
-      this._sendHotReloadLayers();
     }
+    this.forceUpdateLayersList();
   };
 
   _onLayersVisibilityInEditorChanged = () => {
-    this._sendHotReloadLayers();
+    this.forceUpdateLayersList();
   };
 
   _onChooseLayer = (layerName: string) => {
     this.setState({
       chosenLayer: layerName,
     });
-
-    const { previewDebuggerServer } = this.props;
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'setSelectedLayer',
-            payload: {
-              layerName,
-            },
-          });
-        });
-    }
   };
 
   _onSelectLayer = (layer: gdLayer | null) => {
@@ -2844,18 +2159,6 @@ export default class SceneEditor extends React.Component<Props, State> {
         this.updateToolbar();
       }
     );
-
-    const { previewDebuggerServer } = this.props;
-    if (previewDebuggerServer) {
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'deleteSelection',
-            payload: {},
-          });
-        });
-    }
   };
 
   zoomToInitialPosition = () => {
@@ -2864,10 +2167,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       return;
     }
     editorDisplay.viewControls.zoomToInitialPosition();
-
-    if (this._isGameEditorEmbedded()) {
-      changeViewPosition('zoomToInitialPosition');
-    }
   };
 
   zoomToFitContent = () => {
@@ -2876,10 +2175,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       return;
     }
     editorDisplay.viewControls.zoomToFitContent();
-
-    if (this._isGameEditorEmbedded()) {
-      changeViewPosition('zoomToFitContent');
-    }
   };
 
   zoomToFitSelection = () => {
@@ -2888,10 +2183,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       return;
     }
     editorDisplay.viewControls.zoomToFitSelection();
-
-    if (this._isGameEditorEmbedded()) {
-      changeViewPosition('zoomToFitSelection');
-    }
   };
 
   /**
@@ -2908,10 +2199,6 @@ export default class SceneEditor extends React.Component<Props, State> {
       return;
     }
     editorDisplay.viewControls.centerViewOnLastInstance(selectedInstances);
-
-    if (this._isGameEditorEmbedded()) {
-      changeViewPosition('centerViewOnLastSelectedInstance');
-    }
   };
 
   getContextMenuZoomItems = (i18n: I18nType): Array<MenuItemTemplate> => {
@@ -3052,55 +2339,17 @@ export default class SceneEditor extends React.Component<Props, State> {
     if (this.editorDisplay) {
       this.editorDisplay.viewControls.setZoomFactor(zoomFactor);
     }
-    this._sendSetZoom(zoomFactor);
   };
-
-  _sendSetZoom(zoom: number): void {
-    if (this._isGameEditorEmbedded()) {
-      const { previewDebuggerServer } = this.props;
-      if (!previewDebuggerServer) return;
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'setZoom',
-            payload: {
-              zoom,
-            },
-          });
-        });
-    }
-  }
-
-  _sendZoomBy(zoomFactor: number): void {
-    if (this._isGameEditorEmbedded()) {
-      const { previewDebuggerServer } = this.props;
-      if (!previewDebuggerServer) return;
-      previewDebuggerServer
-        .getExistingEmbeddedGameFrameDebuggerIds()
-        .forEach((debuggerId) => {
-          previewDebuggerServer.sendMessage(debuggerId, {
-            command: 'zoomBy',
-            payload: {
-              zoomFactor,
-            },
-          });
-        });
-    }
-  }
 
   zoomIn = () => {
     if (this.editorDisplay) {
       this.editorDisplay.viewControls.zoomBy(zoomInFactor);
     }
-    this._sendZoomBy(zoomInFactor);
   };
 
   zoomOut = () => {
     if (this.editorDisplay)
       this.editorDisplay.viewControls.zoomBy(zoomOutFactor);
-
-    this._sendZoomBy(zoomOutFactor);
   };
 
   private _spatialMenuPosition?: [number, number, number];
@@ -3281,16 +2530,7 @@ export default class SceneEditor extends React.Component<Props, State> {
     let y = 0;
     let z = 0;
     const selectedInstances = this.instancesSelection.getSelectedInstances();
-    if (this._isGameEditorEmbedded()) {
-      // The 2D instances editor is not mounted: use the instance positions.
-      if (selectedInstances.length > 0) {
-        const xs = selectedInstances.map((instance) => instance.getX());
-        const ys = selectedInstances.map((instance) => instance.getY());
-        x = (Math.min(...xs) + Math.max(...xs)) / 2;
-        y = (Math.min(...ys) + Math.max(...ys)) / 2;
-        z = Math.min(...selectedInstances.map((instance) => instance.getZ()));
-      }
-    } else if (this.editorDisplay) {
+    if (this.editorDisplay) {
       const selectionAABB =
         this.editorDisplay.instancesHandlers.getSelectionAABB();
       x = selectionAABB.centerX();
@@ -3346,10 +2586,7 @@ export default class SceneEditor extends React.Component<Props, State> {
     this.forceUpdatePropertiesEditor();
   };
 
-  paste = ({
-    useLastCursorPosition,
-    embeddedGameCursorScenePosition,
-  }: CopyCutPasteOptions = {}) => {
+  paste = ({ useLastCursorPosition }: CopyCutPasteOptions = {}) => {
     const clipboardContent = Clipboard.get(INSTANCES_CLIPBOARD_KIND);
     const instancesContent = SafeExtractor.extractArrayProperty<
       Record<string, unknown>
@@ -3361,7 +2598,7 @@ export default class SceneEditor extends React.Component<Props, State> {
       SafeExtractor.extractBooleanProperty(
         clipboardContent,
         'pasteInTheForeground'
-      ) || false;
+      ) ?? false;
     if (x === null || y === null || instancesContent === null) return;
 
     const newInstances = addSerializedInstances({
@@ -3383,12 +2620,8 @@ export default class SceneEditor extends React.Component<Props, State> {
       this.state.instancesEditorSettings.editorMode === '3d-editor'
         ? this._spatialMenuPosition
         : undefined;
-    if (this._isGameEditorEmbedded() || spatialPosition) {
-      const cursorScenePosition =
-        spatialPosition ??
-        (embeddedGameCursorScenePosition !== undefined
-          ? embeddedGameCursorScenePosition
-          : this._lastEmbeddedGameContextMenuScenePosition);
+    if (spatialPosition) {
+      const cursorScenePosition = spatialPosition;
       const positionX = cursorScenePosition
         ? Math.round(cursorScenePosition[0])
         : x;
@@ -3415,7 +2648,7 @@ export default class SceneEditor extends React.Component<Props, State> {
     });
 
     const { editorDisplay } = this;
-    if (editorDisplay && !this._isGameEditorEmbedded() && !spatialPosition) {
+    if (editorDisplay && !spatialPosition) {
       const viewPosition = editorDisplay.viewControls.getViewPosition();
       if (viewPosition) {
         const lastPosition = useLastCursorPosition
@@ -3431,7 +2664,6 @@ export default class SceneEditor extends React.Component<Props, State> {
           instance.setY(instance.getY() + position[1]);
         }
         editorDisplay.instancesHandlers.snapSelection(newInstances);
-        this._sendUpdatedInstances(newInstances);
       }
     }
 
@@ -3496,44 +2728,10 @@ export default class SceneEditor extends React.Component<Props, State> {
     if (!onExtractAsEventBasedObject) return;
 
     let selectionAABB = new Rectangle();
-    if (this._isGameEditorEmbedded()) {
-      const { previewDebuggerServer } = this.props;
-      if (!previewDebuggerServer) return;
-      try {
-        const answer = await previewDebuggerServer.sendMessageWithResponse({
-          command: 'getSelectionAABB',
-        });
-        const payload = SafeExtractor.extractObject(answer.payload);
-        const left = SafeExtractor.extractNumberProperty(payload, 'minX');
-        const top = SafeExtractor.extractNumberProperty(payload, 'minY');
-        const right = SafeExtractor.extractNumberProperty(payload, 'maxX');
-        const bottom = SafeExtractor.extractNumberProperty(payload, 'maxY');
-        const zMin = SafeExtractor.extractNumberProperty(payload, 'minZ');
-        const zMax = SafeExtractor.extractNumberProperty(payload, 'maxZ');
-        if (
-          left !== null &&
-          top !== null &&
-          right !== null &&
-          bottom !== null &&
-          zMin !== null &&
-          zMax !== null
-        ) {
-          selectionAABB.set({
-            left,
-            top,
-            right,
-            bottom,
-            zMin,
-            zMax,
-          });
-        }
-      } catch (error) {
-        console.error("Can't get the selection AABB.", error);
-      }
-    } else {
-      if (!editorDisplay) return;
-      selectionAABB = editorDisplay.instancesHandlers.getSelectionAABB();
-    }
+
+    if (!editorDisplay) return;
+    selectionAABB = editorDisplay.instancesHandlers.getSelectionAABB();
+
     extractAsCustomObject({
       project,
       globalObjects: globalObjectsContainer,
@@ -3776,21 +2974,6 @@ export default class SceneEditor extends React.Component<Props, State> {
                         this.setState({ exactCameraFrustum }),
                     }}
                   >
-                    {isActive &&
-                      this._isGameEditorEmbedded() &&
-                      this.props.layout &&
-                      !this.props.eventsBasedObject &&
-                      this.props.layout.getSceneCamerasCount() > 0 &&
-                      this.props.previewDebuggerServer && (
-                        <CameraHelperBridge
-                          project={project}
-                          scene={this.props.layout}
-                          editorId={this.props.editorId}
-                          server={this.props.previewDebuggerServer}
-                          onPick={this._pickSceneCamera}
-                          onChanged={this._saveSceneChange}
-                        />
-                      )}
                     <GameViewContext.Provider
                       value={
                         this.state.gameSession && layout
@@ -3810,14 +2993,7 @@ export default class SceneEditor extends React.Component<Props, State> {
                         unsavedChanges={this.props.unsavedChanges}
                         ref={(ref) => (this.editorDisplay = ref)}
                         gameView={this.state.gameView}
-                        gameEditorMode={this.props.gameEditorMode}
-                        onRestartInGameEditor={this.props.onRestartInGameEditor}
-                        onSwitchToInstancesEditor={() =>
-                          this.setGameEditorMode('instances-editor')
-                        }
-                        showRestartInGameEditorAfterErrorButton={
-                          this.props.showRestartInGameEditorAfterErrorButton
-                        }
+
                         project={project}
                         layout={layout}
                         eventsFunctionsExtension={eventsFunctionsExtension}
@@ -3854,9 +3030,9 @@ export default class SceneEditor extends React.Component<Props, State> {
                         }
                         onLayerRenamed={this._onLayerRenamed}
                         onLayersModified={() => this._onLayersModified(false)}
-                        onBackgroundColorChanged={this._sendSetBackgroundColor}
+                        onBackgroundColorChanged={this._refreshScenePanels}
                         onRenderer3DWorldScaleFieldChanged={
-                          this._sendSetRenderer3DWorldScale
+                          this._refreshScenePanels
                         }
                         onLayersVisibilityInEditorChanged={
                           this._onLayersVisibilityInEditorChanged
@@ -4015,7 +3191,6 @@ export default class SceneEditor extends React.Component<Props, State> {
                           }
                           this.editObject(null);
                           // An hot-reload for an edited image may be on hold.
-                          this.props.triggerHotReloadInGameEditorIfNeeded();
                         }}
                         getValidatedObjectOrGroupName={(newName) =>
                           this._getValidatedObjectOrGroupName(
@@ -4036,12 +3211,6 @@ export default class SceneEditor extends React.Component<Props, State> {
                           const appliedObjectWithContext =
                             editedObjectWithContext;
                           this.editObject(null, undefined, () => {
-                            // When resource parameters changed an hot-reload is
-                            // already triggered by _onObjectEdited.
-                            if (!hasResourceChanged) {
-                              // An hot-reload for an edited image may be on hold.
-                              this.props.triggerHotReloadInGameEditorIfNeeded();
-                            }
                             if (appliedObjectWithContext) {
                               this._onObjectEdited(
                                 appliedObjectWithContext,
@@ -4284,7 +3453,7 @@ export default class SceneEditor extends React.Component<Props, State> {
                       projectScopedContainersAccessor={
                         this.props.projectScopedContainersAccessor
                       }
-                      onBackgroundColorChanged={this._sendSetBackgroundColor}
+                      onBackgroundColorChanged={this._refreshScenePanels}
                     />
                   )}
                   {this.state.scenePropertiesDialogOpen &&
@@ -4297,31 +3466,6 @@ export default class SceneEditor extends React.Component<Props, State> {
                         onClose={() => this.openSceneProperties(false)}
                         onApply={() => {
                           this.openSceneProperties(false);
-
-                          const { previewDebuggerServer } = this.props;
-                          if (previewDebuggerServer) {
-                            previewDebuggerServer
-                              .getExistingEmbeddedGameFrameDebuggerIds()
-                              .forEach((debuggerId) => {
-                                previewDebuggerServer.sendMessage(debuggerId, {
-                                  command: 'updateInnerArea',
-                                  payload: {
-                                    areaMinX:
-                                      eventsBasedObjectVariant.getAreaMinX(),
-                                    areaMinY:
-                                      eventsBasedObjectVariant.getAreaMinY(),
-                                    areaMinZ:
-                                      eventsBasedObjectVariant.getAreaMinZ(),
-                                    areaMaxX:
-                                      eventsBasedObjectVariant.getAreaMaxX(),
-                                    areaMaxY:
-                                      eventsBasedObjectVariant.getAreaMaxY(),
-                                    areaMaxZ:
-                                      eventsBasedObjectVariant.getAreaMaxZ(),
-                                  },
-                                });
-                              });
-                          }
                         }}
                         getContentAABB={
                           this.editorDisplay

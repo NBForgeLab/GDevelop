@@ -48,7 +48,6 @@ describe('scene history after saving', () => {
           .instance as SceneEditor;
         editor.updateToolbar = jest.fn();
         editor.forceUpdatePropertiesEditor = jest.fn();
-        editor._sendHotReloadLayers = jest.fn();
         const camera = captureSceneCameras(layout);
         const environment = captureEnvironment(layout);
         if (kind === 'cameras') layout.addSceneCamera('Second');

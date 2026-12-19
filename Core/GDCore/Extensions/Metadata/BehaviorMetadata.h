@@ -311,24 +311,6 @@ class GD_CORE_API BehaviorMetadata : public InstructionOrExpressionContainerMeta
   }
 
   /**
-   * Check if the behavior should be run by the editor when it is attached
-   * to a child-object.
-   * 
-   * When variants are edited behaviors attached to their direct child-objects
-   * are not executed.
-   */
-  bool IsActivatedByDefaultInEditor() const { return isActivatedByDefaultInEditor; }
-
-  /**
-   * Set that behavior should be run by the editor when it is attached to a
-   * child-object.
-   */
-  BehaviorMetadata &MarkAsActivatedByDefaultInEditor() {
-    isActivatedByDefaultInEditor = true;
-    return *this;
-  }
-
-  /**
    * Check if the behavior is synchronized over the network by default, when
    * its object is synchronized with other players (multiplayer).
    */
@@ -444,7 +426,6 @@ class GD_CORE_API BehaviorMetadata : public InstructionOrExpressionContainerMeta
   bool isPrivate = false;
   bool isHidden = false;
   bool isRelevantForChildObjects = true;
-  bool isActivatedByDefaultInEditor = false;
   bool isSynchronizedByDefault = true;
   gd::String openFullEditorLabel;
   std::vector<gd::String> propertyGroups;

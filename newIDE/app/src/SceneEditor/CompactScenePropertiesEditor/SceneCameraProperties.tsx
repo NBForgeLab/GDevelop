@@ -69,13 +69,9 @@ export const SceneCameraProperties = ({
     ? selected
     : start;
   const locked = isSceneCameraLocked(locks, scene.getName(), id);
-  const currentRequest = React.useRef<symbol | null>(null);
   React.useEffect(() => {
     setReplacement('');
     setError(null);
-    return () => {
-      currentRequest.current = null;
-    };
   }, [id, locked, scene.ptr]);
   if (!id)
     return (
@@ -129,29 +125,9 @@ export const SceneCameraProperties = ({
       viewport.navigate(id, mode === 'pilot');
       return;
     }
-    if (!server || !server.getExistingEmbeddedGameFrameDebuggerIds().length) {
-      setError(
-        <Trans>Open this scene in the 3D editor to use its view.</Trans>
-      );
-      return;
-    }
-    const labels = {
-      look: i18n._(t`Look through`),
-      pilot: i18n._(t`Pilot`),
-      apply: i18n._(t`Apply`),
-      cancel: i18n._(t`Cancel`),
-      exit: i18n._(t`Exit`),
-    };
-    for (const debuggerId of server.getExistingEmbeddedGameFrameDebuggerIds()) {
-      server.sendMessage(debuggerId, {
-        command: 'navigateSceneCamera',
-        payload: { scene: scene.getName(), id, mode, labels },
-      });
-    }
+    setError(<Trans>Open this scene in the 3D editor to use its view.</Trans>);
   };
-  const view = async (action: 'align' | 'create' | 'focus') => {
-    const request = Symbol();
-    currentRequest.current = request;
+  const view = (action: 'align' | 'create' | 'focus') => {
     const viewport = selection?.viewport.current;
     if (viewport) {
       setError(null);
@@ -160,38 +136,7 @@ export const SceneCameraProperties = ({
       else viewport.focusCamera(pose);
       return;
     }
-    if (!server || !server.getExistingEmbeddedGameFrameDebuggerIds().length) {
-      setError(
-        <Trans>Open this scene in the 3D editor to use its view.</Trans>
-      );
-      return;
-    }
-    try {
-      const answer = await server.sendMessageWithResponse({
-        command: 'sceneCameraView',
-        payload: {
-          scene: scene.getName(),
-          focusId: action === 'focus' ? id : undefined,
-        },
-      });
-      if (request !== currentRequest.current) return;
-      const p = answer.payload as CameraPose;
-      if (
-        !p ||
-        ![p.x, p.y, p.z, p.rotationX, p.rotationY, p.rotationZ].every(
-          Number.isFinite
-        )
-      )
-        throw Error();
-      if (action === 'align') setPose(p);
-      else if (action === 'create') create(p);
-      else setError(null);
-    } catch {
-      if (request === currentRequest.current)
-        setError(
-          <Trans>Open this scene in the 3D editor to use its view.</Trans>
-        );
-    }
+    setError(<Trans>Open this scene in the 3D editor to use its view.</Trans>);
   };
   const lens = (ortho: boolean, angle: number, n: number, f: number) =>
     commit(

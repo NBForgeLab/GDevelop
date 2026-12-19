@@ -14,10 +14,7 @@ import {
   type WillDeleteExtensionItemChanges,
 } from '../../EditorFunctions/OutsideEditorChanges';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import {
-  setEditorHotReloadNeeded,
-  type HotReloadSteps,
-} from '../../EmbeddedGame/EmbeddedGameFrame';
+
 import type { EventPath } from '../../Utils/EventPath';
 import type { SearchFilterParams } from '../../Utils/Search';
 
@@ -133,12 +130,6 @@ export class EventsFunctionsExtensionEditorContainer extends React.Component<Ren
     );
   }
 
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    setEditorHotReloadNeeded(hotReloadSteps);
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {}
-
   onInstancesModifiedOutsideEditor(changes: InstancesOutsideEditorChanges) {
     // No thing to be done.
   }
@@ -189,11 +180,7 @@ export class EventsFunctionsExtensionEditorContainer extends React.Component<Ren
     // reload/regeneration of extensions when the user
     // is focusing another editor
     if (prevProps.isActive && !this.props.isActive) {
-      this.props.onLoadEventsFunctionsExtensions({
-        // Extensions without any events-based object are unlikely to have any
-        // impact on the editor.
-        shouldHotReloadEditor: this.hasAnyEventBasedObject(),
-      });
+      this.props.onLoadEventsFunctionsExtensions();
     }
   }
 
@@ -202,15 +189,8 @@ export class EventsFunctionsExtensionEditorContainer extends React.Component<Ren
     // reload/regeneration of extensions, as changes can have
     // been made inside before it's closed.
     if (this.props.isActive) {
-      this.props.onLoadEventsFunctionsExtensions({
-        shouldHotReloadEditor: this.hasAnyEventBasedObject(),
-      });
+      this.props.onLoadEventsFunctionsExtensions();
     }
-  }
-
-  hasAnyEventBasedObject(): boolean {
-    const extension = this.getEventsFunctionsExtension();
-    return extension ? extension.getEventsBasedObjects().getCount() > 0 : false;
   }
 
   _reloadExtensionMetadata = () => {
@@ -236,9 +216,7 @@ export class EventsFunctionsExtensionEditorContainer extends React.Component<Ren
     // inside. The preview or export is responsible for waiting
     // for extensions to be loaded before starting.
     if (this.props.isActive) {
-      this.props.onLoadEventsFunctionsExtensions({
-        shouldHotReloadEditor: false,
-      });
+      this.props.onLoadEventsFunctionsExtensions();
     }
   };
 

@@ -19,12 +19,7 @@ import {
 import SceneEditor from '../../SceneEditor';
 import { ProjectScopedContainersAccessor } from '../../InstructionOrExpression/EventsScope';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import {
-  switchToSceneEdition,
-  setEditorHotReloadNeeded,
-  switchInGameEditorIfNoHotReloadIsNeeded,
-  type HotReloadSteps,
-} from '../../EmbeddedGame/EmbeddedGameFrame';
+
 import {
   serializeToJSObject,
   unserializeFromJSObject,
@@ -127,49 +122,6 @@ export class CustomObjectEditorContainer extends React.Component<RenderEditorCon
       this.resourceExternallyChangedCallbackId
     );
     if (this._objectsContainer) this._objectsContainer.delete();
-  }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    this._switchToSceneEdition(hotReloadSteps);
-  }
-
-  _switchToSceneEdition(hotReloadSteps: HotReloadSteps): void {
-    const { projectItemName, editorId } = this.props;
-    this._setPreviewedLayout();
-    if (
-      this.props.gameEditorMode === 'embedded-game' &&
-      projectItemName &&
-      // Avoid to hot-reload the editor every time an image is edited with Pixi.
-      (!this.editor || !this.editor.isEditingObject())
-    ) {
-      switchToSceneEdition({
-        ...hotReloadSteps,
-        editorId,
-        sceneName: null,
-        externalLayoutName: null,
-        eventsBasedObjectType: this.getEventsBasedObjectType() || null,
-        eventsBasedObjectVariantName: this.getVariantName(),
-      });
-      if (this.editor) {
-        this.editor.onEditorReloaded();
-      }
-    } else {
-      setEditorHotReloadNeeded(hotReloadSteps);
-    }
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {
-    const { projectItemName, editorId } = this.props;
-    if (!projectItemName) {
-      return;
-    }
-    switchInGameEditorIfNoHotReloadIsNeeded({
-      editorId,
-      sceneName: null,
-      externalLayoutName: null,
-      eventsBasedObjectType: this.getEventsBasedObjectType() || null,
-      eventsBasedObjectVariantName: this.getVariantName(),
-    });
   }
 
   onResourceExternallyChanged(resourceInfo: { identifier: string }) {
@@ -384,14 +336,6 @@ export class CustomObjectEditorContainer extends React.Component<RenderEditorCon
     return (
       <div style={styles.container}>
         <SceneEditor
-          editorId={this.props.editorId}
-          gameEditorMode={this.props.gameEditorMode}
-          setGameEditorMode={this.props.setGameEditorMode}
-          setEditorMode={this.props.setEditorMode}
-          onRestartInGameEditor={this.props.onRestartInGameEditor}
-          showRestartInGameEditorAfterErrorButton={
-            this.props.showRestartInGameEditorAfterErrorButton
-          }
           setToolbar={this.props.setToolbar}
           resourceManagementProps={this.props.resourceManagementProps}
           unsavedChanges={this.props.unsavedChanges}
@@ -458,9 +402,6 @@ export class CustomObjectEditorContainer extends React.Component<RenderEditorCon
           onEffectAdded={this.props.onEffectAdded}
           onLayerRenamedOrRemoved={this.props.onLayerRenamedOrRemoved}
           onObjectListsModified={this.props.onObjectListsModified}
-          triggerHotReloadInGameEditorIfNeeded={
-            this.props.triggerHotReloadInGameEditorIfNeeded
-          }
         />
       </div>
     );

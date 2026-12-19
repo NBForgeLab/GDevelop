@@ -275,8 +275,6 @@ describe('libGD.js', function () {
           .toNewVectorString()
           .toJSArray()
       ).toEqual([
-        // This extension is always considerde as used, as it
-        // includes files necessary for the in-game editor.
         'BuiltinObject',
       ]);
 

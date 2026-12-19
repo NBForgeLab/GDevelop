@@ -323,10 +323,6 @@ module.exports = function (config) {
       `${gdjsRuntimePath}/Extensions/3D/ToneMappingEffect.js`,
       `${gdjsRuntimePath}/Extensions/3D/Scene3DTools.js`,
       `${gdjsRuntimePath}/Extensions/Raycast3D/Raycast3D.js`,
-      `${gdjsRuntimePath}/InGameEditor/WorldGrid3D.js`,
-      `${gdjsRuntimePath}/InGameEditor/CameraHelpers3D.js`,
-      `${gdjsRuntimePath}/InGameEditor/CameraNavigation3D.js`,
-      `${gdjsRuntimePath}/InGameEditor/InGameEditor.js`,
       {
         pattern: `${gdjsRuntimePath}/Extensions/Physics3DBehavior/jolt-physics.wasm.js`,
         watched: true,
@@ -370,7 +366,6 @@ module.exports = function (config) {
       `${gdjsRuntimePath}/Extensions/TileMap/collision/TransformedTileMap.js`,
       `${gdjsRuntimePath}/Extensions/TileMap/helper/TileMapHelper.js`,
       `${gdjsRuntimePath}/Extensions/TileMap/pako/dist/pako.min.js`,
-      `${gdjsRuntimePath}/Extensions/TileMap/SimpleTileMapEditor.js`,
       `${gdjsRuntimePath}/Extensions/Spine/spine-pixi-v8/spine-pixi-v8.js`,
       `${gdjsRuntimePath}/Extensions/Spine/spineruntimeobject.js`,
       `${gdjsRuntimePath}/Extensions/Spine/spineruntimeobject-pixi-renderer.js`,

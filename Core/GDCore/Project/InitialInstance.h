@@ -484,9 +484,9 @@ class GD_CORE_API InitialInstance {
   double width = 0;         ///< Instance custom width
   double height = 0;        ///< Instance custom height
   double depth = 0;         ///< Instance custom depth
-  double defaultWidth = 0;  ///< Instance default width as reported by InGameEditor
-  double defaultHeight = 0; ///< Instance default height as reported by InGameEditor
-  double defaultDepth = 0;  ///< Instance default depth as reported by InGameEditor
+  double defaultWidth = 0;  ///< Instance default width as reported by the scene editor
+  double defaultHeight = 0; ///< Instance default height as reported by the scene editor
+  double defaultDepth = 0;  ///< Instance default depth as reported by the scene editor
   gd::VariablesContainer initialVariables;  ///< Instance specific variables
   gd::BehaviorsContainer
       behaviorOverridings; ///< Contains all behavior property overriding for

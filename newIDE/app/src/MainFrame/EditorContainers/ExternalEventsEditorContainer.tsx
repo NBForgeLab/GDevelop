@@ -30,10 +30,7 @@ import {
 } from '../ResourcesWatcher';
 import { ProjectScopedContainersAccessor } from '../../InstructionOrExpression/EventsScope';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import {
-  setEditorHotReloadNeeded,
-  type HotReloadSteps,
-} from '../../EmbeddedGame/EmbeddedGameFrame';
+
 import Background from '../../UI/Background';
 import type { EventPath } from '../../Utils/EventPath';
 import type { SearchFilterParams } from '../../Utils/Search';
@@ -209,12 +206,6 @@ export class ExternalEventsEditorContainer extends React.Component<
         });
     }
   }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    setEditorHotReloadNeeded(hotReloadSteps);
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {}
 
   onInstancesModifiedOutsideEditor(changes: InstancesOutsideEditorChanges) {
     // No thing to be done.

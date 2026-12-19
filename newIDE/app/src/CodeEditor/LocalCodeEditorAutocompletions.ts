@@ -93,7 +93,6 @@ export const setupAutocompletions = async (
     'howler-sound-manager',
     'fontfaceobserver-font-manager',
     'events-tools',
-    'InGameEditor',
     'gameplay-tests',
   ]);
   const sources = await Promise.all([

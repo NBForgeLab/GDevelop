@@ -640,12 +640,6 @@ gdjs.registerAsynchronouslyLoadingLibraryPromise(initializeBox2D({locateFile: fu
   // - Web app preview (production editor): "https://resources.gdevelop-app.com/[...]/Runtime/Extensions/Physics2Behavior/"
   // - Electron app preview (dev editor): "/var/[...]/preview/" (notice the missing folder).
   // - Electron app preview (production editor): "/var/[...]/preview/" (notice the missing folder).
-  // In-game editor:
-  // - Web app (dev editor): "http://localhost:5002/Runtime/Extensions/Physics2Behavior/"
-  // - Web app (production editor): "https://resources.gdevelop-app.com/[...]/Runtime/Extensions/Physics2Behavior/"
-  // - Electron app (dev editor): "file:///var/[...]/in-game-editor-preview/Extensions/Physics2Behavior/"
-  // - Electron app (production editor): "file:///var/[...]/in-game-editor-preview/Extensions/Physics2Behavior/"
-
   // If the prefix is a full URL, it's a full URL to the folder containing this JS file.
   // Sill consider the case where the folder could have been missing.
   let url;

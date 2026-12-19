@@ -13,7 +13,7 @@ import {
   type ExtensionsOutsideEditorChanges,
 } from '../../EditorFunctions/OutsideEditorChanges';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import { type HotReloadSteps } from '../../EmbeddedGame/EmbeddedGameFrame';
+
 import GameplayTestEditor, {
   type GameplayTestEditorInterface,
 } from '../../GameplayTests/GameplayTestEditor';
@@ -139,12 +139,6 @@ export class GameplayTestEditorContainer extends React.Component<
   onSceneEventsModifiedOutsideEditor(changes: SceneEventsOutsideEditorChanges) {
     // No thing to be done.
   }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    // No thing to be done.
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {}
 
   onInstancesModifiedOutsideEditor(changes: InstancesOutsideEditorChanges) {
     // No thing to be done.

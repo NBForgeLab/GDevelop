@@ -201,7 +201,7 @@ export type GameCrashReport = {
     [key: string]: unknown;
   };
   isPreview: boolean;
-  isInGameEdition: boolean;
+
   gdevelop: {
     versionWithHash: string;
   };

@@ -48,10 +48,7 @@ import { type CourseChapter } from '../../../Utils/GDevelopServices/Asset';
 import useCourses from './UseCourses';
 import PreferencesContext from '../../Preferences/PreferencesContext';
 import { BundleStoreContext } from '../../../AssetStore/Bundles/BundleStoreContext';
-import {
-  setEditorHotReloadNeeded,
-  type HotReloadSteps,
-} from '../../../EmbeddedGame/EmbeddedGameFrame';
+
 import { type CreateProjectResult } from '../../../Utils/UseCreateProject';
 import { CreditsPackageStoreContext } from '../../../AssetStore/CreditsPackages/CreditsPackageStoreContext';
 import { type OpenAskAiOptions } from '../../../AiGeneration/Utils';
@@ -186,7 +183,6 @@ type Props = {
         'scene-or-events-otherwise' | 'scene' | 'events' | 'none';
     }
   ) => void;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
 };
 
 export type HomePageEditorInterface = {
@@ -209,8 +205,7 @@ export type HomePageEditorInterface = {
   onSceneEventsModifiedOutsideEditor: (
     scene: SceneEventsOutsideEditorChanges
   ) => void;
-  notifyChangesToInGameEditor: (hotReloadSteps: HotReloadSteps) => void;
-  switchInGameEditorIfNoHotReloadIsNeeded: () => void;
+
   onInstancesModifiedOutsideEditor: (
     changes: InstancesOutsideEditorChanges
   ) => void;
@@ -267,7 +262,6 @@ export const HomePage = React.memo(
         gamesPlatformFrameTools,
         onWillInstallExtension,
         onExtensionInstalled,
-        gameEditorMode,
       }: Props,
       ref
     ) => {
@@ -510,8 +504,7 @@ export const HomePage = React.memo(
         onSceneObjectEdited: noop,
         onSceneObjectsDeleted: noop,
         onSceneEventsModifiedOutsideEditor: noop,
-        notifyChangesToInGameEditor: setEditorHotReloadNeeded,
-        switchInGameEditorIfNoHotReloadIsNeeded: noop,
+
         onInstancesModifiedOutsideEditor: noop,
         onObjectsModifiedOutsideEditor: noop,
         onWillDeleteObject: noop,
@@ -734,6 +727,5 @@ export const renderHomePageContainer = (
     gamesPlatformFrameTools={props.gamesPlatformFrameTools}
     onWillInstallExtension={props.onWillInstallExtension}
     onExtensionInstalled={props.onExtensionInstalled}
-    gameEditorMode={props.gameEditorMode}
   />
 );

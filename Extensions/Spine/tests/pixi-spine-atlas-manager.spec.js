@@ -34,9 +34,6 @@ describe('gdjs.SpineAtlasManager', () => {
         ],
       },
     });
-    // The in-game editor adds a different cache burst parameter to the URLs
-    // at each call.
-    runtimeGame.isInGameEdition = () => true;
 
     const spineManager = runtimeGame.getSpineManager();
     if (!spineManager) throw new Error('No Spine manager.');

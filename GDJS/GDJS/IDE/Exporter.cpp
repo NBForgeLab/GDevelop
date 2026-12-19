@@ -13,7 +13,6 @@
 
 #include "GDCore/CommonTools.h"
 #include "GDCore/Events/CodeGeneration/DiagnosticReport.h"
-#include "GDCore/Extensions/Metadata/InGameEditorResourceMetadata.h"
 #include "GDCore/IDE/AbstractFileSystem.h"
 #include "GDCore/IDE/Events/UsedExtensionsFinder.h"
 #include "GDCore/IDE/Project/ProjectResourcesCopier.h"
@@ -102,7 +101,6 @@ bool Exporter::ExportWholePixiProject(const ExportOptions &options) {
     helper.AddLibsInclude(
         /*pixiRenderers=*/true,
         usedExtensionsResult.Requires3DRenderer(),
-        /*isInGameEditor=*/false,
         /*includeWebsocketDebuggerClient=*/false,
         /*includeWindowMessageDebuggerClient=*/false,
         /*includeMinimalDebuggerClient=*/false,
@@ -142,8 +140,7 @@ bool Exporter::ExportWholePixiProject(const ExportOptions &options) {
         .SetStringValue(
             ExporterHelper::GetExportedRuntimeFilesBaseUrl(fs, gdjsRoot));
     helper.ExportProjectData(fs, gdjsRoot, exportedProject,
-                             codeOutputDir + "/data.js", runtimeGameOptions,
-                             false);
+                             codeOutputDir + "/data.js", runtimeGameOptions);
     includesFiles.push_back(codeOutputDir + "/data.js");
 
     helper.ExportIncludesAndLibs(includesFiles, exportDir, false);

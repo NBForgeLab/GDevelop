@@ -1975,7 +1975,6 @@ export class ObjectMetadata extends EmscriptenObject {
   setHelpPath(helpPath: string): ObjectMetadata;
   setCategory(categoryFullName: string): ObjectMetadata;
   setAssetStoreTag(assetStoreTag: string): ObjectMetadata;
-  addInGameEditorResource(): InGameEditorResourceMetadata;
   addScopedCondition(name: string, fullname: string, description: string, sentence: string, group: string, icon: string, smallicon: string): InstructionMetadata;
   addScopedAction(name: string, fullname: string, description: string, sentence: string, group: string, icon: string, smallicon: string): InstructionMetadata;
   addCondition(name: string, fullname: string, description: string, sentence: string, group: string, icon: string, smallicon: string): InstructionMetadata;
@@ -1990,7 +1989,6 @@ export class ObjectMetadata extends EmscriptenObject {
   getAllStrExpressions(): MapStringExpressionMetadata;
   setIncludeFile(includeFile: string): ObjectMetadata;
   addIncludeFile(includeFile: string): ObjectMetadata;
-  addInGameEditorIncludeFile(includeFile: string): ObjectMetadata;
   getDefaultBehaviors(): SetString;
   hasDefaultBehavior(behaviorType: string): boolean;
   addDefaultBehavior(behaviorType: string): ObjectMetadata;
@@ -2004,12 +2002,6 @@ export class ObjectMetadata extends EmscriptenObject {
   getOpenFullEditorLabel(): string;
   addPropertyGroup(group: string): ObjectMetadata;
   getPropertyGroups(): VectorString;
-}
-
-export class InGameEditorResourceMetadata extends EmscriptenObject {
-  setResourceName(resourceName: string): InGameEditorResourceMetadata;
-  setFilePath(relativeFilePath: string): InGameEditorResourceMetadata;
-  setKind(kind: string): InGameEditorResourceMetadata;
 }
 
 export class Screenshot extends EmscriptenObject {
@@ -2064,8 +2056,6 @@ export class BehaviorMetadata extends EmscriptenObject {
   setHidden(): BehaviorMetadata;
   isRelevantForChildObjects(): boolean;
   markAsIrrelevantForChildObjects(): BehaviorMetadata;
-  isActivatedByDefaultInEditor(): boolean;
-  markAsActivatedByDefaultInEditor(): BehaviorMetadata;
   isSynchronizedByDefault(): boolean;
   setNotSynchronizedByDefault(): BehaviorMetadata;
   setOpenFullEditorLabel(label: string): BehaviorMetadata;
@@ -3617,11 +3607,6 @@ export class PreviewExportOptions extends EmscriptenObject {
   setNativeMobileApp(enable: boolean): PreviewExportOptions;
   setFullLoadingScreen(enable: boolean): PreviewExportOptions;
   setIsDevelopmentEnvironment(enable: boolean): PreviewExportOptions;
-  setIsInGameEdition(enable: boolean): PreviewExportOptions;
-  setInGameEditorSettingsJson(inGameEditorSettingsJson: string): PreviewExportOptions;
-  setEditorId(editorId: string): PreviewExportOptions;
-  setEditorCameraState3D(cameraMode: string, positionX: number, positionY: number, positionZ: number, rotationAngle: number, elevationAngle: number, distance: number): PreviewExportOptions;
-  setEditorCameraState2D(centerX: number, centerY: number, zoom: number): PreviewExportOptions;
   setNonRuntimeScriptsCacheBurst(value: number): PreviewExportOptions;
   setElectronRemoteRequirePath(electronRemoteRequirePath: string): PreviewExportOptions;
   setGDevelopResourceToken(gdevelopResourceToken: string): PreviewExportOptions;
@@ -4019,7 +4004,6 @@ declare global {
     export type ParameterMetadataContainer = _GdModule.ParameterMetadataContainer;
     export type ParameterMetadataTools = _GdModule.ParameterMetadataTools;
     export type ObjectMetadata = _GdModule.ObjectMetadata;
-    export type InGameEditorResourceMetadata = _GdModule.InGameEditorResourceMetadata;
     export type Screenshot = _GdModule.Screenshot;
     export type CaptureOptions = _GdModule.CaptureOptions;
     export type BehaviorMetadata = _GdModule.BehaviorMetadata;

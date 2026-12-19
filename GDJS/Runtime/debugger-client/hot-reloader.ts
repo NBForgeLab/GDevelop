@@ -22,7 +22,6 @@ namespace gdjs {
   let nextHotReloadId = 1;
 
   type HotReloadOptions = {
-    shouldReloadResources: boolean;
     /** Files changed on disk even though their project entries are identical. */
     changedResourceNames?: string[];
     projectData: ProjectData;
@@ -37,7 +36,6 @@ namespace gdjs {
 
   const getOptionsLogString = (options: HotReloadOptions): string => {
     return JSON.stringify({
-      shouldReloadResources: options.shouldReloadResources,
       shouldReloadLibraries: options.runtimeGameOptions.shouldReloadLibraries,
       shouldGenerateScenesEventsCode:
         options.runtimeGameOptions.shouldGenerateScenesEventsCode,
@@ -254,7 +252,6 @@ namespace gdjs {
 
       const { options, onDone, hotReloadId } = this._hotReloadsQueue.shift()!;
       const {
-        shouldReloadResources,
         projectData: newProjectData,
         runtimeGameOptions: newRuntimeGameOptions,
       } = options;
@@ -311,56 +308,20 @@ namespace gdjs {
             shouldGenerateScenesEventsCode
           );
         }
-        const newRuntimeGameStatus =
-          newRuntimeGameOptions.initialRuntimeGameStatus;
-        if (
-          newRuntimeGameStatus &&
-          newRuntimeGameStatus.editorId &&
-          newRuntimeGameStatus.isInGameEdition
-        ) {
-          if (shouldReloadResources) {
-            // Unloading all resources will force them to be loaded again,
-            // which is sufficient for ensuring they are up-to-date as
-            // resources will be loaded with a 'cache bursting' parameter.
-            this._runtimeGame._resourcesLoader.unloadAllResources();
-          }
-          this._runtimeGame._resourcesLoader.registerOptionalManagersForHotReload();
-          // The editor don't need to hot-reload the current scene because the
-          // editor always stays in the initial state.
-          this._runtimeGame.setProjectData(newProjectData);
-          await this._runtimeGame.loadFirstAssetsAndStartBackgroundLoading(
-            newRuntimeGameStatus.sceneName || newProjectData.firstLayout,
-            () => {}
-          );
-          const inGameEditor = this._runtimeGame.getInGameEditor();
-          if (inGameEditor) {
-            inGameEditor.onProjectDataChange(newProjectData);
-            // The status leaves out the fields that are not set: they are
-            // null for the in-game editor, as when the game starts.
-            await inGameEditor.switchToSceneOrVariant(
-              newRuntimeGameStatus.editorId || null,
-              newRuntimeGameStatus.sceneName,
-              newRuntimeGameStatus.injectedExternalLayoutName || null,
-              newRuntimeGameStatus.eventsBasedObjectType || null,
-              newRuntimeGameStatus.eventsBasedObjectVariantName || null,
-              newRuntimeGameStatus.editorCamera || null
-            );
-          }
-        } else {
-          const changedRuntimeBehaviors = this._computeChangedRuntimeBehaviors(
-            oldBehaviorConstructors,
-            gdjs.behaviorsTypes.items
-          );
-          await this._runtimeGame.withSceneRenderingSuspended(() =>
-            this._hotReloadRuntimeGame(
-              oldProjectData,
-              newProjectData,
-              changedRuntimeBehaviors,
-              this._runtimeGame,
-              options.changedResourceNames
-            )
-          );
-        }
+
+        const changedRuntimeBehaviors = this._computeChangedRuntimeBehaviors(
+          oldBehaviorConstructors,
+          gdjs.behaviorsTypes.items
+        );
+        await this._runtimeGame.withSceneRenderingSuspended(() =>
+          this._hotReloadRuntimeGame(
+            oldProjectData,
+            newProjectData,
+            changedRuntimeBehaviors,
+            this._runtimeGame,
+            options.changedResourceNames
+          )
+        );
       } catch (e) {
         const errorTarget = (e as ErrorEvent).target;
         if (errorTarget instanceof HTMLScriptElement) {
@@ -1927,12 +1888,7 @@ namespace gdjs {
         runtimeObject.setLayer(newInstance.layer);
         somethingChanged = true;
       }
-      if (
-        // Instances hidden at start are not hidden in the in-game editor:
-        // they must stay visible to be seen and manipulated.
-        !this._runtimeGame.isInGameEdition() &&
-        !oldInstance.hidden !== !newInstance.hidden
-      ) {
+      if (!oldInstance.hidden !== !newInstance.hidden) {
         runtimeObject.hide(!!newInstance.hidden);
         somethingChanged = true;
       }
@@ -2077,9 +2033,7 @@ namespace gdjs {
         opacityOrFlipChanged
       ) {
         runtimeObject.extraInitializationFromInitialInstance(newInstance);
-        if (this._runtimeGame.isInGameEdition()) {
-          gdjs.RuntimeObject.applyInGameEditorMinimumOpacity(runtimeObject);
-        }
+
         somethingChanged = true;
       }
       if (somethingChanged) {

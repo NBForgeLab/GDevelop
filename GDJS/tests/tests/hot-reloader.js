@@ -650,7 +650,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
     expect(instance.isFlippedY()).to.be(false);
   });
 
-  it('keeps instances hidden at start visible when in the in-game editor', async () => {
+  it('applies hidden-at-start changes during hot reload', async () => {
     const oldProjectData = createProjectData({
       layouts: [
         createSceneData({
@@ -659,9 +659,6 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
       ],
     });
     const runtimeGame = new gdjs.RuntimeGame(oldProjectData);
-    // Simulate the in-game editor (where hidden instances must stay visible,
-    // to be seen and manipulated).
-    runtimeGame.isInGameEdition = () => true;
     const hotReloader = new gdjs.HotReloader(runtimeGame);
     await runtimeGame.loadFirstAssetsAndStartBackgroundLoading(
       'Scene1',
@@ -684,8 +681,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
       [],
       runtimeGame
     );
-    // The instance is hidden at start, but stays visible in the editor.
-    expect(scene.getInstancesOf('MyObject')[0].isVisible()).to.be(true);
+    expect(scene.getInstancesOf('MyObject')[0].isVisible()).to.be(false);
   });
 
   it('can move instances of a global object at hot-reload', async () => {
@@ -1210,7 +1206,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
     const scene = runtimeGame.getSceneStack().getCurrentScene();
     if (!scene) throw new Error("Couldn't set a current scene for testing.");
 
-    // Like the in-game editor does when an object is edited.
+    // Apply consecutive object edits to the running scene.
     hotReloader.hotReloadRuntimeSceneObjects(
       [createSpriteData({ name: 'MyObject', image: 'ResourceB' })],
       scene
@@ -1229,7 +1225,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
       throw new Error("Couldn't create an instance for testing.");
     expect(getSpriteCurrentFrameImage(createdInstance)).to.be('ResourceC');
 
-    // Like the in-game editor does when it switches back to the scene.
+    // Load a fresh scene from the updated project data.
     const sceneAndExtensionsData =
       runtimeGame.getSceneAndExtensionsData('Scene1');
     if (!sceneAndExtensionsData)
@@ -1287,7 +1283,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
     const scene = runtimeGame.getSceneStack().getCurrentScene();
     if (!scene) throw new Error("Couldn't set a current scene for testing.");
 
-    // Like the in-game editor does when an object is edited.
+    // Apply consecutive object edits to the running scene.
     hotReloader.hotReloadRuntimeSceneObjects(
       [createCustomObjectData(2)],
       scene
@@ -1306,7 +1302,7 @@ describe('gdjs.HotReloader._hotReloadRuntimeGame', () => {
       throw new Error("Couldn't create an instance for testing.");
     expect(getMyProperty(createdInstance)).to.be(3);
 
-    // Like the in-game editor does when it switches back to the scene.
+    // Load a fresh scene from the updated project data.
     const sceneAndExtensionsData =
       runtimeGame.getSceneAndExtensionsData('Scene1');
     if (!sceneAndExtensionsData)

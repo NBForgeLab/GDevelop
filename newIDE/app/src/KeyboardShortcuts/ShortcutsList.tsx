@@ -40,24 +40,14 @@ const getPatchedShortcutString = (
   return userShortcut == null ? defaultShortcut : userShortcut;
 };
 
-/**
- * The shortcuts of the commands handled by the in-game editor are only active
- * when the game preview has the focus, and the preview forwards to the IDE the
- * keys pressed with a modifier. So a shortcut without modifier can't clash
- * between the two contexts, while a shortcut with a modifier can (the in-game
- * editor takes it over when it has the focus).
- */
 const getShortcutContextKey = (
   commandName: CommandName,
   shortcutString: string
 ): string => {
-  const isIsolatedInGameEditorShortcut =
-    !!commandsList[commandName]?.handledByInGameEditor &&
-    !shortcutString.includes('+');
-  return (
-    (isIsolatedInGameEditorShortcut ? 'in-game-editor:' : 'ide:') +
-    shortcutString
-  );
+  return commandsList[commandName]?.area === 'SCENE_3D' &&
+    !shortcutString.includes('+')
+    ? 'scene:' + shortcutString
+    : shortcutString;
 };
 
 /**

@@ -846,22 +846,20 @@ export const runGameplayTests = async ({
             shouldReloadProjectData: true,
             shouldReloadLibraries: true,
             shouldGenerateScenesEventsCode: true,
-            shouldReloadResources: false,
             shouldHardReload: false,
             fullLoadingScreen: false,
             fallbackAuthor: null,
             authenticatedPlayer: null,
-            isForInGameEdition: false,
+
             isForGameplayTest: true,
-            editorId: '',
+
             getIsMenuBarHiddenInPreview: () => true,
             getIsAlwaysOnTopInPreview: () => false,
             captureOptions: null,
             onCaptureFinished: async () => {},
             inAppTutorialMessageInPreview: '',
             inAppTutorialMessagePositionInPreview: '',
-            editorCameraState: null,
-            inGameEditorSettings: null,
+
             numberOfWindows: 0,
             previewWindows: null,
           });

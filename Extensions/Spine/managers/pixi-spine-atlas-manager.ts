@@ -25,8 +25,7 @@ namespace gdjs {
     >();
     /**
      * The aliases used to register the atlases in PIXI.Assets. They are stored
-     * because the URL of a resource can change at each call (for instance, the
-     * in-game editor adds a cache burst parameter).
+     * because cache-busting parameters can change the URL on each call.
      */
     private _spineAtlasAliases = new gdjs.ResourceCache<string>();
 

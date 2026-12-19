@@ -315,7 +315,7 @@ export default class Debugger extends React.Component<Props, State> {
       if (isRecord(data.payload)) {
         const status: DebuggerStatus = {
           isPaused: !!data.payload.isPaused,
-          isInGameEdition: !!data.payload.isInGameEdition,
+
           sceneName:
             typeof data.payload.sceneName === 'string'
               ? data.payload.sceneName
@@ -426,12 +426,7 @@ export default class Debugger extends React.Component<Props, State> {
 
   _hasSelectedDebugger = (): boolean => {
     const { selectedId, debuggerIds } = this.state;
-    if (debuggerIds.indexOf(selectedId) === -1) return false;
-
-    const debuggerStatus = this.state.debuggerStatus[selectedId];
-    if (debuggerStatus && debuggerStatus.isInGameEdition) return false;
-
-    return true;
+    return debuggerIds.includes(selectedId);
   };
 
   render(): React.ReactNode {

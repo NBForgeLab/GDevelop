@@ -1,3 +1,4 @@
+import type { EditorId } from './index';
 import type { SceneCameraChange } from './SceneCameraHistory';
 import { type I18n as I18nType } from '@lingui/core';
 
@@ -13,7 +14,7 @@ import InstancesSelection from '../InstancesEditor/InstancesSelection';
 import { type ObjectEditorTab } from '../ObjectEditor/ObjectEditorDialog';
 import { type HistoryHandler } from '../VariablesList/VariablesList';
 import { type InstancesEditorShortcutsCallbacks } from '../InstancesEditor';
-import { type EditorId } from './utils';
+import {} from './utils';
 import Rectangle from '../Utils/Rectangle';
 import ViewPosition from '../InstancesEditor/ViewPosition';
 import { type ObjectFolderOrObjectWithContext } from '../ObjectsList/EnumerateObjectFolderOrObject';
@@ -27,7 +28,7 @@ export type LastSelectionType = 'instance' | 'object' | 'layer' | 'objectGroup';
 
 export type SceneEditorsDisplayProps = {
   gameView: boolean;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
+
   project: gdProject;
   layout: gdLayout | null;
   eventsFunctionsExtension: gdEventsFunctionsExtension | null;
@@ -179,9 +180,7 @@ export type SceneEditorsDisplayProps = {
   isActive: boolean;
   instancesEditorShortcutsCallbacks: InstancesEditorShortcutsCallbacks;
   onOpenedEditorsChanged: () => void;
-  onRestartInGameEditor: (reason: string) => void;
-  onSwitchToInstancesEditor: () => void;
-  showRestartInGameEditorAfterErrorButton: boolean;
+
   onEventsBasedObjectChildrenEdited: (
     eventsBasedObject: gdEventsBasedObject,
     options?: {

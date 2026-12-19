@@ -14,7 +14,6 @@
 
 #include "GDCore/Extensions/Metadata/ExpressionMetadata.h"
 #include "GDCore/Extensions/Metadata/InstructionMetadata.h"
-#include "GDCore/Extensions/Metadata/InGameEditorResourceMetadata.h"
 #include "GDCore/Project/Object.h"
 #include "GDCore/Project/ObjectConfiguration.h"
 #include "GDCore/String.h"
@@ -301,11 +300,6 @@ class GD_CORE_API ObjectMetadata : public InstructionOrExpressionContainerMetada
   ObjectMetadata& AddIncludeFile(const gd::String& includeFile) override;
 
   /**
-   * \brief Add a file to the include files only for the in-game editor.
-   */
-  ObjectMetadata& AddInGameEditorIncludeFile(const gd::String& includeFile);
-
-  /**
    * \brief Return a reference to a map containing the names of the actions
    * (as keys) and the metadata associated with (as values).
    */
@@ -391,26 +385,12 @@ class GD_CORE_API ObjectMetadata : public InstructionOrExpressionContainerMetada
     return propertyGroups;
   }
 
-  /**
-   * \brief Declare a new resource to be used in the in-game editor.
-   */
-  InGameEditorResourceMetadata& AddInGameEditorResource() {
-    InGameEditorResourceMetadata newInGameEditorResource;
-    inGameEditorResources.push_back(newInGameEditorResource);
-    return inGameEditorResources.back();
-  }
-
-  const std::vector<gd::InGameEditorResourceMetadata>& GetInGameEditorResources() const {
-    return inGameEditorResources;
-  }
-
   std::map<gd::String, gd::InstructionMetadata> conditionsInfos;
   std::map<gd::String, gd::InstructionMetadata> actionsInfos;
   std::map<gd::String, gd::ExpressionMetadata> expressionsInfos;
   std::map<gd::String, gd::ExpressionMetadata> strExpressionsInfos;
 
   std::vector<gd::String> includeFiles;
-  std::vector<gd::String> inGameEditorIncludeFiles;
   
   gd::String className;
   CreateFunPtr createFunPtr = nullptr;
@@ -431,7 +411,6 @@ class GD_CORE_API ObjectMetadata : public InstructionOrExpressionContainerMetada
   bool isRenderedIn3D = false;
   gd::String openFullEditorLabel;
   std::vector<gd::String> propertyGroups;
-  std::vector<gd::InGameEditorResourceMetadata> inGameEditorResources;
 
   std::shared_ptr<gd::ObjectConfiguration>
       blueprintObject;  ///< The "blueprint" object to be copied when a new

@@ -19,12 +19,6 @@ import {
 } from '../../EditorFunctions/OutsideEditorChanges';
 import { ProjectScopedContainersAccessor } from '../../InstructionOrExpression/EventsScope';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import {
-  switchToSceneEdition,
-  setEditorHotReloadNeeded,
-  type HotReloadSteps,
-  switchInGameEditorIfNoHotReloadIsNeeded,
-} from '../../EmbeddedGame/EmbeddedGameFrame';
 
 export class SceneEditorContainer extends React.Component<RenderEditorContainerProps> {
   editor: SceneEditor | null | undefined;
@@ -88,49 +82,6 @@ export class SceneEditorContainer extends React.Component<RenderEditorContainerP
     } else {
       this._projectScopedContainersAccessor = null;
     }
-  }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    this._switchToSceneEdition(hotReloadSteps);
-  }
-
-  _switchToSceneEdition(hotReloadSteps: HotReloadSteps): void {
-    const { projectItemName, editorId } = this.props;
-    this._setPreviewedLayout();
-    if (
-      this.props.gameEditorMode === 'embedded-game' &&
-      projectItemName &&
-      // Avoid to hot-reload the editor every time an image is edited with Pixi.
-      (!this.editor || !this.editor.isEditingObject())
-    ) {
-      switchToSceneEdition({
-        ...hotReloadSteps,
-        editorId,
-        sceneName: projectItemName,
-        externalLayoutName: null,
-        eventsBasedObjectType: null,
-        eventsBasedObjectVariantName: null,
-      });
-      if (this.editor) {
-        this.editor.onEditorReloaded();
-      }
-    } else {
-      setEditorHotReloadNeeded(hotReloadSteps);
-    }
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {
-    const { projectItemName, editorId } = this.props;
-    if (!projectItemName) {
-      return;
-    }
-    switchInGameEditorIfNoHotReloadIsNeeded({
-      editorId,
-      sceneName: projectItemName,
-      externalLayoutName: null,
-      eventsBasedObjectType: null,
-      eventsBasedObjectVariantName: null,
-    });
   }
 
   updateToolbar() {
@@ -318,14 +269,6 @@ export class SceneEditorContainer extends React.Component<RenderEditorContainerP
 
     return (
       <SceneEditor
-        editorId={this.props.editorId}
-        gameEditorMode={this.props.gameEditorMode}
-        setGameEditorMode={this.props.setGameEditorMode}
-        setEditorMode={this.props.setEditorMode}
-        onRestartInGameEditor={this.props.onRestartInGameEditor}
-        showRestartInGameEditorAfterErrorButton={
-          this.props.showRestartInGameEditorAfterErrorButton
-        }
         setToolbar={this.props.setToolbar}
         resourceManagementProps={this.props.resourceManagementProps}
         unsavedChanges={this.props.unsavedChanges}
@@ -380,9 +323,7 @@ export class SceneEditorContainer extends React.Component<RenderEditorContainerP
           )
         }
         onObjectsDeleted={() => this.props.onSceneObjectsDeleted(layout)}
-        triggerHotReloadInGameEditorIfNeeded={
-          this.props.triggerHotReloadInGameEditorIfNeeded
-        }
+
         // It's only used to refresh events-based object variants.
         onObjectGroupEdited={() => {}}
         onObjectGroupsDeleted={() => {}}

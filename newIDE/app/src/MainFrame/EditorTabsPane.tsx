@@ -13,7 +13,6 @@ import {
   getCurrentTabForPane,
   type EditorTabsState,
   type EditorTab,
-  type EditorKind,
   getEditorTabOpenedWithKey,
   changeCurrentTab,
   closeEditorTab,
@@ -85,22 +84,6 @@ const styles: { container: React.CSSProperties } = {
   },
 };
 
-const shouldRemovePointerEvents = (
-  kind: EditorKind,
-  gameEditorMode: 'embedded-game' | 'instances-editor'
-) => {
-  if (gameEditorMode === 'embedded-game') {
-    // Scene editors can have an embedded game, so they redefine manually
-    // which components can have clicks/touches.
-    return (
-      kind === 'layout' ||
-      kind === 'external layout' ||
-      kind === 'custom object'
-    );
-  }
-  return false;
-};
-
 export type EditorTabsPaneCommonProps = {
   editorTabs: EditorTabsState;
   currentProject: gdProject | null | undefined;
@@ -113,9 +96,7 @@ export type EditorTabsPaneCommonProps = {
   checkedOutVersionStatus: OpenedVersionStatus | null | undefined;
   canDoNetworkPreview: boolean;
   gamesPlatformFrameTools: GamesPlatformFrameTools;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
-  setGameEditorMode: (arg0: 'embedded-game' | 'instances-editor') => void;
-  setEditorMode: (arg0: '2d-editor' | '3d-editor') => void;
+
   toolbarButtons: Array<ToolbarButtonConfig>;
   projectPath: string | null | undefined;
   triggerNpmScript: TriggerNpmScript;
@@ -159,8 +140,7 @@ export type EditorTabsPaneCommonProps = {
     overridenPreviewLayoutName: string | null | undefined;
     overridenPreviewExternalLayoutName: string | null | undefined;
   }) => void;
-  onRestartInGameEditor: (reason: string) => void;
-  showRestartInGameEditorAfterErrorButton: boolean;
+
   openVersionHistoryPanel: () => void;
   onQuitVersionHistory: () => Promise<void>;
   onOpenAskAi: (arg0: OpenAskAiOptions | null | undefined) => void;
@@ -338,14 +318,12 @@ export type EditorTabsPaneCommonProps = {
   onExtensionInstalled: (extensionNames: Array<string>) => void;
   onCreateNewExtensionWithBehavior:
     ((project: gdProject, object: gdObject) => void) | null;
-  onLoadEventsFunctionsExtensions: (arg0: {
-    shouldHotReloadEditor: boolean;
-  }) => Promise<void>;
+  onLoadEventsFunctionsExtensions: () => Promise<void>;
   onEffectAdded: () => void;
   onLayerRenamedOrRemoved: () => void;
   onObjectListsModified: (arg0: { isNewObjectTypeUsed: boolean }) => void;
   onExternalLayoutAssociationChanged: () => void;
-  triggerHotReloadInGameEditorIfNeeded: () => void;
+
   gamesList: GamesList;
   setEditorTabs: (editorTabs: EditorTabsState) => void;
 };
@@ -466,7 +444,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
     onLayerRenamedOrRemoved,
     onObjectListsModified,
     onExternalLayoutAssociationChanged,
-    triggerHotReloadInGameEditorIfNeeded,
+
     gamesList,
     setEditorTabs,
     onSetPointerEventsNone,
@@ -476,11 +454,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
     isDrawer,
     onSetPaneDrawerState,
     areSidePanesDrawers,
-    gameEditorMode,
-    setGameEditorMode,
-    setEditorMode,
-    onRestartInGameEditor,
-    showRestartInGameEditorAfterErrorButton,
+
     toolbarButtons,
     projectPath,
     triggerNpmScript,
@@ -800,11 +774,8 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
                   scope={errorBoundaryProps.scope}
                 >
                   {editorTab.renderEditorContainer({
-                    editorId: editorTab.id,
                     paneIdentifier,
-                    gameEditorMode,
-                    setGameEditorMode,
-                    setEditorMode,
+
                     isActive: isCurrentTab,
                     extraEditorProps: editorTab.extraEditorProps,
                     project: currentProject,
@@ -835,8 +806,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
                       openTemplateFromCourseChapter,
                     previewDebuggerServer,
                     hotReloadPreviewButtonProps,
-                    onRestartInGameEditor,
-                    showRestartInGameEditorAfterErrorButton,
+
                     resourceManagementProps,
                     onSave: saveProject,
                     onSaveProjectAsWithStorageProvider:
@@ -961,8 +931,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
                     onLayerRenamedOrRemoved: onLayerRenamedOrRemoved,
                     onObjectListsModified: onObjectListsModified,
                     onExternalLayoutAssociationChanged,
-                    triggerHotReloadInGameEditorIfNeeded:
-                      triggerHotReloadInGameEditorIfNeeded,
+
                     gamesList,
                     gamesPlatformFrameTools,
                   })}
@@ -977,8 +946,7 @@ const EditorTabsPane = React.forwardRef<unknown, Props>((props, ref) => {
                 removePointerEvents={
                   // Deactivate pointer events when the play tab is active, so the iframe
                   // can be interacted with.
-                  gamesPlatformFrameTools.iframeVisible ||
-                  shouldRemovePointerEvents(editorTab.kind, gameEditorMode)
+                  gamesPlatformFrameTools.iframeVisible
                 }
               >
                 {editorContent}

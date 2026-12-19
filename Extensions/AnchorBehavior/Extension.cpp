@@ -32,6 +32,5 @@ void DeclareAnchorBehaviorExtension(gd::PlatformExtension& extension) {
       "CppPlatform/Extensions/AnchorIcon.png",
       "AnchorBehavior",
       std::make_shared<AnchorBehavior>(),
-      std::make_shared<gd::BehaviorsSharedData>())
-      .MarkAsActivatedByDefaultInEditor();
+      std::make_shared<gd::BehaviorsSharedData>());
 }

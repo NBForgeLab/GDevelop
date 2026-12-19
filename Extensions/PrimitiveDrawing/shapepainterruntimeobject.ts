@@ -736,26 +736,14 @@ namespace gdjs {
     }
 
     override setWidth(newWidth: float): void {
-      let unscaledWidth = this._renderer.getUnscaledWidth();
-      if (
-        unscaledWidth === 0 &&
-        this.getInstanceContainer().getGame().isInGameEdition()
-      ) {
-        unscaledWidth = 32;
-      }
+      const unscaledWidth = this._renderer.getUnscaledWidth();
       if (unscaledWidth !== 0) {
         this.setScaleX(newWidth / unscaledWidth);
       }
     }
 
     override setHeight(newHeight: float): void {
-      let unscaledHeight = this._renderer.getUnscaledHeight();
-      if (
-        unscaledHeight === 0 &&
-        this.getInstanceContainer().getGame().isInGameEdition()
-      ) {
-        unscaledHeight = 32;
-      }
+      const unscaledHeight = this._renderer.getUnscaledHeight();
       if (unscaledHeight !== 0) {
         this.setScaleY(newHeight / unscaledHeight);
       }

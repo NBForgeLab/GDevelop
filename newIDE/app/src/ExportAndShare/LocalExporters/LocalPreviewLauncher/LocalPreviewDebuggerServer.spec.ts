@@ -46,7 +46,7 @@ const makeCallbacks = (): PreviewDebuggerServerCallbacks => ({
 
 describe('LocalPreviewDebuggerServer', () => {
   beforeEach(() => {
-    // The server registers a listener for the embedded game frames on the window.
+    // The server registers a listener for the gameplay test frame on the window.
     (global as any).window = { addEventListener: jest.fn() };
     mockIpcRendererListeners.clear();
     // `resetMocks` is enabled, so the implementations are set for each test.

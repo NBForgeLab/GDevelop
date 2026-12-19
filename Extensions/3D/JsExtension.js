@@ -3637,6 +3637,13 @@ module.exports = {
         }
       }
 
+      // The faces only become visible once their materials are assigned.
+      _materialsReady = Promise.resolve();
+
+      waitForGeometry() {
+        return this._materialsReady;
+      }
+
       async _update3DObjectMaterials() {
         const updateId = ++this._materialsUpdateCounter;
         /**
@@ -3966,7 +3973,9 @@ module.exports = {
           }
         }
 
-        if (materialsDirty) this._update3DObjectMaterials();
+        if (materialsDirty) {
+          this._materialsReady = this._update3DObjectMaterials();
+        }
         if (uvMappingDirty) this._updateTextureUvMapping();
         if (tintDirty) this._updateTint();
       }
@@ -4575,6 +4584,12 @@ module.exports = {
 
       /** @type {string | undefined} */
       _modelResourceName = undefined;
+      _geometryReady = Promise.resolve();
+
+      async waitForGeometry() {
+        await this._geometryReady;
+        if (this._geometryError) throw this._geometryError;
+      }
 
       _winding = new objectsRenderingService.Model3DWinding(PIXI3D, {
         // The scene editor uses Pixi's WebGL shadow pass.
@@ -4919,9 +4934,13 @@ module.exports = {
         if (this._modelResourceName !== modelResourceName) {
           this._modelResourceName = modelResourceName;
 
-          this._pixiResourcesLoader
+          this._geometryError = null;
+          this._geometryReady = this._pixiResourcesLoader
             .get3DModel(this._project, modelResourceName)
             .catch((error) => {
+              if (this._modelResourceName === modelResourceName) {
+                this._geometryError = error;
+              }
               console.error(
                 `Unable to display 3D model "${modelResourceName}".`,
                 error

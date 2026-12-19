@@ -5,11 +5,7 @@ import {
   type HotReloaderLog,
   type DebuggerStatus,
 } from '../ExportAndShare/PreviewLauncher';
-import {
-  type InGameEditorExtensionError,
-  setLatestInGameEditorExtensionErrors,
-} from '../InGameEditorExtensionErrors';
-import { setInGameEditorRendererCreationFailed } from '../EmbeddedGame/InGameEditorAvailability';
+
 import { SafeExtractor, isPlainRecord } from '../Utils/SafeExtractor';
 
 const isHotReloaderLog = (value: unknown): value is HotReloaderLog =>
@@ -24,23 +20,6 @@ const isHotReloaderLogsArray = (
   value: unknown
 ): value is Array<HotReloaderLog> =>
   Array.isArray(value) && value.every(isHotReloaderLog);
-
-const toErrorObject = (value: unknown): Error | null => {
-  if (value instanceof Error) return value;
-  if (typeof value === 'string') return new Error(value);
-  if (!isPlainRecord(value)) return null;
-  const message = SafeExtractor.extractStringProperty(value, 'message');
-  if (message === null) return null;
-  const error = new Error(message);
-  const name = SafeExtractor.extractStringProperty(value, 'name');
-  if (name) error.name = name;
-  const stack = SafeExtractor.extractStringProperty(value, 'stack');
-  if (stack) error.stack = stack;
-  return error;
-};
-
-const MAX_IN_GAME_EDITOR_EXTENSION_ERRORS = 20;
-let nextInGameEditorExtensionErrorId = 1;
 
 /** Represents what should be run when a preview is launched */
 export type PreviewState = {
@@ -61,14 +40,6 @@ type PreviewDebuggerServerWatcherResults = {
   nonEditionPreviewsCount: number;
   gameHotReloadLogs: Array<HotReloaderLog>;
   clearGameHotReloadLogs: () => void;
-  editorHotReloadLogs: Array<HotReloaderLog>;
-  clearEditorHotReloadLogs: () => void;
-  editorUncaughtError: Error | null;
-  clearEditorUncaughtError: () => void;
-  // Errors of the code of extensions since the last hot reload of the
-  // in-game editor, which went on working.
-  inGameEditorExtensionErrors: Array<InGameEditorExtensionError>;
-  clearInGameEditorExtensionErrors: () => void;
   hardReloadAllPreviews: () => void;
 };
 
@@ -85,13 +56,6 @@ export const usePreviewDebuggerServerWatcher = (
   const [gameHotReloadLogs, setGameHotReloadLogs] = React.useState<
     Array<HotReloaderLog>
   >([]);
-  const [editorHotReloadLogs, setEditorHotReloadLogs] = React.useState<
-    Array<HotReloaderLog>
-  >([]);
-  const [editorUncaughtError, setEditorUncaughtError] =
-    React.useState<Error | null>(null);
-  const [inGameEditorExtensionErrors, setInGameEditorExtensionErrors] =
-    React.useState<Array<InGameEditorExtensionError>>([]);
   React.useEffect(() => {
     if (!previewDebuggerServer) {
       setDebuggerStatus({});
@@ -135,91 +99,19 @@ export const usePreviewDebuggerServerWatcher = (
             ? payload.logs
             : null;
           if (!logs) return;
-          if (payload.isInGameEdition) {
-            setEditorHotReloadLogs(logs);
-            // The code may have changed: errors still there are sent again.
-            setInGameEditorExtensionErrors([]);
-          } else {
-            setGameHotReloadLogs(logs);
-          }
+          setGameHotReloadLogs(logs);
         } else if (parsedMessage.command === 'status') {
-          if (
-            payload.isInGameEdition &&
-            typeof payload.is3DRenderingAvailable === 'boolean'
-          ) {
-            setInGameEditorRendererCreationFailed(
-              !payload.is3DRenderingAvailable
-            );
-          }
           setDebuggerStatus((debuggerStatus) => ({
             ...debuggerStatus,
             [id]: {
               isPaused: !!payload.isPaused,
-              isInGameEdition: !!payload.isInGameEdition,
+
               sceneName: SafeExtractor.extractStringProperty(
                 payload,
                 'sceneName'
               ),
             },
           }));
-        } else if (parsedMessage.command === 'inGameEditor.extensionError') {
-          const key = SafeExtractor.extractStringProperty(payload, 'key');
-          const phase = SafeExtractor.extractStringProperty(payload, 'phase');
-          const message = SafeExtractor.extractStringProperty(
-            payload,
-            'message'
-          );
-          const stack = SafeExtractor.extractStringProperty(payload, 'stack');
-          const count = SafeExtractor.extractNumberProperty(payload, 'count');
-          if (
-            key === null ||
-            phase === null ||
-            message === null ||
-            stack === null ||
-            count === null
-          ) {
-            return;
-          }
-          const extensionName =
-            SafeExtractor.extractStringProperty(payload, 'extensionName') ||
-            null;
-          const type =
-            SafeExtractor.extractStringProperty(payload, 'type') || null;
-          setInGameEditorExtensionErrors((errors) => {
-            const existingError = errors.find((error) => error.key === key);
-            if (existingError) {
-              return errors.map((error) =>
-                error === existingError ? { ...error, count } : error
-              );
-            }
-            if (errors.length >= MAX_IN_GAME_EDITOR_EXTENSION_ERRORS) {
-              return errors;
-            }
-            return [
-              ...errors,
-              {
-                id: nextInGameEditorExtensionErrorId++,
-                key,
-                extensionName,
-                phase,
-                type,
-                message,
-                stack,
-                count,
-              },
-            ];
-          });
-        } else if (parsedMessage.command === 'game.crashed') {
-          // Only keep the first exception.
-          if (payload.isInGameEdition) {
-            const crashedError = toErrorObject(payload.exception);
-            if (crashedError) {
-              setEditorUncaughtError(
-                (previousEditorUncaughtError) =>
-                  previousEditorUncaughtError || crashedError
-              );
-            }
-          }
         }
       },
     });
@@ -230,22 +122,6 @@ export const usePreviewDebuggerServerWatcher = (
   const clearGameHotReloadLogs = React.useCallback(
     () => setGameHotReloadLogs([]),
     [setGameHotReloadLogs]
-  );
-  const clearEditorHotReloadLogs = React.useCallback(
-    () => setEditorHotReloadLogs([]),
-    [setEditorHotReloadLogs]
-  );
-  const clearEditorUncaughtError = React.useCallback(
-    () => setEditorUncaughtError(null),
-    [setEditorUncaughtError]
-  );
-  React.useEffect(
-    () => setLatestInGameEditorExtensionErrors(inGameEditorExtensionErrors),
-    [inGameEditorExtensionErrors]
-  );
-  const clearInGameEditorExtensionErrors = React.useCallback(
-    () => setInGameEditorExtensionErrors([]),
-    [setInGameEditorExtensionErrors]
   );
 
   const hardReloadAllPreviews = React.useCallback(() => {
@@ -265,12 +141,10 @@ export const usePreviewDebuggerServerWatcher = (
   // The gameplay test frame is not counted as a running preview: it's
   // entirely driven by the gameplay test runner (no hot-reload/update).
   const hasNonEditionPreviewsRunning = Object.keys(debuggerStatus).some(
-    (key) =>
-      key !== 'gameplay-test-frame' && !debuggerStatus[key].isInGameEdition
+    (key) => key !== 'gameplay-test-frame'
   );
   const nonEditionPreviewsCount = Object.keys(debuggerStatus).filter(
-    (key) =>
-      key !== 'gameplay-test-frame' && !debuggerStatus[key].isInGameEdition
+    (key) => key !== 'gameplay-test-frame'
   ).length;
 
   return {
@@ -278,12 +152,7 @@ export const usePreviewDebuggerServerWatcher = (
     nonEditionPreviewsCount,
     gameHotReloadLogs,
     clearGameHotReloadLogs,
-    editorHotReloadLogs,
-    clearEditorHotReloadLogs,
-    editorUncaughtError,
-    clearEditorUncaughtError,
-    inGameEditorExtensionErrors,
-    clearInGameEditorExtensionErrors,
+
     hardReloadAllPreviews,
   };
 };

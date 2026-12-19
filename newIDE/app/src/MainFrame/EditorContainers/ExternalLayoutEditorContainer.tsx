@@ -34,12 +34,7 @@ import {
 } from '../ResourcesWatcher';
 import { ProjectScopedContainersAccessor } from '../../InstructionOrExpression/EventsScope';
 import { type ObjectWithContext } from '../../ObjectsList/EnumerateObjects';
-import {
-  switchToSceneEdition,
-  setEditorHotReloadNeeded,
-  switchInGameEditorIfNoHotReloadIsNeeded,
-  type HotReloadSteps,
-} from '../../EmbeddedGame/EmbeddedGameFrame';
+
 import Background from '../../UI/Background';
 
 const styles = {
@@ -137,52 +132,6 @@ export class ExternalLayoutEditorContainer extends React.Component<
     } else {
       this._projectScopedContainersAccessor = null;
     }
-  }
-
-  notifyChangesToInGameEditor(hotReloadSteps: HotReloadSteps) {
-    this._switchToSceneEdition(hotReloadSteps);
-  }
-
-  _switchToSceneEdition(hotReloadSteps: HotReloadSteps): void {
-    const { projectItemName, editorId } = this.props;
-    const layout = this.getLayout();
-    this._setPreviewedLayout();
-    if (
-      this.props.gameEditorMode === 'embedded-game' &&
-      layout &&
-      projectItemName &&
-      // Avoid to hot-reload the editor every time an image is edited with Pixi.
-      (!this.editor || !this.editor.isEditingObject())
-    ) {
-      switchToSceneEdition({
-        ...hotReloadSteps,
-        editorId,
-        sceneName: layout.getName(),
-        externalLayoutName: projectItemName,
-        eventsBasedObjectType: null,
-        eventsBasedObjectVariantName: null,
-      });
-      if (this.editor) {
-        this.editor.onEditorReloaded();
-      }
-    } else {
-      setEditorHotReloadNeeded(hotReloadSteps);
-    }
-  }
-
-  switchInGameEditorIfNoHotReloadIsNeeded() {
-    const { projectItemName, editorId } = this.props;
-    const layout = this.getLayout();
-    if (!projectItemName || !layout) {
-      return;
-    }
-    switchInGameEditorIfNoHotReloadIsNeeded({
-      editorId,
-      sceneName: layout.getName(),
-      externalLayoutName: projectItemName,
-      eventsBasedObjectType: null,
-      eventsBasedObjectVariantName: null,
-    });
   }
 
   onResourceExternallyChanged(resourceInfo: { identifier: string }) {
@@ -426,14 +375,6 @@ export class ExternalLayoutEditorContainer extends React.Component<
       <div style={styles.container}>
         {layout ? (
           <SceneEditor
-            editorId={this.props.editorId}
-            gameEditorMode={this.props.gameEditorMode}
-            setGameEditorMode={this.props.setGameEditorMode}
-            setEditorMode={this.props.setEditorMode}
-            onRestartInGameEditor={this.props.onRestartInGameEditor}
-            showRestartInGameEditorAfterErrorButton={
-              this.props.showRestartInGameEditorAfterErrorButton
-            }
             setToolbar={this.props.setToolbar}
             resourceManagementProps={this.props.resourceManagementProps}
             unsavedChanges={this.props.unsavedChanges}
@@ -499,9 +440,6 @@ export class ExternalLayoutEditorContainer extends React.Component<
             onEffectAdded={this.props.onEffectAdded}
             onLayerRenamedOrRemoved={this.props.onLayerRenamedOrRemoved}
             onObjectListsModified={this.props.onObjectListsModified}
-            triggerHotReloadInGameEditorIfNeeded={
-              this.props.triggerHotReloadInGameEditorIfNeeded
-            }
           />
         ) : (
           <Background>

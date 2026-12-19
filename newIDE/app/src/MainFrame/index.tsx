@@ -1,4 +1,4 @@
-import { GameLaunchContext } from '../EmbeddedGame/GameView';
+import { GameLaunchContext } from '../GameView/GameView';
 import * as React from 'react';
 import { type State } from './MainFrameState';
 import './MainFrame.css';
@@ -23,8 +23,7 @@ import ProfileDialog from '../Profile/ProfileDialog';
 import PurchaseClaimDialog from '../Profile/PurchaseClaimDialog';
 import Window from '../Utils/Window';
 import { markLegacySkyboxes } from '../Utils/LegacySkyboxOrientation';
-import { isWebGL2Supported } from '../Utils/WebGL';
-import { setInGameEditorRendererCreationFailed } from '../EmbeddedGame/InGameEditorAvailability';
+
 import { showErrorBox } from '../UI/Messages/MessageBox';
 import EditorTabsPane, {
   type EditorTabsPaneCommonProps,
@@ -103,15 +102,7 @@ import {
 } from './EditorTabs/EditorTabsRenaming';
 import { renderAskAiEditorContainer } from '../AiGeneration/AskAiEditorContainer';
 import { requestAskAiPrefill } from '../AiGeneration/AskAiPrefill';
-import {
-  isInGameEditorExtensionErrorFromStore,
-  getAskAiToFixInGameEditorExtensionErrorsText,
-  buildInGameEditorExtensionErrorGameCrashReport,
-} from '../InGameEditorExtensionErrors';
-import { createGameCrashReport } from '../Utils/GDevelopServices/Analytics';
-import InGameEditorExtensionErrorsIndicator from '../InGameEditorExtensionErrors/InGameEditorExtensionErrorsIndicator';
-import SlowGraphicsRenderingIndicator from '../SlowGraphicsRendering/SlowGraphicsRenderingIndicator';
-import { LineStackLayout } from '../UI/Layout';
+
 import { renderResourcesEditorContainer } from './EditorContainers/ResourcesEditorContainer';
 import { renderGlobalEventsSearchEditorContainer } from './EditorContainers/GlobalEventsSearchEditorContainer';
 import {
@@ -295,11 +286,7 @@ import {
 } from '../Utils/ProjectSettingsReader';
 import useNpmScriptRunner from './NpmScriptRunner/useNpmScriptRunner';
 import { applyProjectPreferences } from '../Utils/ApplyProjectPreferences';
-import {
-  EmbeddedGameFrame,
-  setEditorHotReloadNeeded,
-  isEditorHotReloadNeeded,
-} from '../EmbeddedGame/EmbeddedGameFrame';
+
 import useHomePageSwitch from './useHomePageSwitch';
 import { useNavigationToEvent } from './UseNavigationToEvent';
 import useNavigateFromGlobalSearch from './UseNavigateFromGlobalSearch';
@@ -308,19 +295,11 @@ import PublicProfileContext from '../Profile/PublicProfileContext';
 import { useGamesPlatformFrame } from './EditorContainers/HomePage/PlaySection/UseGamesPlatformFrame';
 import { useExtensionLoadErrorDialog } from '../Utils/UseExtensionLoadErrorDialog';
 import { PanesContainer } from './PanesContainer';
-import {
-  registerOnResourceExternallyChangedCallback,
-  unregisterOnResourceExternallyChangedCallback,
-} from '../MainFrame/ResourcesWatcher';
-import {
-  type EditorCameraState,
-  type PreviewInGameEditorTarget,
-  type HotReloadSteps,
-} from '../EmbeddedGame/EmbeddedGameFrame';
+
 import StandaloneDialog from './StandAloneDialog';
-import { useInGameEditorSettings } from '../EmbeddedGame/InGameEditorSettings';
+
 import { ProjectScopedContainersAccessor } from '../InstructionOrExpression/EventsScope';
-import { useAutomatedRegularInGameEditorRestart } from '../EmbeddedGame/UseAutomatedRegularInGameEditorRestart';
+
 import isUserTyping from '../KeyboardShortcuts/IsUserTyping';
 
 const electron = optionalRequire('electron');
@@ -419,14 +398,12 @@ const initialPreviewState: PreviewState = {
 
 const usePreviewLoadingState = () => {
   const forceUpdate = useForceUpdate();
-  const previewLoadingRef = React.useRef<
-    null | 'preview' | 'hot-reload-for-in-game-edition'
-  >(null);
+  const previewLoadingRef = React.useRef<null | 'preview'>(null);
 
   return {
     previewLoadingRef,
     setPreviewLoading: React.useCallback(
-      (previewLoading: null | 'preview' | 'hot-reload-for-in-game-edition') => {
+      (previewLoading: null | 'preview') => {
         previewLoadingRef.current = previewLoading;
         forceUpdate();
       },
@@ -640,13 +617,8 @@ const MainFrame = (props: Props): React.ReactElement => {
     hasNonEditionPreviewsRunning,
     nonEditionPreviewsCount,
     gameHotReloadLogs,
-    editorHotReloadLogs,
-    editorUncaughtError,
     clearGameHotReloadLogs,
-    clearEditorHotReloadLogs,
-    clearEditorUncaughtError,
-    inGameEditorExtensionErrors,
-    clearInGameEditorExtensionErrors,
+
     hardReloadAllPreviews,
   } = usePreviewDebuggerServerWatcher(previewDebuggerServer);
   const { ensureInteractionHappened, renderOpenConfirmDialog } =
@@ -709,17 +681,6 @@ const MainFrame = (props: Props): React.ReactElement => {
     React.useState<number | null | undefined>(null);
   const [fileMetadataOpeningMessage, setFileMetadataOpeningMessage] =
     React.useState<MessageDescriptor | null | undefined>(null);
-
-  const [gameEditorMode, setGameEditorMode] = React.useState<
-    'embedded-game' | 'instances-editor'
-  >('instances-editor');
-  const onEnableInGameEditor = React.useCallback(
-    () => setGameEditorMode('embedded-game'),
-    []
-  );
-  const [editorMode, setEditorMode] = React.useState<'2d-editor' | '3d-editor'>(
-    '2d-editor'
-  );
 
   // This is just for testing, to check if we're getting the right state
   // and gives us an idea about the number of re-renders.
@@ -814,33 +775,6 @@ const MainFrame = (props: Props): React.ReactElement => {
   const currentProjectRef = useStableUpToDateRef(currentProject);
 
   // An error comes back after each hot reload: only report it once.
-  const reportedStoreExtensionErrorKeys = React.useRef<Set<string>>(new Set());
-  React.useEffect(() => {
-    if (
-      !currentProject ||
-      preferences.values.previewCrashReportUploadLevel === 'none'
-    ) {
-      return;
-    }
-    inGameEditorExtensionErrors.forEach((error) => {
-      if (
-        reportedStoreExtensionErrorKeys.current.has(error.key) ||
-        !isInGameEditorExtensionErrorFromStore(currentProject, error)
-      ) {
-        return;
-      }
-      reportedStoreExtensionErrorKeys.current.add(error.key);
-      createGameCrashReport(
-        buildInGameEditorExtensionErrorGameCrashReport(currentProject, error)
-      ).catch((requestError) => {
-        console.error('Error while sending the crash report:', requestError);
-      });
-    });
-  }, [
-    inGameEditorExtensionErrors,
-    currentProject,
-    preferences.values.previewCrashReportUploadLevel,
-  ]);
 
   const getEditorOpeningOptions = React.useCallback(
     ({
@@ -2215,21 +2149,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       );
 
       if (hasCustomObject) {
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: true,
-          shouldReloadLibraries: true,
-          shouldReloadResources: false,
-          shouldHardReload: true,
-          reasons: ['deleted-extension-with-custom-object'],
-        });
       } else {
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: true,
-          shouldReloadLibraries: true,
-          shouldReloadResources: false,
-          shouldHardReload: false,
-          reasons: ['deleted-extension-without-custom-object'],
-        });
       }
       _onProjectItemModified();
       return true;
@@ -2262,27 +2182,6 @@ const MainFrame = (props: Props): React.ReactElement => {
       }
     },
     [state.currentProject, setState]
-  );
-
-  const notifyChangesToInGameEditor = React.useCallback(
-    (hotReloadSteps: HotReloadSteps) => {
-      let hasReloadIfNeeded = false;
-      for (const paneIdentifier in state.editorTabs.panes) {
-        const currentTab = getCurrentTabForPane(
-          state.editorTabs,
-          paneIdentifier
-        );
-        const editorRef = currentTab ? currentTab.editorRef : null;
-        if (editorRef) {
-          editorRef.notifyChangesToInGameEditor(hotReloadSteps);
-          hasReloadIfNeeded = true;
-        }
-      }
-      if (!hasReloadIfNeeded) {
-        setEditorHotReloadNeeded(hotReloadSteps);
-      }
-    },
-    [state.editorTabs]
   );
 
   const onExtensionInstalled = React.useCallback(
@@ -2322,16 +2221,9 @@ const MainFrame = (props: Props): React.ReactElement => {
           hasEventsBasedObject || eventsBasedObjects.getCount() > 0;
       }
       if (hasEventsBasedObject) {
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: true,
-          shouldReloadLibraries: true,
-          shouldReloadResources: false,
-          shouldHardReload: false,
-          reasons: ['installed-extension-with-custom-object'],
-        });
       }
     },
-    [state.currentProject, notifyChangesToInGameEditor, setState]
+    [state.currentProject, setState]
   );
 
   const importExtension = useImportExtension();
@@ -2353,176 +2245,8 @@ const MainFrame = (props: Props): React.ReactElement => {
     onExtensionInstalled,
   ]);
 
-  const triggerHotReloadInGameEditorIfNeeded = React.useCallback(() => {
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: false,
-      shouldReloadLibraries: false,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['triggered-if-needed'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const [
-    showRestartInGameEditorAfterErrorButton,
-    setShowRestartInGameEditorAfterErrorButton,
-  ] = React.useState(false);
-  const onRestartInGameEditor = React.useCallback(
-    (reason: string) => {
-      setShowRestartInGameEditorAfterErrorButton(false);
-      // Reported again by the in-game editor once restarted.
-      setInGameEditorRendererCreationFailed(false);
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: true,
-        shouldReloadResources: true,
-        shouldHardReload: true,
-        reasons: [reason],
-      });
-    },
-    [notifyChangesToInGameEditor]
-  );
-
-  React.useEffect(() => {
-    if (gameEditorMode === 'embedded-game') {
-      // Explicit runtime inspection requests are independent of the scene viewport.
-      // Wait for the active tab to finish restoring its editor settings.
-      const timeoutId = setTimeout(() => {
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: false,
-          shouldReloadLibraries: false,
-          shouldReloadResources: false,
-          shouldHardReload: false,
-          reasons: ['switched-tab-while-using-3d-editor'],
-        });
-      });
-      return () => clearTimeout(timeoutId);
-    } else {
-      // Keep an existing inspector pointed at the active scene.
-      for (const paneIdentifier in state.editorTabs.panes) {
-        const currentTab = getCurrentTabForPane(
-          state.editorTabs,
-          paneIdentifier
-        );
-        const editorRef = currentTab ? currentTab.editorRef : null;
-        if (editorRef) {
-          editorRef.switchInGameEditorIfNoHotReloadIsNeeded();
-        }
-      }
-      return undefined;
-    }
-  }, [
-    gameEditorMode,
-    state.editorTabs,
-    notifyChangesToInGameEditor,
-    preferences,
-  ]);
-
-  useAutomatedRegularInGameEditorRestart({
-    onRestartInGameEditor,
-    gameEditorMode,
-  });
-
-  const onExternalLayoutAssociationChanged = React.useCallback(() => {
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: false,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['external-layout-association-changed'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const onResourceExternallyChanged = React.useCallback(() => {
-    console.info(
-      'Resource externally changed: notifying changes to in-game editor.'
-    );
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true, // A resource file might have been changed.
-      shouldReloadLibraries: false,
-      shouldReloadResources: true,
-      shouldHardReload: false,
-      reasons: ['resource-externally-changed'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const onResourceUsageChanged = React.useCallback(() => {
-    console.info(
-      'Resource usage changed: notifying changes to in-game editor.'
-    );
-    if (isEditorHotReloadNeeded()) {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: false,
-        shouldReloadResources: true,
-        shouldHardReload: false,
-        reasons: ['resource-usage-changed'],
-      });
-    } else {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: false,
-        shouldReloadResources: true,
-        shouldHardReload: false,
-        reasons: ['resource-usage-changed'],
-      });
-    }
-  }, [notifyChangesToInGameEditor]);
-
-  const onSceneAdded = React.useCallback(() => {
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: false,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['scene-added'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const onExternalLayoutAdded = React.useCallback(() => {
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: false,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['external-layout-added'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const onEffectAdded = React.useCallback(() => {
-    // Ensure the effect implementation is exported.
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: true,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['effect-added'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const onLayerRenamedOrRemoved = React.useCallback(() => {
-    // Instances can have been moved to another layer or deleted.
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: false,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['layer-renamed-or-removed'],
-    });
-  }, [notifyChangesToInGameEditor]);
-
-  const onObjectListsModified = React.useCallback(
-    ({ isNewObjectTypeUsed }: { isNewObjectTypeUsed: boolean }) => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: isNewObjectTypeUsed,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['object-lists-modified'],
-      });
-    },
-    [notifyChangesToInGameEditor]
-  );
+  const { triggerUnsavedChanges: notifyProjectChange } = unsavedChanges;
+  const onResourceUsageChanged = notifyProjectChange;
 
   // Rename matching tabs in place instead of closing them: the stable `id` keeps
   // the editor mounted (selection/zoom preserved); only name-derived fields are
@@ -2600,13 +2324,6 @@ const MainFrame = (props: Props): React.ReactElement => {
           getRenamedLayoutTabProjectItemName(editorTab, oldName, uniqueNewName)
       ),
     })).then(() => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: false,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['renamed-scene'],
-      });
       _onProjectItemModified();
     });
   };
@@ -2646,13 +2363,6 @@ const MainFrame = (props: Props): React.ReactElement => {
           )
       ),
     })).then(() => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: false,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['renamed-external-layout'],
-      });
       _onProjectItemModified();
     });
   };
@@ -2748,13 +2458,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       await eventsFunctionsExtensionsState.reloadProjectEventsFunctionsExtensions(
         currentProject
       );
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: false,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['renamed-extension'],
-      });
+
       _onProjectItemModified();
     });
   };
@@ -2782,15 +2486,7 @@ const MainFrame = (props: Props): React.ReactElement => {
             newName
           )
       ),
-    })).then(() => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['renamed-custom-object'],
-      });
-    });
+    })).then(() => {});
   };
 
   const onEventsBasedObjectMoved = (
@@ -2815,15 +2511,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         oldExtensionName,
         newExtensionName
       ),
-    })).then(() => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['renamed-custom-object'],
-      });
-    });
+    })).then(() => {});
   };
 
   const onEventsBasedBehaviorMoved = (
@@ -2861,15 +2549,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         eventsFunctionsExtension.getName(),
         name
       ),
-    })).then((state) => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: true,
-        reasons: ['deleted-custom-object'],
-      });
-    });
+    })).then((state) => {});
   };
 
   const deleteEventsBasedObjectVariant = (
@@ -2892,15 +2572,7 @@ const MainFrame = (props: Props): React.ReactElement => {
         eventBasedObject.getName(),
         variantName
       ),
-    })).then((state) => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['deleted-custom-object-variant'],
-      });
-    });
+    })).then((state) => {});
   };
 
   const setPreviewedLayout = ({
@@ -2984,8 +2656,6 @@ const MainFrame = (props: Props): React.ReactElement => {
     hasUnsavedChanges,
   ]);
 
-  const inGameEditorSettings = useInGameEditorSettings();
-
   const _launchPreview = React.useCallback(
     async ({
       networkPreview,
@@ -2994,12 +2664,11 @@ const MainFrame = (props: Props): React.ReactElement => {
       shouldReloadProjectData,
       shouldReloadLibraries,
       shouldGenerateScenesEventsCode,
-      shouldReloadResources,
       shouldHardReload,
       fullLoadingScreen,
       forceDiagnosticReport,
       launchCaptureOptions,
-      isForInGameEdition,
+
       gameView,
     }: LaunchPreviewOptions) => {
       const updatingGame = !!gameView?.onUpdate;
@@ -3019,25 +2688,18 @@ const MainFrame = (props: Props): React.ReactElement => {
         return;
       }
 
-      console.info(
-        `Launching a new ${
-          isForInGameEdition ? 'in-game edition preview' : 'preview'
-        } with options:`,
-        {
-          networkPreview,
-          numberOfWindows,
-          hotReload,
-          shouldReloadProjectData,
-          shouldReloadLibraries,
-          shouldGenerateScenesEventsCode,
-          shouldReloadResources,
-          shouldHardReload,
-          fullLoadingScreen,
-          forceDiagnosticReport,
-          launchCaptureOptions,
-          isForInGameEdition,
-        }
-      );
+      console.info(`Launching a new ${'preview'} with options:`, {
+        networkPreview,
+        numberOfWindows,
+        hotReload,
+        shouldReloadProjectData,
+        shouldReloadLibraries,
+        shouldGenerateScenesEventsCode,
+        shouldHardReload,
+        fullLoadingScreen,
+        forceDiagnosticReport,
+        launchCaptureOptions,
+      });
 
       const previewLauncher = _previewLauncher.current;
       if (!previewLauncher) {
@@ -3065,7 +2727,6 @@ const MainFrame = (props: Props): React.ReactElement => {
             project: currentProject,
             hotReload: !!hotReload,
             numberOfWindows: numberOfWindows ?? 1,
-            isForInGameEdition: !!isForInGameEdition,
           })
         : null;
 
@@ -3073,27 +2734,18 @@ const MainFrame = (props: Props): React.ReactElement => {
       // before this point (no asynchronous work, no delay):
       // - to ensure the state is changed as soon as possible (avoid wrongly launching two previews),
       // - and to ensure preview windows are opened on browsers following a "user gesture".
-      if (!updatingGame)
-        setPreviewLoading(
-          isForInGameEdition && hotReload
-            ? 'hot-reload-for-in-game-edition'
-            : 'preview'
-        );
+      if (!updatingGame) setPreviewLoading('preview');
 
       if (!updatingGame) notifyPreviewOrExportWillStart(state.editorTabs);
 
-      const sceneName = isForInGameEdition
-        ? isForInGameEdition.forcedSceneName
-        : previewState.isPreviewOverriden
-          ? previewState.overridenPreviewLayoutName
-          : previewState.previewLayoutName;
-      const externalLayoutName = isForInGameEdition
-        ? isForInGameEdition.forcedExternalLayoutName
-        : previewState.isPreviewOverriden
-          ? previewState.overridenPreviewExternalLayoutName
-          : previewState.previewExternalLayoutName;
+      const sceneName = previewState.isPreviewOverriden
+        ? previewState.overridenPreviewLayoutName
+        : previewState.previewLayoutName;
+      const externalLayoutName = previewState.isPreviewOverriden
+        ? previewState.overridenPreviewExternalLayoutName
+        : previewState.previewExternalLayoutName;
 
-      if (!updatingGame && !isForInGameEdition) {
+      if (!updatingGame) {
         autosaveProjectIfNeeded().catch((err) => {
           console.error('Error while auto-saving the project. Ignoring.', err);
         });
@@ -3112,10 +2764,8 @@ const MainFrame = (props: Props): React.ReactElement => {
         : null;
 
       const [authenticatedPlayer, captureOptions] = await Promise.all([
-        isForInGameEdition || updatingGame
-          ? null
-          : getAuthenticatedPlayerForPreview(),
-        isForInGameEdition || updatingGame
+        updatingGame ? null : getAuthenticatedPlayerForPreview(),
+        updatingGame
           ? null
           : createCaptureOptionsForPreview(launchCaptureOptions),
       ]);
@@ -3144,12 +2794,8 @@ const MainFrame = (props: Props): React.ReactElement => {
           externalLayoutName: gameView
             ? gameView.externalLayoutName
             : externalLayoutName || null,
-          eventsBasedObjectType: isForInGameEdition
-            ? isForInGameEdition.eventsBasedObjectType
-            : null,
-          eventsBasedObjectVariantName: isForInGameEdition
-            ? isForInGameEdition.eventsBasedObjectVariantName
-            : null,
+          eventsBasedObjectType: null,
+          eventsBasedObjectVariantName: null,
           networkPreview: !!networkPreview,
           hotReload: !!hotReload,
           shouldReloadProjectData:
@@ -3162,7 +2808,6 @@ const MainFrame = (props: Props): React.ReactElement => {
             shouldGenerateScenesEventsCode === undefined
               ? true
               : shouldGenerateScenesEventsCode,
-          shouldReloadResources: !!shouldReloadResources,
           shouldHardReload: !!shouldHardReload,
           fullLoadingScreen: !!fullLoadingScreen,
           fallbackAuthor,
@@ -3170,15 +2815,9 @@ const MainFrame = (props: Props): React.ReactElement => {
           getIsMenuBarHiddenInPreview: preferences.getIsMenuBarHiddenInPreview,
           getIsAlwaysOnTopInPreview: preferences.getIsAlwaysOnTopInPreview,
           numberOfWindows: numberOfWindows === undefined ? 1 : numberOfWindows,
-          isForInGameEdition: !!isForInGameEdition,
+
           isForGameplayTest: false,
-          editorId: isForInGameEdition ? isForInGameEdition.editorId : '',
-          editorCameraState: isForInGameEdition
-            ? isForInGameEdition.editorCameraState
-            : null,
-          inGameEditorSettings: isForInGameEdition
-            ? inGameEditorSettings
-            : null,
+
           inAppTutorialMessageInPreview: inAppTutorialMessageInPreview.message,
           inAppTutorialMessagePositionInPreview:
             inAppTutorialMessageInPreview.position,
@@ -3191,20 +2830,19 @@ const MainFrame = (props: Props): React.ReactElement => {
         if (updatingGame) return;
         setPreviewLoading(null);
 
-        if (!isForInGameEdition)
-          sendPreviewStarted({
-            projectUuid: currentProject.getProjectUuid(),
-            networkPreview: !!networkPreview,
-            hotReload: !!hotReload,
-            projectDataOnlyExport:
-              shouldGenerateScenesEventsCode === undefined
-                ? false
-                : !shouldGenerateScenesEventsCode,
-            fullLoadingScreen: !!fullLoadingScreen,
-            numberOfWindows: numberOfWindows ?? 1,
-            forceDiagnosticReport: !!forceDiagnosticReport,
-            previewLaunchDuration: Date.now() - startTime,
-          });
+        sendPreviewStarted({
+          projectUuid: currentProject.getProjectUuid(),
+          networkPreview: !!networkPreview,
+          hotReload: !!hotReload,
+          projectDataOnlyExport:
+            shouldGenerateScenesEventsCode === undefined
+              ? false
+              : !shouldGenerateScenesEventsCode,
+          fullLoadingScreen: !!fullLoadingScreen,
+          numberOfWindows: numberOfWindows ?? 1,
+          forceDiagnosticReport: !!forceDiagnosticReport,
+          previewLaunchDuration: Date.now() - startTime,
+        });
 
         if (inAppTutorialOrchestratorRef.current) {
           inAppTutorialOrchestratorRef.current.onPreviewLaunch();
@@ -3213,7 +2851,6 @@ const MainFrame = (props: Props): React.ReactElement => {
           const wholeProjectDiagnosticReport =
             currentProject.getWholeProjectDiagnosticReport();
           if (
-            !isForInGameEdition &&
             (forceDiagnosticReport ||
               preferences.values.openDiagnosticReportAutomatically) &&
             wholeProjectDiagnosticReport.hasAnyIssue()
@@ -3249,7 +2886,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       getAuthenticatedPlayerForPreview,
       onCaptureFinished,
       createCaptureOptionsForPreview,
-      inGameEditorSettings,
+
       previewLoadingRef,
       setPreviewLoading,
       checkDiagnosticErrorsAndIfShouldBlock,
@@ -3329,45 +2966,6 @@ const MainFrame = (props: Props): React.ReactElement => {
   const launchPreviewWithDiagnosticReport = React.useCallback(
     () => launchPreview({ forceDiagnosticReport: true }),
     [launchPreview]
-  );
-
-  const onLaunchPreviewForInGameEdition = React.useCallback(
-    async ({
-      editorId,
-      sceneName,
-      externalLayoutName,
-      eventsBasedObjectType,
-      eventsBasedObjectVariantName,
-      shouldReloadProjectData,
-      shouldReloadLibraries,
-      shouldReloadResources,
-      shouldHardReload,
-      editorCameraState,
-    }: PreviewInGameEditorTarget &
-      HotReloadSteps & {
-        editorCameraState: EditorCameraState | null;
-      }) => {
-      await _launchPreview({
-        networkPreview: false,
-        hotReload: true,
-        shouldReloadProjectData,
-        shouldReloadLibraries,
-        shouldGenerateScenesEventsCode: false,
-        shouldReloadResources,
-        shouldHardReload,
-        forceDiagnosticReport: false,
-        isForInGameEdition: {
-          editorId,
-          forcedSceneName: sceneName,
-          forcedExternalLayoutName: externalLayoutName,
-          eventsBasedObjectType,
-          eventsBasedObjectVariantName,
-          editorCameraState,
-        },
-        numberOfWindows: 0,
-      });
-    },
-    [_launchPreview]
   );
 
   const relaunchAndThenHardReloadAllPreviews = React.useCallback(async () => {
@@ -3961,16 +3559,9 @@ const MainFrame = (props: Props): React.ReactElement => {
 
   const onExtractAsExternalLayout = React.useCallback(
     (name: string) => {
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: false,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['extracted-instances-to-external-layout'],
-      });
       openExternalLayout(name);
     },
-    [notifyChangesToInGameEditor, openExternalLayout]
+    [openExternalLayout]
   );
 
   const _onReloadEventsFunctionsExtensionsAsync =
@@ -3981,18 +3572,10 @@ const MainFrame = (props: Props): React.ReactElement => {
       await eventsFunctionsExtensionsState.reloadProjectEventsFunctionsExtensions(
         currentProject
       );
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: false,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['reloaded-extensions'],
-      });
     }, [
       isProjectClosedSoAvoidReloadingExtensions,
       currentProject,
       eventsFunctionsExtensionsState,
-      notifyChangesToInGameEditor,
     ]);
 
   const onReloadEventsFunctionsExtensions = React.useCallback(() => {
@@ -4004,31 +3587,18 @@ const MainFrame = (props: Props): React.ReactElement => {
    * It's the same as `onReloadEventsFunctionsExtensions` but extensions are
    * not unloaded first.
    */
-  const onLoadEventsFunctionsExtensions = React.useCallback(
-    async ({ shouldHotReloadEditor }: { shouldHotReloadEditor: boolean }) => {
-      if (isProjectClosedSoAvoidReloadingExtensions) {
-        return;
-      }
-      await eventsFunctionsExtensionsState.loadProjectEventsFunctionsExtensions(
-        currentProject
-      );
-      if (shouldHotReloadEditor) {
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: false,
-          shouldReloadLibraries: true,
-          shouldReloadResources: false,
-          shouldHardReload: false,
-          reasons: ['loaded-extensions'],
-        });
-      }
-    },
-    [
-      isProjectClosedSoAvoidReloadingExtensions,
-      currentProject,
-      eventsFunctionsExtensionsState,
-      notifyChangesToInGameEditor,
-    ]
-  );
+  const onLoadEventsFunctionsExtensions = React.useCallback(async () => {
+    if (isProjectClosedSoAvoidReloadingExtensions) {
+      return;
+    }
+    await eventsFunctionsExtensionsState.loadProjectEventsFunctionsExtensions(
+      currentProject
+    );
+  }, [
+    isProjectClosedSoAvoidReloadingExtensions,
+    currentProject,
+    eventsFunctionsExtensionsState,
+  ]);
 
   const _onOpenEventBasedObjectEditorAsync = React.useCallback(
     async (extensionName: string, eventsBasedObjectName: string) => {
@@ -4052,13 +3622,6 @@ const MainFrame = (props: Props): React.ReactElement => {
       await eventsFunctionsExtensionsState.loadProjectEventsFunctionsExtensions(
         currentProject
       );
-      setEditorHotReloadNeeded({
-        shouldReloadProjectData: false,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['opened-custom-object-editor'],
-      });
 
       openCustomObjectAndExtensionEditors(
         eventsFunctionsExtension,
@@ -4080,15 +3643,7 @@ const MainFrame = (props: Props): React.ReactElement => {
     [_onOpenEventBasedObjectEditorAsync]
   );
 
-  const onEventBasedObjectTypeChanged = React.useCallback(() => {
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: true,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['changed-custom-object-type'],
-    });
-  }, [notifyChangesToInGameEditor]);
+  const onEventBasedObjectTypeChanged = notifyProjectChange;
 
   const _onExtractAsEventBasedObjectAsync = React.useCallback(
     async (extensionName: string, eventsBasedObjectName: string) => {
@@ -4133,13 +3688,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       await eventsFunctionsExtensionsState.loadProjectEventsFunctionsExtensions(
         currentProject
       );
-      setEditorHotReloadNeeded({
-        shouldReloadProjectData: false,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        shouldHardReload: false,
-        reasons: ['opened-custom-object-variant-editor'],
-      });
+
       openCustomObjectEditor(
         eventsFunctionsExtension,
         eventsBasedObject,
@@ -4267,11 +3816,9 @@ const MainFrame = (props: Props): React.ReactElement => {
           editorRef.onObjectsModifiedOutsideEditor(changes);
         }
       }
-      onObjectListsModified({
-        isNewObjectTypeUsed: changes.isNewObjectTypeUsed,
-      });
+      notifyProjectChange();
     },
-    [state.editorTabs, onObjectListsModified, onEventsBasedObjectChildrenEdited]
+    [state.editorTabs, notifyProjectChange, onEventsBasedObjectChildrenEdited]
   );
 
   const onObjectGroupsModifiedOutsideEditor = React.useCallback(
@@ -4408,28 +3955,6 @@ const MainFrame = (props: Props): React.ReactElement => {
         };
       }
       return state;
-    }).then(() => {
-      if (kind === 'external-layout') {
-        // The events creating its objects now name it differently.
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: true,
-          shouldReloadLibraries: false,
-          shouldReloadResources: false,
-          shouldHardReload: false,
-          reasons: ['renamed-external-layout'],
-        });
-      }
-      if (kind === 'extension' || kind === 'custom-object') {
-        // The renamed extension (or custom object) is used by the game under
-        // its new name.
-        notifyChangesToInGameEditor({
-          shouldReloadProjectData: true,
-          shouldReloadLibraries: true,
-          shouldReloadResources: false,
-          shouldHardReload: false,
-          reasons: ['renamed-extension-item'],
-        });
-      }
     });
   };
 
@@ -4478,16 +4003,8 @@ const MainFrame = (props: Props): React.ReactElement => {
           editorRef.onExtensionsModifiedOutsideEditor(changes);
         }
       }
-      notifyChangesToInGameEditor({
-        shouldReloadProjectData: true,
-        shouldReloadLibraries: true,
-        shouldReloadResources: false,
-        // The generated code changed: the running game must start over.
-        shouldHardReload: changes.needsCodeRegeneration,
-        reasons: ['ai-extension-change'],
-      });
     },
-    [state.editorTabs, notifyChangesToInGameEditor]
+    [state.editorTabs]
   );
 
   // Called before an extension (or one of its items) is actually deleted from
@@ -4616,13 +4133,6 @@ const MainFrame = (props: Props): React.ReactElement => {
     await eventsFunctionsExtensionsState.loadProjectEventsFunctionsExtensions(
       currentProject
     );
-    setEditorHotReloadNeeded({
-      shouldReloadProjectData: false,
-      shouldReloadLibraries: true,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['created-events-function'],
-    });
   };
 
   const openOpenFromStorageProviderDialog = React.useCallback(
@@ -4830,7 +4340,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       getStorageProviderOperations(storageProvider);
       await openFromFileMetadata(fileMetadata, {
         openingMessage: (options && options.openingMessage) || null,
-        ignoreAutoSave: (options && options.ignoreAutoSave) || false,
+        ignoreAutoSave: options?.ignoreAutoSave ?? false,
       })
         .then((state) => {
           if (state) {
@@ -5880,18 +5390,9 @@ const MainFrame = (props: Props): React.ReactElement => {
     fetchNewlyAddedResources
   );
 
-  const onNewResourcesAdded = React.useCallback(() => {
-    notifyChangesToInGameEditor({
-      shouldReloadProjectData: true,
-      shouldReloadLibraries: false,
-      shouldReloadResources: false,
-      shouldHardReload: false,
-      reasons: ['added-new-resources'],
-    });
-  }, [notifyChangesToInGameEditor]);
+  const onNewResourcesAdded = notifyProjectChange;
 
   useKeyboardShortcuts({
-    previewDebuggerServer,
     onRunCommand: commandPaletteRef.current
       ? commandPaletteRef.current.launchCommand
       : () => {},
@@ -5990,16 +5491,6 @@ const MainFrame = (props: Props): React.ReactElement => {
     []
   );
 
-  // Register the onResourceExternallyChanged with an up to date context.
-  React.useEffect(() => {
-    const callbackId = registerOnResourceExternallyChangedCallback(
-      onResourceExternallyChanged
-    );
-    return () => {
-      unregisterOnResourceExternallyChangedCallback(callbackId);
-    };
-  }, [onResourceExternallyChanged]);
-
   useMainFrameCommands({
     i18n,
     project: state.currentProject,
@@ -6059,7 +5550,7 @@ const MainFrame = (props: Props): React.ReactElement => {
     onRunAllGameplayTests: runAllGameplayTestsFromUi,
     onOpenCommandPalette: openCommandPalette,
     onOpenProfile: onOpenProfileDialog,
-    onRestartInGameEditor,
+
     onOpenGlobalSearch: openGlobalSearch,
     onOpenMemoryTrackerRegistry: () => setMemoryTrackedRegistryDialogOpen(true),
     onImportExtension,
@@ -6108,7 +5599,7 @@ const MainFrame = (props: Props): React.ReactElement => {
       onSceneEventsModifiedOutsideEditor,
       onInstancesModifiedOutsideEditor,
       onObjectsModifiedOutsideEditor,
-      onEffectsModifiedOutsideEditor: onEffectAdded,
+      onEffectsModifiedOutsideEditor: notifyProjectChange,
       onObjectGroupsModifiedOutsideEditor,
       onExtensionsModifiedOutsideEditor,
     },
@@ -6191,8 +5682,6 @@ const MainFrame = (props: Props): React.ReactElement => {
   });
 
   const previewLoading = previewLoadingRef.current;
-  const showLoaderAfterDelay =
-    previewLoading === 'hot-reload-for-in-game-edition';
   const showLoaderImmediately =
     isProjectOpening || isLoadingProject || previewLoading === 'preview';
 
@@ -6250,9 +5739,6 @@ const MainFrame = (props: Props): React.ReactElement => {
   };
 
   const editorTabsPaneProps: EditorTabsPaneCommonProps = {
-    gameEditorMode,
-    setGameEditorMode,
-    setEditorMode,
     editorTabs: state.editorTabs,
     currentProject: currentProject,
     currentFileMetadata: currentFileMetadata,
@@ -6357,14 +5843,12 @@ const MainFrame = (props: Props): React.ReactElement => {
     onWillInstallExtension: onWillInstallExtension,
     onExtensionInstalled: onExtensionInstalled,
     onCreateNewExtensionWithBehavior: onCreateNewExtensionWithBehavior,
-    onEffectAdded: onEffectAdded,
-    onLayerRenamedOrRemoved: onLayerRenamedOrRemoved,
-    onObjectListsModified: onObjectListsModified,
-    onExternalLayoutAssociationChanged,
+    onEffectAdded: notifyProjectChange,
+    onLayerRenamedOrRemoved: notifyProjectChange,
+    onObjectListsModified: notifyProjectChange,
+    onExternalLayoutAssociationChanged: notifyProjectChange,
     gamesList: gamesList,
-    triggerHotReloadInGameEditorIfNeeded,
-    onRestartInGameEditor,
-    showRestartInGameEditorAfterErrorButton,
+
     toolbarButtons: state.toolbarButtons,
     projectPath,
     triggerNpmScript,
@@ -6401,35 +5885,7 @@ const MainFrame = (props: Props): React.ReactElement => {
               _previewLauncher.current = previewLauncher;
             }
           )}
-        <EmbeddedGameFrame
-          key={currentProject ? currentProject.ptr : 0}
-          // The in-game editor requires WebGL2 (a message is shown instead).
-          enabled={gameEditorMode === 'embedded-game' && isWebGL2Supported()}
-          onEnable={onEnableInGameEditor}
-          previewDebuggerServer={previewDebuggerServer || null}
-          onLaunchPreviewForInGameEdition={onLaunchPreviewForInGameEdition}
-          editorMode={editorMode}
-        >
-          <LineStackLayout noMargin>
-            <SlowGraphicsRenderingIndicator />
-            <InGameEditorExtensionErrorsIndicator
-              errors={inGameEditorExtensionErrors}
-              isFromStore={(error) =>
-                isInGameEditorExtensionErrorFromStore(currentProject, error)
-              }
-              onAskAiToFix={() =>
-                openAskAi({
-                  prefilledUserRequest:
-                    getAskAiToFixInGameEditorExtensionErrorsText(
-                      inGameEditorExtensionErrors
-                    ),
-                  prefillInCurrentChat: true,
-                })
-              }
-              onDismiss={clearInGameEditorExtensionErrors}
-            />
-          </LineStackLayout>
-        </EmbeddedGameFrame>
+
         <GameplayTestFrame
           previewDebuggerServer={previewDebuggerServer || null}
           onStopRequested={stopRunningProjectGameplayTest}
@@ -6495,8 +5951,8 @@ const MainFrame = (props: Props): React.ReactElement => {
             }
             onWillInstallExtension={onWillInstallExtension}
             onExtensionInstalled={onExtensionInstalled}
-            onSceneAdded={onSceneAdded}
-            onExternalLayoutAdded={onExternalLayoutAdded}
+            onSceneAdded={notifyProjectChange}
+            onExternalLayoutAdded={notifyProjectChange}
             onShareProject={() => {
               openShareDialog();
             }}
@@ -6569,7 +6025,6 @@ const MainFrame = (props: Props): React.ReactElement => {
         </WindowCommandsProvider>
         <LoaderModal
           showImmediately={showLoaderImmediately}
-          showAfterDelay={showLoaderAfterDelay}
           progress={fileMetadataOpeningProgress}
           message={
             loaderModalOpeningMessage ||
@@ -6738,31 +6193,6 @@ const MainFrame = (props: Props): React.ReactElement => {
             onLaunchNewPreview={() => {
               clearGameHotReloadLogs();
               launchNewPreview();
-            }}
-          />
-        )}
-        {(editorHotReloadLogs.length > 0 || editorUncaughtError !== null) && (
-          <HotReloadLogsDialog
-            isForEditor
-            logs={
-              editorUncaughtError
-                ? [
-                    ...editorHotReloadLogs,
-                    { kind: 'error', message: editorUncaughtError.message },
-                  ]
-                : editorHotReloadLogs
-            }
-            onClose={() => {
-              clearEditorHotReloadLogs();
-              clearEditorUncaughtError();
-              setShowRestartInGameEditorAfterErrorButton(true);
-            }}
-            onLaunchNewPreview={() => {
-              clearEditorHotReloadLogs();
-              clearEditorUncaughtError();
-              onRestartInGameEditor(
-                'relaunched-after-uncaught-error-or-hot-reload-error'
-              );
             }}
           />
         )}

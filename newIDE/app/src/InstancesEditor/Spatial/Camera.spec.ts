@@ -52,12 +52,8 @@ describe('Direct scene viewport', () => {
     expect(snap(-18, 10, 4)).toBe(-16);
     expect(snap(12.4, 0)).toBe(12.4);
     expect(
-      prepareInstancesEditorSettings(
-        { gameEditorMode: 'embedded-game', editorMode: '3d-editor' },
-        1920
-      )
+      prepareInstancesEditorSettings({ editorMode: '3d-editor' }, 1920)
     ).toMatchObject({
-      gameEditorMode: 'instances-editor',
       editorMode: '3d-editor',
     });
   });

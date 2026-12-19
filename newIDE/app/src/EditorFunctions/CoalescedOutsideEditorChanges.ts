@@ -43,7 +43,7 @@ export type CoalescedOutsideEditorChanges =
 
 /**
  * The "modified outside editor" notifications each refresh the editor and can
- * trigger an in-game editor hot reload. Firing them once per function call
+ * refresh the scene editor. Firing them once per function call
  * would, for a batch of modifying calls (e.g. 20 objects added), hot reload
  * the editor 20 times. Instead, the changes are accumulated per target (a
  * scene, an external layout or a variant of a custom object) while the batch

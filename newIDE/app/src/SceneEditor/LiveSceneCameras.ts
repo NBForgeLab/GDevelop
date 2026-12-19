@@ -26,7 +26,6 @@ export const observeLiveSceneCameras = (
       const p = parsedMessage.payload;
       if (
         !isPlainRecord(p) ||
-        p.isInGameEdition !== false ||
         p.sceneName !== scene ||
         typeof p.activeSceneCameraId !== 'string' ||
         !p.activeSceneCameraId

@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { type EditorCameraState } from '../EmbeddedGame/EmbeddedGameFrame';
-import { type InGameEditorSettings } from '../EmbeddedGame/InGameEditorSettings';
 
 // Simpler version of the CaptureOptions, as only the delayTimeInSeconds is needed to start configuring the preview capture.
 export type LaunchCaptureOptions = {
@@ -35,19 +33,11 @@ export type LaunchPreviewOptions = {
   shouldReloadProjectData?: boolean;
   shouldReloadLibraries?: boolean;
   shouldGenerateScenesEventsCode?: boolean;
-  shouldReloadResources?: boolean;
   shouldHardReload?: boolean;
   fullLoadingScreen?: boolean;
   forceDiagnosticReport?: boolean;
   numberOfWindows?: number;
-  isForInGameEdition?: {
-    editorId: string;
-    forcedSceneName: string | null;
-    forcedExternalLayoutName: string | null;
-    eventsBasedObjectType: string | null;
-    eventsBasedObjectVariantName: string | null;
-    editorCameraState: EditorCameraState | null;
-  };
+
   launchCaptureOptions?: LaunchCaptureOptions;
 };
 export type CaptureOptions = {
@@ -75,7 +65,6 @@ export type PreviewOptions = {
   shouldReloadProjectData: boolean;
   shouldReloadLibraries: boolean;
   shouldGenerateScenesEventsCode: boolean;
-  shouldReloadResources: boolean;
   shouldHardReload: boolean;
   fullLoadingScreen: boolean;
   fallbackAuthor:
@@ -93,17 +82,16 @@ export type PreviewOptions = {
       }
     | null
     | undefined;
-  isForInGameEdition: boolean;
+
   isForGameplayTest: boolean;
-  editorId: string;
+
   getIsMenuBarHiddenInPreview: () => boolean;
   getIsAlwaysOnTopInPreview: () => boolean;
   captureOptions: CaptureOptions | null;
   onCaptureFinished: (captureOptions: CaptureOptions) => Promise<void>;
   inAppTutorialMessageInPreview: string;
   inAppTutorialMessagePositionInPreview: string;
-  editorCameraState: EditorCameraState | null;
-  inGameEditorSettings: InGameEditorSettings | null;
+
   numberOfWindows: number;
   // Only for the web-app:
   previewWindows: Array<WindowProxy> | null;
@@ -113,7 +101,6 @@ export type PreparePreviewWindowsOptions = {
   project: gdProject;
   hotReload: boolean;
   numberOfWindows: number;
-  isForInGameEdition: boolean;
 };
 
 /** The props that PreviewLauncher must support */
@@ -132,7 +119,7 @@ export type DebuggerId = string;
 /** Each game connected to the debugger server can communicate its status. */
 export type DebuggerStatus = {
   isPaused: boolean;
-  isInGameEdition: boolean;
+
   sceneName: string | null;
 };
 
@@ -169,7 +156,7 @@ export interface PreviewDebuggerServer {
   startServer(arg0: { origin?: string }): Promise<void>;
   getServerState(): 'started' | 'starting' | 'stopped';
   getExistingDebuggerIds(): Array<DebuggerId>;
-  getExistingEmbeddedGameFrameDebuggerIds(): Array<DebuggerId>;
+
   getExistingPreviewDebuggerIds(): Array<DebuggerId>;
   sendMessage(id: DebuggerId, message: Record<string, unknown>): void;
   sendMessageWithResponse(
@@ -179,14 +166,7 @@ export interface PreviewDebuggerServer {
     }
   ): Promise<Record<string, unknown>>;
   registerCallbacks(callbacks: PreviewDebuggerServerCallbacks): () => void;
-  registerEmbeddedGameFrame(window: WindowProxy): void;
-  /**
-   * Tell whether a game is actually running in the embedded game frame (and so can be
-   * hot-reloaded). The frame having a location loaded is not enough: the game inside it
-   * must have announced itself.
-   */
-  setEmbeddedGameFrameReady(isReady: boolean): void;
-  unregisterEmbeddedGameFrame(window: WindowProxy): void;
+
   registerGameplayTestFrame(window: WindowProxy): void;
   unregisterGameplayTestFrame(window: WindowProxy): void;
   closeAllConnections(): void;

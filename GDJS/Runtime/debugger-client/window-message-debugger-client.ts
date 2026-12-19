@@ -22,7 +22,7 @@ namespace gdjs {
       super(runtimeGame);
 
       // Opener is either the `opener` for popups, or the `parent` if the game
-      // is running as an iframe (notably: in-game edition).
+      // is running as an iframe.
       this._opener = window.opener || null;
       if (!this._opener && window.parent !== window) {
         this._opener = window.parent;
@@ -455,7 +455,6 @@ namespace gdjs {
         try {
           logs = await this.reloader.hotReload({
             ...command.update,
-            shouldReloadResources: false,
             changedResourceNames: command.changedResourceNames,
           });
         } finally {

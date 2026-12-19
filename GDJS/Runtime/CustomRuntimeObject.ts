@@ -141,35 +141,6 @@ namespace gdjs {
 
       this._initializeFromObjectData(objectData);
 
-      if (parent.getGame().isInGameEdition()) {
-        // In the in-game editor, an error thrown by the events of the object
-        // is reported, and the editor goes on. The method is read at each
-        // call: the code of the object can be hot-reloaded.
-        const wrappedMethodNames = [
-          'onCreated',
-          'doStepPreEvents',
-          'doStepPostEvents',
-          'onHotReloading',
-          'onDestroy',
-        ] as const;
-        for (const methodName of wrappedMethodNames) {
-          this[methodName] = (...args: unknown[]) => {
-            try {
-              const proto = Object.getPrototypeOf(this) as Record<
-                (typeof wrappedMethodNames)[number],
-                (...methodArgs: unknown[]) => void
-              >;
-              return proto[methodName].apply(this, args);
-            } catch (error) {
-              parent.getGame().reportInGameEditorExtensionError(error, {
-                phase: methodName,
-                type: this._type,
-              });
-            }
-          };
-        }
-      }
-
       // The generated code calls onCreated at the constructor end
       // and onCreated calls its super implementation at its end.
     }

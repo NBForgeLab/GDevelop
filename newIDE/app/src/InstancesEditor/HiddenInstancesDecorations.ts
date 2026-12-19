@@ -39,9 +39,7 @@ export default class HiddenInstancesDecorations {
     this.toCanvasCoordinates = toCanvasCoordinates;
 
     this.decorations = new PIXI.Container<PIXI.Sprite>();
-    // The same icon as the one shown by the in-game editor on hidden
-    // instances (see `HiddenInstanceIcon.svg`), rasterized at 8x its
-    // intrinsic size so it stays crisp at the biggest icon sizes.
+    // Rasterize at 8x so the icon stays crisp at the biggest icon sizes.
     this.iconTexture = PIXI.Texture.EMPTY;
     PIXI.Assets.load<PIXI.Texture>({
       src: 'res/hidden-instance-icon.svg',

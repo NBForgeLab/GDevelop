@@ -1,6 +1,5 @@
 const zoomStepBasePower = 1 / 16;
 
-// See same factors in `GDJS/Runtime/InGameEditor/InGameEditor.tsx`.
 const stepZoomFactor: number = Math.pow(2, 2 * zoomStepBasePower);
 export const zoomInFactor = stepZoomFactor;
 export const zoomOutFactor: number = Math.pow(stepZoomFactor, -1);

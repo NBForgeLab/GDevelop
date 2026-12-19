@@ -36,20 +36,20 @@
   mask: var(--icon) center/contain no-repeat;
 }
 .freeIcon {
-  --icon: url('../../../../../GDJS/Runtime/InGameEditor/FreeCameraIcon.svg');
+  --icon: url('./icons/FreeCameraIcon.svg');
 }
 .orbitIcon {
-  --icon: url('../../../../../GDJS/Runtime/InGameEditor/OrbitCameraIcon.svg');
+  --icon: url('./icons/OrbitCameraIcon.svg');
 }
 .moveIcon {
-  --icon: url('../../../../../GDJS/Runtime/InGameEditor/MoveIcon.svg');
+  --icon: url('./icons/MoveIcon.svg');
 }
 .rotateIcon {
-  --icon: url('../../../../../GDJS/Runtime/InGameEditor/RotateIcon.svg');
+  --icon: url('./icons/RotateIcon.svg');
 }
 .scaleIcon {
-  --icon: url('../../../../../GDJS/Runtime/InGameEditor/ResizeIcon.svg');
+  --icon: url('./icons/ResizeIcon.svg');
 }
 .focusIcon {
-  --icon: url('../../../../../GDJS/Runtime/InGameEditor/FocusIcon.svg');
+  --icon: url('./icons/FocusIcon.svg');
 }

@@ -25,7 +25,7 @@ import {
 } from './LocalPreviewDebuggerServer';
 import Window from '../../../Utils/Window';
 import { getIDEVersionWithHash } from '../../../Version';
-import { setEmbeddedGameFramePreviewLocation } from '../../../EmbeddedGame/EmbeddedGameFrame';
+
 import { setGameplayTestFramePreviewLocation } from '../../../GameplayTests/GameplayTestFrame';
 const electron = optionalRequire('electron');
 const path = optionalRequire('path');
@@ -65,12 +65,11 @@ type State = {
 };
 
 const preparePreviewFiles = async ({
-  isForInGameEdition,
   isForGameplayTest,
   gameSessionId,
 }: {
   gameSessionId?: string;
-  isForInGameEdition: boolean;
+
   isForGameplayTest: boolean;
 }): Promise<{
   outputDir: string;
@@ -89,9 +88,7 @@ const preparePreviewFiles = async ({
       ? getGameViewDirectoryName(gameSessionId)
       : isForGameplayTest
         ? 'gameplay-test-preview'
-        : isForInGameEdition
-          ? 'in-game-editor-preview'
-          : 'preview'
+        : 'preview'
   );
 
   return {
@@ -276,7 +273,6 @@ export default class LocalPreviewLauncher extends React.Component<
     }
 
     const { outputDir, localFileSystem, gdjsRoot } = await preparePreviewFiles({
-      isForInGameEdition: previewOptions.isForInGameEdition,
       isForGameplayTest: !!previewOptions.isForGameplayTest,
       gameSessionId: previewOptions.gameView?.sessionId,
     });
@@ -297,10 +293,7 @@ export default class LocalPreviewLauncher extends React.Component<
       async (exporter, previewExportOptions) => {
         previewExportOptions.setIsDevelopmentEnvironment(Window.isDev());
         previewExportOptions.setLayoutName(sceneName);
-        previewExportOptions.setIsInGameEdition(
-          previewOptions.isForInGameEdition
-        );
-        previewExportOptions.setEditorId(previewOptions.editorId || '');
+
         if (externalLayoutName) {
           previewExportOptions.setExternalLayoutName(externalLayoutName);
         }
@@ -311,11 +304,7 @@ export default class LocalPreviewLauncher extends React.Component<
           );
         }
 
-        if (
-          previewOptions.isForInGameEdition ||
-          previewOptions.gameView ||
-          previewOptions.isForGameplayTest
-        ) {
+        if (previewOptions.gameView || previewOptions.isForGameplayTest) {
           previewExportOptions.useWindowMessageDebuggerClient();
         } else {
           const previewDebuggerServerAddress = getDebuggerServerAddress();
@@ -345,13 +334,8 @@ export default class LocalPreviewLauncher extends React.Component<
           )
         );
 
-        // TODO Filter according to isForInGameEdition because the first game preview
-        // won't necessarily be the first debugger.
-        // It doesn't have any side effect because when it wont actually do an hot-reload
-        // since the game preview doesn't exist yet.
-        const debuggerIds = previewOptions.isForInGameEdition
-          ? this.getPreviewDebuggerServer().getExistingEmbeddedGameFrameDebuggerIds()
-          : this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
+        const debuggerIds =
+          this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
         const shouldHotReload =
           previewOptions.hotReload &&
           !previewOptions.isForGameplayTest &&
@@ -425,28 +409,6 @@ export default class LocalPreviewLauncher extends React.Component<
             previewOptions.captureOptions.previewVideo.isRecordedByUser
           );
         }
-        const editorCameraState = previewOptions.editorCameraState;
-        if (editorCameraState) {
-          previewExportOptions.setEditorCameraState3D(
-            editorCameraState.camera3D.cameraMode,
-            editorCameraState.camera3D.positionX,
-            editorCameraState.camera3D.positionY,
-            editorCameraState.camera3D.positionZ,
-            editorCameraState.camera3D.rotationAngle,
-            editorCameraState.camera3D.elevationAngle,
-            editorCameraState.camera3D.distance
-          );
-          previewExportOptions.setEditorCameraState2D(
-            editorCameraState.camera2D.centerX,
-            editorCameraState.camera2D.centerY,
-            editorCameraState.camera2D.zoom
-          );
-        }
-        if (previewOptions.inGameEditorSettings) {
-          previewExportOptions.setInGameEditorSettingsJson(
-            JSON.stringify(previewOptions.inGameEditorSettings)
-          );
-        }
 
         exporter.exportProjectForPixiPreview(previewExportOptions);
 
@@ -480,36 +442,28 @@ export default class LocalPreviewLauncher extends React.Component<
               this.getPreviewDebuggerServer().sendMessage(debuggerId, {
                 command: 'hotReload',
                 payload: {
-                  shouldReloadResources: previewOptions.shouldReloadResources,
                   projectData,
                   runtimeGameOptions,
                 },
               });
             });
           }
-          if (!previewOptions.isForInGameEdition) {
-            if (
-              this.state.hotReloadsCount % 16 === 0 &&
-              this._hotReloadSubscriptionChecker
-            ) {
-              this._hotReloadSubscriptionChecker.checkUserHasSubscription();
-            }
-            this.setState((state) => ({
-              hotReloadsCount: state.hotReloadsCount + 1,
-            }));
+
+          if (
+            this.state.hotReloadsCount % 16 === 0 &&
+            this._hotReloadSubscriptionChecker
+          ) {
+            this._hotReloadSubscriptionChecker.checkUserHasSubscription();
           }
+          this.setState((state) => ({
+            hotReloadsCount: state.hotReloadsCount + 1,
+          }));
         } else {
           if (previewOptions.gameView) {
             previewOptions.gameView.onReady(
               'file://' + outputDir + '/index.html'
             );
-          } else if (previewOptions.isForInGameEdition) {
-            setEmbeddedGameFramePreviewLocation({
-              previewIndexHtmlLocation: `file://${outputDir}/index.html`,
-            });
-          }
-
-          if (previewOptions.isForGameplayTest) {
+          } else if (previewOptions.isForGameplayTest) {
             // The preview is shown in (and run by) the gameplay test frame:
             // no window to open. The previewId in the URL forces the frame to
             // reload the game when the same preview is re-exported.

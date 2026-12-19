@@ -106,7 +106,6 @@ export const createBlankScene = (
   const settings = prepareInstancesEditorSettings(
     {
       editorMode: kind === '3d' ? '3d-editor' : '2d-editor',
-      gameEditorMode: 'instances-editor',
     },
     Math.max(
       project.getGameResolutionWidth(),

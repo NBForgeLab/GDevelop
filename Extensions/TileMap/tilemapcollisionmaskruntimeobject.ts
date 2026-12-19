@@ -143,9 +143,6 @@ namespace gdjs {
         instanceContainer
       );
       this._updateTileMap();
-      if (instanceContainer.getGame().isInGameEdition()) {
-        this.setDebugModeEnabled(true);
-      }
 
       // *ALWAYS* call `this.onCreated()` at the very end of your object constructor.
       this.onCreated();
@@ -189,9 +186,7 @@ namespace gdjs {
         this.setTilesetJsonFile(newObjectData.content.tilesetJsonFile);
       }
       if (oldObjectData.content.debugMode !== newObjectData.content.debugMode) {
-        if (!this.getInstanceContainer().getGame().isInGameEdition()) {
-          this.setDebugModeEnabled(newObjectData.content.debugMode);
-        }
+        this.setDebugModeEnabled(newObjectData.content.debugMode);
       }
       if (oldObjectData.content.fillColor !== newObjectData.content.fillColor) {
         this.setFillColor(

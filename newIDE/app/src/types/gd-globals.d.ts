@@ -120,7 +120,6 @@ declare global {
   type gdGroupEvent = gd.GroupEvent;
   type gdHighestZOrderFinder = gd.HighestZOrderFinder;
   type gdImageResource = gd.ImageResource;
-  type gdInGameEditorResourceMetadata = gd.InGameEditorResourceMetadata;
   type gdInitialInstance = gd.InitialInstance;
   type gdInitialInstanceFunctor = gd.InitialInstanceFunctor;
   type gdInitialInstanceJSFunctor = gd.InitialInstanceJSFunctor;

@@ -188,9 +188,7 @@ namespace gdjs {
         this,
         particleObjectData
       );
-      if (instanceContainer.getGame().isInGameEdition()) {
-        this._renderer.setHelperVisible(true);
-      }
+
       this.angleA = particleObjectData.emitterAngleA;
       this.angleB = particleObjectData.emitterAngleB;
       this.forceMin = particleObjectData.emitterForceMin;

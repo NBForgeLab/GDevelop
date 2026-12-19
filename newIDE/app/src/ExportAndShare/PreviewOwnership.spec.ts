@@ -10,7 +10,7 @@ import {
   getGameViewDirectoryName,
   type PreviewOptions,
 } from './PreviewLauncher';
-import { GameRun } from '../EmbeddedGame/GameSession';
+import { GameRun } from '../GameView/GameSession';
 import { getLocalTempDir } from './LocalExporters/LocalFileSystem';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -21,7 +21,6 @@ jest.mock('../GameEngineFinder/BrowserS3GDJSFinder', () => ({
 jest.mock('../GameplayTests/GameplayTestFrame', () => ({
   setGameplayTestFramePreviewLocation: jest.fn(),
 }));
-jest.mock('../EmbeddedGame/EmbeddedGameFrame', () => ({}));
 jest.mock(
   './BrowserExporters/BrowserPreview/BrowserPreviewErrorDialog',
   () => () => null
@@ -98,22 +97,20 @@ const makePreviewOptions = (
   shouldReloadProjectData: false,
   shouldReloadLibraries: false,
   shouldGenerateScenesEventsCode: false,
-  shouldReloadResources: false,
   shouldHardReload: false,
   fullLoadingScreen: false,
   fallbackAuthor: null,
   authenticatedPlayer: null,
-  isForInGameEdition: false,
+
   isForGameplayTest: false,
-  editorId: '',
+
   getIsMenuBarHiddenInPreview: () => true,
   getIsAlwaysOnTopInPreview: () => false,
   captureOptions: null,
   onCaptureFinished: async () => {},
   inAppTutorialMessageInPreview: '',
   inAppTutorialMessagePositionInPreview: '',
-  editorCameraState: null,
-  inGameEditorSettings: null,
+
   numberOfWindows: 0,
   previewWindows: null,
   ...overrides,

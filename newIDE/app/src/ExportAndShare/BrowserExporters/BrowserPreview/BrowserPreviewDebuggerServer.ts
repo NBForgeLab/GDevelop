@@ -19,22 +19,15 @@ const existingPreviewWindows: {
   [key in DebuggerId]: WindowProxy;
 } = {};
 
-let embbededGameFrameWindow: WindowProxy | null = null;
-let isEmbeddedGameFrameReady = false;
 let gameplayTestFrameWindow: WindowProxy | null = null;
 
 const getExistingDebuggerIds = (): Array<DebuggerId> => [
-  ...getExistingEmbeddedGameFrameDebuggerIds(),
   ...getExistingGameplayTestFrameDebuggerIds(),
   ...getExistingPreviewDebuggerIds(),
 ];
 
 // A frame that has a location loaded but no game running in it yet (or a game that
 // failed to start) can't be hot-reloaded: messages sent to it are silently lost.
-const getExistingEmbeddedGameFrameDebuggerIds = (): Array<DebuggerId> =>
-  embbededGameFrameWindow && isEmbeddedGameFrameReady
-    ? ['embedded-game-frame']
-    : [];
 
 const getExistingGameplayTestFrameDebuggerIds = (): Array<DebuggerId> =>
   gameplayTestFrameWindow ? ['gameplay-test-frame'] : [];
@@ -45,9 +38,6 @@ const getExistingPreviewDebuggerIds = (): Array<DebuggerId> =>
 const getDebuggerIdForPreviewWindow = (
   previewWindow: MessageEventSource | null
 ): DebuggerId | null => {
-  if (embbededGameFrameWindow && embbededGameFrameWindow === previewWindow) {
-    return 'embedded-game-frame';
-  }
   if (gameplayTestFrameWindow && gameplayTestFrameWindow === previewWindow) {
     return 'gameplay-test-frame';
   }
@@ -146,19 +136,10 @@ class BrowserPreviewDebuggerServer {
   }
   sendMessage(id: DebuggerId, message: Record<string, unknown>) {
     const theWindow =
-      id === 'embedded-game-frame'
-        ? embbededGameFrameWindow
-        : id === 'gameplay-test-frame'
-          ? gameplayTestFrameWindow
-          : existingPreviewWindows[id];
+      id === 'gameplay-test-frame'
+        ? gameplayTestFrameWindow
+        : existingPreviewWindows[id];
     if (!theWindow) return;
-
-    if (id === 'embedded-game-frame' && message.command === 'hardReload') {
-      // The game is about to navigate away: it can't be considered as running - and
-      // so can't be hot-reloaded or have its files re-exported - until it announces
-      // itself again.
-      this.setEmbeddedGameFrameReady(false);
-    }
 
     try {
       if (!previewOrigin) {
@@ -204,9 +185,7 @@ class BrowserPreviewDebuggerServer {
   getExistingDebuggerIds(): Array<DebuggerId> {
     return getExistingDebuggerIds();
   }
-  getExistingEmbeddedGameFrameDebuggerIds(): Array<DebuggerId> {
-    return getExistingEmbeddedGameFrameDebuggerIds();
-  }
+
   getExistingPreviewDebuggerIds(): Array<DebuggerId> {
     return getExistingPreviewDebuggerIds();
   }
@@ -218,29 +197,7 @@ class BrowserPreviewDebuggerServer {
       if (callbacksIndex !== -1) callbacksList.splice(callbacksIndex, 1);
     };
   }
-  registerEmbeddedGameFrame(window: WindowProxy) {
-    if (window === embbededGameFrameWindow) return;
 
-    console.info(
-      'Registered the embedded game frame window in the debugger server.'
-    );
-    embbededGameFrameWindow = window;
-  }
-  setEmbeddedGameFrameReady(isReady: boolean) {
-    if (isEmbeddedGameFrameReady === isReady) return;
-
-    isEmbeddedGameFrameReady = isReady;
-    if (isReady) {
-      callbacksList.forEach(({ onConnectionOpened }) =>
-        onConnectionOpened({
-          id: 'embedded-game-frame',
-          debuggerIds: getExistingDebuggerIds(),
-        })
-      );
-    } else {
-      notifyConnectionClosed('embedded-game-frame');
-    }
-  }
   registerGameplayTestFrame(window: WindowProxy) {
     if (window === gameplayTestFrameWindow) return;
 
@@ -271,27 +228,9 @@ class BrowserPreviewDebuggerServer {
     gameplayTestFrameWindow = null;
     notifyConnectionClosed('gameplay-test-frame');
   }
-  unregisterEmbeddedGameFrame(window: WindowProxy) {
-    if (embbededGameFrameWindow !== window) {
-      if (!!embbededGameFrameWindow) {
-        console.warn(
-          'The embedded game frame window to unregister is not the same as the one registered. Ignoring the unregistration.'
-        );
-      }
-      return;
-    }
 
-    console.info(
-      'Unregistered the embedded game frame window in the debugger server.'
-    );
-    embbededGameFrameWindow = null;
-    isEmbeddedGameFrameReady = false;
-    notifyConnectionClosed('embedded-game-frame');
-  }
   closeAllConnections() {
-    console.info(
-      'Closing all connections (i.e: windows and the embedded game frame) to the debugger server.'
-    );
+    console.info('Closing all connections to the debugger server.');
     Object.keys(existingPreviewWindows).forEach((id) => {
       const previewWindow = existingPreviewWindows[id];
       delete existingPreviewWindows[id];
@@ -309,12 +248,6 @@ class BrowserPreviewDebuggerServer {
     });
 
     stopWindowClosedPolling();
-
-    if (embbededGameFrameWindow) {
-      embbededGameFrameWindow = null;
-      isEmbeddedGameFrameReady = false;
-      notifyConnectionClosed('embedded-game-frame');
-    }
 
     if (gameplayTestFrameWindow) {
       gameplayTestFrameWindow = null;

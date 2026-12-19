@@ -34,7 +34,7 @@ const makeEditorSettings = (zoomFactor: number): InstancesEditorSettings => ({
   zoomFactor,
   windowMask: false,
   selectedLayer: '',
-  gameEditorMode: 'instances-editor',
+
   editorMode: '3d-editor',
 });
 

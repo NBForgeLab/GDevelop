@@ -23,7 +23,6 @@
 #include "GDCore/Events/EventsList.h"
 #include "GDCore/Extensions/Metadata/DependencyMetadata.h"
 #include "GDCore/Extensions/Metadata/MetadataProvider.h"
-#include "GDCore/Extensions/Metadata/InGameEditorResourceMetadata.h"
 #include "GDCore/Extensions/Platform.h"
 #include "GDCore/Extensions/PlatformExtension.h"
 #include "GDCore/IDE/AbstractFileSystem.h"
@@ -112,13 +111,6 @@ bool ExporterHelper::ExportProjectForPixiPreview(
     const PreviewExportOptions &options,
     std::vector<gd::String> &includesFiles) {
 
-  if (options.isInGameEdition && !options.shouldReloadProjectData &&
-      !options.shouldReloadLibraries && !options.shouldGenerateScenesEventsCode &&
-      !options.shouldClearExportFolder) {
-    gd::LogStatus("Skip project export entirely");
-    return "";
-  }
-
   double previousTime = GetTimeNow();
   fs.MkDir(options.exportPath);
   if (options.shouldClearExportFolder) {
@@ -133,28 +125,11 @@ bool ExporterHelper::ExportProjectForPixiPreview(
   const gd::Project &immutableProject = options.project;
   previousTime = LogTimeSpent("Project cloning", previousTime);
 
-  if (options.isInGameEdition) {
-    if (options.shouldReloadProjectData ||
-        options.shouldGenerateScenesEventsCode ||
-        options.shouldClearExportFolder) {
-      auto projectDirectory = fs.DirNameFrom(exportedProject.GetProjectFile());
-      gd::ResourcesMergingHelper resourcesMergingHelper(
-          exportedProject.GetResourcesManager(), fs);
-      resourcesMergingHelper.SetBaseDirectory(projectDirectory);
-      resourcesMergingHelper.SetShouldUseOriginalAbsoluteFilenames();
-      gd::ResourceExposer::ExposeWholeProjectResources(exportedProject,
-                                                        resourcesMergingHelper);
+  // Export resources (*before* generating events as some resources filenames
+  // may be updated)
+  ExportResources(fs, exportedProject, options.exportPath);
 
-      previousTime = LogTimeSpent("Resource path resolving", previousTime);
-    }
-    gd::LogStatus("Resource export is skipped");
-  } else {
-    // Export resources (*before* generating events as some resources filenames
-    // may be updated)
-    ExportResources(fs, exportedProject, options.exportPath);
-
-    previousTime = LogTimeSpent("Resource export", previousTime);
-  }
+  previousTime = LogTimeSpent("Resource export", previousTime);
 
   if (options.shouldReloadProjectData ||
       options.shouldGenerateScenesEventsCode ||
@@ -178,8 +153,6 @@ bool ExporterHelper::ExportProjectForPixiPreview(
     AddLibsInclude(/*pixiRenderers=*/true,
                   /*includePixi3D=*/
                   usedExtensionsResult.Requires3DRenderer(),
-                  /*isInGameEdition=*/
-                  options.isInGameEdition,
                   /*includeWebsocketDebuggerClient=*/
                   !options.websocketDebuggerServerAddress.empty(),
                   /*includeWindowMessageDebuggerClient=*/
@@ -197,12 +170,6 @@ bool ExporterHelper::ExportProjectForPixiPreview(
     // Export files for free function, object and behaviors
     for (const auto &includeFile : usedExtensionsResult.GetUsedIncludeFiles()) {
       InsertUnique(includesFiles, includeFile);
-    }
-    if (options.isInGameEdition) {
-      for (const auto &includeFile :
-           usedExtensionsResult.GetUsedInGameEditorIncludeFiles()) {
-        InsertUnique(includesFiles, includeFile);
-      }
     }
     // Gameplay tests can only be run when a debugger client is included
     // (see `AddLibsInclude`): then, include the files adding helpers to the
@@ -224,45 +191,6 @@ bool ExporterHelper::ExportProjectForPixiPreview(
       InsertUnique(resourcesFiles, requiredFile);
     }
 
-    if (options.isInGameEdition) {
-      // TODO Scan the objects and events of event-based objects
-      // (it could be an alternative method ScanProjectAndEventsBasedObjects in
-      // UsedExtensionsFinder).
-      // This is already done by UsedExtensionsFinder, but maybe it shouldn't.
-
-      // Export all event-based objects because they can be edited even if they
-      // are not used yet.
-      for (std::size_t e = 0;
-           e < exportedProject.GetEventsFunctionsExtensionsCount(); e++) {
-        auto &eventsFunctionsExtension =
-            exportedProject.GetEventsFunctionsExtension(e);
-
-        for (auto &&eventsBasedObjectUniquePtr :
-             eventsFunctionsExtension.GetEventsBasedObjects()
-                 .GetInternalVector()) {
-          auto eventsBasedObject = eventsBasedObjectUniquePtr.get();
-
-          auto metadata = gd::MetadataProvider::GetExtensionAndObjectMetadata(
-              exportedProject.GetCurrentPlatform(),
-              gd::PlatformExtension::GetObjectFullType(
-                  eventsFunctionsExtension.GetName(),
-                  eventsBasedObject->GetName()));
-          for (auto &&includeFile : metadata.GetMetadata().includeFiles) {
-            InsertUnique(includesFiles, includeFile);
-          }
-          for (auto &behaviorType :
-               metadata.GetMetadata().GetDefaultBehaviors()) {
-            auto behaviorMetadata =
-                gd::MetadataProvider::GetExtensionAndBehaviorMetadata(
-                    exportedProject.GetCurrentPlatform(), behaviorType);
-            for (auto &&includeFile :
-                 behaviorMetadata.GetMetadata().includeFiles) {
-              InsertUnique(includesFiles, includeFile);
-            }
-          }
-        }
-      }
-    }
 
     // Export effects (after engine libraries as they auto-register themselves to
     // the engine)
@@ -319,7 +247,7 @@ bool ExporterHelper::ExportProjectForPixiPreview(
     ExporterHelper::SerializeRuntimeGameOptions(fs, gdjsRoot, options,
                                                     includesFiles, runtimeGameOptions);
     ExportProjectData(fs, gdjsRoot, exportedProject, codeOutputDir + "/data.js",
-                      runtimeGameOptions, options.isInGameEdition);
+                      runtimeGameOptions);
 
     previousTime = LogTimeSpent("Project data export", previousTime);
   }
@@ -355,18 +283,11 @@ bool ExporterHelper::ExportProjectForPixiPreview(
 gd::String ExporterHelper::ExportProjectData(
     gd::AbstractFileSystem &fs, const gd::String &gdjsRoot,
     gd::Project &project, gd::String filename,
-    const gd::SerializerElement &runtimeGameOptions, bool isInGameEdition) {
+    const gd::SerializerElement &runtimeGameOptions) {
   fs.MkDir(fs.DirNameFrom(filename));
 
-  std::vector<gd::InGameEditorResourceMetadata> inGameEditorResources;
-  if (isInGameEdition) {
-    AddAllInGameEditorResources(fs, gdjsRoot, project, inGameEditorResources);
-  }
-
   gd::SerializerElement projectDataElement;
-  ExporterHelper::StripAndSerializeProjectData(project, projectDataElement,
-                                                isInGameEdition,
-                                                inGameEditorResources);
+  StripAndSerializeProjectData(project, projectDataElement);
 
   // Save the project to JSON
   gd::String output =
@@ -393,46 +314,10 @@ void ExporterHelper::SerializeRuntimeGameOptions(
       runtimeGameOptions.AddChild("initialRuntimeGameStatus");
   initialRuntimeGameStatus.AddChild("sceneName")
       .SetStringValue(options.layoutName);
-  if (options.isInGameEdition) {
-    initialRuntimeGameStatus.AddChild("isInGameEdition").SetBoolValue(true);
-    initialRuntimeGameStatus.AddChild("editorId").SetValue(options.editorId);
-    if (!options.editorCamera3DCameraMode.empty()) {
-      auto &editorCamera =
-          initialRuntimeGameStatus.AddChild("editorCamera");
-      auto &editorCamera3D =
-          editorCamera.AddChild("camera3D");
-      editorCamera3D.AddChild("cameraMode").SetStringValue(
-          options.editorCamera3DCameraMode);
-      editorCamera3D.AddChild("positionX")
-          .SetDoubleValue(options.editorCamera3DPositionX);
-      editorCamera3D.AddChild("positionY")
-          .SetDoubleValue(options.editorCamera3DPositionY);
-      editorCamera3D.AddChild("positionZ")
-          .SetDoubleValue(options.editorCamera3DPositionZ);
-      editorCamera3D.AddChild("rotationAngle")
-          .SetDoubleValue(options.editorCamera3DRotationAngle);
-      editorCamera3D.AddChild("elevationAngle")
-          .SetDoubleValue(options.editorCamera3DElevationAngle);
-      editorCamera3D.AddChild("distance")
-          .SetDoubleValue(options.editorCamera3DDistance);
-      auto &editorCamera2D =
-          editorCamera.AddChild("camera2D");
-      editorCamera2D.AddChild("centerX")
-          .SetDoubleValue(options.editorCamera2DCenterX);
-      editorCamera2D.AddChild("centerY")
-          .SetDoubleValue(options.editorCamera2DCenterY);
-      editorCamera2D.AddChild("zoom")
-          .SetDoubleValue(options.editorCamera2DZoom);
-    }
-  }
   if (!options.externalLayoutName.empty()) {
     initialRuntimeGameStatus.AddChild("injectedExternalLayoutName")
         .SetValue(options.externalLayoutName);
 
-    if (options.isInGameEdition) {
-      initialRuntimeGameStatus.AddChild("skipCreatingInstancesFromScene")
-          .SetBoolValue(true);
-    }
   }
   if (!options.eventsBasedObjectType.empty()) {
     initialRuntimeGameStatus.AddChild("eventsBasedObjectType")
@@ -441,10 +326,6 @@ void ExporterHelper::SerializeRuntimeGameOptions(
         .SetValue(options.eventsBasedObjectVariantName);
   }
 
-  if (!options.inGameEditorSettingsJson.empty()) {
-    runtimeGameOptions.AddChild("inGameEditorSettings") =
-        gd::Serializer::FromJSON(options.inGameEditorSettingsJson);
-  }
 
   runtimeGameOptions.AddChild("shouldReloadLibraries")
       .SetBoolValue(options.shouldReloadLibraries);
@@ -542,19 +423,6 @@ void ExporterHelper::SerializeRuntimeGameOptions(
   }
 }
 
-void ExporterHelper::AddInGameEditorResources(
-    gd::Project &project,
-    std::set<gd::String> &projectUsedResources,
-    const std::vector<gd::InGameEditorResourceMetadata> &inGameEditorResources) {
-  for (const auto &inGameEditorResource : inGameEditorResources) {
-    project.GetResourcesManager().AddResource(
-        inGameEditorResource.GetResourceName(),
-        inGameEditorResource.GetFilePath(),
-        inGameEditorResource.GetKind());
-    projectUsedResources.insert(inGameEditorResource.GetResourceName());
-  }
-}
-
 void ExporterHelper::SerializeProjectData(gd::AbstractFileSystem &fs,
                                           const gd::String &gdjsRoot,
                                           const gd::Project &project,
@@ -567,12 +435,8 @@ void ExporterHelper::SerializeProjectData(gd::AbstractFileSystem &fs,
   gd::ResourcesMergingHelper resourcesMergingHelper(
       clonedProject.GetResourcesManager(), fs);
   resourcesMergingHelper.SetBaseDirectory(projectDirectory);
-  if (options.isInGameEdition) {
-    resourcesMergingHelper.SetShouldUseOriginalAbsoluteFilenames();
-  } else {
-    resourcesMergingHelper.PreserveDirectoriesStructure(false);
-    resourcesMergingHelper.PreserveAbsoluteFilenames(false);
-  }
+  resourcesMergingHelper.PreserveDirectoriesStructure(false);
+  resourcesMergingHelper.PreserveAbsoluteFilenames(false);
 
   if (!options.fullLoadingScreen) {
     // Most of the time, we skip the logo and minimum duration so that
@@ -586,62 +450,14 @@ void ExporterHelper::SerializeProjectData(gd::AbstractFileSystem &fs,
   gd::ResourceExposer::ExposeWholeProjectResources(clonedProject,
                                                    resourcesMergingHelper);
 
-  std::vector<gd::InGameEditorResourceMetadata> inGameEditorResources;
-  if (options.isInGameEdition) {
-    AddAllInGameEditorResources(fs, gdjsRoot, project, inGameEditorResources);
-  }
-
-  ExporterHelper::StripAndSerializeProjectData(clonedProject, rootElement,
-                                                options.isInGameEdition,
-                                                inGameEditorResources);
-}
-
-void ExporterHelper::AddAllInGameEditorResources(
-    gd::AbstractFileSystem &fs, const gd::String &gdjsRoot,
-    const gd::Project &project,
-    std::vector<gd::InGameEditorResourceMetadata> &inGameEditorResources) {
-
-  auto addResources = [&fs, &gdjsRoot, &inGameEditorResources](
-                          const std::vector<gd::InGameEditorResourceMetadata>
-                              &addedInGameEditorResources) {
-    for (const auto &inGameEditorResource : addedInGameEditorResources) {
-      inGameEditorResources.push_back(inGameEditorResource);
-      // Always use absolute paths for in-game editor resources.
-      // There are not copied and instead directly refer to the file in the
-      // Runtime folder.
-      gd::String resourceFile = inGameEditorResource.GetFilePath();
-      if (!fs.IsAbsolute(resourceFile)) {
-        fs.MakeAbsolute(resourceFile, gdjsRoot + "/Runtime");
-      }
-      inGameEditorResources.back().SetFilePath(resourceFile);
-    }
-  };
-
-  for (const auto &platformExtension :
-       project.GetCurrentPlatform().GetAllPlatformExtensions()) {
-    addResources(platformExtension->GetInGameEditorResources());
-
-    for (const auto &objectType :
-         platformExtension->GetExtensionObjectsTypes()) {
-      const auto &objectMetadata =
-          platformExtension->GetObjectMetadata(objectType);
-      addResources(objectMetadata.GetInGameEditorResources());
-    }
-  }
+  StripAndSerializeProjectData(clonedProject, rootElement);
 }
 
 void ExporterHelper::StripAndSerializeProjectData(
-    gd::Project &project, gd::SerializerElement &rootElement,
-    bool isInGameEdition,
-    const std::vector<gd::InGameEditorResourceMetadata> &inGameEditorResources) {
+    gd::Project &project, gd::SerializerElement &rootElement) {
   auto projectUsedResources =
       gd::SceneResourcesFinder::FindProjectResources(project);
 
-  if (isInGameEdition) {
-    // All used in-game editor resources must be always loaded and available.
-    ExporterHelper::AddInGameEditorResources(
-        project, projectUsedResources, inGameEditorResources);
-  }
 
   std::unordered_map<gd::String, std::set<gd::String>> scenesUsedResources;
   for (std::size_t layoutIndex = 0; layoutIndex < project.GetLayoutsCount();
@@ -649,40 +465,11 @@ void ExporterHelper::StripAndSerializeProjectData(
     auto &layout = project.GetLayout(layoutIndex);
     auto sceneUsedResources = gd::SceneResourcesFinder::FindSceneResources(
         project, layout,
-        /* ignoreObjectResourcePreloading= */ isInGameEdition);
+        /* ignoreObjectResourcePreloading= */ false);
     for (auto &&resourceName : projectUsedResources) {
       sceneUsedResources.erase(resourceName);
     }
     scenesUsedResources[layout.GetName()] = sceneUsedResources;
-  }
-
-  std::unordered_map<gd::String, std::set<gd::String>>
-      eventsBasedObjectVariantsUsedResources;
-  for (std::size_t extensionIndex = 0;
-       extensionIndex < project.GetEventsFunctionsExtensionsCount();
-       extensionIndex++) {
-    auto &eventsFunctionsExtension =
-        project.GetEventsFunctionsExtension(extensionIndex);
-    for (auto &&eventsBasedObject :
-         eventsFunctionsExtension.GetEventsBasedObjects().GetInternalVector()) {
-
-      auto eventsBasedObjectType = gd::PlatformExtension::GetObjectFullType(
-          eventsFunctionsExtension.GetName(), eventsBasedObject->GetName());
-      eventsBasedObjectVariantsUsedResources[eventsBasedObjectType] =
-          gd::SceneResourcesFinder::FindEventsBasedObjectVariantResources(
-              project, eventsBasedObject->GetDefaultVariant());
-
-      for (auto &&eventsBasedObjectVariant :
-           eventsBasedObject->GetVariants().GetInternalVector()) {
-
-        auto variantType = gd::PlatformExtension::GetVariantFullType(
-            eventsFunctionsExtension.GetName(), eventsBasedObject->GetName(),
-            eventsBasedObjectVariant->GetName());
-        eventsBasedObjectVariantsUsedResources[variantType] =
-            gd::SceneResourcesFinder::FindEventsBasedObjectVariantResources(
-                project, *eventsBasedObjectVariant);
-      }
-    }
   }
 
   // Strip the project (*after* generating events as the events may use stripped
@@ -692,22 +479,6 @@ void ExporterHelper::StripAndSerializeProjectData(
   project.SerializeTo(rootElement);
   SerializeUsedResourcesForRuntime(project, rootElement, projectUsedResources,
                          scenesUsedResources);
-  if (isInGameEdition) {
-    SerializeUsedResourcesForInGameEditor(
-        project, rootElement, eventsBasedObjectVariantsUsedResources);
-    auto &behaviorsElement = rootElement.AddChild("activatedByDefaultInEditorBehaviors");
-    behaviorsElement.ConsiderAsArrayOf("resourceReference");
-    auto &platform = project.GetCurrentPlatform();
-    for (auto &extension : platform.GetAllPlatformExtensions()) {
-      for (auto &behaviorType : extension->GetBehaviorsTypes()) {
-        auto &behaviorMetadata = extension->GetBehaviorMetadata(behaviorType);
-        if (behaviorMetadata.IsActivatedByDefaultInEditor()) {
-          behaviorsElement.AddChild("resourceReference")
-              .SetStringValue(behaviorType);
-        }
-      }
-    }
-  }
 }
 
 void ExporterHelper::SerializeUsedResources(
@@ -756,46 +527,6 @@ void ExporterHelper::SerializeUsedResourcesForRuntime(
           objectUsedResources.erase(resourceName);
         }
         SerializeUsedResources(objectElement, objectUsedResources);
-      }
-    }
-  }
-}
-
-void ExporterHelper::SerializeUsedResourcesForInGameEditor(
-    gd::Project &project, gd::SerializerElement &rootElement,
-    std::unordered_map<gd::String, std::set<gd::String>>
-        &eventsBasedObjectVariantsUsedResources) {
-  auto &extensionsElement = rootElement.GetChild("eventsFunctionsExtensions");
-  for (std::size_t extensionIndex = 0;
-       extensionIndex < extensionsElement.GetChildrenCount();
-       extensionIndex++) {
-    auto &extensionElement = extensionsElement.GetChild(extensionIndex);
-    const auto extensionName = extensionElement.GetStringAttribute("name");
-
-    auto &objectsElement = extensionElement.GetChild("eventsBasedObjects");
-
-    for (std::size_t objectIndex = 0;
-         objectIndex < objectsElement.GetChildrenCount(); objectIndex++) {
-      auto &objectElement = objectsElement.GetChild(objectIndex);
-      const auto objectName = objectElement.GetStringAttribute("name");
-
-      auto eventsBasedObjectType =
-          gd::PlatformExtension::GetObjectFullType(extensionName, objectName);
-      auto &objectUsedResources =
-          eventsBasedObjectVariantsUsedResources[eventsBasedObjectType];
-      SerializeUsedResources(objectElement, objectUsedResources);
-
-      auto &variantsElement = objectElement.GetChild("variants");
-      for (std::size_t variantIndex = 0;
-           variantIndex < variantsElement.GetChildrenCount(); variantIndex++) {
-        auto &variantElement = variantsElement.GetChild(variantIndex);
-        const auto variantName = variantElement.GetStringAttribute("name");
-
-        auto variantType = gd::PlatformExtension::GetVariantFullType(
-            extensionName, objectName, variantName);
-        auto &variantUsedResources =
-            eventsBasedObjectVariantsUsedResources[variantType];
-        SerializeUsedResources(variantElement, variantUsedResources);
       }
     }
   }
@@ -1240,7 +971,6 @@ bool ExporterHelper::CompleteIndexFile(
 
 void ExporterHelper::AddLibsInclude(bool pixiRenderers,
                                     bool includePixi3D,
-                                    bool isInGameEdition,
                                     bool includeWebsocketDebuggerClient,
                                     bool includeWindowMessageDebuggerClient,
                                     bool includeMinimalDebuggerClient,
@@ -1340,9 +1070,9 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     InsertUnique(includesFiles, "debugger-client/minimal-debugger-client.js");
   }
 
-  if (pixiRenderers || isInGameEdition) {
+  if (pixiRenderers) {
     InsertUnique(includesFiles, "pixi-renderers/pixi.js");
-    if (includePixi3D || isInGameEdition) {
+    if (includePixi3D) {
       InsertUnique(includesFiles, "pixi-renderers/pixi-3d.js");
       InsertUnique(includesFiles, "pixi-renderers/pixi-3d-tools.js");
       // The Draco decoder files are not included with a script tag: they are
@@ -1394,15 +1124,6 @@ void ExporterHelper::AddLibsInclude(bool pixiRenderers,
     InsertUnique(includesFiles, "Extensions/3D/CustomRuntimeObject3D.js");
     InsertUnique(includesFiles,
                  "Extensions/3D/CustomRuntimeObject3DRenderer.js");
-  }
-  if (isInGameEdition) {
-    // `InGameEditor` uses the `is3D` function.
-    InsertUnique(includesFiles, "Extensions/3D/Base3DBehavior.js");
-    InsertUnique(includesFiles, "Extensions/3D/HemisphereLight.js");
-    InsertUnique(includesFiles, "InGameEditor/WorldGrid3D.js");
-    InsertUnique(includesFiles, "InGameEditor/CameraHelpers3D.js");
-    InsertUnique(includesFiles, "InGameEditor/CameraNavigation3D.js");
-    InsertUnique(includesFiles, "InGameEditor/InGameEditor.js");
   }
   if (includeCaptureManager) {
     InsertUnique(includesFiles, "PreviewVideoRecordingToolbar.js");

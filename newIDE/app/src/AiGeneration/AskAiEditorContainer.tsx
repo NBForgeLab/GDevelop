@@ -25,10 +25,7 @@ import {
   registerAskAiAutomationDriver,
   getAiToolsVersionOverride,
 } from './AskAiAutomation';
-import {
-  getLatestInGameEditorExtensionErrors,
-  addInGameEditorExtensionErrorsToFunctionCallOutputs,
-} from '../InGameEditorExtensionErrors';
+
 import {
   addMessageToAiRequest,
   createAiRequest,
@@ -83,10 +80,7 @@ import UrlStorageProvider from '../ProjectsStorage/UrlStorageProvider';
 import { prepareAiUserContent } from './PrepareAiUserContent';
 import { AiRequestContext } from './AiRequestContext';
 import { getAiConfigurationPresetsWithAvailability } from './AiConfiguration';
-import {
-  setEditorHotReloadNeeded,
-  type HotReloadSteps,
-} from '../EmbeddedGame/EmbeddedGameFrame';
+
 import { type CreateProjectResult } from '../Utils/UseCreateProject';
 import {
   useAiRequestState,
@@ -203,7 +197,7 @@ type Props = {
   ) => void;
   onWillInstallExtension: (extensionNames: Array<string>) => void;
   onExtensionInstalled: (extensionNames: Array<string>) => void;
-  gameEditorMode: 'embedded-game' | 'instances-editor';
+
   continueProcessingFunctionCallsOnMount?: boolean;
   onOpenAskAi: (options?: OpenAskAiOptions | null) => void;
   onCloseAskAi: () => void;
@@ -269,8 +263,7 @@ export type AskAiEditorInterface = {
       | null
       | undefined
   ) => void;
-  notifyChangesToInGameEditor: (hotReloadSteps: HotReloadSteps) => void;
-  switchInGameEditorIfNoHotReloadIsNeeded: () => void;
+
   /**
    * Call whenever the AI editor is about to be closed (tab cross, pane close,
    * mobile drawer close, "close all/other tabs", project close...). If an AI
@@ -322,7 +315,7 @@ export const AskAiEditor = React.memo(
         onExtensionInstalled,
         onOpenAskAi,
         onCloseAskAi,
-        gameEditorMode,
+
         continueProcessingFunctionCallsOnMount,
         onCheckoutVersion,
         getOrLoadProjectVersion,
@@ -419,9 +412,7 @@ export const AskAiEditor = React.memo(
       );
 
       const { triggerUnsavedChanges } = React.useContext(UnsavedChangesContext);
-      const givenInGameEditorExtensionErrorIds = React.useRef<Set<number>>(
-        new Set()
-      );
+
       const eventsFunctionsExtensionsState = React.useContext(
         EventsFunctionsExtensionsContext
       );
@@ -895,27 +886,11 @@ export const AskAiEditor = React.memo(
               triggerUnsavedChanges();
             }
 
-            // The errors of the code of extensions in the in-game editor are
-            // given to the orchestrator, which changes the project with the
-            // user.
-            const {
-              functionCallOutputs: functionCallOutputsToSend,
-              newlyGivenErrorIds,
-            } =
-              aiRequestForMessage.mode === 'orchestrator'
-                ? addInGameEditorExtensionErrorsToFunctionCallOutputs({
-                    functionCallOutputs,
-                    errors: getLatestInGameEditorExtensionErrors(),
-                    givenErrorIds: givenInGameEditorExtensionErrorIds.current,
-                    project: upToDateProject,
-                  })
-                : { functionCallOutputs, newlyGivenErrorIds: [] };
-
             const aiRequest: AiRequest = await retryIfFailed({ times: 2 }, () =>
               addMessageToAiRequest(getAuthorizationHeader, {
                 userId: profile.id,
                 aiRequestId,
-                functionCallOutputs: functionCallOutputsToSend,
+                functionCallOutputs,
                 gameProjectJsonUserRelativeKey:
                   preparedAiUserContent.gameProjectJsonUserRelativeKey,
                 gameProjectJson: preparedAiUserContent.gameProjectJson,
@@ -941,9 +916,6 @@ export const AskAiEditor = React.memo(
               })
             );
             updateAiRequest(aiRequest.id, () => aiRequest);
-            newlyGivenErrorIds.forEach((errorId) =>
-              givenInGameEditorExtensionErrorIds.current.add(errorId)
-            );
             setSendingAiRequest(aiRequest.id, false);
             setIsSendingUserMessage(false);
             clearEditorFunctionCallResults(aiRequest.id);
@@ -1422,8 +1394,7 @@ export const AskAiEditor = React.memo(
         onExtensionsModifiedOutsideEditor: noop,
         selectAllInsideEditor: noop,
         startOrOpenChat: onStartOrOpenChat,
-        notifyChangesToInGameEditor: setEditorHotReloadNeeded,
-        switchInGameEditorIfNoHotReloadIsNeeded: noop,
+
         requestClose,
       }));
 
@@ -1909,7 +1880,7 @@ export const renderAskAiEditorContainer = (
         onExtensionInstalled={props.onExtensionInstalled}
         onOpenAskAi={props.onOpenAskAi}
         onCloseAskAi={props.onCloseAskAi}
-        gameEditorMode={props.gameEditorMode}
+
         continueProcessingFunctionCallsOnMount={
           props.extraEditorProps
             ? props.extraEditorProps.continueProcessingFunctionCallsOnMount

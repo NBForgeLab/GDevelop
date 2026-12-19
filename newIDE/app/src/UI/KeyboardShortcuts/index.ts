@@ -372,7 +372,7 @@ export default class KeyboardShortcuts {
       evt.preventDefault();
       onSearch();
     }
-    // "F" alone focuses the view on the selection, like in the in-game editor.
+    // "F" alone focuses the view on the selection.
     if (
       onFocusOnSelection &&
       !this._isControlOrCmdPressed() &&

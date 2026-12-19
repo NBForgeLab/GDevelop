@@ -136,8 +136,7 @@ namespace gdjs {
     private _spellCheck: boolean;
     private _isSubmitted: boolean;
     _renderer:
-      | TextInputRuntimeObjectRenderer
-      | EditorTextInputRuntimeObjectRenderer;
+      TextInputRuntimeObjectRenderer | EditorTextInputRuntimeObjectRenderer;
 
     constructor(
       instanceContainer: gdjs.RuntimeInstanceContainer,
@@ -145,7 +144,6 @@ namespace gdjs {
       instanceData?: InstanceData
     ) {
       super(instanceContainer, objectData, instanceData);
-      const isInGameEdition = instanceContainer.getGame().isInGameEdition();
 
       this._string = objectData.content.initialValue;
       this._placeholder = objectData.content.placeholder;
@@ -160,7 +158,7 @@ namespace gdjs {
       );
       this._borderOpacity = objectData.content.borderOpacity;
       this._borderWidth = objectData.content.borderWidth;
-      this._disabled = isInGameEdition ? true : objectData.content.disabled;
+      this._disabled = objectData.content.disabled;
       this._readOnly = objectData.content.readOnly;
       this._spellCheck =
         objectData.content.spellCheck !== undefined
@@ -177,9 +175,10 @@ namespace gdjs {
           ? objectData.content.paddingY
           : 1;
       this._isSubmitted = false;
-      this._renderer = isInGameEdition
-        ? new gdjs.EditorTextInputRuntimeObjectRenderer(this, instanceContainer)
-        : new gdjs.TextInputRuntimeObjectRenderer(this, instanceContainer);
+      this._renderer = new gdjs.TextInputRuntimeObjectRenderer(
+        this,
+        instanceContainer
+      );
 
       // *ALWAYS* call `this.onCreated()` at the very end of your object constructor.
       this.onCreated();
@@ -590,9 +589,6 @@ namespace gdjs {
     }
 
     setDisabled(value: boolean) {
-      if (this.getInstanceContainer().getGame().isInGameEdition()) {
-        return;
-      }
       this._disabled = value;
       this._renderer.updateDisabled();
     }

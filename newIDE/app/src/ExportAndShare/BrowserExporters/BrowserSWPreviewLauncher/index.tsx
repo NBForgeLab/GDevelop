@@ -27,19 +27,18 @@ import {
   getBrowserSWPreviewBaseUrl,
   getBrowserSWPreviewRootUrl,
 } from './BrowserSWPreviewIndexedDB';
-import { setEmbeddedGameFramePreviewLocation } from '../../../EmbeddedGame/EmbeddedGameFrame';
+
 import { setGameplayTestFramePreviewLocation } from '../../../GameplayTests/GameplayTestFrame';
 import { immediatelyOpenNewPreviewWindow } from '../BrowserPreview/BrowserPreviewWindow';
 
 let nextPreviewId = 1;
 
 const preparePreviewFiles = async ({
-  isForInGameEdition,
   isForGameplayTest,
   gameSessionId,
 }: {
   gameSessionId?: string;
-  isForInGameEdition: boolean;
+
   isForGameplayTest: boolean;
 }): Promise<{
   outputDir: string;
@@ -56,9 +55,7 @@ const preparePreviewFiles = async ({
       ? getGameViewDirectoryName(gameSessionId)
       : isForGameplayTest
         ? 'gameplay-test-preview'
-        : isForInGameEdition
-          ? 'in-game-editor-preview'
-          : 'preview'
+        : 'preview'
   }`;
 
   console.log(
@@ -100,29 +97,27 @@ export default class BrowserSWPreviewLauncher extends React.Component<
   immediatelyPreparePreviewWindows = (
     options: PreparePreviewWindowsOptions
   ): Array<WindowProxy> | null => {
-    const debuggerIds = options.isForInGameEdition
-      ? this.getPreviewDebuggerServer().getExistingEmbeddedGameFrameDebuggerIds()
-      : this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
+    const debuggerIds =
+      this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
     const shouldHotReload = options.hotReload && !!debuggerIds.length;
 
     // Immediately open windows (otherwise Safari will block the window opening if done after
     // an asynchronous operation).
-    const previewWindows =
-      shouldHotReload || options.isForInGameEdition
-        ? []
-        : Array.from({ length: options.numberOfWindows }, () => {
-            try {
-              return immediatelyOpenNewPreviewWindow(options.project);
-            } catch (error) {
-              console.error(
-                '[BrowserSWPreviewLauncher] Unable to open a new preview window - this window will be ignored:',
-                error
-              );
-              return null;
-            }
-          }).filter((windowProxy): windowProxy is WindowProxy =>
-            Boolean(windowProxy)
-          );
+    const previewWindows = shouldHotReload
+      ? []
+      : Array.from({ length: options.numberOfWindows }, () => {
+          try {
+            return immediatelyOpenNewPreviewWindow(options.project);
+          } catch (error) {
+            console.error(
+              '[BrowserSWPreviewLauncher] Unable to open a new preview window - this window will be ignored:',
+              error
+            );
+            return null;
+          }
+        }).filter((windowProxy): windowProxy is WindowProxy =>
+          Boolean(windowProxy)
+        );
 
     return previewWindows;
   };
@@ -147,9 +142,8 @@ export default class BrowserSWPreviewLauncher extends React.Component<
       previewOptions
     );
 
-    const debuggerIds = previewOptions.isForInGameEdition
-      ? this.getPreviewDebuggerServer().getExistingEmbeddedGameFrameDebuggerIds()
-      : this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
+    const debuggerIds =
+      this.getPreviewDebuggerServer().getExistingPreviewDebuggerIds();
     const shouldHotReload =
       previewOptions.hotReload &&
       !previewOptions.isForGameplayTest &&
@@ -171,7 +165,6 @@ export default class BrowserSWPreviewLauncher extends React.Component<
     try {
       const { gdjsRoot, outputDir, browserSWFileSystem } =
         await preparePreviewFiles({
-          isForInGameEdition: previewOptions.isForInGameEdition,
           isForGameplayTest: !!previewOptions.isForGameplayTest,
           gameSessionId: previewOptions.gameView?.sessionId,
         });
@@ -189,10 +182,7 @@ export default class BrowserSWPreviewLauncher extends React.Component<
           exporter.setCodeOutputDirectory(outputDir);
           previewExportOptions.setLayoutName(sceneName);
           previewExportOptions.setIsDevelopmentEnvironment(Window.isDev());
-          previewExportOptions.setIsInGameEdition(
-            previewOptions.isForInGameEdition
-          );
-          previewExportOptions.setEditorId(previewOptions.editorId || '');
+
           if (externalLayoutName) {
             previewExportOptions.setExternalLayoutName(externalLayoutName);
           }
@@ -213,10 +203,6 @@ export default class BrowserSWPreviewLauncher extends React.Component<
             previewExportOptions.setIncludeFileHash(includeFile, hash);
           }
 
-          // TODO Filter according to isForInGameEdition because the first game preview
-          // won't necessarily be the first debugger.
-          // It doesn't have any side effect because when it wont actually do an hot-reload
-          // since the game preview doesn't exist yet.
           if (shouldHotReload) {
             previewExportOptions.setShouldClearExportFolder(
               previewOptions.shouldHardReload
@@ -291,28 +277,6 @@ export default class BrowserSWPreviewLauncher extends React.Component<
               previewOptions.captureOptions.previewVideo.isRecordedByUser
             );
           }
-          const editorCameraState = previewOptions.editorCameraState;
-          if (editorCameraState) {
-            previewExportOptions.setEditorCameraState3D(
-              editorCameraState.camera3D.cameraMode,
-              editorCameraState.camera3D.positionX,
-              editorCameraState.camera3D.positionY,
-              editorCameraState.camera3D.positionZ,
-              editorCameraState.camera3D.rotationAngle,
-              editorCameraState.camera3D.elevationAngle,
-              editorCameraState.camera3D.distance
-            );
-            previewExportOptions.setEditorCameraState2D(
-              editorCameraState.camera2D.centerX,
-              editorCameraState.camera2D.centerY,
-              editorCameraState.camera2D.zoom
-            );
-          }
-          if (previewOptions.inGameEditorSettings) {
-            previewExportOptions.setInGameEditorSettingsJson(
-              JSON.stringify(previewOptions.inGameEditorSettings)
-            );
-          }
 
           // The token, if any, to be used to read resources on GDevelop Cloud buckets.
           const gdevelopResourceToken = getGDevelopResourceJwtToken();
@@ -339,13 +303,7 @@ export default class BrowserSWPreviewLauncher extends React.Component<
           }
           if (previewOptions.gameView) {
             previewOptions.gameView.onReady(outputDir + '/index.html');
-          } else if (previewOptions.isForInGameEdition) {
-            setEmbeddedGameFramePreviewLocation({
-              previewIndexHtmlLocation: outputDir + '/index.html',
-            });
-          }
-
-          if (previewOptions.isForGameplayTest) {
+          } else if (previewOptions.isForGameplayTest) {
             // The preview is shown in (and run by) the gameplay test frame:
             // no window to open.
             setGameplayTestFramePreviewLocation({
@@ -382,7 +340,6 @@ export default class BrowserSWPreviewLauncher extends React.Component<
                 this.getPreviewDebuggerServer().sendMessage(debuggerId, {
                   command: 'hotReload',
                   payload: {
-                    shouldReloadResources: previewOptions.shouldReloadResources,
                     projectData,
                     runtimeGameOptions,
                   },
@@ -402,12 +359,6 @@ export default class BrowserSWPreviewLauncher extends React.Component<
               }
             });
           } else if (previewWindows) {
-            if (previewOptions.isForInGameEdition) {
-              setEmbeddedGameFramePreviewLocation({
-                previewIndexHtmlLocation: outputDir + '/index.html',
-              });
-            }
-
             console.log(
               '[BrowserSWPreviewLauncher] Opening new preview window(s)...'
             );
