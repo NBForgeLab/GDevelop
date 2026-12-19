@@ -36,6 +36,7 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
   _shouldNotRotate: boolean = false;
   _textureWidth = 32;
   _textureHeight = 32;
+  private geometryReady: Promise<void> = Promise.resolve();
   private _lastPixiBoundsKey = '';
 
   constructor(
@@ -65,7 +66,6 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     this._pixiObject = new PIXI.Graphics();
     this._pixiContainer.addChild(this._pixiObject);
 
-    this.updateSprite();
     // CW winding inside -Y scaled container3D keeps world triangles CCW.
     const geometry = new PIXI3D.Geometry3D({
       positions: new Float32Array([
@@ -204,62 +204,48 @@ export default class RenderedSprite3DInstance extends Rendered3DInstance<
     return true;
   }
 
-  async updateTextureAndSprite(): Promise<void> {
+  waitForGeometry(): Promise<void> {
+    return this.geometryReady;
+  }
+
+  updateTextureAndSprite(): Promise<void> {
     this.updateSprite();
     const sprite = this._sprite;
-    // An empty image name will display a place holder.
     const imageName = sprite ? sprite.getImageName() : '';
+    const originX = sprite ? sprite.getOrigin().getX() : 0;
+    const originY = sprite ? sprite.getOrigin().getY() : 0;
+    const center =
+      sprite && !sprite.isDefaultCenterPoint() ? sprite.getCenter() : null;
+    const centerX = center?.getX();
+    const centerY = center?.getY();
 
-    // Note that `getPIXITexture` could be refactored to return a promise
-    // to make it nicer to use (no need to use "once('update')" pattern).
-    const texture = this._pixiResourcesLoader.getPIXITexture(
-      this._project,
-      imageName
-    );
-
-    if (
-      !texture.source ||
-      texture.source.destroyed ||
-      texture.source.width === 0 ||
-      texture.source.height === 0
-    ) {
-      // Post pone texture update if texture is not loaded.
-      texture.once('update', () => {
-        if (this._wasDestroyed) return;
-        this.updateTextureAndSprite();
-      });
-      return;
-    }
-    this._textureWidth = texture.width;
-    this._textureHeight = texture.height;
-
-    const material = await this._pixiResourcesLoader.get3DMaterial(
-      this._project,
-      imageName,
-      {
+    // The material loader waits for the image. Measure the actual plane texture,
+    // never the temporary texture shown while the resource is loading.
+    const ready = this._pixiResourcesLoader
+      .get3DMaterial(this._project, imageName, {
         useTransparentTexture: true,
         forceBasicMaterial: true,
-      }
+      })
+      .then((material) => {
+        if (this._wasDestroyed || this.geometryReady !== ready) return;
+        const texture = material.textures.baseColor;
+        if (!texture)
+          throw new Error(`Missing texture for 3D sprite "${imageName}".`);
+        this._textureWidth = texture.width;
+        this._textureHeight = texture.height;
+        this._originX = originX;
+        this._originY = originY;
+        this._centerX = centerX ?? texture.width / 2;
+        this._centerY = centerY ?? texture.height / 2;
+        if (this._object3D) this._object3D.material = material;
+        this.update3DObject();
+      });
+    this.geometryReady = ready;
+    // Viewport updates are synchronous. Keep the rejection observable to queries.
+    ready.catch((error) =>
+      console.error('Unable to load 3D sprite', imageName, error)
     );
-    if (this._wasDestroyed) return;
-    if (this._object3D) {
-      this._object3D.material = material;
-    }
-
-    this._originX = sprite ? sprite.getOrigin().getX() : 0;
-    this._originY = sprite ? sprite.getOrigin().getY() : 0;
-
-    const isDefaultCenterPoint = sprite ? sprite.isDefaultCenterPoint() : true;
-    if (isDefaultCenterPoint) {
-      this._centerX = this._textureWidth / 2;
-      this._centerY = this._textureHeight / 2;
-    } else if (sprite) {
-      const center = sprite.getCenter();
-      this._centerX = center.getX();
-      this._centerY = center.getY();
-    }
-
-    this.update3DObject();
+    return ready;
   }
 
   update(): void {

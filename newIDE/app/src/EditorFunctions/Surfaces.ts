@@ -1,11 +1,8 @@
 import {
-  enableInGameEditor,
-  raycastInGameEditor,
-  updateInGameEditor,
-  type InGameEditorEditedLocation,
-  type InGameEditorRay,
-  type InGameEditorRaycastHit,
-} from '../EmbeddedGame/InGameEditorQueries';
+  raycastSurfaces,
+  type SurfaceRay,
+  type SurfaceHit,
+} from './SurfaceRaycast';
 import { type ResolvedScope } from './Scope';
 import { type EditorCallbacks } from './index';
 import { type ObjectSizeInfo } from './Utils';
@@ -33,20 +30,9 @@ type SurfacesMode = '3d' | '2d';
 // far to find every surface below a position.
 const BEYOND_EVERYTHING_DISTANCE = 1000000;
 
-// Rays are sent in batches, each one sent again until the in-game editor
-// answers it (it can miss one while it loads a scene). The call fails only
-// when the in-game editor stops answering, however many rays there are.
-const RAYS_PER_MESSAGE = 500;
-const IN_GAME_EDITOR_SILENCE_TIMEOUT_MS = 20000;
-const IN_GAME_EDITOR_READY_TIMEOUT_MS = 20000;
 // The points of the grids of all the instances described in one call, to
 // keep it to a few seconds: the grids are made coarser beyond.
 const MAX_GRID_POINTS = 4096;
-const IN_GAME_EDITOR_POLLING_DELAY_MS = 200;
-
-const delay = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -177,93 +163,32 @@ export const parseSurfaceOptions = ({
   };
 };
 
-/**
- * What the in-game editor shows for a scope (a scene, an external layout or a
- * variant of a custom object), and how to open its editor. Null for the other
- * scopes.
- */
-const getScopeEditor = (
-  resolvedScope: ResolvedScope
-): {
-  location: InGameEditorEditedLocation;
-  open: (editorCallbacks: EditorCallbacks) => void;
-} | null => {
+const openScope = (scope: ResolvedScope, callbacks: EditorCallbacks): void => {
   const {
-    layout,
-    externalLayout,
     eventsFunctionsExtension,
     eventsBasedObject,
     variant,
     isDefaultVariant,
-  } = resolvedScope;
+    externalLayout,
+    layout,
+  } = scope;
   if (eventsFunctionsExtension && eventsBasedObject && variant) {
-    const extensionName = eventsFunctionsExtension.getName();
-    const objectName = eventsBasedObject.getName();
-    // The default variant is shown with an empty name.
-    const variantName = isDefaultVariant ? '' : variant.getName();
-    return {
-      location: {
-        sceneName: null,
-        externalLayoutName: null,
-        eventsBasedObjectType: `${extensionName}::${objectName}`,
-        eventsBasedObjectVariantName: variantName,
-      },
-      open: (editorCallbacks) =>
-        editorCallbacks.onOpenCustomObjectEditor(
-          extensionName,
-          objectName,
-          variantName
-        ),
-    };
-  }
-  if (!layout) return null;
-  return {
-    location: {
-      sceneName: layout.getName(),
-      externalLayoutName: externalLayout ? externalLayout.getName() : null,
-      eventsBasedObjectType: null,
-      eventsBasedObjectVariantName: null,
-    },
-    open: (editorCallbacks) => {
-      if (externalLayout) {
-        editorCallbacks.onOpenExternalLayout(externalLayout.getName());
-      } else {
-        editorCallbacks.onOpenLayout(layout.getName(), {
-          openEventsEditor: false,
-          openSceneEditor: true,
-          focusWhenOpened: 'scene',
-        });
-      }
-    },
-  };
+    callbacks.onOpenCustomObjectEditor(
+      eventsFunctionsExtension.getName(),
+      eventsBasedObject.getName(),
+      isDefaultVariant ? '' : variant.getName()
+    );
+  } else if (externalLayout)
+    callbacks.onOpenExternalLayout(externalLayout.getName());
+  else if (layout)
+    callbacks.onOpenLayout(layout.getName(), {
+      openEventsEditor: false,
+      openSceneEditor: true,
+      focusWhenOpened: 'scene',
+    });
 };
 
-const isShowingScope = (
-  editedLocation: InGameEditorEditedLocation | null,
-  resolvedScope: ResolvedScope
-): boolean => {
-  const scopeEditor = getScopeEditor(resolvedScope);
-  if (!editedLocation || !scopeEditor) return false;
-  const { location } = scopeEditor;
-  // The in-game editor answers in JSON: a field it left undefined is missing.
-  return (
-    (editedLocation.sceneName || null) === location.sceneName &&
-    (editedLocation.externalLayoutName || null) ===
-      location.externalLayoutName &&
-    (editedLocation.eventsBasedObjectType || null) ===
-      location.eventsBasedObjectType &&
-    (editedLocation.eventsBasedObjectVariantName || null) ===
-      (location.eventsBasedObjectVariantName || null)
-  );
-};
-
-/**
- * Open the scene, external layout or custom object variant of a scope in the
- * editor and wait for the in-game editor to show it with the last changes of
- * the project, as it is what finds the surfaces.
- * @returns What was done, to be told in the result of the call.
- */
-const showScopeInInGameEditor = async ({
+const showScopeInEditor = ({
   resolvedScope,
   sendChangesToEditor,
   editorCallbacks,
@@ -271,136 +196,52 @@ const showScopeInInGameEditor = async ({
   resolvedScope: ResolvedScope;
   sendChangesToEditor: () => void;
   editorCallbacks: EditorCallbacks;
-}): Promise<
-  | {
-      success: true;
-      message: string;
-    }
-  | {
-      success: false;
-      message: string;
-    }
-> => {
-  const { label } = resolvedScope;
-  const scopeEditor = getScopeEditor(resolvedScope);
-  if (!scopeEditor) {
+}) => {
+  if (!resolvedScope.initialInstances || !resolvedScope.layersContainer)
     return {
-      success: false,
-      message: `Surfaces can only be found in a scene, an external layout or a custom object variant, not in ${label}: give the positions without \`drop_to_surface\`/\`surface_beneath\`.`,
+      success: false as const,
+      message: `Surfaces can only be found in a scene, an external layout or a custom object variant, not in ${resolvedScope.label}.`,
     };
-  }
-
-  // The calls made before in the same batch may have changed the surfaces.
   sendChangesToEditor();
-  const wasInGameEditorDisabled = updateInGameEditor() === 'disabled';
-  if (wasInGameEditorDisabled) enableInGameEditor();
-  scopeEditor.open(editorCallbacks);
-
-  const deadline = Date.now() + IN_GAME_EDITOR_READY_TIMEOUT_MS;
-  let lastError: unknown = null;
-  while (Date.now() < deadline) {
-    await delay(IN_GAME_EDITOR_POLLING_DELAY_MS);
-    if (updateInGameEditor() !== 'up-to-date') continue;
-    try {
-      const { editedLocation } = await raycastInGameEditor({
-        rays: [],
-        mode: '3d',
-        includedObjectNames: null,
-        excludedObjectNames: [],
-        excludedInstanceUuids: [],
-      });
-      if (isShowingScope(editedLocation, resolvedScope)) {
-        return {
-          success: true,
-          message: `${
-            wasInGameEditorDisabled
-              ? 'Switched the scene editor to the 3D editor and opened'
-              : 'Opened'
-          } ${label} in the editor to find the surfaces.`,
-        };
-      }
-    } catch (error) {
-      lastError = error;
-    }
-  }
+  openScope(resolvedScope, editorCallbacks);
   return {
-    success: false,
-    message: `Surfaces could not be found: the 3D editor did not show ${label} in time${
-      lastError ? ` (${getErrorMessage(lastError)})` : ''
-    }. Nothing was changed. Retry, or give the positions without \`drop_to_surface\`/\`surface_beneath\`.`,
+    success: true as const,
+    message: `Opened ${resolvedScope.label} in the editor to find the surfaces.`,
   };
 };
 
-/**
- * Find the first instance hit by each ray in the scope shown by the in-game
- * editor (see `showScopeInInGameEditor`).
- */
 const castRaysInScope = async ({
+  project,
   resolvedScope,
   rays,
   mode,
   surfaceOptions,
   excludedInstanceUuids,
 }: {
+  project: gdProject;
   resolvedScope: ResolvedScope;
-  rays: Array<InGameEditorRay>;
+  rays: SurfaceRay[];
   mode: SurfacesMode;
   surfaceOptions: SurfaceOptions;
-  excludedInstanceUuids: Array<string>;
-}): Promise<
-  | {
-      success: true;
-      hits: Array<InGameEditorRaycastHit | null>;
-    }
-  | {
-      success: false;
-      message: string;
-    }
-> => {
-  const hits: Array<InGameEditorRaycastHit | null> = [];
-  for (let index = 0; index < rays.length; index += RAYS_PER_MESSAGE) {
-    const deadline = Date.now() + IN_GAME_EDITOR_SILENCE_TIMEOUT_MS;
-    let result = null;
-    let lastError: unknown = null;
-    while (!result) {
-      if (Date.now() > deadline) {
-        return {
-          success: false,
-          message: `Surfaces could not be found: the 3D editor did not answer${
-            lastError ? ` (${getErrorMessage(lastError)})` : ''
-          }. Nothing was changed. Retry, or give the positions without \`drop_to_surface\`/\`surface_beneath\`.`,
-        };
-      }
-      try {
-        const answer = await raycastInGameEditor({
-          rays: rays.slice(index, index + RAYS_PER_MESSAGE),
-          mode,
-          includedObjectNames: surfaceOptions.includedObjectNames,
-          excludedObjectNames: surfaceOptions.excludedObjectNames,
-          excludedInstanceUuids,
-        });
-        if (!answer.editedLocation) {
-          // The in-game editor is loading a scene.
-          await delay(IN_GAME_EDITOR_POLLING_DELAY_MS);
-          continue;
-        }
-        if (!isShowingScope(answer.editedLocation, resolvedScope)) {
-          return {
-            success: false,
-            message: `Surfaces could not be found: the 3D editor stopped showing ${
-              resolvedScope.label
-            } (another scene was opened). Nothing was changed. Retry.`,
-          };
-        }
-        result = answer;
-      } catch (error) {
-        lastError = error;
-        await delay(IN_GAME_EDITOR_POLLING_DELAY_MS);
-      }
-    }
-    hits.push(...result.hits);
+  excludedInstanceUuids: string[];
+}) => {
+  try {
+    const { hits } = await raycastSurfaces({
+      project,
+      scope: resolvedScope,
+      rays,
+      mode,
+      includedObjectNames: surfaceOptions.includedObjectNames,
+      excludedObjectNames: surfaceOptions.excludedObjectNames,
+      excludedInstanceUuids,
+    });
+    return { success: true as const, hits };
+  } catch (error) {
+    return {
+      success: false as const,
+      message: `Surfaces could not be found: ${getErrorMessage(error)}. Nothing was changed.`,
+    };
   }
-  return { success: true, hits };
 };
 
 /**
@@ -436,7 +277,7 @@ const makeDownwardRay = (
   from: ReadonlyArray<number>,
   up: SurfaceUp,
   length: number = BEYOND_EVERYTHING_DISTANCE * 2
-): InGameEditorRay => {
+): SurfaceRay => {
   const [x, y, z = 0] = from;
   return up === 'z'
     ? { from: [x, y, z], to: [x, y, z - length] }
@@ -445,7 +286,7 @@ const makeDownwardRay = (
 
 /** How a hit is told in the results of a call. */
 const describeHit = (
-  hit: InGameEditorRaycastHit,
+  hit: SurfaceHit,
   up: SurfaceUp,
   mode: SurfacesMode
 ): string => {
@@ -460,8 +301,7 @@ const describeHit = (
 const MAX_DESCRIBED_DROPPED_INSTANCES = 20;
 
 /**
- * Drop instances down onto the first surface below them, shown by the
- * in-game editor: the middle of the bottom of their box is put on it.
+ * Place the middle of each instance’s bottom face on the first surface below it.
  * - Instances just placed by a brush (their origin is the brush position)
  * fall from there, or from beyond everything with `isFromAboveEverything`.
  * - Instances kept in place fall from where they are: from above everything
@@ -469,6 +309,7 @@ const MAX_DESCRIBED_DROPPED_INSTANCES = 20;
  * The instances are never a surface for each other.
  */
 export const dropInstancesOnSurfaces = async ({
+  project,
   resolvedScope,
   sendChangesToEditor,
   editorCallbacks,
@@ -480,6 +321,7 @@ export const dropInstancesOnSurfaces = async ({
   getInstanceSize,
   objectSizeInfo,
 }: {
+  project: gdProject;
   resolvedScope: ResolvedScope;
   sendChangesToEditor: () => void;
   editorCallbacks: EditorCallbacks;
@@ -538,13 +380,14 @@ export const dropInstancesOnSurfaces = async ({
     drops.push({ instance, brushPoint, rayStart, bottomCenterOffset });
   }
 
-  const showScope = await showScopeInInGameEditor({
+  const showScope = showScopeInEditor({
     resolvedScope,
     sendChangesToEditor,
     editorCallbacks,
   });
   if (!showScope.success) return showScope;
   const castRays = await castRaysInScope({
+    project,
     resolvedScope,
     rays: drops.map(({ rayStart }) => makeDownwardRay(rayStart, up)),
     mode,
@@ -654,6 +497,7 @@ type SurfaceGrid = {
  * `-y`).
  */
 export const getSurfacesOfInstances = async ({
+  project,
   resolvedScope,
   sendChangesToEditor,
   editorCallbacks,
@@ -661,6 +505,7 @@ export const getSurfacesOfInstances = async ({
   surfaceOptions,
   grid,
 }: {
+  project: gdProject;
   resolvedScope: ResolvedScope;
   sendChangesToEditor: () => void;
   editorCallbacks: EditorCallbacks;
@@ -701,7 +546,7 @@ export const getSurfacesOfInstances = async ({
     : null;
 
   const raysByMode: {
-    [key in SurfacesMode]: Array<InGameEditorRay>;
+    [key in SurfacesMode]: Array<SurfaceRay>;
   } = {
     '3d': [],
     '2d': [],
@@ -743,19 +588,20 @@ export const getSurfacesOfInstances = async ({
     return { beneathRayIndex, gridRayIndex, xs, ys: noSteps };
   });
 
-  const showScope = await showScopeInInGameEditor({
+  const showScope = showScopeInEditor({
     resolvedScope,
     sendChangesToEditor,
     editorCallbacks,
   });
   if (!showScope.success) return showScope;
   const hitsByMode: {
-    [key in SurfacesMode]: Array<InGameEditorRaycastHit | null>;
+    [key in SurfacesMode]: Array<SurfaceHit | null>;
   } = { '3d': [], '2d': [] };
   const modes: Array<SurfacesMode> = ['3d', '2d'];
   for (const mode of modes) {
     if (raysByMode[mode].length === 0) continue;
     const castRays = await castRaysInScope({
+      project,
       resolvedScope,
       rays: raysByMode[mode],
       mode,
@@ -778,8 +624,7 @@ export const getSurfacesOfInstances = async ({
       const isZUp = up === 'z';
       const hits = hitsByMode[mode];
       const { beneathRayIndex, gridRayIndex, xs, ys } = plannedRays[index];
-      const getHitHeight = (hit: InGameEditorRaycastHit): number =>
-        isZUp ? hit.z : hit.y;
+      const getHitHeight = (hit: SurfaceHit): number => (isZUp ? hit.z : hit.y);
 
       const beneathHit = hits[beneathRayIndex];
       const surfaceBeneath: SurfaceBeneath | null = beneathHit
@@ -801,9 +646,9 @@ export const getSurfacesOfInstances = async ({
         gridRayIndex + (isZUp ? xs.length * ys.length : xs.length)
       );
       // The highest point has the greatest Z, or the smallest Y with `-y`.
-      const getElevation = (hit: InGameEditorRaycastHit): number =>
+      const getElevation = (hit: SurfaceHit): number =>
         isZUp ? hit.z : -hit.y;
-      const toPoint = (hit: InGameEditorRaycastHit): SurfacePoint =>
+      const toPoint = (hit: SurfaceHit): SurfacePoint =>
         isZUp
           ? {
               x: roundHeight(hit.x),
@@ -811,7 +656,7 @@ export const getSurfacesOfInstances = async ({
               z: roundHeight(hit.z),
             }
           : { x: roundHeight(hit.x), y: roundHeight(hit.y) };
-      const hitsFromHighest: Array<InGameEditorRaycastHit> = [];
+      const hitsFromHighest: Array<SurfaceHit> = [];
       gridHits.forEach((hit) => {
         if (hit) hitsFromHighest.push(hit);
       });

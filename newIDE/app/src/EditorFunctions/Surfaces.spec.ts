@@ -1,43 +1,18 @@
 import { editorFunctions, type EditorFunctionGenericOutput } from './index';
 import { makeFakeLaunchFunctionOptionsWithProject } from './TestHelpers';
-import {
-  type InGameEditorEditedLocation,
-  type InGameEditorRaycastRequest,
-  type InGameEditorRaycastResult,
-} from '../EmbeddedGame/InGameEditorQueries';
-
-// The in-game editor runs the game in a frame: it is replaced by a fake one
-// showing a scene with a ground and a platform.
-const mockRaycastInGameEditor = jest.fn<
-  Promise<InGameEditorRaycastResult>,
-  [InGameEditorRaycastRequest]
->();
-const mockUpdateInGameEditor = jest.fn<string, []>();
-const mockEnableInGameEditor = jest.fn<void, []>();
-jest.mock('../EmbeddedGame/InGameEditorQueries', () => ({
-  updateInGameEditor: () => mockUpdateInGameEditor(),
-  enableInGameEditor: () => mockEnableInGameEditor(),
-  raycastInGameEditor: (request: InGameEditorRaycastRequest) =>
-    mockRaycastInGameEditor(request),
+import type { SurfaceQuery, SurfaceResult } from './SurfaceRaycast';
+const mockRaycast = jest.fn<Promise<SurfaceResult>, [SurfaceQuery]>();
+jest.mock('./SurfaceRaycast', () => ({
+  raycastSurfaces: (request: SurfaceQuery) => mockRaycast(request),
 }));
-
 const gd: libGDevelop = global.gd;
-
-const testSceneLocation: InGameEditorEditedLocation = {
-  sceneName: 'TestScene',
-  externalLayoutName: null,
-  eventsBasedObjectType: null,
-  eventsBasedObjectVariantName: null,
-};
-let mockShownLocation: InGameEditorEditedLocation = testSceneLocation;
-
 /**
- * The scene shown by the fake in-game editor: in 3D, a ground at Z = 100,
+ * The test geometry: in 3D, a ground at Z = 100,
  * and in 2D, a platform at Y = 300, both from X = 0 to X = 1000.
  */
 const raycastOnGroundAndPlatform = async (
-  request: InGameEditorRaycastRequest
-): Promise<InGameEditorRaycastResult> => {
+  request: SurfaceQuery
+): Promise<SurfaceResult> => {
   const surface =
     request.mode === '3d'
       ? { objectName: 'Ground', instanceUuid: 'ground-instance-uuid' }
@@ -47,7 +22,6 @@ const raycastOnGroundAndPlatform = async (
     (!!request.includedObjectNames &&
       !request.includedObjectNames.includes(surface.objectName));
   return {
-    editedLocation: mockShownLocation,
     hits: request.rays.map(({ from, to }) => {
       if (isSurfaceIgnored || from[0] < 0 || from[0] > 1000) return null;
       if (request.mode === '3d') {
@@ -66,7 +40,7 @@ const getInstanceOutputs = (
   result: EditorFunctionGenericOutput
 ): Array<Record<string, any>> => result.instances || [];
 
-describe('finding surfaces with the in-game editor', () => {
+describe('finding surfaces in editor geometry', () => {
   let project: gdProject;
   let testScene: gdLayout;
 
@@ -99,12 +73,8 @@ describe('finding surfaces with the in-game editor', () => {
       .getObjectGroups()
       .insertNew('Grounds', 0)
       .addObject('Ground');
-    mockShownLocation = testSceneLocation;
-    mockUpdateInGameEditor.mockReset();
-    mockUpdateInGameEditor.mockReturnValue('up-to-date');
-    mockEnableInGameEditor.mockReset();
-    mockRaycastInGameEditor.mockReset();
-    mockRaycastInGameEditor.mockImplementation(raycastOnGroundAndPlatform);
+    mockRaycast.mockReset();
+    mockRaycast.mockImplementation(raycastOnGroundAndPlatform);
   });
 
   afterEach(() => {
@@ -146,34 +116,10 @@ describe('finding surfaces with the in-game editor', () => {
       },
     });
 
-  // The editor waits for the in-game editor: let the time pass.
-  const runLettingTimePass = async <T>(run: () => Promise<T>): Promise<T> => {
-    jest.useFakeTimers();
-    try {
-      let isDone = false;
-      const promise = run();
-      promise.then(
-        () => {
-          isDone = true;
-        },
-        () => {
-          isDone = true;
-        }
-      );
-      while (!isDone) {
-        jest.advanceTimersByTime(1000);
-        for (let index = 0; index < 20; index++) await Promise.resolve();
-      }
-      return promise;
-    } finally {
-      jest.useRealTimers();
-    }
-  };
-
   describe('put_3d_instances with drop_to_surface', () => {
     it('sends the changes made before in the batch to the editor before finding surfaces', async () => {
       const calls: Array<string> = [];
-      mockRaycastInGameEditor.mockImplementation(async (request) => {
+      mockRaycast.mockImplementation(async (request) => {
         calls.push('raycast');
         return raycastOnGroundAndPlatform(request);
       });
@@ -219,7 +165,7 @@ describe('finding surfaces with the in-game editor', () => {
           'rests on "Ground" (instance ground-ins) at Z=100'
         )
       );
-      const [request] = mockRaycastInGameEditor.mock.calls
+      const [request] = mockRaycast.mock.calls
         .map(([request]) => request)
         .filter((request) => request.rays.length > 0);
       expect(request.rays).toEqual([
@@ -257,7 +203,7 @@ describe('finding surfaces with the in-game editor', () => {
       expect(result.success).toBe(true);
       // The ground is above: the house stays at the brush position.
       expect(getInstancePositions()).toEqual([[250, 350, 50]]);
-      const raysRequest = mockRaycastInGameEditor.mock.calls
+      const raysRequest = mockRaycast.mock.calls
         .map(([request]) => request)
         .find((request) => request.rays.length > 0);
       expect(raysRequest && raysRequest.rays).toEqual([
@@ -305,60 +251,45 @@ describe('finding surfaces with the in-game editor', () => {
 
       expect(result.success).toBe(true);
       expect(getInstancePositions()).toEqual([[250, 350, 100]]);
-      const raysRequest = mockRaycastInGameEditor.mock.calls
+      const raysRequest = mockRaycast.mock.calls
         .map(([request]) => request)
         .find((request) => request.rays.length > 0);
       expect(raysRequest && raysRequest.excludedInstanceUuids).toHaveLength(1);
     });
 
-    it('changes nothing when the in-game editor does not answer', async () => {
+    it('changes nothing when geometry loading fails', async () => {
       await putInstances('put_3d_instances', {
         object_name: 'House',
         brush_kind: 'point',
         brush_position: '0,0,500',
       });
-      mockRaycastInGameEditor.mockImplementation(async (request) => {
-        if (request.rays.length === 0)
-          return { editedLocation: testSceneLocation, hits: [] };
+      mockRaycast.mockImplementation(async (request) => {
         throw new Error('Timeout');
       });
 
-      const result = await runLettingTimePass(() =>
-        putInstances('put_3d_instances', {
-          object_name: 'House',
-          brush_kind: 'point',
-          brush_position: '300,400',
-          new_instances_count: 2,
-          existing_instance_ids: getInstances()[0]
-            .getPersistentUuid()
-            .slice(0, 10),
-          instances_size: '100,100,50',
-          drop_to_surface: {},
-        })
-      );
+      const result = await putInstances('put_3d_instances', {
+        object_name: 'House',
+        brush_kind: 'point',
+        brush_position: '300,400',
+        new_instances_count: 2,
+        existing_instance_ids: getInstances()[0]
+          .getPersistentUuid()
+          .slice(0, 10),
+        instances_size: '100,100,50',
+        drop_to_surface: {},
+      });
 
       expect(result.success).toBe(false);
       expect(result.message).toEqual(
         expect.stringContaining(
-          'Surfaces could not be found: the 3D editor did not answer (Timeout). Nothing was changed.'
+          'Surfaces could not be found: Timeout. Nothing was changed.'
         )
       );
       expect(getInstancePositions()).toEqual([[0, 0, 500]]);
       expect(getInstances()[0].hasCustomSize()).toBe(false);
     });
 
-    it('finds the scene shown when the in-game editor leaves out the unset fields of its location', async () => {
-      // After a hot reload, the in-game editor has no external layout nor
-      // custom object: its answer, sent as JSON, has none of these fields.
-      mockShownLocation = JSON.parse(
-        JSON.stringify({
-          sceneName: 'TestScene',
-          externalLayoutName: undefined,
-          eventsBasedObjectType: undefined,
-          eventsBasedObjectVariantName: undefined,
-        })
-      );
-
+    it('resolves the scene without serialized location metadata', async () => {
       const result = await putInstances('put_3d_instances', {
         object_name: 'House',
         brush_kind: 'point',
@@ -371,9 +302,7 @@ describe('finding surfaces with the in-game editor', () => {
       expect(getInstancePositions()).toEqual([[250, 350, 100]]);
     });
 
-    it('switches the scene editors to the in-game editor when it is not used', async () => {
-      mockUpdateInGameEditor.mockReturnValueOnce('disabled');
-
+    it('uses the current project and scene without launching a preview', async () => {
       const result = await putInstances('put_3d_instances', {
         object_name: 'House',
         brush_kind: 'point',
@@ -382,10 +311,12 @@ describe('finding surfaces with the in-game editor', () => {
         drop_to_surface: {},
       });
 
-      expect(mockEnableInGameEditor).toHaveBeenCalled();
+      expect(mockRaycast.mock.calls[0][0].scope.layout?.ptr).toBe(
+        testScene.ptr
+      );
       expect(result.message).toEqual(
         expect.stringContaining(
-          'Switched the scene editor to the 3D editor and opened scene "TestScene" in the editor to find the surfaces.'
+          'Opened scene "TestScene" in the editor to find the surfaces.'
         )
       );
     });
@@ -411,7 +342,7 @@ describe('finding surfaces with the in-game editor', () => {
       );
       expect(anchorResult.success).toBe(false);
       expect(getInstancePositions()).toEqual([]);
-      expect(mockRaycastInGameEditor).not.toHaveBeenCalled();
+      expect(mockRaycast).not.toHaveBeenCalled();
     });
   });
 
@@ -425,12 +356,6 @@ describe('finding surfaces with the in-game editor', () => {
       const variant = island.getDefaultVariant();
       variant.getLayers().getLayer('').setRenderingType('3d');
       variant.getObjects().insertNewObject(project, 'Kit::House', 'House', 0);
-      mockShownLocation = {
-        sceneName: null,
-        externalLayoutName: null,
-        eventsBasedObjectType: 'Kit::Island',
-        eventsBasedObjectVariantName: '',
-      };
       const options = makeFakeLaunchFunctionOptionsWithProject(project);
 
       const result = await editorFunctions.put_3d_instances.launchFunction({
@@ -555,7 +480,7 @@ describe('finding surfaces with the in-game editor', () => {
       );
     });
 
-    it('waits for the in-game editor as long as it answers, however long the call takes', async () => {
+    it('resolves large grids without repeated scene loading', async () => {
       await putInstances('put_3d_instances', {
         object_name: 'Ground',
         brush_kind: 'line',
@@ -564,28 +489,14 @@ describe('finding surfaces with the in-game editor', () => {
         brush_end_position: '600,0,0',
         instances_size: '200,100,100',
       });
-      // 3075 rays in 7 batches of 3 seconds each: longer than 20 seconds.
-      mockRaycastInGameEditor.mockImplementation(async (request) => {
-        if (request.rays.length > 0)
-          await new Promise((resolve) => setTimeout(resolve, 3000));
-        return raycastOnGroundAndPlatform(request);
+      const result = await describeInstances({
+        filter_by_object_name: 'Ground',
+        surface_beneath: { grid: 32 },
       });
-
-      const result = await runLettingTimePass(() =>
-        describeInstances({
-          filter_by_object_name: 'Ground',
-          surface_beneath: { grid: 32 },
-        })
-      );
-
       expect(result.success).toBe(true);
-      expect(
-        mockRaycastInGameEditor.mock.calls.filter(
-          ([request]) => request.rays.length > 0
-        )
-      ).toHaveLength(7);
+      expect(mockRaycast).toHaveBeenCalledTimes(1);
+      expect(mockRaycast.mock.calls[0][0].rays).toHaveLength(3075);
     });
-
     it('makes the grids coarser when many instances are described', async () => {
       await putInstances('put_3d_instances', {
         object_name: 'Ground',

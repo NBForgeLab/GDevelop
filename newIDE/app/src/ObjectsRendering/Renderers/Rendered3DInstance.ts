@@ -110,6 +110,9 @@ export default class Rendered3DInstance<
    */
   resetInstanceRenderersFor(objectName: string): void {}
 
+  /** Resolves when geometry needed for scene queries is available. */
+  async waitForGeometry(): Promise<void> {}
+
   getOriginX(): number {
     return 0;
   }

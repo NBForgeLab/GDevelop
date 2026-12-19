@@ -541,6 +541,16 @@ export default class RenderedCustomObjectInstance
     return getVariant(eventBasedObject, customObjectConfiguration);
   }
 
+  getRenderedChildren() {
+    return this.renderedInstances.values();
+  }
+
+  async waitForGeometry(): Promise<void> {
+    await Promise.all(
+      Array.from(this.getRenderedChildren(), (child) => child.waitForGeometry())
+    );
+  }
+
   update() {
     const customObjectConfiguration = gd.asCustomObjectConfiguration(
       this._associatedObjectConfiguration

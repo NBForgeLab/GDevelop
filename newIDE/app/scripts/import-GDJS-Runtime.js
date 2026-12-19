@@ -35,6 +35,9 @@ destinationPaths.forEach(destinationPath => {
   }
 });
 
+// The editor and exported games use the same triangle intersection code.
+require('./build-editor-raycast')();
+
 // Copy the GDJS runtime and extension sources (used for autocompletions
 // in the IDE). This is optional as this takes a lot of time that would add
 // up whenever any change is made.

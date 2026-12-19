@@ -295,6 +295,18 @@ export default class LegacyRenderedCustomObjectInstance
     return 'res/unknown32.png';
   }
 
+  getRenderedChildren() {
+    return this.childrenRenderedInstances.filter(
+      (_, index) => this.childrenLayouts[index].isShown
+    );
+  }
+
+  async waitForGeometry(): Promise<void> {
+    await Promise.all(
+      this.getRenderedChildren().map((child) => child.waitForGeometry())
+    );
+  }
+
   update() {
     applyChildLayouts(this);
 

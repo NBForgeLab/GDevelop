@@ -165,6 +165,14 @@ export const isPixiTextureValid = (
     texture.source.height > 0
   );
 
+/** Wait for the image backing an editor texture before measuring its geometry. */
+export async function waitForTexture(texture: PIXI.Texture): Promise<void> {
+  await pendingLoadingTextures.get(texture);
+  if (!isPixiTextureValid(texture)) {
+    throw new Error('Could not load the image for the surface.');
+  }
+}
+
 export const createPixiTextureFromUrl = (
   url: string,
   options?: {

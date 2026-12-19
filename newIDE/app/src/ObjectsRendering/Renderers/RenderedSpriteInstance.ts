@@ -1,5 +1,7 @@
 import RenderedInstance from './RenderedInstance';
-import PixiResourcesLoader from '../../ObjectsRendering/PixiResourcesLoader';
+import PixiResourcesLoader, {
+  waitForTexture,
+} from '../../ObjectsRendering/PixiResourcesLoader';
 import ResourcesLoader from '../../ResourcesLoader';
 import * as PIXI from 'pixi.js';
 const gd: libGDevelop = global.gd;
@@ -226,6 +228,12 @@ export default class RenderedSpriteInstance extends RenderedInstance<
     }
 
     this.updatePIXISprite();
+  }
+
+  async waitForGeometry(): Promise<void> {
+    if (!this._sprite || !this._pixiObject) return;
+    await waitForTexture(this._pixiObject.texture);
+    this.updatePIXITextureAndSprite();
   }
 
   update(): void {

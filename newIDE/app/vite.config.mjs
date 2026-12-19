@@ -549,6 +549,7 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     optimizeDeps: {
+      include: ['gdjs-editor-raycast'],
       entries: [
         resolveSourceFile('src/index'),
         resolveSourceFile('src/BrowserApp'),
